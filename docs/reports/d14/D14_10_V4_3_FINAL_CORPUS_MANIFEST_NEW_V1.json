@@ -25,5 +25,5 @@
     "d14_10_reingest/database_systems/sqlite_html_20261129": 262
   },
   "source_inventory_sha256": "ff9587952d757ba7ff7ef5874e09012ccb61498993f3db53edcdb7aff1ee8d0b",
-  "status": "ACTIVATED_ISOLATED_STAGING"
+  "status": "ACTIVATED_MAIN_ALIAS_AND_ISOLATED_STAGING"
 }

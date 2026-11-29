@@ -1,6 +1,6 @@
 # D14.10 final minimum retest gate — isolated candidate
 
-Date: 2026-11-29. This is a same-coder operational check, not independent verification. The original D14.9 reports and 45/45 protected artifacts remain unchanged. No held-out evaluation, D15 work, manuscript edit, graph expansion, or protected-alias promotion was performed.
+Date: 2026-11-29. This is a same-coder operational check, not independent verification. The original D14.9 reports and 45/45 protected artifacts remain unchanged. No held-out evaluation, D15 work, manuscript edit, or graph expansion was performed. The author subsequently explicitly requested promotion to the main alias.
 
 ## Versioned artifacts
 
@@ -29,7 +29,7 @@ The other seven graph domains have no included passages. A lexical candidate exi
 
 ## Hosted candidate and checks
 
-Final isolated deployment: `https://archipelago-sigir-54o5ldsx8-sigir1.vercel.app/` (deployment `dpl_87fhbvmeo6aUgW6WK19ZNHWpri6T`). Vercel reported Ready with `--skip-domain`, `productionUrl: null`, and `vercel_authentication` protection; the protected alias still reports release `fe8887c878e27f1770690236513f0f6c79c37d7c`, 610 concepts and historical V2 (3,025 passages, 43 documents). Application JWT enforcement remains active.
+Final isolated deployment: `https://archipelago-sigir-54o5ldsx8-sigir1.vercel.app/` (deployment `dpl_87fhbvmeo6aUgW6WK19ZNHWpri6T`). Vercel reported Ready with `--skip-domain`, `productionUrl: null`, and `vercel_authentication` protection. Before promotion, the protected alias reported release `fe8887c878e27f1770690236513f0f6c79c37d7c`, 610 concepts and historical V2 (3,025 passages, 43 documents). Application JWT enforcement remained active.
 
 On the final URL, `/api/readiness` reported 631 concepts, graph prefix `939cc30a68cb`, release `d14_10_v4_3_9fef26a6`, and a checksum-verified Supabase Storage load of exactly 364 passages and 7 documents under `corpus_v4_3_minimum_retest_candidate`. Local route checks confirmed that the V4.3 Library page renders only active sources, candidate document IDs resolve to the original source, and legacy PDF and page-view identifiers return 404.
 
@@ -41,8 +41,12 @@ On the earlier isolated candidates, an authenticated `sigirguest` session persis
 
 ## Historical V2 containment
 
-The exact supplied V2 object `93f6db39cb10d03beeb41c48469d138be27b62ed90aa59d20dd4c5107fbb2e52.jsonl` matched its SHA-256. Its 3,025 passages span 43 PDFs. Forty-one map to prior D14.9 quarantine decisions and two were absent from that audit. All 43 remain quarantined in `D14_10_EXACT_HOSTED_V2_RIGHTS_INVENTORY_NEW_V1.csv`; no unresolved V2 material was copied to the V4.3 object. The existing protected alias still serves V2 and therefore has an outstanding historical rights-containment decision for the author.
+The exact supplied V2 object `93f6db39cb10d03beeb41c48469d138be27b62ed90aa59d20dd4c5107fbb2e52.jsonl` matched its SHA-256. Its 3,025 passages span 43 PDFs. Forty-one map to prior D14.9 quarantine decisions and two were absent from that audit. All 43 remain quarantined in `D14_10_EXACT_HOSTED_V2_RIGHTS_INVENTORY_NEW_V1.csv`; no unresolved V2 material was copied to the V4.3 object. The old immutable deployment and Storage object remain preserved, while the main alias no longer points to V2.
 
 ## Gate status
 
-READY FOR AUTHOR RETEST on the isolated V4.3 candidate, subject to the disclosed same-coder and runtime limitations. The browser verified login persistence, chat completion, active-source citations and original-source navigation, seven-source Library, license display, graph prerequisite/downstream display, and bounded abstention. The student role's separate Graph Explorer route redirects to chat; graph navigation through that route remains unavailable to this test account. The CYK first-attempt timeout and partial claim-support flag on the SQLite answer are development-retarget issues for the author, not claims of scientific correctness. Historical V2 on the existing alias remains a separate rights-containment issue until that alias is replaced or otherwise contained.
+READY FOR AUTHOR RETEST on the isolated V4.3 candidate, subject to the disclosed same-coder and runtime limitations. The browser verified login persistence, chat completion, active-source citations and original-source navigation, seven-source Library, license display, graph prerequisite/downstream display, and bounded abstention. The student role's separate Graph Explorer route redirects to chat; graph navigation through that route remains unavailable to this test account. The CYK first-attempt timeout and partial claim-support flag on the SQLite answer are development-retest issues for the author, not claims of scientific correctness.
+
+## Author-requested main promotion
+
+The author explicitly authorized merge and alias promotion after the isolated check. The D14.10 candidate commit `fdfd425` was merged with the then-current remote `main` in a separate clean worktree, preserving uncommitted files in the local main checkout. Merge commit `82e0553c11a852e01ff6564eb2d1e075dd7eacc7` was pushed to `origin/main`. The main alias `https://archipelago-sigir.vercel.app/` was assigned to the verified immutable deployment `dpl_87fhbvmeo6aUgW6WK19ZNHWpri6T`. Post-assignment Vercel inspection identified the same deployment, and alias `/api/readiness` returned the exact 364-passage checksum, seven documents, 631 concepts, graph prefix `939cc30a68cb`, and release `d14_10_v4_3_9fef26a6`. The alias browser opened a sign-in form because that hostname had no active application session in the testing browser; no authenticated alias-side B6 run was performed. The prior protected deployment and V2 Storage object were preserved for rollback and historical audit.
