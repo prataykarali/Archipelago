@@ -20,6 +20,37 @@ if str(HOST_ROOT) not in sys.path:
 from hostapp import security  # noqa: E402
 
 
+def test_browser_cookie_outweighs_stale_bearer_token() -> None:
+    """A fresh browser login stays usable when local storage holds an old JWT."""
+    app = Flask(__name__)
+    guard = security.AuthGuard()
+    with app.test_request_context(
+        "/api/auth/me",
+        headers={
+            "Authorization": "Bearer stale-token",
+            "X-Requested-With": "XMLHttpRequest",
+            "Cookie": "archipelago_token=fresh-session-token",
+        },
+    ):
+        assert guard._bearer_token() == "fresh-session-token"
+
+
+def test_session_registration_uses_explicit_bearer_token() -> None:
+    """The login exchange still registers the newly granted JWT."""
+    app = Flask(__name__)
+    guard = security.AuthGuard()
+    with app.test_request_context(
+        "/api/auth/session",
+        method="POST",
+        headers={
+            "Authorization": "Bearer new-login-token",
+            "X-Requested-With": "XMLHttpRequest",
+            "Cookie": "archipelago_token=old-session-token",
+        },
+    ):
+        assert guard._bearer_token() == "new-login-token"
+
+
 def _token(expiry: int) -> str:
     """Build a signed-shape test JWT; no signature trust is implied."""
 

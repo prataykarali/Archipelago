@@ -405,7 +405,7 @@ function getApiUrl(input) {
   return parsed.origin === window.location.origin && parsed.pathname.startsWith(API_PREFIX) ? parsed : null;
 }
 
-async function addAccessToken(supabase, input, init = {}) {
+function addApiHeaders(input, init = {}) {
   const apiUrl = getApiUrl(input);
   if (!apiUrl) return init;
   const headers = new Headers(init.headers || (typeof input === "string" ? undefined : input.headers));
@@ -416,17 +416,6 @@ async function addAccessToken(supabase, input, init = {}) {
   }
   if (apiUrl.pathname === "/api/readiness" && !headers.has("X-Background-Poll")) {
     headers.set("X-Background-Poll", "1");
-  }
-  if (!headers.has("Authorization") && cachedAccessToken) {
-    headers.set("Authorization", `Bearer ${cachedAccessToken}`);
-  } else if (!headers.has("Authorization") && supabase) {
-    try {
-      const { data } = await supabase.auth.getSession();
-      if (data.session?.access_token) {
-        cachedAccessToken = data.session.access_token;
-        headers.set("Authorization", `Bearer ${cachedAccessToken}`);
-      }
-    } catch (_) {}
   }
   return { ...init, headers };
 }
@@ -474,13 +463,13 @@ window.archipelagoAuthReady = (async () => {
           const shared = await inFlightMePromise;
           return shared.clone();
         }
-        inFlightMePromise = originalFetch(input, await addAccessToken(supabase, input, init))
+        inFlightMePromise = originalFetch(input, addApiHeaders(input, init))
           .finally(() => { inFlightMePromise = null; });
         const shared = await inFlightMePromise;
         return shared.clone();
       }
     }
-    return originalFetch(input, await addAccessToken(supabase, input, init));
+    return originalFetch(input, addApiHeaders(input, init));
   };
   return { config, supabase };
 })();

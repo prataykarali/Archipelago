@@ -172,6 +172,15 @@
       if (!response.ok || payload.authenticated !== true) {
         throw new Error(payload.detail || "Could not establish a verified session.");
       }
+      const sessionResponse = await fetchWithTimeout("/api/auth/me", {
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: { "X-Session-Passive": "1" },
+      }, 10000);
+      const session = await sessionResponse.json().catch(() => ({}));
+      if (!sessionResponse.ok || session.authenticated !== true) {
+        throw new Error("Sign-in succeeded, but this browser did not retain the session. Please allow cookies for this site and try again.");
+      }
       return payload;
     }
 

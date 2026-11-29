@@ -471,10 +471,17 @@ class AuthGuard:
         return url, key
 
     def _bearer_token(self) -> str:
+        cookie = request.cookies.get("archipelago_token", "").strip()
         header = request.headers.get("Authorization", "")
+        # Browser API calls use the verified first-party session cookie. An old
+        # Supabase token in local storage must not hide a fresh login cookie.
+        browser_request = request.headers.get("X-Requested-With") == "XMLHttpRequest"
+        session_registration = request.path == "/api/auth/session" and request.method == "POST"
+        if cookie and browser_request and not session_registration:
+            return cookie
         if header.startswith("Bearer "):
             return header.removeprefix("Bearer ").strip()
-        return request.cookies.get("archipelago_token", "").strip()
+        return cookie
 
     def _hosted_principal(self, token: str, url: str, key: str) -> tuple[dict | None, str | None]:
         """Verify identity and atomically check shared session state on every request."""
