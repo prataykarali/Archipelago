@@ -43,6 +43,7 @@ from ..research_chat import enrich_with_research
 from ..research_run_chat import is_research_request, research_chat_reply
 from ..runtime_state import runtime_release_sha
 from ..user_traffic import clear_user_traffic, record_user_action
+from .candidate_corpus import active_passages, suggestions_payload
 
 # Query hygiene: strip null bytes and ASCII control characters, keep whitespace.
 CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
@@ -292,6 +293,14 @@ def register(app: Flask, ctx: AppContext) -> None:
     @app.get("/api/chat/suggestions")
     def chat_suggestions():
         """Return dynamic numbered knowledge areas and shuffled starter questions."""
+        candidate = active_passages(getattr(ctx.engine, "catalog", None))
+        if candidate is not None:
+            info = ctx.engine.catalog.candidate_passages_info
+            return jsonify(
+                suggestions_payload(
+                    candidate, str(info["corpus_version"]), str(info["sha256"]), ctx.engine.graph
+                )
+            )
         raw_count = request.args.get("count")
         try:
             count = int(raw_count) if raw_count is not None else DEFAULT_SUGGESTION_COUNT
@@ -423,7 +432,11 @@ def register(app: Flask, ctx: AppContext) -> None:
         )
         cp_info = getattr(getattr(ctx.engine, "catalog", None), "candidate_passages_info", None)
         corpus_version = str(
-            (cp_info.get("sha256")[:12] if isinstance(cp_info, dict) and cp_info.get("sha256") else None)
+            (
+                cp_info.get("sha256")[:12]
+                if isinstance(cp_info, dict) and cp_info.get("sha256")
+                else None
+            )
             or getattr(getattr(ctx.engine, "graph", None), "corpus_source", None)
             or "bundled"
         )
@@ -435,8 +448,10 @@ def register(app: Flask, ctx: AppContext) -> None:
             else f"open:{access_profile}"
         )
         effective_detail = str(reply_detail or "standard")
-        cache_eligible = not history and getattr(ctx, "cache_service", None) is not None and callable(
-            getattr(ctx.cache_service, "build_versioned_key", None)
+        cache_eligible = (
+            not history
+            and getattr(ctx, "cache_service", None) is not None
+            and callable(getattr(ctx.cache_service, "build_versioned_key", None))
         )
         cache_key = (
             ctx.cache_service.build_versioned_key(
@@ -464,7 +479,11 @@ def register(app: Flask, ctx: AppContext) -> None:
 
         if cache_key and callable(getattr(ctx.cache_service, "get_versioned_entry", None)):
             cached = ctx.cache_service.get_versioned_entry(cache_key)
-            if isinstance(cached, dict) and cached.get("text") and isinstance(cached.get("metadata"), dict):
+            if (
+                isinstance(cached, dict)
+                and cached.get("text")
+                and isinstance(cached.get("metadata"), dict)
+            ):
                 cached_meta = dict(cached["metadata"])
                 cached_citations = cached_meta.get("citations") or []
                 if not _withdrawn_notice(cached_citations):
@@ -522,7 +541,9 @@ def register(app: Flask, ctx: AppContext) -> None:
                         + "\n[STREAM_DONE]\n"
                     )
                     response = current_app.response_class(cached_body, mimetype=STREAM_MIME)
-                    response.headers["Cache-Control"] = "private, no-store, no-cache, must-revalidate"
+                    response.headers["Cache-Control"] = (
+                        "private, no-store, no-cache, must-revalidate"
+                    )
                     response.headers["Vary"] = "Authorization, Cookie"
                     response.headers["X-Accel-Buffering"] = "no"
                     return response
@@ -564,7 +585,9 @@ def register(app: Flask, ctx: AppContext) -> None:
 
         ctx.cache_metrics.record_request()
         ctx.cache_metrics.record_miss()
-        cache_status_label = "miss" if cache_key else ("bypass_history" if history else "miss_no_reuse")
+        cache_status_label = (
+            "miss" if cache_key else ("bypass_history" if history else "miss_no_reuse")
+        )
 
         logger = current_app.logger
 
@@ -578,32 +601,16 @@ def register(app: Flask, ctx: AppContext) -> None:
             model = metadata.get("model") or {}
             cited_ids = sorted(
                 {
-                    str(
-                        c.get("canonical_passage_id")
-                        or c.get("passage_id")
-                        or c.get("chunk_id")
-                    )
+                    str(c.get("canonical_passage_id") or c.get("passage_id") or c.get("chunk_id"))
                     for c in citations
                     if isinstance(c, dict)
-                    and (
-                        c.get("canonical_passage_id")
-                        or c.get("passage_id")
-                        or c.get("chunk_id")
-                    )
+                    and (c.get("canonical_passage_id") or c.get("passage_id") or c.get("chunk_id"))
                 }
             )
             raw_retrieved = (
-                prepared.get("retrieved_passage_ids")
-                or metadata.get("retrieved_passage_ids")
-                or []
+                prepared.get("retrieved_passage_ids") or metadata.get("retrieved_passage_ids") or []
             )
-            retrieved_ids = sorted(
-                {
-                    str(pid)
-                    for pid in list(raw_retrieved) + cited_ids
-                    if pid
-                }
-            )
+            retrieved_ids = sorted({str(pid) for pid in list(raw_retrieved) + cited_ids if pid})
             synth_mode = metadata.get("synthesis_mode") or "unknown"
             trace.update(
                 request_id=request_id,
@@ -878,7 +885,9 @@ def register(app: Flask, ctx: AppContext) -> None:
                     engine_ms,
                     f"{enrich_ms:.1f}" if enrich_ms is not None else "null",
                     provider_stream_ms,
-                    ttft_visible_ms if ttft_visible_ms is not None else (t_end - t_req_start) * 1000,
+                    ttft_visible_ms
+                    if ttft_visible_ms is not None
+                    else (t_end - t_req_start) * 1000,
                     (t_end - t_req_start) * 1000,
                 )
 

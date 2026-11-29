@@ -38,6 +38,7 @@ from ..context import AppContext
 from ..koha_bridge import load_koha_snapshot, public_holdings
 from ..research_intake_store import get_record
 from ..research_library_evidence import RECORD_KEY_PATTERN, library_paper_evidence
+from .candidate_corpus import active_passages, catalog_payload
 
 INVENTORY_FILENAME_SUFFIX = ".csv"
 PAPER_MARKER = "/papers/"
@@ -80,7 +81,10 @@ _DOMAIN_LABELS: dict[str, str] = dict(CANONICAL_DOMAINS)
 def _dataset_domain(path: str) -> str:
     lower = path.lower()
     if PAPER_MARKER in f"/{path}" or (
-        lower.endswith(".pdf") and "ostep" not in lower and "deisenroth" not in lower and "textbooks/" not in lower
+        lower.endswith(".pdf")
+        and "ostep" not in lower
+        and "deisenroth" not in lower
+        and "textbooks/" not in lower
     ):
         return "Paper"
     return "Textbook"
@@ -92,13 +96,19 @@ def _catalog_document_domain(title_or_path: str, domain_hint: str = "") -> str:
     combined = f"{title_low} {(domain_hint or '').lower()}"
     if any(k in title_low for k in ("ostep", "operating system", "paging", "virtual memory")):
         return "os"
-    if any(k in title_low for k in ("database", "dbms", "sql", "web technology", "web development", "html5")):
+    if any(
+        k in title_low
+        for k in ("database", "dbms", "sql", "web technology", "web development", "html5")
+    ):
         return "dbms"
     if any(k in title_low for k in ("algorithm", "data structure", "programming in c")):
         return "dsa"
     if any(k in title_low for k in ("cryptography", "network security", "constitutionalai")):
         return "sec"
-    if any(k in title_low for k in ("computer networks", "computer communications", "wireless", "iot fundamentals")):
+    if any(
+        k in title_low
+        for k in ("computer networks", "computer communications", "wireless", "iot fundamentals")
+    ):
         return "net"
     if any(k in title_low for k in ("compiler", "outlines", "willard2023")):
         return "cmp"
@@ -106,9 +116,20 @@ def _catalog_document_domain(title_or_path: str, domain_hint: str = "") -> str:
         return "aut"
     if any(k in title_low for k in ("probability", "statistics", "kingma2013", "ho2020")):
         return "prob"
-    if any(k in title_low for k in ("deisenroth", "math", "signal processing", "image processing", "quantitative")):
+    if any(
+        k in title_low
+        for k in ("deisenroth", "math", "signal processing", "image processing", "quantitative")
+    ):
         return "math"
-    if any(k in title_low for k in ("software engineering", "computer fundamentals", "objective english", "general knowledge")):
+    if any(
+        k in title_low
+        for k in (
+            "software engineering",
+            "computer fundamentals",
+            "objective english",
+            "general knowledge",
+        )
+    ):
         return "se"
     if any(
         k in title_low
@@ -176,15 +197,15 @@ def register(app: Flask, ctx: AppContext) -> None:
             }
             if open_only:
                 manifest["ebook_shelf"] = [
-                    item
-                    for item in manifest["ebook_shelf"]
-                    if not is_institutional_card(item)
+                    item for item in manifest["ebook_shelf"] if not is_institutional_card(item)
                 ]
             for item in manifest["ebook_shelf"]:
                 if isinstance(item, dict) and isinstance(item.get("toc"), list):
                     titles = {str(t.get("title") or "") for t in item["toc"] if isinstance(t, dict)}
                     if titles and titles.issubset(placeholder_titles):
-                        item["toc"] = [{"title": "TOC not indexed (catalogue-only metadata)", "page": None}]
+                        item["toc"] = [
+                            {"title": "TOC not indexed (catalogue-only metadata)", "page": None}
+                        ]
             manifest["holdings"] = [] if open_only else rows
             manifest["holdings_stats"] = inventory_stats([] if open_only else rows)
             manifest["holdings_status"] = "open_access_excluded" if open_only else holdings_status
@@ -283,10 +304,16 @@ def register(app: Flask, ctx: AppContext) -> None:
 
     @app.get("/api/catalog/all")
     def catalog_all():
+        candidate = active_passages(getattr(ctx.engine, "catalog", None))
+        if candidate is not None:
+            info = ctx.engine.catalog.candidate_passages_info
+            return jsonify(
+                catalog_payload(candidate, str(info["corpus_version"]), str(info["sha256"]))
+            )
         open_only = is_open_access_profile()
         docs = []
         existing = set()
-        for book in ([] if open_only else load_books()):
+        for book in [] if open_only else load_books():
             book_id = book.get("id")
             if not book_id or book_id in existing:
                 continue
@@ -410,7 +437,9 @@ def register(app: Flask, ctx: AppContext) -> None:
                         "source_kind": SOURCE_KIND_VERIFIED_FULL_TEXT,
                         "source_kind_label": SOURCE_KIND_LABELS[SOURCE_KIND_VERIFIED_FULL_TEXT],
                         "evidence_state": EVIDENCE_STATE_AVAILABLE_FULL_TEXT,
-                        "evidence_state_label": EVIDENCE_STATE_LABELS[EVIDENCE_STATE_AVAILABLE_FULL_TEXT],
+                        "evidence_state_label": EVIDENCE_STATE_LABELS[
+                            EVIDENCE_STATE_AVAILABLE_FULL_TEXT
+                        ],
                         "license_name": entry["license_name"],
                         "license_url": entry["license_url"],
                         "clickable": True,

@@ -1,0 +1,32 @@
+{
+  "status": "NEWLY_GENERATED_NOT_HISTORICAL",
+  "graph_sha256": "4f6861e6131cbccd7f60fa811492b20cba77fd1012acc7aecb9607f63c5c35ac",
+  "packet_sha256": "80e2d1545b49f15884b59a1f8fb5278ba53b52d39586b7bae29f0e96e0af124d",
+  "rows": 120,
+  "relation_counts": {
+    "REQUIRES": 28,
+    "ENABLES": 28,
+    "PART_OF": 18,
+    "USES": 18,
+    "CONTRASTS_WITH": 14,
+    "RELATED_TO": 14
+  },
+  "source_domain_counts": {
+    "AI & Machine Learning": 21,
+    "Automata & Computation": 10,
+    "Compilers & Languages": 10,
+    "Computer Architecture": 5,
+    "Computer Networks": 13,
+    "Data Structures & Algorithms": 2,
+    "Database Systems": 6,
+    "General Computer Science": 12,
+    "Information Security": 9,
+    "Mathematics for Computing": 10,
+    "Natural Sciences": 1,
+    "Operating Systems": 8,
+    "Probability & Statistics": 9,
+    "Software Engineering": 4
+  },
+  "method": "Per-relation quotas; source-domain round-robin; descending endpoint degree then SHA-256 edge ID tie break; all source edges PENDING_REVIEW.",
+  "human_fields": "blank"
+}

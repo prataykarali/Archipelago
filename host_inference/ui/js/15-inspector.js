@@ -75,6 +75,11 @@ function _renderCitation(cite, index) {
     const year = cite.year || cite.publication_year || '';
     const isbn = cite.isbn || '';
     const edition = cite.edition || cite.venue || '';
+    const sourceVersion = cite.source_version || '';
+    const license = cite.license || '';
+    const licenseUrl = /^https:\/\//i.test(cite.license_url || '') ? cite.license_url : '';
+    const sourceUrl = /^https:\/\//i.test(cite.source_url || '') ? cite.source_url : '';
+    const attributionNotice = cite.attribution_notice || '';
     const pageNum = cite.page_number || cite.page || '';
     const page = pageNum && !isNonReadableRecord ? `p. ${pageNum}` : '';
     const passage = cite.text_passage || cite.passage || cite.snippet || '';
@@ -108,6 +113,10 @@ function _renderCitation(cite, index) {
                         ${edition ? `<span class="text-gray-400 italic">${_escHTML(edition)}</span>` : ''}
                         ${isbn ? `<span class="font-mono text-gray-400">ISBN: ${_escHTML(isbn)}</span>` : ''}
                     </div>
+                    ${sourceVersion ? `<div class="mt-1 text-[10px] text-slate-400 break-words">Version: ${_escHTML(sourceVersion)}</div>` : ''}
+                    ${license ? `<div class="mt-1 text-[10px] text-slate-300">License: ${licenseUrl ? `<a href="${_escHTML(licenseUrl)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="underline">${_escHTML(license)}</a>` : _escHTML(license)}</div>` : ''}
+                    ${attributionNotice ? `<div class="mt-1 text-[10px] text-slate-300 break-words">${_escHTML(attributionNotice)}</div>` : ''}
+                    ${sourceUrl ? `<a href="${_escHTML(sourceUrl)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="mt-1 block text-[10px] text-purple-300 underline break-all">Original source</a>` : ''}
                     ${truncPassage ? `
                         <div class="mt-2 p-2 rounded-lg bg-black/40 border border-white/5 text-[10px] text-gray-300 leading-relaxed font-mono select-text">
                             <span class="text-accentPurple font-bold mr-1">“</span>${_escHTML(truncPassage)}<span class="text-accentPurple font-bold ml-1">”</span>
@@ -120,7 +129,7 @@ function _renderCitation(cite, index) {
                             <a href="${_escHTML(readerUrl)}" target="_blank" rel="noopener" onclick="event.stopPropagation()"
                                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-accentPurple/20 hover:bg-accentPurple/35 text-purple-200 border border-accentPurple/40 text-[10px] font-semibold transition-all">
                                 <i class="fa-solid fa-book-open text-[9px]"></i>
-                                <span>Open Page in Reader</span>
+                                <span>${sourceUrl ? 'Open original source' : 'Open Page in Reader'}</span>
                                 <i class="fa-solid fa-arrow-up-right-from-square text-[8px] opacity-75"></i>
                             </a>
                             ${docId ? `<span class="text-[9px] text-gray-400 font-mono truncate max-w-[140px]">${_escHTML(docId.split('/').pop())}</span>` : ''}

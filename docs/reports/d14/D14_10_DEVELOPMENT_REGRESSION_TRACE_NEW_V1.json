@@ -1,0 +1,38 @@
+{
+  "corpus_domains": 12,
+  "corpus_sha256": "9c2645794f485d6ab27acdc31db05953fbd37604cc599f2b0f9aa3e23d7f5b99",
+  "corpus_status": "DRAFT_INCOMPLETE_NOT_FOR_STAGING",
+  "corpus_uncovered_domains": [],
+  "limits": [
+    "Exposed eight-query lexical retrieval is recorded separately; no V4 generation, citation, reader-navigation, or authenticated B6 test was run.",
+    "No held-out evaluation or independent leakage verification was performed.",
+    "Hosted readiness remains V2 while suggestions advertise V3; V4 is not activated."
+  ],
+  "passed": 13,
+  "recorded_at_utc": "2026-11-29T02:41:58.058547+00:00",
+  "sampled_graph_relations": {
+    "CONTRASTS_WITH": 14,
+    "ENABLES": 28,
+    "PART_OF": 18,
+    "RELATED_TO": 14,
+    "REQUIRES": 28,
+    "USES": 18
+  },
+  "status": "NEW_LOCAL_STRUCTURAL_TRACE_NOT_HISTORICAL_REGRESSION",
+  "tests": {
+    "all_passages_have_rights_links": true,
+    "challenge_eight_new_exposed": true,
+    "document_count": true,
+    "graph_packet_120_rows": true,
+    "graph_packet_judgments_blank": true,
+    "index_exact_order": true,
+    "manifest_index_hash": true,
+    "manifest_inventory_hash": true,
+    "manifest_passage_hash": true,
+    "no_excluded_documents": true,
+    "passage_count": true,
+    "passage_ids_unique": true,
+    "text_hashes": true
+  },
+  "total": 13
+}

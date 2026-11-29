@@ -1,0 +1,17 @@
+{
+  "status": "NEWLY_GENERATED_EXPOSED_DEVELOPMENT_ONLY",
+  "historical_recovery": false,
+  "held_out_benchmark_used": false,
+  "exposure_rule": "These queries are visible to the coder and cannot later be described as unseen.",
+  "corpus_dependency": "Run only after a sufficiently covered rights-verified corpus is available; do not treat absent-source failures as model failures.",
+  "queries": [
+    {"id": "D14_10_DEV_01", "domain": "Operating Systems", "query": "How do page tables and TLBs work together during virtual address translation?", "expected_capability": "Cited multi-step explanation"},
+    {"id": "D14_10_DEV_02", "domain": "Database Systems", "query": "How does MVCC affect concurrent readers and writers, and what role does WAL play in recovery?", "expected_capability": "Source-grounded comparison"},
+    {"id": "D14_10_DEV_03", "domain": "Data Structures & Algorithms", "query": "Why can a balanced search tree support ordered operations that a hash table cannot?", "expected_capability": "Cited contrast"},
+    {"id": "D14_10_DEV_04", "domain": "Computer Networks", "query": "How do TCP flow control and congestion control address different limits?", "expected_capability": "Cited contrast"},
+    {"id": "D14_10_DEV_05", "domain": "Compiler Design", "query": "What is the relationship between parsing, intermediate representation, and optimization?", "expected_capability": "Multi-source synthesis"},
+    {"id": "D14_10_DEV_06", "domain": "Information Security", "query": "How do symmetric encryption and authenticated encryption differ?", "expected_capability": "Cited distinction"},
+    {"id": "D14_10_DEV_07", "domain": "Probability & Statistics", "query": "How does sampling variability affect a confidence interval?", "expected_capability": "Cited explanation"},
+    {"id": "D14_10_DEV_08", "domain": "AI & Machine Learning", "query": "How do attention weights differ from learned embedding vectors in a transformer?", "expected_capability": "Cited contrast"}
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "corpus_version": "corpus_v4_3_minimum_retest_candidate",
+  "documents": 7,
+  "domains": 5,
+  "excluded_passage_count": 4285,
+  "excluded_source_count": 8,
+  "extraction_rule": "Strict body prose selection from V4.2; no PDF or code-reference source redistribution; no text rewriting.",
+  "graph_sha256": "4f6861e6131cbccd7f60fa811492b20cba77fd1012acc7aecb9607f63c5c35ac",
+  "license_file_sha256": {
+    "POSTGRESQL_LICENSE.txt": "50e65d6f7d660cf02aeaa2ffee8d304adebd0e954db19cd66c2186ac9f7f5721",
+    "TWELVE_FACTOR_MIT_LICENSE.txt": "bffa134a9c134b41d3f33e0c76dd9a91cee1a4e67912216d441c6e7584970b71"
+  },
+  "parent_corpus_sha256": "39ab7903ce5e6127d66694df1e8c13d3ed337c88a26a9fa9ab11f74e9a74ecf7",
+  "passage_index_sha256": "4f46c78c31bc22ae84237aae9152e36324bf63c30de98b66b9dc7054a955fb6e",
+  "passages": 364,
+  "passages_sha256": "9fef26a62f23e86bb47eb62d9818b5de36b9bd0b6a1d263ac830efebde6c031b",
+  "quarantine_decisions_sha256": "56e01fc45af16788128885c29c98ef3df475961fc2ed036a8a8be3f5b69a729a",
+  "source_document_counts": {
+    "d14_10_new/ai_ml/d2l_attention_linear_regression": 24,
+    "d14_10_new/information_security/owasp_crypto_storage": 7,
+    "d14_10_new/operating_systems/burch_virtual_memory_2012": 5,
+    "d14_10_new/operating_systems/oeh_process_memory": 28,
+    "d14_10_new/software_engineering/twelve_factor_app": 6,
+    "d14_10_reingest/database_systems/postgresql16_html_20261129": 32,
+    "d14_10_reingest/database_systems/sqlite_html_20261129": 262
+  },
+  "source_inventory_sha256": "ff9587952d757ba7ff7ef5874e09012ccb61498993f3db53edcdb7aff1ee8d0b",
+  "status": "ACTIVATED_ISOLATED_STAGING"
+}

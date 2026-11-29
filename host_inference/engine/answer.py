@@ -254,6 +254,18 @@ class Engine:
         initial_cites = extra.get("citations") or (
             [extra["citation"]] if extra.get("citation") else []
         )
+        candidate_info = getattr(self.catalog, "candidate_passages_info", {}) or {}
+        bounded_doc_ids = (
+            {row["doc_id"] for row in getattr(self.catalog, "passages", [])}
+            if str(candidate_info.get("corpus_version") or "").startswith("corpus_v4_3_")
+            else None
+        )
+        if bounded_doc_ids is not None:
+            initial_cites = [
+                cite
+                for cite in initial_cites
+                if isinstance(cite, dict) and cite.get("doc_id") in bounded_doc_ids
+            ]
         evidence_retrieval_ms: float | None = None
         if anchor_ok and (
             not initial_cites or not any(c.get("url") for c in initial_cites if isinstance(c, dict))
@@ -493,7 +505,9 @@ class Engine:
                     )
                     if cards and "### Institutional e-books" not in text:
                         text = text + "\n" + inventory_card.render_inventory_section(cards)
-            elif not oa_only and not payload.get("inventory") and not payload.get("inventory_cards"):
+            elif (
+                not oa_only and not payload.get("inventory") and not payload.get("inventory_cards")
+            ):
                 cards = inventory_card.attach_inventory(
                     payload,
                     "general",
@@ -518,6 +532,12 @@ class Engine:
             payload["withdrawn_notice"] = notices[0]
             payload["text_override"] = notices[0]
 
+        if bounded_doc_ids is not None:
+            payload["citations"] = [
+                cite
+                for cite in payload["citations"]
+                if isinstance(cite, dict) and cite.get("doc_id") in bounded_doc_ids
+            ]
         strip_institutional_payload(payload)
         payload["citations"] = sanitize_citations(
             payload.get("citations"), open_access_only=oa_only
@@ -618,6 +638,27 @@ class Engine:
             )
         evidence_backed = has_verified_full_text_citations(payload.get("citations"))
         payload["evidence_backed"] = evidence_backed
+        candidate_info = getattr(self.catalog, "candidate_passages_info", {}) or {}
+        bounded_without_passages = (
+            str(candidate_info.get("corpus_version") or "").startswith("corpus_v4_3_")
+            and not evidence_backed
+            and route
+            in {
+                "GRAPH_SYNTHESIS",
+                "GENERAL_EXPLANATION",
+                "RELATION",
+                "CROSS_DOMAIN",
+                "DISCONNECTED",
+                "MULTI_CONCEPT",
+            }
+        )
+        if bounded_without_passages:
+            grounded_text = (
+                "No passage in the active bounded corpus supports a source-grounded answer "
+                "to this question. The graph may show related concepts, but its edges are "
+                "pending human review. Try a question in an evidenced domain or consult "
+                "an original source."
+            )
         plan = build_reply_plan(query, route, payload, reply_template_id)
         payload["reply_plan"] = plan
         payload["reply_template"] = plan["primary_template"]
@@ -637,6 +678,8 @@ class Engine:
             reply_detail=reply_detail,
             reply_template_id=reply_template_id,
         )
+        if bounded_without_passages:
+            can_polish = False
         config = provider_config() if can_polish else None
 
         if not can_polish:
@@ -963,9 +1006,8 @@ class Engine:
             or outcome_status.startswith("provider_")
             or mid_stream_err
         ):
-            err_kind = (
-                outcome_status
-                or str((mid_stream_err or {}).get("error_type") or "stream_interrupted")
+            err_kind = outcome_status or str(
+                (mid_stream_err or {}).get("error_type") or "stream_interrupted"
             )
             yield f"\n[STREAM_INCOMPLETE:{err_kind}]\n"
             yield (

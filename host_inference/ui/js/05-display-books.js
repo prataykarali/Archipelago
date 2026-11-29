@@ -117,7 +117,7 @@ function displayBooks() {
             const actionHtml = openUrl
                 ? (isPearson
                     ? `<a href="${escapeHTML(openUrl)}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded bg-amber-500/25 hover:bg-amber-500/40 text-amber-200 border border-amber-400/40 font-semibold flex items-center gap-1 transition-colors"><i class="fa-solid fa-building-columns text-[9px]"></i> Open in Pearson</a>`
-                    : `<a href="${escapeHTML(openUrl)}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded bg-accentPurple/25 hover:bg-accentPurple/40 text-purple-200 border border-accentPurple/40 font-semibold flex items-center gap-1 transition-colors"><i class="fa-solid fa-book-open text-[9px]"></i> ${page ? 'Open Exact Page' : 'Open Reader'}</a>`)
+                    : `<a href="${escapeHTML(openUrl)}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded bg-accentPurple/25 hover:bg-accentPurple/40 text-purple-200 border border-accentPurple/40 font-semibold flex items-center gap-1 transition-colors"><i class="fa-solid fa-book-open text-[9px]"></i> ${page ? 'Open Exact Page' : 'Open Source'}</a>`)
                 : `<span class="px-2 py-0.5 rounded bg-white/10 text-gray-400 border border-white/15 font-semibold">${isTocOnly ? 'TOC / Index Only' : 'Metadata Only'}</span>`;
 
             const cCard = document.createElement('div');

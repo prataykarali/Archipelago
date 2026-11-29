@@ -61,6 +61,8 @@ REQUESTED_PAGE_RE = re.compile(r"\b(?:page|p\.)\s*(\d+)\b", re.I)
 MAX_REQUESTED_PAGE = 10000
 CORPUS_V3_ID = "corpus_v3_d14"
 CORPUS_V2_ID = "corpus_v2_d10_3025"
+CORPUS_V4_ID = "corpus_v4_rights_verified"
+CORPUS_V4_3_ID = "corpus_v4_3_minimum_retest_candidate"
 ENV_CORPUS_VERSION = "ARCHIPELAGO_CORPUS_VERSION"
 V3_PASSAGES_FILENAME = "d14_candidate_passages_v3.jsonl"
 V3_PASSAGES_GZ_FILENAME = "d14_candidate_passages_v3.jsonl.gz"
@@ -72,8 +74,22 @@ V3_ARTIFACTS_GZ_REL = Path("data") / "artifacts" / "corpus_v3_d14" / V3_PASSAGES
 _V2_ALIASES = frozenset({CORPUS_V2_ID, "v2", "v2_d10", "d10", "d5-775"})
 _V2_LEGACY_SHA256 = "93f6db39cb10d03beeb41c48469d138be27b62ed90aa59d20dd4c5107fbb2e52"
 _V3_BUNDLED_MANIFEST = HERE / "fixtures" / "d14" / "D14_CORPUS_V3_MANIFEST.json"
+_V4_DRAFT_MANIFEST = HERE.parent / "data/artifacts/corpus_v4_rights_verified_draft/manifest.json"
+_V4_3_MANIFEST = HERE.parent / "data/artifacts/corpus_v4_3_minimum_retest_candidate/manifest.json"
 _GZIP_MAGIC = b"\x1f\x8b"
 _REMOTE_FETCH_TIMEOUT_SEC = (3.0, 20.0)
+
+
+def _version_from_location(location: str) -> str:
+    """Select a candidate version without treating every D14 path as V3."""
+    lowered = location.lower()
+    if "v4_3" in lowered or "v4-3" in lowered:
+        return CORPUS_V4_3_ID
+    if "v4" in lowered:
+        return CORPUS_V4_ID
+    if "v3" in lowered or "d14" in lowered:
+        return CORPUS_V3_ID
+    return CORPUS_V2_ID
 
 
 def resolve_candidate_passages_path(here: Path = HERE) -> tuple[Path | None, str, str]:
@@ -87,13 +103,17 @@ def resolve_candidate_passages_path(here: Path = HERE) -> tuple[Path | None, str
         return None, "disabled", ""
     if env_path:
         path = Path(env_path)
-        ver = CORPUS_V3_ID if "v3" in path.name.lower() or "d14" in path.name.lower() else CORPUS_V2_ID
+        ver = _version_from_location(str(path))
         return path, "env_path", ver
 
     env_version = os.environ.get(ENV_CORPUS_VERSION, "").strip().lower()
     v2_cache = here / "cache" / V2_PASSAGES_FILENAME
     if env_version in _V2_ALIASES:
-        return (v2_cache, "local_cache_v2", CORPUS_V2_ID) if v2_cache.is_file() else (None, "remote", CORPUS_V2_ID)
+        return (
+            (v2_cache, "local_cache_v2", CORPUS_V2_ID)
+            if v2_cache.is_file()
+            else (None, "remote", CORPUS_V2_ID)
+        )
 
     v3_candidates = (
         (here.parent / V3_ARTIFACTS_REL, "local_v3_artifacts"),
@@ -299,12 +319,13 @@ def pearson_open(book_id: str, page: int | None) -> str:
 class Catalog:
     def __init__(self, nodes: dict, books: list[dict]):
         self.books = books
+        isolated_v4 = os.environ.get(ENV_CORPUS_VERSION, "").startswith("corpus_v4_3_")
         self.hf = [
             {"path": path, "title": hf_title(path), "tokens": _tokens(hf_title(path))}
-            for path in load_hf_paths()
+            for path in ([] if isolated_v4 else load_hf_paths())
         ]
         self.passages: list[dict] = []
-        for cid, node in nodes.items():
+        for cid, node in ({} if isolated_v4 else nodes).items():
             for source in node.get("sources") or []:
                 doc = str(source.get("doc_id") or "").lstrip("/")
                 text = source.get("text_passage") or ""
@@ -386,11 +407,7 @@ class Catalog:
                 except (requests.RequestException, OSError):
                     self.candidate_passages_info["error"] = "remote_fetch_failed"
                     return
-            ver = (
-                CORPUS_V3_ID
-                if "v3" in remote_url.lower() or "d14" in remote_url.lower()
-                else CORPUS_V2_ID
-            )
+            ver = _version_from_location(remote_url)
             self._load_candidate_passages(cache_path, source="https_url", corpus_version=ver)
             return
 
@@ -421,7 +438,7 @@ class Catalog:
             except (requests.RequestException, OSError):
                 self.candidate_passages_info["error"] = "remote_fetch_failed"
                 return
-        ver = CORPUS_V3_ID if "v3" in storage_object.lower() or "d14" in storage_object.lower() else CORPUS_V2_ID
+        ver = _version_from_location(storage_object)
         self._load_candidate_passages(cache_path, source="supabase_storage", corpus_version=ver)
 
     def _load_candidate_passages(
@@ -444,6 +461,8 @@ class Catalog:
             expected_sha = ""
         if not expected_sha:
             for manifest_path, ver_id in (
+                (_V4_3_MANIFEST, CORPUS_V4_3_ID),
+                (_V4_DRAFT_MANIFEST, CORPUS_V4_ID),
                 (HERE.parent / V3_MANIFEST_REL, CORPUS_V3_ID),
                 (_V3_BUNDLED_MANIFEST, CORPUS_V3_ID),
                 (HERE.parent / V2_MANIFEST_REL, CORPUS_V2_ID),
@@ -452,7 +471,15 @@ class Catalog:
                     continue
                 try:
                     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-                    manifest_sha = str(manifest.get("passage_index_sha256") or "").strip().lower()
+                    manifest_sha = (
+                        str(
+                            manifest.get("passages_sha256") or ""
+                            if ver_id in {CORPUS_V4_ID, CORPUS_V4_3_ID}
+                            else manifest.get("passage_index_sha256") or ""
+                        )
+                        .strip()
+                        .lower()
+                    )
                     if manifest_sha and actual_sha == manifest_sha:
                         expected_sha = manifest_sha
                         detected_version = str(manifest.get("corpus_version") or ver_id)
@@ -472,6 +499,9 @@ class Catalog:
                 "error": "checksum_mismatch",
             }
             return
+        if detected_version.startswith("corpus_v4_") and expected_sha != actual_sha:
+            self.candidate_passages_info["error"] = "v4_checksum_required"
+            return
         loaded_count = 0
         loaded_docs: set[str] = set()
         # Split strictly on LF (\n) so PDF form-feeds (\x0c) or Unicode line separators
@@ -482,11 +512,11 @@ class Catalog:
             try:
                 passage = json.loads(line)
                 doc_id = str(passage["doc_id"])
-                page = int(passage["page_number"])
+                page = int(passage.get("page_number") or 0)
                 text = str(passage["text"])
             except (ValueError, KeyError, TypeError):
                 continue
-            if page < 1 or not doc_id or not text.strip():
+            if (page < 1 and not passage.get("section_title")) or not doc_id or not text.strip():
                 continue
             rec_version = str(passage.get("corpus_version") or "").strip()
             if rec_version and not detected_version:
@@ -511,10 +541,17 @@ class Catalog:
                     "text_offset_start": passage.get("text_offset_start"),
                     "text_offset_end": passage.get("text_offset_end"),
                     "corpus_version": rec_version or detected_version or CORPUS_V2_ID,
+                    "corpus_checksum_verified": bool(expected_sha and actual_sha == expected_sha),
                     "domain": str(passage.get("domain") or ""),
                     "secondary_domains": list(passage.get("secondary_domains") or []),
                     "source_title": str(passage.get("source_title") or ""),
                     "authors": str(passage.get("authors") or ""),
+                    "source_url": str(passage.get("source_url") or ""),
+                    "source_version": str(passage.get("source_version") or ""),
+                    "license": str(passage.get("license") or ""),
+                    "license_url": str(passage.get("license_url") or ""),
+                    "rights_evidence_url": str(passage.get("rights_evidence_url") or ""),
+                    "attribution_notice": str(passage.get("attribution_notice") or ""),
                     "section_title": str(passage.get("section_title") or ""),
                     "structural_class": str(passage.get("structural_class") or "BODY"),
                     "quality_score": passage.get("quality_score"),

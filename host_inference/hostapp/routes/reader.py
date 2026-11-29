@@ -46,6 +46,7 @@ import requests
 from ..config import UI
 from ..context import AppContext
 from ..user_traffic import record_user_action
+from .candidate_corpus import active_passages
 
 READER_PAGE_FILE = "reader.html"
 HF_REPO_NAME = os.environ.get("HF_LIBRARY_REPO", "Prataykarali/Library_books")
@@ -146,7 +147,9 @@ def _d14_external_oa_payload(
         return None
     page, page_valid = _validate_page_number(raw_page, entry["doc_id"], raw_printed)
     page_prov = resolve_page_provenance(entry["doc_id"], page, raw_printed)
-    target = f"{ext_url}#page={page}" if (ext_url.lower().endswith(".pdf") and page_valid) else ext_url
+    target = (
+        f"{ext_url}#page={page}" if (ext_url.lower().endswith(".pdf") and page_valid) else ext_url
+    )
     return {
         "id": doc_id,
         "doc_id": entry["doc_id"],
@@ -187,20 +190,32 @@ def _resolve_reader_target(
     Returns ``(payload_dict, redirect_url, error_response)``.
     """
     if is_d14_excluded_commercial(doc_id):
-        return None, None, _unavailable_response(
-            doc_id,
-            "Metadata-only commercial holding excluded under open-access license gate.",
-            error="metadata_only_record",
-            source_kind=SOURCE_KIND_METADATA_ONLY,
-            evidence_state=EVIDENCE_STATE_METADATA_ONLY,
+        return (
+            None,
+            None,
+            _unavailable_response(
+                doc_id,
+                "Metadata-only commercial holding excluded under open-access license gate.",
+                error="metadata_only_record",
+                source_kind=SOURCE_KIND_METADATA_ONLY,
+                evidence_state=EVIDENCE_STATE_METADATA_ONLY,
+            ),
         )
     if is_open_access_profile() and is_restricted_artifact_path(doc_id):
-        return None, None, _unavailable_response(
-            doc_id, "This document is restricted or unavailable in open-access mode."
+        return (
+            None,
+            None,
+            _unavailable_response(
+                doc_id, "This document is restricted or unavailable in open-access mode."
+            ),
         )
 
     d14_entry = lookup_d14_source(doc_id)
-    if d14_entry is not None and d14_entry["is_approved_oa"] and d14_entry["origin"] == "d14_oa_acquisition":
+    if (
+        d14_entry is not None
+        and d14_entry["is_approved_oa"]
+        and d14_entry["origin"] == "d14_oa_acquisition"
+    ):
         ext_payload = _d14_external_oa_payload(doc_id, d14_entry, raw_page, raw_printed)
         if ext_payload is not None:
             return ext_payload, ext_payload["url"], None
@@ -233,25 +248,42 @@ def _resolve_reader_target(
         return payload, f"/open/{book.get('id')}{suffix}", None
 
     if is_toc_or_index_doc(doc_id):
-        return None, None, _unavailable_response(
-            doc_id,
-            "This record is a TOC/index metadata stub without a full-text PDF.",
-            error="metadata_only_record",
-            source_kind=SOURCE_KIND_METADATA_ONLY,
-            evidence_state=EVIDENCE_STATE_METADATA_ONLY,
+        return (
+            None,
+            None,
+            _unavailable_response(
+                doc_id,
+                "This record is a TOC/index metadata stub without a full-text PDF.",
+                error="metadata_only_record",
+                source_kind=SOURCE_KIND_METADATA_ONLY,
+                evidence_state=EVIDENCE_STATE_METADATA_ONLY,
+            ),
         )
 
     mapped = _hf_doc_path(doc_id) or doc_id
     verified_hf = resolve_hf_path(mapped) or resolve_hf_path(doc_id)
-    if not verified_hf and d14_entry is not None and d14_entry["is_approved_oa"] and d14_entry["source_format"] == "pdf":
+    if (
+        not verified_hf
+        and d14_entry is not None
+        and d14_entry["is_approved_oa"]
+        and d14_entry["source_format"] == "pdf"
+    ):
         verified_hf = d14_entry["doc_id"]
     if not verified_hf or not verified_hf.lower().endswith(".pdf"):
-        return None, None, _unavailable_response(
-            doc_id, "This document is not a reader-backed dataset file.", error="not_found"
+        return (
+            None,
+            None,
+            _unavailable_response(
+                doc_id, "This document is not a reader-backed dataset file.", error="not_found"
+            ),
         )
     if is_open_access_profile() and is_restricted_artifact_path(verified_hf):
-        return None, None, _unavailable_response(
-            doc_id, "This document is restricted or unavailable in open-access mode."
+        return (
+            None,
+            None,
+            _unavailable_response(
+                doc_id, "This document is restricted or unavailable in open-access mode."
+            ),
         )
 
     page, page_valid = _validate_page_number(raw_page, verified_hf, raw_printed)
@@ -302,7 +334,32 @@ def _peek_valid_pdf_chunk(upstream: requests.Response) -> bytes | None:
 
 def register(app: Flask, ctx: AppContext) -> None:
     """Register reader routes on ``app``."""
-    del ctx
+
+    def candidate_reader(doc_id: str):
+        passages = active_passages(getattr(ctx.engine, "catalog", None))
+        if passages is None:
+            return None
+        passage = next((row for row in passages if row["doc_id"] == doc_id), None)
+        if passage is None:
+            return _unavailable_response(
+                doc_id, "This document is outside the active bounded corpus."
+            )
+        return {
+            "doc_id": doc_id,
+            "title": passage["source_title"],
+            "author": passage["authors"],
+            "provider": "original_source",
+            "url": passage["source_url"],
+            "reader_url": passage["source_url"],
+            "reader_resolvable": True,
+            "source_kind": SOURCE_KIND_VERIFIED_FULL_TEXT,
+            "evidence_state": EVIDENCE_STATE_AVAILABLE_FULL_TEXT,
+            "license": passage["license"],
+            "license_url": passage["license_url"],
+            "attribution_notice": passage["attribution_notice"],
+            "corpus_version": ctx.engine.catalog.candidate_passages_info["corpus_version"],
+            "corpus_sha256": ctx.engine.catalog.candidate_passages_info["sha256"],
+        }
 
     @app.route("/api/page-view", methods=["GET", "POST"])
     def page_view():
@@ -321,6 +378,13 @@ def register(app: Flask, ctx: AppContext) -> None:
             return jsonify({"error": "bad_request", "detail": "Invalid document identifier."}), 400
         raw_page = request.args.get("page") or data.get("page")
         raw_printed = request.args.get("printed_page") or data.get("printed_page")
+        candidate = candidate_reader(doc_id)
+        if candidate is not None:
+            if isinstance(candidate, tuple):
+                return candidate
+            if not _wants_json():
+                return redirect(candidate["url"])
+            return jsonify(candidate)
         payload, target, err = _resolve_reader_target(doc_id, raw_page, raw_printed)
         if err is not None:
             return err
@@ -333,6 +397,11 @@ def register(app: Flask, ctx: AppContext) -> None:
     def read_page(subpath: str = ""):
         """Serve the full PDF reader interface."""
         del subpath
+        if active_passages(getattr(ctx.engine, "catalog", None)) is not None:
+            candidate = candidate_reader(request.args.get("doc", ""))
+            if isinstance(candidate, tuple):
+                return candidate
+            return redirect(candidate["url"])
         return send_from_directory(UI, READER_PAGE_FILE)
 
     @app.get("/api/reader/info")
@@ -347,10 +416,18 @@ def register(app: Flask, ctx: AppContext) -> None:
             or ""
         )
         clean_id = unquote(str(raw_id)).removeprefix("book/").strip()
-        if len(clean_id) > MAX_DOC_ID_LEN or "\x00" in clean_id or ".." in clean_id or "\\" in clean_id:
+        if (
+            len(clean_id) > MAX_DOC_ID_LEN
+            or "\x00" in clean_id
+            or ".." in clean_id
+            or "\\" in clean_id
+        ):
             return jsonify({"error": "bad_request", "detail": "Invalid resource identifier."}), 400
         if clean_id:
             record_user_action("reader_open", clean_id)
+        candidate = candidate_reader(clean_id)
+        if candidate is not None:
+            return candidate if isinstance(candidate, tuple) else jsonify(candidate)
         payload, _target, err = _resolve_reader_target(
             clean_id, request.args.get("page"), request.args.get("printed_page")
         )
@@ -362,11 +439,17 @@ def register(app: Flask, ctx: AppContext) -> None:
     @app.get("/pdfs/<path:doc_path>")
     def hosted_paper(doc_path: str):
         """Stream one validated dataset PDF. The browser opens #page=N on this response."""
+        if active_passages(getattr(ctx.engine, "catalog", None)) is not None:
+            return _unavailable_response(
+                doc_path, "PDF streaming is outside the active bounded corpus."
+            )
         doc_path = unquote(doc_path).lstrip("/")
         if not doc_path or ".." in doc_path or "\\" in doc_path or "\x00" in doc_path:
             return jsonify({"error": "bad_path", "detail": "Invalid document path."}), 400
         if not SAFE_DOC_PATH_PATTERN.match(doc_path):
-            return jsonify({"error": "bad_path", "detail": "Disallowed characters in document path."}), 400
+            return jsonify(
+                {"error": "bad_path", "detail": "Disallowed characters in document path."}
+            ), 400
         if is_d14_excluded_commercial(doc_path):
             return _unavailable_response(
                 doc_path,
@@ -438,7 +521,9 @@ def register(app: Flask, ctx: AppContext) -> None:
 
         if upstream is None or first_chunk is None:
             return _unavailable_response(
-                doc_path, "That document is not available as a validated PDF in the dataset.", error="not_found"
+                doc_path,
+                "That document is not available as a validated PDF in the dataset.",
+                error="not_found",
             )
 
         def generate():
@@ -451,7 +536,9 @@ def register(app: Flask, ctx: AppContext) -> None:
                 upstream.close()
 
         response = current_app.response_class(generate(), mimetype=PDF_MIME)
-        filename = SAFE_FILENAME_PATTERN.sub("_", doc_path.split("/")[-1] or "paper.pdf") or "paper.pdf"
+        filename = (
+            SAFE_FILENAME_PATTERN.sub("_", doc_path.split("/")[-1] or "paper.pdf") or "paper.pdf"
+        )
         response.headers["Content-Disposition"] = f'inline; filename="{filename}"'
         response.headers["X-Archipelago-Artifact-Verified"] = "true"
         response.headers["X-Archipelago-Doc-Revision"] = resolved_revision

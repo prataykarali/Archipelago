@@ -41,6 +41,7 @@ from .source_resolution import (
     resolve_source_target,
 )
 from .text import tokens
+from .v4_citations import build_v4_catalog_citation
 from .withdrawal import is_citable_source, withdrawn_documents
 
 # Small focused evidence budget — never pad citations to an arbitrary 10.
@@ -120,6 +121,7 @@ def canonical_domain_to_tag(domain_name: str) -> str | None:
     """Map a canonical D14 domain label to its coarse domain tag, or None."""
     key = (domain_name or "").strip().lower()
     return CANONICAL_DOMAIN_MAP.get(key)
+
 
 _DOMAIN_TEXT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
@@ -259,28 +261,91 @@ _DOMAIN_TEXT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
 )
 
 _DOC_DOMAIN_HINTS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    (DOMAIN_OS, ("ostep_three_easy_pieces", "06_address_spaces", "07_address_translation", "08_paging", "09_tlbs", "15_raid", "16_log_structured_fs", "operating_system")),
+    (
+        DOMAIN_OS,
+        (
+            "ostep_three_easy_pieces",
+            "06_address_spaces",
+            "07_address_translation",
+            "08_paging",
+            "09_tlbs",
+            "15_raid",
+            "16_log_structured_fs",
+            "operating_system",
+        ),
+    ),
     (DOMAIN_DB, ("silberschatz", "3nf", "database_system", "dbms", "postgresql", "sqlite")),
-    (DOMAIN_NETWORKS, ("computer_networks", "tanenbaum", "data_and_computer_communications", "rfc793", "rfc9293", "peterson_davie", "dordal")),
-    (DOMAIN_DSA, ("introduction_to_algorithms", "clrs", "erickson", "open_data_structures", "morin")),
+    (
+        DOMAIN_NETWORKS,
+        (
+            "computer_networks",
+            "tanenbaum",
+            "data_and_computer_communications",
+            "rfc793",
+            "rfc9293",
+            "peterson_davie",
+            "dordal",
+        ),
+    ),
+    (
+        DOMAIN_DSA,
+        ("introduction_to_algorithms", "clrs", "erickson", "open_data_structures", "morin"),
+    ),
     (DOMAIN_MATH, ("deisenroth", "math_for_ml", "linear_algebra", "strang", "boyd")),
-    (DOMAIN_PROB_STATS, ("probability", "statistics", "think_stats", "grinstead", "openintro", "downey")),
-    (DOMAIN_COMPILERS, ("compiler", "crafting_interpreters", "mogensen", "automata", "sipser", "kozen", "turing")),
-    (DOMAIN_SECURITY, ("cryptography", "rfc8446", "tls", "boneh", "shoup", "owasp", "nist", "infosec")),
-    (DOMAIN_SWE, ("software_engineering", "swebok", "clean_code", "pragmatic", "saasbook", "sommerville")),
-    (DOMAIN_ARCH, ("computer_architecture", "riscv", "patterson", "hennessy", "nand2tetris", "pipeline")),
+    (
+        DOMAIN_PROB_STATS,
+        ("probability", "statistics", "think_stats", "grinstead", "openintro", "downey"),
+    ),
+    (
+        DOMAIN_COMPILERS,
+        ("compiler", "crafting_interpreters", "mogensen", "automata", "sipser", "kozen", "turing"),
+    ),
+    (
+        DOMAIN_SECURITY,
+        ("cryptography", "rfc8446", "tls", "boneh", "shoup", "owasp", "nist", "infosec"),
+    ),
+    (
+        DOMAIN_SWE,
+        ("software_engineering", "swebok", "clean_code", "pragmatic", "saasbook", "sommerville"),
+    ),
+    (
+        DOMAIN_ARCH,
+        ("computer_architecture", "riscv", "patterson", "hennessy", "nand2tetris", "pipeline"),
+    ),
     (
         DOMAIN_ML_AI,
         (
-            "vaswani", "devlin", "brown2020_gpt3", "yao2022_react", "velickovic2017_gat",
-            "dao2022_flashattention", "upload_cb7badb2", "bai2022_constitutionalai",
-            "kingma2013_vae", "goodfellow2014_gan", "hu2021_lora", "dettmers2023_qlora",
-            "lewis2020_rag", "edge2024_graphrag", "rafailov2023_dpo", "ouyang2022_instructgpt",
-            "wei2022_chainofthought", "ho2020_ddpm", "hochreiter1997_lstm", "kipf2016_gcn",
-            "krizhevsky2012_alexnet", "lecun1998_convnets", "karpukhin2020_dpr",
-            "bahdanau2014_attention", "willard2023_outlines", "rumelhart1986",
-            "kwon2023_vllm", "real-time network security", "data_science_2019",
-            "predictive_analytics", "knowledge_representation",
+            "vaswani",
+            "devlin",
+            "brown2020_gpt3",
+            "yao2022_react",
+            "velickovic2017_gat",
+            "dao2022_flashattention",
+            "upload_cb7badb2",
+            "bai2022_constitutionalai",
+            "kingma2013_vae",
+            "goodfellow2014_gan",
+            "hu2021_lora",
+            "dettmers2023_qlora",
+            "lewis2020_rag",
+            "edge2024_graphrag",
+            "rafailov2023_dpo",
+            "ouyang2022_instructgpt",
+            "wei2022_chainofthought",
+            "ho2020_ddpm",
+            "hochreiter1997_lstm",
+            "kipf2016_gcn",
+            "krizhevsky2012_alexnet",
+            "lecun1998_convnets",
+            "karpukhin2020_dpr",
+            "bahdanau2014_attention",
+            "willard2023_outlines",
+            "rumelhart1986",
+            "kwon2023_vllm",
+            "real-time network security",
+            "data_science_2019",
+            "predictive_analytics",
+            "knowledge_representation",
         ),
     ),
     (DOMAIN_PHYSICS_EE, ("concepts_of_modern_physics", "digital_signal_processing")),
@@ -289,16 +354,82 @@ _DOC_DOMAIN_HINTS: tuple[tuple[str, tuple[str, ...]], ...] = (
 # Generic academic / operation tokens that must NOT alone trigger catalog citations.
 _GENERIC_QUERY_TOKENS = frozenset(
     {
-        "explain", "compare", "contrast", "define", "describe", "derive", "demonstrate",
-        "calculate", "compute", "walk", "through", "show", "give", "provide", "include",
-        "example", "examples", "concrete", "worked", "simple", "brief", "detail", "step",
-        "difference", "differences", "versus", "between", "relation", "relationship",
-        "connect", "connected", "related", "their", "about", "using", "used", "work", "works",
-        "properties", "property", "model", "models", "layer", "layers", "form", "forms",
-        "control", "system", "systems", "method", "methods", "data", "table", "tables",
-        "state", "states", "action", "actions", "fast", "slow", "basic", "general",
-        "reliability", "recovery", "avoidance", "start", "order", "list", "lists", "binary",
-        "structure", "structures", "mechanics", "concept", "concepts", "operating",
+        "explain",
+        "compare",
+        "contrast",
+        "define",
+        "describe",
+        "derive",
+        "demonstrate",
+        "calculate",
+        "compute",
+        "walk",
+        "through",
+        "show",
+        "give",
+        "provide",
+        "include",
+        "example",
+        "examples",
+        "concrete",
+        "worked",
+        "simple",
+        "brief",
+        "detail",
+        "step",
+        "difference",
+        "differences",
+        "versus",
+        "between",
+        "relation",
+        "relationship",
+        "connect",
+        "connected",
+        "related",
+        "their",
+        "about",
+        "using",
+        "used",
+        "work",
+        "works",
+        "properties",
+        "property",
+        "model",
+        "models",
+        "layer",
+        "layers",
+        "form",
+        "forms",
+        "control",
+        "system",
+        "systems",
+        "method",
+        "methods",
+        "data",
+        "table",
+        "tables",
+        "state",
+        "states",
+        "action",
+        "actions",
+        "fast",
+        "slow",
+        "basic",
+        "general",
+        "reliability",
+        "recovery",
+        "avoidance",
+        "start",
+        "order",
+        "list",
+        "lists",
+        "binary",
+        "structure",
+        "structures",
+        "mechanics",
+        "concept",
+        "concepts",
+        "operating",
     }
 )
 
@@ -337,9 +468,7 @@ def infer_doc_domains(
         return explicit_tags
     doc_lower = (doc_id or "").lower()
     found = {
-        domain
-        for domain, hints in _DOC_DOMAIN_HINTS
-        if any(hint in doc_lower for hint in hints)
+        domain for domain, hints in _DOC_DOMAIN_HINTS if any(hint in doc_lower for hint in hints)
     }
     if found:
         return found
@@ -371,6 +500,7 @@ def domains_compatible(
 
 def _distinctive_tokens(text: str) -> set[str]:
     return {tok for tok in tokens(text) if tok not in _GENERIC_QUERY_TOKENS}
+
 
 _INDEX_ENTRY_RE = re.compile(r"\b[a-z][a-z\s-]{2,30},\s*\d+(?:[\u2013-]\d+)?")
 _BIB_YEAR_RE = re.compile(r"\((?:19|20)\d{2}[a-z]?\)")
@@ -503,14 +633,10 @@ def _ranked_live_sources(
     live = [s for s in raw_sources if is_citable_source(s, retired)]
     if is_open_access_profile():
         live = [
-            s
-            for s in live
-            if not is_d14_excluded_commercial(s) and not is_unauthorized_stub(s)
+            s for s in live if not is_d14_excluded_commercial(s) and not is_unauthorized_stub(s)
         ]
     if not live:
-        return [], not raw_sources or all(
-            not is_citable_source(s, retired) for s in raw_sources
-        )
+        return [], not raw_sources or all(not is_citable_source(s, retired) for s in raw_sources)
 
     label = graph.label(cid)
     q_domains = infer_text_domains(f"{query} {cid.replace('_', ' ')} {label}")
@@ -672,6 +798,16 @@ def _build_catalog_citation(
     retrieval_method: str = "bm25_lexical",
     retrieval_score: float | None = None,
 ) -> dict[str, Any]:
+    v4_citation = build_v4_catalog_citation(
+        entry,
+        anchor_cid,
+        index,
+        retrieval_method=retrieval_method,
+        retrieval_score=retrieval_score,
+        passage_char_limit=CATALOG_PASSAGE_CHAR_LIMIT,
+    )
+    if v4_citation is not None:
+        return v4_citation
     raw_doc_id = str(entry.get("doc_id") or "").strip()
     doc_id = hf_doc_path(raw_doc_id)
     page_val = entry.get("page_number") or entry.get("page")
@@ -679,7 +815,11 @@ def _build_catalog_citation(
         pdf_idx = entry.get("pdf_page_index")
         if isinstance(pdf_idx, int) and not isinstance(pdf_idx, bool) and pdf_idx >= 0:
             page_val = pdf_idx + 1
-    page_int = int(page_val) if isinstance(page_val, int) and not isinstance(page_val, bool) and page_val > 0 else 1
+    page_int = (
+        int(page_val)
+        if isinstance(page_val, int) and not isinstance(page_val, bool) and page_val > 0
+        else 1
+    )
     chunk_id = str(entry.get("passage_id") or entry.get("chunk_id") or "").strip() or None
     entry_title = str(entry.get("source_title") or "").strip()
     resolved = resolve_source_target(
@@ -694,7 +834,9 @@ def _build_catalog_citation(
     reader_resolvable = bool(resolved["reader_resolvable"])
     page = resolved["page_number"]
     hf_url = str(resolved["url"] or "")
-    doc_title = entry_title or resolved["resolved_title"] or (doc_id.split("/")[-1] if doc_id else "")
+    doc_title = (
+        entry_title or resolved["resolved_title"] or (doc_id.split("/")[-1] if doc_id else "")
+    )
     if not resolved["is_pearson"] and not entry_title and (doc_id or doc_title):
         doc_title = clean_bibliographic_title(doc_id, doc_title)
     if not doc_title:
@@ -914,7 +1056,11 @@ def select_catalog_passages(
             phrase_hits >= 1
             or q_overlap >= CATALOG_MIN_DISTINCTIVE_TOKENS
             or single_term_ok
-            or (retrieval_method == "hybrid_bm25_dense_rrf" and idx in hybrid_scores and q_overlap >= 1)
+            or (
+                retrieval_method == "hybrid_bm25_dense_rrf"
+                and idx in hybrid_scores
+                and q_overlap >= 1
+            )
         )
         if not anchor_cid:
             if not query_domains:
@@ -931,9 +1077,9 @@ def select_catalog_passages(
                 )
             elif len(q_toks) >= WILDCARD_DOMAIN_MIN_TOKENS:
                 sufficient = (
-                    (q_overlap >= CATALOG_MIN_DISTINCTIVE_TOKENS and q_coverage >= GRAPH_INDEP_MIN_COVERAGE)
-                    or (phrase_hits >= 1 and q_overlap >= CATALOG_MIN_DISTINCTIVE_TOKENS)
-                )
+                    q_overlap >= CATALOG_MIN_DISTINCTIVE_TOKENS
+                    and q_coverage >= GRAPH_INDEP_MIN_COVERAGE
+                ) or (phrase_hits >= 1 and q_overlap >= CATALOG_MIN_DISTINCTIVE_TOKENS)
             else:
                 sufficient = has_distinctive_match
         else:

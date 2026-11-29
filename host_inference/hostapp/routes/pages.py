@@ -10,7 +10,14 @@ import importlib.util
 import os
 
 from engine.access_profile import active_access_profile, is_open_access_profile
-from flask import Flask, jsonify, make_response, redirect, send_from_directory
+from flask import (
+    Flask,
+    jsonify,
+    make_response,
+    redirect,
+    render_template_string,
+    send_from_directory,
+)
 
 from ..config import AUTH_GATED_PAGES, ELEVATED_ROLES, PAGE_FILES, UI
 from ..context import AppContext
@@ -18,6 +25,7 @@ from ..page_fragments import assembled_page
 from ..research_pages import PAGE_DETAILS, render_research_page
 from ..runtime_state import runtime_release_sha
 from ..security import is_safe_redirect_target
+from .candidate_corpus import active_passages, catalog_payload
 from .ingest import _worker_available
 
 GRAPH_PAGE_FILE = "graph.html"
@@ -82,6 +90,20 @@ def register(app: Flask, ctx: AppContext) -> None:
     @app.get("/library")
     @app.get("/library/")
     def library_page():
+        candidate = active_passages(getattr(ctx.engine, "catalog", None))
+        if candidate is not None:
+            if ctx.auth.required() and ctx.auth.principal()[0] is None:
+                return redirect("/login?next=/library")
+            info = ctx.engine.catalog.candidate_passages_info
+            payload = catalog_payload(candidate, str(info["corpus_version"]), str(info["sha256"]))
+            response = make_response(
+                render_template_string(
+                    (UI / "candidate_library.html").read_text(encoding="utf-8"),
+                    catalog=payload,
+                )
+            )
+            response.headers["Cache-Control"] = "private, no-store"
+            return response
         # The catalogue details page is a public entry point even when chat
         # sessions are required elsewhere in the deployment.
         return assembled_page(UI, PAGE_FILES["library"])

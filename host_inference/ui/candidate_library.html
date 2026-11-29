@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bounded Corpus — Archipelago</title>
+  <style>
+    body{font:1rem/1.5 system-ui,sans-serif;max-width:58rem;margin:auto;padding:1.5rem;background:#100b1f;color:#f3efff}
+    a{color:#cdb2ff} article{padding:1rem;margin:1rem 0;border:1px solid #76658e;border-radius:.7rem;background:#1d1730}
+    small{color:#c9c1d4} pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
+  </style>
+</head>
+<body>
+  <nav><a href="/chat">Back to chat</a></nav>
+  <h1>Bounded research corpus</h1>
+  <p>{{ catalog.total }} sources, {{ catalog.domains|length }} evidenced domains. Graph concepts outside these sources may have no passage support.</p>
+  <p><small>Corpus {{ catalog.corpus_version }} · SHA-256 {{ catalog.corpus_sha256 }}</small></p>
+  {% for domain in catalog.domains %}<p>{{ domain.label }}: {{ domain.passage_count }} passages</p>{% endfor %}
+  {% for doc in catalog.documents %}
+  <article>
+    <h2>{{ doc.title }}</h2>
+    <p>{{ doc.authors }} · {{ doc.dom_label }}</p>
+    <p><a href="{{ doc.open_url }}" target="_blank" rel="noopener noreferrer">Read original source</a> · <a href="{{ doc.license_url }}" target="_blank" rel="noopener noreferrer">{{ doc.license_name }}</a></p>
+    <details><summary>Attribution and reuse notice</summary><pre>{{ doc.attribution_notice }}</pre></details>
+  </article>
+  {% endfor %}
+</body>
+</html>

@@ -131,7 +131,12 @@ def load_d14_alias_register() -> dict[str, str]:
     repo_root = Path(__file__).resolve().parents[2]
     csv_path = repo_root / _ALIAS_REGISTER_REL
     if not csv_path.is_file():
-        csv_path = Path(__file__).resolve().parents[1] / "fixtures" / "d14" / "D14_CONCEPT_ALIAS_REGISTER.csv"
+        csv_path = (
+            Path(__file__).resolve().parents[1]
+            / "fixtures"
+            / "d14"
+            / "D14_CONCEPT_ALIAS_REGISTER.csv"
+        )
     mapping: dict[str, str] = {}
     if csv_path.is_file():
         try:
@@ -155,6 +160,8 @@ def resolve_runtime_graph_path(default_dir: Path | None = None) -> Path:
     fixtures_dir = default_dir or (Path(__file__).resolve().parents[1] / "fixtures")
     v1_path = fixtures_dir / GRAPH_V1_FILENAME
     v2_path = fixtures_dir / GRAPH_V2_FILENAME
+    if os.environ.get("ARCHIPELAGO_CORPUS_VERSION", "").startswith("corpus_v4_3_"):
+        return fixtures_dir / "okf_graph_metadata_v4_3.json"
     env_version = os.environ.get(ENV_GRAPH_VERSION, "").strip().lower()
     if env_version in _V1_ROLLBACK_VERSIONS:
         return v1_path
@@ -439,9 +446,9 @@ class LibraryGraph:
                 src in self._GENERIC_BROAD_UNIGRAMS and kind == "REQUIRES"
             ):
                 return "Inverted prerequisite edge on generic foundational concept pending review"
-            if (src == "virtual_memory" and dst == "address_translation" and kind == "REQUIRES") or (
-                src == "address_translation" and dst == "paging" and kind == "REQUIRES"
-            ):
+            if (
+                src == "virtual_memory" and dst == "address_translation" and kind == "REQUIRES"
+            ) or (src == "address_translation" and dst == "paging" and kind == "REQUIRES"):
                 return "Inverted prerequisite direction between Virtual Memory, Paging, and Address Translation pending review"
         if frozenset({src, dst}) not in _INTERDISCIPLINARY_EDGE_BRIDGES:
             src_domains = self.node_domains(src)
@@ -528,11 +535,7 @@ class LibraryGraph:
         filtered_hits: list[str] = []
         for cid in hits:
             phrase = matched_phrases.get(cid, "").strip()
-            lbl_words = [
-                w
-                for w in _norm_alias_phrase(self.label(cid)).split()
-                if len(w) >= 2
-            ]
+            lbl_words = [w for w in _norm_alias_phrase(self.label(cid)).split() if len(w) >= 2]
             if " " not in phrase and any(f" {phrase} " in f" {mp} " for mp in multi_phrases):
                 continue
             # 2. Do not force-boost ultra-broad generic unigrams inside multi-word technical queries
