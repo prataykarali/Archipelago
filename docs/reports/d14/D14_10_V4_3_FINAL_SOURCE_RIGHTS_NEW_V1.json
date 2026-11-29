@@ -1,0 +1,145 @@
+[
+  {
+    "component_hashes": {
+      "chapter_attention-mechanisms-and-transformers/attention-pooling.md": "e8701fde7ec437764fbb990c87999731a748ec014dd71366ad5d1bebcc0c9d2a",
+      "chapter_attention-mechanisms-and-transformers/attention-scoring-functions.md": "0ff7897c34919301660855ae6820173b657dd28926f7de4ae3ec527454c4285d",
+      "chapter_attention-mechanisms-and-transformers/multihead-attention.md": "97404b61a99bcb29ae18ad64147562244f803ac6af2bd5b17b3e3cba8e80a108",
+      "chapter_attention-mechanisms-and-transformers/queries-keys-values.md": "880642f004c40c95fc5ecc0b6dee98aedb5fc014ab814bbff35838441de12c8d",
+      "chapter_attention-mechanisms-and-transformers/transformer.md": "085f66181f137620d27b61eabfeefe3927258abaabdf2693a8887bb186415c82",
+      "chapter_linear-regression/linear-regression.md": "c854c09f327abfec72b1d34a3e3c53e507514b28113d9e5798e30f9f2195cb49"
+    },
+    "display_excerpts": "YES_WITH_ATTACHED_NOTICE",
+    "doc_id": "d14_10_new/ai_ml/d2l_attention_linear_regression",
+    "ingest_and_store": "YES",
+    "license": "CC BY-SA 4.0 (text only)",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "notice": "Credit Zhang, Lipton, Li, and Smola; extracted prose passages are adaptations licensed CC BY-SA 4.0; code samples excluded. Selection and layout normalization by Archipelago, 2026-11-29. The adapted passage is offered under the same ShareAlike license: https://creativecommons.org/licenses/by-sa/4.0/",
+    "recommendation": "INCLUDE_MINIMUM_RETEST",
+    "redistribute_passages": "YES_WITH_ATTACHED_NOTICE",
+    "rights_evidence_url": "https://github.com/d2l-ai/d2l-en/blob/23d7a5aecceee57d1292c56e90cce307f183bb0a/LICENSE",
+    "source_artifact_sha256": "c2c11a335d0947ca9b2e8821e6e3509fc01d67a80b5c18bca2eece576f54e1e1",
+    "source_url": "https://github.com/d2l-ai/d2l-en/tree/23d7a5aecceee57d1292c56e90cce307f183bb0a",
+    "source_version": "Git commit 23d7a5aecceee57d1292c56e90cce307f183bb0a",
+    "title": "Dive into Deep Learning: Attention and Linear Regression Selections"
+  },
+  {
+    "component_hashes": {
+      "cheatsheets/Cryptographic_Storage_Cheat_Sheet.md": "de48a9c65d23940f5f7335b315fc444f48f17dd1170f13f9c4875ba6d5353cfd",
+      "cheatsheets/Key_Management_Cheat_Sheet.md": "f0bc89eb98a60966ab985082fed75807ff8f39978ccabf28118fc5a08baab293"
+    },
+    "display_excerpts": "YES_WITH_ATTACHED_NOTICE",
+    "doc_id": "d14_10_new/information_security/owasp_crypto_storage",
+    "ingest_and_store": "YES",
+    "license": "CC BY-SA 4.0 (text only)",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "notice": "Credit OWASP Cheat Sheet Series contributors; extracted prose passages are adaptations licensed CC BY-SA 4.0; fenced code and images excluded. Selection and layout normalization by Archipelago, 2026-11-29. The adapted passage is offered under the same ShareAlike license: https://creativecommons.org/licenses/by-sa/4.0/",
+    "recommendation": "INCLUDE_MINIMUM_RETEST",
+    "redistribute_passages": "YES_WITH_ATTACHED_NOTICE",
+    "rights_evidence_url": "https://github.com/OWASP/CheatSheetSeries/blob/f9bd7a92563e79f8e2e5c5da727ca0929fe4cd89/LICENSE.md",
+    "source_artifact_sha256": "34696f249706dfd570761dcb131e77445ed850a07048732c3a32558e0d32c2b8",
+    "source_url": "https://github.com/OWASP/CheatSheetSeries/tree/f9bd7a92563e79f8e2e5c5da727ca0929fe4cd89",
+    "source_version": "Git commit f9bd7a92563e79f8e2e5c5da727ca0929fe4cd89",
+    "title": "OWASP Cryptographic Storage and Key Management Cheat Sheets"
+  },
+  {
+    "display_excerpts": "YES_WITH_ATTACHED_NOTICE",
+    "doc_id": "d14_10_new/operating_systems/burch_virtual_memory_2012",
+    "ingest_and_store": "YES",
+    "license": "CC BY-SA 3.0 US",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0/us/",
+    "notice": "Credit Carl Burch; extracted prose passages are adaptations licensed CC BY-SA 3.0 US; figures and quoted third-party material excluded. Selection and layout normalization by Archipelago, 2026-11-29. The adapted passage is offered under the same ShareAlike license: https://creativecommons.org/licenses/by-sa/3.0/us/",
+    "recommendation": "INCLUDE_MINIMUM_RETEST",
+    "redistribute_passages": "YES_WITH_ATTACHED_NOTICE",
+    "rights_evidence_url": "https://www.cburch.com/books/vm/index.html",
+    "source_artifact_sha256": "ba5d174ac16a96a1e1c1de918665843db2a7089d2363879d9f4ec4d0e9344bd6",
+    "source_url": "https://www.cburch.com/books/vm/index.html",
+    "source_version": "November 2012 page, pinned local HTML SHA-256 ba5d174ac16a96a1e1c1de918665843db2a7089d2363879d9f4ec4d0e9344bd6",
+    "title": "Principles of Virtual Memory"
+  },
+  {
+    "component_hashes": {
+      "content/compute/lab/content/processes.md": "5dc02adf526c0ade203f23527d87a751e79ce160f38df64fab280a4932fb2ca6",
+      "content/compute/lab/content/scheduling.md": "3aeea893935f6c7014773aa682a4d016cd137362754f9e7713c865504cb7894e",
+      "content/compute/lab/content/synchronization.md": "c2901cd644cbc5ecff7de641cbe027437670b3c575c5afb08ba476a2519c0636",
+      "content/compute/lab/content/threads.md": "36ec020a8457e744e18ce7764be62c555dfb787599d07dbd15051d35567a92bc",
+      "content/data/lab/content/process-memory.md": "0fba53e9c288725825221b4b854d251c907aec7cf8945cfe227c4c265e7c82ec",
+      "content/data/lab/content/working-memory.md": "c72628c27e489b57e18b1df3d653904bbbc3443c707dde624bd11413b8044ed7"
+    },
+    "display_excerpts": "YES_WITH_ATTACHED_NOTICE",
+    "doc_id": "d14_10_new/operating_systems/oeh_process_memory",
+    "ingest_and_store": "YES",
+    "license": "CC BY-SA 4.0 (educational text)",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "notice": "Credit Open Education Hub OS Team; extracted prose passages are adaptations licensed CC BY-SA 4.0; code samples excluded. Selection and layout normalization by Archipelago, 2026-11-29. The adapted passage is offered under the same ShareAlike license: https://creativecommons.org/licenses/by-sa/4.0/",
+    "recommendation": "INCLUDE_MINIMUM_RETEST",
+    "redistribute_passages": "YES_WITH_ATTACHED_NOTICE",
+    "rights_evidence_url": "https://open-education-hub.github.io/operating-systems/",
+    "source_artifact_sha256": "af87a528d03a10a6ea77e30de3cdbf6287c2dc4fe0faaf0b27b98332dbdcee7c",
+    "source_url": "https://github.com/open-education-hub/operating-systems/tree/25cac6dfb7bca4335337ea81866899e2f61213d6",
+    "source_version": "Git commit 25cac6dfb7bca4335337ea81866899e2f61213d6",
+    "title": "Open Education Hub Operating Systems: Process and Memory Selections"
+  },
+  {
+    "component_hashes": {
+      "content/en/build-release-run.md": "f5eababf567dfe7a3ea7740d32372aeffb22fb660c4e296c8c4701b179bb517b",
+      "content/en/codebase.md": "aafead6b0d15bd56a80521bd783094d5bf2d7381cf4dec2c15716ea8f2798e9a",
+      "content/en/config.md": "eb1dd6799ee8a82ca0074727432138234f40841952392406aa05c76fb35fcd27",
+      "content/en/dependencies.md": "636df45c364d8abc3fa2418be2e913dda1c97eca62c199048827bac2d91a8c87"
+    },
+    "display_excerpts": "YES_WITH_ATTACHED_NOTICE",
+    "doc_id": "d14_10_new/software_engineering/twelve_factor_app",
+    "ingest_and_store": "YES",
+    "license": "MIT",
+    "license_url": "https://github.com/heroku/12factor/blob/5d2c4da9b8886d5284000c273fac40cacc4f31a1/LICENSE",
+    "notice": "The Twelve-Factor App excerpt selected and layout-normalized by Archipelago. Full MIT copyright and license notice follows:\n\nCopyright (c) 2012 Adam Wiggins\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\n",
+    "recommendation": "INCLUDE_MINIMUM_RETEST",
+    "redistribute_passages": "YES_WITH_ATTACHED_NOTICE",
+    "rights_evidence_url": "https://github.com/heroku/12factor/blob/5d2c4da9b8886d5284000c273fac40cacc4f31a1/LICENSE",
+    "source_artifact_sha256": "4a7f939511544685ea5bd9aa7938a0fe457ad89adf72391c7df5c87c2e7b7b95",
+    "source_url": "https://github.com/heroku/12factor/tree/5d2c4da9b8886d5284000c273fac40cacc4f31a1",
+    "source_version": "Git commit 5d2c4da9b8886d5284000c273fac40cacc4f31a1",
+    "title": "The Twelve-Factor App: Selected Software Delivery Practices"
+  },
+  {
+    "component_hashes": {
+      "https://www.postgresql.org/docs/16/indexes-types.html": "4d4ea298fdec035ffcd732ee7c69eab67609ea300bfdfad486686163f4e3e8a6",
+      "https://www.postgresql.org/docs/16/mvcc-intro.html": "8de84d3d405fa5c259a22e39b9b1d3a10bbae51b1127afc81a0ffa565d8f69c7",
+      "https://www.postgresql.org/docs/16/transaction-iso.html": "8601b76743499e3dc4e9baabc4fa5c95a28043a50d0dee3962d700fad1c5b5b0",
+      "https://www.postgresql.org/docs/16/wal-intro.html": "6124e5bb410495b9b30d5a8de62809b05e3d84837e40a8a702f7de4fa827798d"
+    },
+    "display_excerpts": "YES_WITH_ATTACHED_NOTICE",
+    "doc_id": "d14_10_reingest/database_systems/postgresql16_html_20261129",
+    "ingest_and_store": "YES",
+    "license": "PostgreSQL License",
+    "license_url": "https://www.postgresql.org/about/licence/",
+    "notice": "PostgreSQL 16 documentation excerpt selected and layout-normalized by Archipelago on 2026-11-29. Full required PostgreSQL License notice follows:\n\nPostgreSQL Database Management System\n(also known as Postgres, formerly as Postgres95)\nPortions Copyright © 1996-2026, The PostgreSQL Global Development Group\nPortions Copyright © 1994, The Regents of the University of California\nPermission to use, copy, modify, and distribute this software and its\ndocumentation for any purpose, without fee, and without a written agreement\nis hereby granted, provided that the above copyright notice and this\nparagraph and the following two paragraphs appear in all copies.\nIN NO EVENT SHALL THE UNIVERSITY OF CALIFORNIA BE LIABLE TO ANY PARTY FOR\nDIRECT, INDIRECT, SPECIAL, INCIDENTAL, OR CONSEQUENTIAL DAMAGES, INCLUDING\nLOST PROFITS, ARISING OUT OF THE USE OF THIS SOFTWARE AND ITS\nDOCUMENTATION, EVEN IF THE UNIVERSITY OF CALIFORNIA HAS BEEN ADVISED OF THE\nPOSSIBILITY OF SUCH DAMAGE.\nTHE UNIVERSITY OF CALIFORNIA SPECIFICALLY DISCLAIMS ANY WARRANTIES,\nINCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY\nAND FITNESS FOR A PARTICULAR PURPOSE.  THE SOFTWARE PROVIDED HEREUNDER IS\nON AN \"AS IS\" BASIS, AND THE UNIVERSITY OF CALIFORNIA HAS NO OBLIGATIONS TO\nPROVIDE MAINTENANCE, SUPPORT, UPDATES, ENHANCEMENTS, OR MODIFICATIONS.\n",
+    "recommendation": "INCLUDE_MINIMUM_RETEST",
+    "redistribute_passages": "YES_WITH_ATTACHED_NOTICE",
+    "rights_evidence_url": "https://www.postgresql.org/about/licence/",
+    "source_artifact_sha256": "90ecd9ea37d1ef77c78f6b3623b9047758c73fd6e968937003e247b18027e07b",
+    "source_url": "https://www.postgresql.org/docs/16/mvcc-intro.html",
+    "source_version": "2026-11-29 verified official HTML snapshot",
+    "title": "PostgreSQL 16 Documentation: MVCC, Isolation, Indexes and WAL"
+  },
+  {
+    "component_hashes": {
+      "https://www.sqlite.org/atomiccommit.html": "5a5be7b660217c9408c8a81eaf2faa2d08832ed3790f895a0a713916ad856ea1",
+      "https://www.sqlite.org/fileformat2.html": "905067afacc30583c9ee86778b532094cc1830c7ec7b5f019bcfd2eb9ded97a2",
+      "https://www.sqlite.org/queryplanner.html": "f5e810a7c03401a3f9b2eda309ff55c22389c2a6d5eae33afbb969eb024437d6",
+      "https://www.sqlite.org/wal.html": "f3467b530b883d4a00574fe1a898b3d121ed72764ae28cf66941080ac0badb9e"
+    },
+    "display_excerpts": "YES_WITH_ATTACHED_NOTICE",
+    "doc_id": "d14_10_reingest/database_systems/sqlite_html_20261129",
+    "ingest_and_store": "YES",
+    "license": "Public domain",
+    "license_url": "https://www.sqlite.org/copyright.html",
+    "notice": "SQLite Project documentation; the project states its authored documentation is dedicated to the public domain. Excerpted and section-linked from the named official pages. Selection and layout normalization by Archipelago, 2026-11-29.",
+    "recommendation": "INCLUDE_MINIMUM_RETEST",
+    "redistribute_passages": "YES_WITH_ATTACHED_NOTICE",
+    "rights_evidence_url": "https://www.sqlite.org/copyright.html",
+    "source_artifact_sha256": "73453ad50a3fd1681bd930c3a469867fe7cfc2cb91e8a09f9b35a04b6d36d277",
+    "source_url": "https://www.sqlite.org/fileformat2.html",
+    "source_version": "2026-11-29 verified official HTML snapshot",
+    "title": "SQLite Documentation: File Format, Query Planner, WAL and Atomic Commit"
+  }
+]

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -15,11 +16,21 @@ PACKAGED_CACHE = ROOT / "cache"
 CACHE = Path("/tmp/archipelago/cache") if os.environ.get("VERCEL") else PACKAGED_CACHE
 BUCKET = "archipelago-cache"
 FILES = ("okf_graph.json", "pearson_bookshelf.json", "library_manifest.json")
-HYDRATE_TIMEOUT_SECONDS = 10
+OPEN_ACCESS_FILES = ("okf_graph.json", "library_manifest.json")
+OPEN_ACCESS_PROFILES = frozenset({"open_access", "open-access", "sigir_open_access"})
+HYDRATE_TIMEOUT_SECONDS: tuple[float, float] = (2.0, 3.0)
 HYDRATE_COOLDOWN_SECONDS = 30.0
 _CACHE_LOCK = threading.Lock()
 _LAST_HYDRATE_ATTEMPT: float = 0.0
 _MEM_CACHE: dict[str, tuple[float, object]] = {}
+
+
+def _is_open_access() -> bool:
+    return os.environ.get("ARCHIPELAGO_ACCESS_PROFILE", "").strip().lower() in OPEN_ACCESS_PROFILES
+
+
+def _hydrate_files() -> tuple[str, ...]:
+    return OPEN_ACCESS_FILES if _is_open_access() else FILES
 
 
 def _production_mode() -> bool:
@@ -48,6 +59,7 @@ def _fallback(name: str) -> Path | None:
         ROOT / "data" / name,
         ROOT.parent / name,
         ROOT.parent / "data" / "catalogs" / name,
+        ROOT.parent / "host_inference" / "fixtures" / name,
     ):
         if candidate.is_file():
             return candidate
@@ -61,13 +73,18 @@ def hydrate() -> dict[str, str]:
     after Supabase has become unavailable. Local fallback remains available for
     the ingestion workstation and development-only workflows.
     """
+    global _LAST_HYDRATE_ATTEMPT
+    with _CACHE_LOCK:
+        _LAST_HYDRATE_ATTEMPT = time.monotonic()
     CACHE.mkdir(parents=True, exist_ok=True)
+    target_files = _hydrate_files()
     source = "unavailable"
     loaded = 0
     auth = _headers()
     if auth:
         base = auth.pop("url")
-        for name in FILES:
+
+        def _fetch_one(name: str) -> bool:
             target = CACHE / name
             try:
                 response = requests.get(
@@ -81,22 +98,28 @@ def hydrate() -> dict[str, str]:
                             existing_count = len(json.loads(target.read_text()).get("concepts", {}))
                             remote_count = len(json.loads(response.content).get("concepts", {}))
                             if existing_count > remote_count:
-                                loaded += 1
-                                continue
+                                return True
                         except Exception:
                             pass
                     target.write_bytes(response.content)
-                    loaded += 1
+                    return True
             except (requests.RequestException, OSError):
-                pass
-        if loaded == len(FILES):
+                return False
+            return False
+
+        if len(target_files) > 1:
+            with ThreadPoolExecutor(max_workers=len(target_files)) as pool:
+                loaded = sum(1 for ok in pool.map(_fetch_one, target_files) if ok)
+        else:
+            loaded = sum(1 for name in target_files if _fetch_one(name))
+        if loaded == len(target_files):
             source = "supabase"
 
     if source == "supabase":
         return {"source": source, "cache": str(CACHE)}
 
     if _production_mode():
-        for name in FILES:
+        for name in target_files:
             source_file = PACKAGED_CACHE / name if (PACKAGED_CACHE / name).is_file() else (ROOT / "fixtures" / name)
             target = CACHE / name
             if source_file.is_file() and not target.is_file():
@@ -105,7 +128,7 @@ def hydrate() -> dict[str, str]:
             return {"source": "bundled", "cache": str(CACHE)}
         return {"source": source, "cache": str(CACHE)}
 
-    for name in FILES:
+    for name in target_files:
         target = CACHE / name
         if target.is_file():
             continue
@@ -118,15 +141,18 @@ def hydrate() -> dict[str, str]:
     }
 
 
-def pearson_page_url(book: dict, page: int = 1) -> str:
-    """Exact Pearson reader URL: viewer + version + subscription + #book/{id}/page/{n}."""
-    page_n = max(1, int(page or 1))
-    if book.get("page_count") and int(book["page_count"]) > 1:
-        page_n = min(page_n, int(book["page_count"]))
-    viewer = "pdfviewer.html" if str(book.get("book_type") or "").lower() == "pdf" else "index.html"
+def pearson_page_url(book: dict, page: int | None = None) -> str:
+    """Exact Pearson reader URL: viewer + version + subscription + #book/{id}[/page/{n}]."""
+    is_pdf = str(book.get("book_type") or "pdf").strip().lower() == "pdf"
+    viewer = "pdfviewer.html" if is_pdf else "index.html"
     sub = str(book.get("subscription_id") or "").strip()
     sub_query = f"&subscriptionId={sub}" if sub else ""
-    page_part = f"/page/{page_n}"
+    page_part = ""
+    if is_pdf and page is not None:
+        page_n = max(1, int(page))
+        if book.get("page_count") and int(book["page_count"]) > 1:
+            page_n = min(page_n, int(book["page_count"]))
+        page_part = f"/page/{page_n}"
     return f"https://ebooks.elibrary.in.pearson.com/wr/{viewer}?version=1.0.317.1{sub_query}#book/{book.get('id')}{page_part}"
 
 
@@ -138,15 +164,17 @@ def public_book(book: dict) -> dict:
         "author": book.get("author") or "Institutional collection",
         "year": "",
         "domain": book.get("domain") or "CS & AI",
-        "desc": "Institutional e-book. Open opens the exact Pearson page for your library login.",
+        "desc": "Institutional e-book (catalogue-only metadata). Opens official Pearson reader for your library login.",
         "isbn": book.get("isbn") or "",
         "isPearson": True,
+        "book_type": str(book.get("book_type") or "pdf").strip().lower(),
+        "page_verified": False,
         "page_count": book.get("page_count") or 1,
         "primaryColor": "#1d4ed8",
         "accentColor": "#93c5fd",
         "pdfUrl": "",
-        "open_url": f"/open/{book.get('id')}?page=1",
-        "reader_base_url": f"/open/{book.get('id')}?page=1",
+        "open_url": f"/open/{book.get('id')}",
+        "reader_base_url": f"/open/{book.get('id')}",
     }
 
 
@@ -165,7 +193,11 @@ def load_books() -> list[dict]:
     if not path.is_file():
         _hydrate_if_needed()
     if not path.is_file():
-        return []
+        fallback = _fallback("pearson_bookshelf.json")
+        if fallback and fallback.is_file():
+            path = fallback
+        else:
+            return []
     try:
         mtime = path.stat().st_mtime
         key = f"books:{path}"
@@ -188,7 +220,11 @@ def load_library_manifest() -> dict:
     if not path.is_file():
         _hydrate_if_needed()
     if not path.is_file():
-        return {}
+        fallback = _fallback("library_manifest.json")
+        if fallback and fallback.is_file():
+            path = fallback
+        else:
+            return {}
     try:
         mtime = path.stat().st_mtime
         key = f"manifest:{path}"

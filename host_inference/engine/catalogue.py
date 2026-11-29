@@ -19,13 +19,18 @@ from functools import lru_cache
 import json
 import logging
 from pathlib import Path
+import re
 from typing import Any
+
+from .access_profile import is_open_access_profile
 
 logger = logging.getLogger(__name__)
 
 # Searched in order; the first readable file wins. Host-relative paths only, so
 # the service is portable between the library computer and the cloud.
 CATALOGUE_PATHS = (
+    Path("host_inference/fixtures/pearson_bookshelf.json"),
+    Path("fixtures/pearson_bookshelf.json"),
     Path("data/catalogs/pearson_bookshelf.json"),
     Path("host_inference/cache/pearson_bookshelf.json"),
     Path("../data/catalogs/pearson_bookshelf.json"),
@@ -92,6 +97,7 @@ def _normalise(book: dict[str, Any]) -> dict[str, Any]:
         "available_copies": 0,
         "barcodes": [],
         "page_count": int(book.get("page_count") or 0),
+        "book_type": str(book.get("book_type") or "pdf").strip().lower(),
         "subscription_id": str(book.get("subscription_id") or "").strip(),
         "reader_base_url": str(book.get("reader_base_url") or "").strip(),
         "external_id": str(book.get("id") or "").strip(),
@@ -103,9 +109,12 @@ def load_catalogue() -> list[dict[str, Any]]:
     """Every catalogue record, de-duplicated on title+ISBN.
 
     Cached: the export is static for the life of a deployment, and this is read
-    on the shelf-routing path of every query.
+    on the shelf-routing path of every query.  Returns an empty tuple under the
+    ``open_access`` profile so institutional Pearson records are never surfaced.
     """
-    return _load_catalogue_cached()
+    if is_open_access_profile():
+        return []
+    return list(_load_catalogue_cached())
 
 
 @lru_cache(maxsize=1)
@@ -186,11 +195,17 @@ def catalogue_size() -> int:
 
 
 def reader_link(record: dict[str, Any], page: int = 1) -> str:
-    """Deep link into the Pearson reader for a catalogue record."""
-    base = str(record.get("reader_base_url") or "")
+    """Deep link into the Pearson reader for a catalogue record without double-hash fragments."""
+    base = str(record.get("reader_base_url") or "").strip()
     if not base:
         return ""
-    return f"{base}#page={page}" if page > 1 else base
+    book_type = str(record.get("book_type") or "pdf").strip().lower()
+    if "#book/" in base:
+        clean_base = re.sub(r"/page/\d+$", "", base)
+        if book_type == "reflowable" or page <= 1:
+            return clean_base
+        return f"{clean_base}/page/{int(page)}"
+    return f"{base}#page={int(page)}" if page > 1 else base
 
 
 __all__ = [

@@ -6,6 +6,7 @@ One concern: cross-cutting request policy, registered once against the Flask app
 from __future__ import annotations
 
 import hmac
+import os
 from urllib.parse import urlsplit
 
 from flask import Flask, jsonify, request
@@ -21,8 +22,8 @@ from .config import (
 from .context import AppContext
 from .log_redaction import redact
 from .research_access import ResearchCapability, allowed, audit_action
-from .runtime_state import begin_request, end_request, is_shutting_down
-from .security import SAFE_METHODS, is_allowed_handoff_origin
+from .runtime_state import begin_request, end_request, is_shutting_down, runtime_release_sha
+from .security import SAFE_METHODS, auth_failure_code, is_allowed_handoff_origin
 
 OPTIONS_NO_CONTENT = 204
 SHUTDOWN_RETRY_AFTER_SEC = 5
@@ -53,7 +54,7 @@ CONTENT_SECURITY_POLICY = (
     "script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://unpkg.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh; "
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; "
     "font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; img-src 'self' data: blob: https:; "
-    "connect-src 'self' https://spllaastejfwclllfndp.supabase.co https://esm.sh https://archipelago-librarian.vercel.app; "
+    "connect-src 'self' https://edokbtmhztkhndmxetpy.supabase.co https://esm.sh; "
     "frame-src 'self' https://ebooks.elibrary.in.pearson.com https://elibrary.in.pearson.com https://huggingface.co; "
     "worker-src 'self' blob: https://cdnjs.cloudflare.com"
 )
@@ -67,9 +68,7 @@ def _is_blocked_dotfile_or_artifact(path: str) -> bool:
     if any(seg.startswith(".") or seg.endswith("~") for seg in segments):
         return True
     lowered = path.lower()
-    if "stripped_backup" in lowered or lowered.endswith(_BLOCKED_SUFFIXES):
-        return True
-    return False
+    return "stripped_backup" in lowered or lowered.endswith(_BLOCKED_SUFFIXES)
 
 
 def _origin_from_url(value: str) -> str:
@@ -86,9 +85,10 @@ def _is_trusted_request_origin(origin: str, path: str) -> bool:
     host_origin = request.host_url.rstrip("/")
     if cleaned in ALLOWED_ORIGINS or cleaned == host_origin:
         return True
-    if path in {"/api/auth/handoff-ticket", "/api/auth/handoff-redeem"} and is_allowed_handoff_origin(cleaned):
-        return True
-    return False
+    return path in {
+        "/api/auth/handoff-ticket",
+        "/api/auth/handoff-redeem",
+    } and is_allowed_handoff_origin(cleaned)
 
 
 def _research_capability(path: str, method: str) -> ResearchCapability:
@@ -178,9 +178,9 @@ def _check_csrf(ctx: AppContext, path: str):
         verify_fn = getattr(ctx.auth, "verify_csrf_token", None)
         csrf_valid = False
         if csrf_header:
-            if callable(verify_fn) and verify_fn(cookie_token, csrf_header):
-                csrf_valid = True
-            elif csrf_cookie and hmac.compare_digest(csrf_cookie, csrf_header):
+            if (callable(verify_fn) and verify_fn(cookie_token, csrf_header)) or (
+                csrf_cookie and hmac.compare_digest(csrf_cookie, csrf_header)
+            ):
                 csrf_valid = True
             else:
                 return jsonify(
@@ -190,7 +190,9 @@ def _check_csrf(ctx: AppContext, path: str):
             path == "/api/auth/session" and request.method == "DELETE"
         )
         has_custom_header = bool(request.headers.get("X-Requested-With", "").strip())
-        if not is_logout and not (csrf_valid or has_custom_header or origin_trusted or referer_trusted):
+        if not is_logout and not (
+            csrf_valid or has_custom_header or origin_trusted or referer_trusted
+        ):
             return jsonify(
                 {
                     "error": "forbidden",
@@ -198,6 +200,11 @@ def _check_csrf(ctx: AppContext, path: str):
                 }
             ), 403
     return None
+
+
+def _is_protected_reader_path(path: str) -> bool:
+    """Require the same authentication on every alias of the hosted PDF/reader routes."""
+    return path == "/read" or path.startswith(("/read/", "/open/", "/papers/", "/pdfs/"))
 
 
 def register_middleware(app: Flask, ctx: AppContext) -> None:
@@ -251,14 +258,14 @@ def register_middleware(app: Flask, ctx: AppContext) -> None:
                         "detail": "A librarian or administrator session is required.",
                     }
                 ), 403
-        # Library browsing, reader routes and chat stay public so an exact
-        # book/page link is never blocked by a login redirect.
-        if _is_protected_api(path) or (
-            ctx.auth.required() and (path.startswith(("/open/", "/papers/")) or path == "/read")
-        ):
+        # Protect all PDF and reader route aliases when authentication is enabled.
+        # An alternate path must never bypass the normal private-library guard.
+        if _is_protected_api(path) or (ctx.auth.required() and _is_protected_reader_path(path)):
             principal, error = ctx.auth.principal()
             if principal is None:
-                return jsonify({"error": "unauthorized", "detail": error}), 401
+                return jsonify(
+                    {"error": "unauthorized", "detail": error, "reason": auth_failure_code(error)}
+                ), 401
             request.archipelago_principal = principal  # type: ignore[attr-defined]
         if path.startswith("/api/chat"):
             return _apply_limit(ctx.limiter.check_chat())
@@ -270,7 +277,7 @@ def register_middleware(app: Flask, ctx: AppContext) -> None:
         ):
             check_auth = getattr(ctx.limiter, "check_auth", ctx.limiter.check_api)
             return _apply_limit(check_auth())
-        if path.startswith("/api/") or path.startswith("/open/") or path.startswith("/papers/"):
+        if path.startswith("/api/") or _is_protected_reader_path(path):
             return _apply_limit(ctx.limiter.check_api())
         return None
 
@@ -299,12 +306,18 @@ def register_middleware(app: Flask, ctx: AppContext) -> None:
         if quota:
             response.headers["X-Queries-Remaining"] = str(quota["remaining"])
             response.headers["X-Queries-Used"] = str(quota["used"])
+            if "limit" in quota:
+                response.headers["X-Queries-Limit"] = str(quota["limit"])
         origin = request.headers.get("Origin", "").strip()
-        if origin and origin != "*" and (
-            origin in ALLOWED_ORIGINS
-            or (
-                request.path in {"/api/auth/handoff-ticket", "/api/auth/handoff-redeem"}
-                and is_allowed_handoff_origin(origin)
+        if (
+            origin
+            and origin != "*"
+            and (
+                origin in ALLOWED_ORIGINS
+                or (
+                    request.path in {"/api/auth/handoff-ticket", "/api/auth/handoff-redeem"}
+                    and is_allowed_handoff_origin(origin)
+                )
             )
         ):
             response.headers["Access-Control-Allow-Origin"] = origin
@@ -328,8 +341,17 @@ def register_middleware(app: Flask, ctx: AppContext) -> None:
         response.headers["Permissions-Policy"] = (
             "camera=(), microphone=(), geolocation=(), payment=()"
         )
-        response.headers["Content-Security-Policy"] = CONTENT_SECURITY_POLICY
+        csp = CONTENT_SECURITY_POLICY
+        supabase_origin = _origin_from_url(os.getenv("SUPABASE_URL", ""))
+        if supabase_origin and supabase_origin not in csp:
+            csp = csp.replace(
+                "connect-src 'self'",
+                f"connect-src 'self' {supabase_origin}",
+                1,
+            )
+        response.headers["Content-Security-Policy"] = csp
         response.headers["X-Archipelago-Mode"] = "inference-only"
+        response.headers["X-Archipelago-Release"] = runtime_release_sha()
         return response
 
     @app.errorhandler(400)

@@ -1,7 +1,7 @@
 // Auto-split from ui/chat/index.html — 01--hide-welcome-with-transitio.js
 // Feature module 2 of 22.
 import { pauseAvatarRoot } from './00-current-origin.js';
-import { citationPageUrl, getResponseCitations } from './02--kw-highlights.js';
+import { citationPageUrl, citationTitle, getResponseCitations } from './02--kw-highlights.js';
 
         // ── 5. SwitchboardCard lightgrid (lives under hero — always on) ─
         (function initSwitchboard() {
@@ -30,17 +30,57 @@ import { citationPageUrl, getResponseCitations } from './02--kw-highlights.js';
                     bulbs[i].className = 'sw-bulb' + (states[i] === 1 ? ' medium' : states[i] === 2 ? ' high' : '');
                 });
             }
-            setInterval(tick, 220);
+            const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
             tick();
+            if (!reduced) {
+                setInterval(tick, 220);
+            }
         })();
 
         // ── 3. TypewriterText — welcome subtitle (loops: type → pause → erase → repeat)
         window.WELCOME_SUBTITLE_TEXT = 'A high-fidelity local RAG research tool. Ask questions to query the concept database, traverse topology, and receive streamed synthesis answers.';
 
         window._welcomeTypewriterTimer = null;
+        window._welcomeTitleTimer = null;
+
+        function startTitleTypewriter(titleEl) {
+            if (!titleEl) return;
+            const fullTitle = titleEl.dataset.fullTitle || titleEl.textContent.trim() || 'Welcome to Archipelago';
+            titleEl.dataset.fullTitle = fullTitle;
+            if (window._welcomeTitleTimer) {
+                clearTimeout(window._welcomeTitleTimer);
+                window._welcomeTitleTimer = null;
+            }
+            const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            if (reduced) {
+                titleEl.textContent = fullTitle;
+                titleEl.classList.remove('typewriter-cursor');
+                return;
+            }
+            titleEl.classList.add('typewriter-cursor');
+            titleEl.textContent = '';
+            let i = 0;
+            function stepTitle() {
+                if (!titleEl.isConnected) {
+                    window._welcomeTitleTimer = null;
+                    return;
+                }
+                i += 1;
+                titleEl.textContent = fullTitle.slice(0, i);
+                if (i < fullTitle.length) {
+                    window._welcomeTitleTimer = setTimeout(stepTitle, 42);
+                } else {
+                    titleEl.classList.remove('typewriter-cursor');
+                    window._welcomeTitleTimer = null;
+                }
+            }
+            stepTitle();
+        }
 
         window.startWelcomeTypewriter = function startWelcomeTypewriter(el) {
             if (!el) return;
+            const titleEl = document.querySelector('#welcome-container .welcome-title');
+            startTitleTypewriter(titleEl);
             const text = window.WELCOME_SUBTITLE_TEXT;
             if (window._welcomeTypewriterTimer) {
                 clearTimeout(window._welcomeTypewriterTimer);
@@ -260,7 +300,7 @@ import { citationPageUrl, getResponseCitations } from './02--kw-highlights.js';
                 [...node.attributes].forEach(attribute => {
                     const name = attribute.name.toLowerCase();
                     const value = attribute.value.trim().toLowerCase();
-                    if (name.startsWith('on')) node.removeAttribute(attribute.name);
+                    if (name.startsWith('on') && !node.classList.contains('inline-cite-btn')) node.removeAttribute(attribute.name);
                     if (name === 'href' && value.startsWith('javascript:')) node.removeAttribute(attribute.name);
                 });
             });
@@ -282,8 +322,26 @@ import { citationPageUrl, getResponseCitations } from './02--kw-highlights.js';
             return template.innerHTML;
         }
 
+        function normalizeTechnicalMarkdown(text) {
+            return String(text || '')
+                .replace(/\r\n/g, '\n')
+                .replace(/\u00ad/g, '')
+                .replace(/&#43;|&#x2b;/gi, '+')
+                .replace(/(\w)[\u2010\u2011\u2012\u2013\u2014\u2212](\w)/g, '$1-$2')
+                .replace(/[^\S\n]+([.,;!?])/g, '$1')
+                .replace(/[^\S\n]{2,}/g, ' ')
+                .replace(/\n{3,}/g, '\n\n');
+        }
+
         function renderMarkdownSafely(target, text, citations = null) {
             let processedText = String(text || '');
+            if (Array.isArray(window._lastChatMetadata?.research_sources) && window._lastChatMetadata.research_sources.length) {
+                // The structured source cards below the reply carry these links.
+                // Keep API stream text intact for non-browser clients.
+                processedText = processedText
+                    .replace(/^Saved source evidence \(verify the linked paper or college page\):\s*$/gmi, '')
+                    .replace(/^\[\d+\].*\bSource:\s*https:\/\/\S+.*$/gmi, '');
+            }
             const citationMap = {};
             const cites = citations || (window._lastChatMetadata ? getResponseCitations(window._lastChatMetadata) : []);
             cites.forEach(c => {
@@ -292,36 +350,44 @@ import { citationPageUrl, getResponseCitations } from './02--kw-highlights.js';
                 }
             });
 
-            // Expand [S1] and bare S1 markers into clickable direct page links (Pearson / HuggingFace only)
+            // Resolve only IDs present in the server's evidence metadata.
             const linkForCitation = (id) => {
                 const cit = citationMap[id];
                 if (!cit) return null;
-                const pageNum = cit.page_number || cit.page || 1;
+                const rawPage = Number(cit.page_number ?? cit.page);
+                const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : null;
                 const targetUrl = citationPageUrl(cit);
-                const label = `(p.${pageNum} ↗)`;
-                return targetUrl ? `[${label}](${targetUrl})` : `[${label}]`;
+                const title = typeof citationTitle === 'function' ? citationTitle(cit, id) : id;
+                const label = page ? `${title} · p. ${page}` : title;
+                return targetUrl ? `[${label}](${targetUrl})` : '';
             };
-            processedText = processedText.replace(/\[(S\d+)(?:\s*:[^\]]*)?\]/g, (match, id) => {
+            // Consume any already-present markdown link target "(...)" after [S1] so raw (/read?doc=...) never leaks.
+            processedText = processedText.replace(/\[((?:S|P)\d+)(?:\s*:[^\]]*)?\](?:\s*\([^)]*\))?/g, (match, id) => {
                 const res = linkForCitation(id);
                 return res !== null ? res : '';
             });
-            // Bare S1 / S2 the model sometimes emits without brackets
-            processedText = processedText.replace(/(?<!\[)\b(S\d+)\b(?!\])/g, (match, id) => {
+            // Bare IDs the model sometimes emits without brackets.
+            processedText = processedText.replace(/(?<!\[)\b((?:S|P)\d+)\b(?!\])/g, (match, id) => {
                 const res = linkForCitation(id);
                 return res !== null ? res : '';
             });
+            // When structured citations exist, strip redundant trailing markdown "Sources:" blocks
+            // and raw appended PDF link lines; appendEvidenceRail renders one clean, deduplicated Sources bar.
+            if (cites.length > 0) {
+                processedText = processedText
+                    .replace(/\n+(?:#{1,4}\s*|\*{1,2})?Sources:?\*{0,2}\s*\n(?:[ \t]*(?:[-*•]|\d+\.)[ \t]+.*(?:\n|$))+/gi, '\n')
+                    .replace(/\n+\[[^\]]+\]\(\/(?:papers|read|open)\/[^)]*\)(?:\s*\n+\[[^\]]+\]\(\/(?:papers|read|open)\/[^)]*\))*\s*$/gi, '');
+            }
             // Strip trailing incomplete bracket citation markers during live streaming (e.g. "[S", "[S1", "[S1:")
-            processedText = processedText.replace(/\[S\d*:?[^\]]*$/i, '');
+            processedText = processedText.replace(/\[(?:S|P)\d*:?[^\]]*$/i, '');
+            // Convert numeric citations [1], [2] to clickable evidence links
+            processedText = processedText.replace(/\[(\d+)\]/g, (match, num) => {
+                const idx = parseInt(num, 10) - 1;
+                return `<button type="button" class="inline-cite-btn px-1.5 py-0.5 mx-0.5 rounded bg-accentPurple/20 hover:bg-accentPurple/40 text-accentPurple border border-accentPurple/30 text-[10px] font-bold cursor-pointer transition-all" onclick="if(typeof window.scrollToEvidence==='function') window.scrollToEvidence(${idx})" title="View citation ${num} in Inspector">[${num}]</button>`;
+            });
             // Clean up spaces / soft hyphens / weird mid-word en-dashes from model output.
             // CRITICAL: never collapse newlines — that destroys markdown structure.
-            processedText = processedText
-                .replace(/\r\n/g, '\n')
-                .replace(/\u00ad/g, '')                 // soft hyphens
-                // Normalize fancy unicode dashes mid-word to ASCII hyphen (keep compounds)
-                .replace(/(\w)[\u2010\u2011\u2012\u2013\u2014\u2212](\w)/g, '$1-$2')
-                .replace(/[^\S\n]+([.,;!?])/g, '$1')
-                .replace(/[^\S\n]{2,}/g, ' ')
-                .replace(/\n{3,}/g, '\n\n')
+            processedText = normalizeTechnicalMarkdown(processedText)
                 // Drop trailing model notes that look like metadata noise
                 .replace(/\n*---+\s*Note:[\s\S]*$/i, '')
                 .replace(/\n*Note:\s*The provided text confirms[\s\S]*$/i, '');
@@ -341,6 +407,17 @@ import { citationPageUrl, getResponseCitations } from './02--kw-highlights.js';
                 // Multiline via the m flag (Python-style inline flags crash JS parse).
                 .replace(/^\s*to\s+(?=\(p\.)/gim, '');
 
+            // Protect LaTeX math spans before Markdown parsing so underscores/brackets aren't mangled
+            const mathSpans = [];
+            const protectedText = processedText.replace(
+                /(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$(?:\\.|[^$\n])+?\$)/g,
+                (m) => {
+                    const idx = mathSpans.length;
+                    mathSpans.push(m);
+                    return `@@ARCHIPELAGO_MATH_${idx}@@`;
+                }
+            );
+
             // Prefer GFM with soft line breaks for chat answers
             let html = '';
             try {
@@ -348,19 +425,39 @@ import { citationPageUrl, getResponseCitations } from './02--kw-highlights.js';
                     if (typeof marked.setOptions === 'function') {
                         marked.setOptions({ gfm: true, breaks: true });
                     }
-                    html = marked.parse(processedText);
+                    html = marked.parse(protectedText);
                 } else {
-                    html = processedText
+                    html = protectedText
                         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
                         .replace(/\n/g, '<br>');
                 }
             } catch (err) {
                 console.warn('Markdown parse failed:', err);
-                html = processedText
+                html = protectedText
                     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
                     .replace(/\n/g, '<br>');
             }
+            html = html.replace(/@@ARCHIPELAGO_MATH_(\d+)@@/g, (_m, i) => {
+                const raw = mathSpans[Number(i)] || '';
+                return raw.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            });
             target.innerHTML = sanitizeMarkdown(html);
+            if (typeof window.renderMathInElement === 'function') {
+                try {
+                    window.renderMathInElement(target, {
+                        delimiters: [
+                            { left: '$$', right: '$$', display: true },
+                            { left: '\\[', right: '\\]', display: true },
+                            { left: '$', right: '$', display: false },
+                            { left: '\\(', right: '\\)', display: false },
+                        ],
+                        output: 'html',
+                        throwOnError: false,
+                    });
+                } catch (err) {
+                    console.warn('KaTeX render failed:', err);
+                }
+            }
         }
 
-export { _glowWrap, _hideWelcomeWithTransition, _isGenDesc, _updateGlowState, escapeHTML, renderMarkdownSafely, sanitizeMarkdown };
+export { _glowWrap, _hideWelcomeWithTransition, _isGenDesc, _updateGlowState, escapeHTML, normalizeTechnicalMarkdown, renderMarkdownSafely, sanitizeMarkdown };

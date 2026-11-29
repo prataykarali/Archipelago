@@ -60,18 +60,19 @@ export function applyQuotaCooldown(resetAt, retryAfter) {
             if (res.ok && quotaLabel) {
                 const quota = await res.json();
                 if (!quota.unrestricted && !quota.limited && Number(quota.retry_after || 0) <= 0) {
-                    quotaLabel.textContent = `Student chat queries: ${quota.used ?? 0} / 10 this hour`;
+                    const limit = Number(quota.limit || 10);
+                    quotaLabel.textContent = `Student chat queries: ${quota.used ?? 0} / ${limit} this hour`;
                 }
             }
         } catch (_) {
             if (quotaLabel) {
-                quotaLabel.textContent = 'Student chat queries: rolling 10 / hour window';
+                quotaLabel.textContent = 'Student chat queries: rolling hourly window';
             }
         }
     }, delayMs);
 }
 
-export async function postChatRequest(inputVal, signal) {
+export async function postChatRequest(inputVal, signal, options = { synthesis: true }) {
     // Send only the last N turns — long chats must not bloat the request body.
     const cleanHistory = state.chatHistory
         .slice(-MAX_HISTORY_TURNS_SENT)
@@ -86,28 +87,40 @@ export async function postChatRequest(inputVal, signal) {
         signal,
         body: JSON.stringify({
             query: inputVal,
-            reply_detail: 'expanded',
+            reply_detail: options?.replyDetail || 'standard',
             request_id: crypto.randomUUID(),
             mode: state.currentMode,
             history: cleanHistory,
             session_id: state.conversationSessionId,
             // Enable synthesis so that local SLM generates natural academic answers
-            synthesis: true
+            synthesis: options?.synthesis !== false
         })
     });
 
     const quotaLabel = document.getElementById('query-limit-status');
     const usedHeader = response.headers.get('X-Queries-Used');
     const remainingHeader = response.headers.get('X-Queries-Remaining');
+    const limitHeader = response.headers.get('X-Queries-Limit');
     if (quotaLabel && (usedHeader !== null || remainingHeader !== null)) {
+        const limit = limitHeader !== null
+            ? Number(limitHeader)
+            : (usedHeader !== null && remainingHeader !== null
+                ? Number(usedHeader) + Number(remainingHeader)
+                : 10);
         const used = usedHeader !== null
             ? Number(usedHeader)
-            : Math.max(0, 10 - Number(remainingHeader));
-        quotaLabel.textContent = `Student chat queries: ${used} / 10 this hour`;
+            : Math.max(0, limit - Number(remainingHeader));
+        quotaLabel.textContent = `Student chat queries: ${used} / ${limit} this hour`;
     }
 
     if (!response.ok) {
         const problem = await response.json().catch(() => ({}));
+        if (response.status === 401) {
+            const err = new Error(problem.detail || 'Sign in to send your question.');
+            err.status = 401;
+            err.reason = problem.reason || 'unauthorized';
+            throw err;
+        }
         if (response.status === 429) {
             const resetText = formatQuotaResetTime(problem.reset_at, problem.retry_after);
             const message = problem.detail

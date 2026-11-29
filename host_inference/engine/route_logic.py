@@ -3,17 +3,36 @@
 from __future__ import annotations
 
 import re
+from typing import Any
+from urllib.parse import quote
 
 from . import catalogue, compose, diagnostics, ingestion_view, inventory
+from .access_profile import is_institutional_card, is_open_access_profile, is_pearson_url
 from .constants import (
     CODE_MESSAGE,
     HIJACK_MESSAGE,
     KILL_SWITCH,
-    OOD_MESSAGE,
     PASSING_MENTIONS,
-    UNINDEXED_CURRICULUM_MESSAGE,
 )
-from .intent import IntentCategory, classify_query_intent
+from .conversational import (
+    build_capability_reply,
+    build_conversational_reply,
+    build_unsupported_reply,
+    classify_conversational_intent,
+)
+from .corpus_titles import clean_bibliographic_title
+from .evidence_selection import (
+    domains_compatible,
+    infer_text_domains,
+    select_catalog_passages,
+)
+from .intent import (
+    IntentCategory,
+    classify_query_intent,
+    clean_concept_fragment,
+    extract_clean_concept_clause,
+    is_operation_fragment,
+)
 from .multi_hop import extract_concept_mentions, multi_hop_reasoning
 from .patterns import (
     AUTH_RE,
@@ -29,7 +48,6 @@ from .patterns import (
 )
 from .render import neighborhood_block
 from .route_research import research_topic_reply
-from .route_special_books import special_book_reply
 from .routing_constants import (
     ANCHOR_LIMIT,
     COMPARE_CUES,
@@ -47,17 +65,17 @@ ACADEMIC_DOMAIN_RE = re.compile(
     r"ai|ml|dl|os|dbms|nlp|ir|rag|graphrag|hybrid search|rerank(?:ing)?|chunk(?:ing)?|cosine similarity|dense retrieval|vector database|llm|llms|svm|cnn|rnn|lstm|gan|vae|bert|gpt|dpo|rlhf|tlb|dag|np|"
     r"models?|language|memory|retrieval|graph|graphs|learning|algorithm|algorithms|heuristic|admissible|"
     r"complexity|asymptotic|big[-\s]?o|amortized|recursion|recursive|dynamic programming|topological|"
-    r"heap|heaps|tree|trees|trie|binary|array|arrays|stack|queue|linked list|hash(?:ing)?|sort(?:ing)?|"
-    r"dijkstra|bellman|bfs|dfs|shortest path|spanning tree|np-complete|np-hard|decidable|undecidable|"
-    r"automata|automaton|turing|dfa|nfa|grammar|grammars|cfg|chomsky|pumping lemma|kleene|"
-    r"compiler|compilers|lexer|lexical|parser|parsing|syntax|semantic|ast|code generation|register allocation|type checking|"
+    r"heap|heaps|tree|trees|trie|binary|array|arrays|stack|queue|linked list|hash(?:ing)?|sort(?:ing)?|avl|avl\s+trees?|"
+    r"dijkstra|bellman|bfs|dfs|shortest path|spanning tree|np-complete|np-hard|decidable|undecidable|post\s+correspondence\s+problem|pcp|"
+    r"automata|automaton|turing|dfa|nfa|grammar|grammars|cfg|cfl|context[-\s]?free(?:\s+languages?|\s+grammars?)?|chomsky|pumping lemma|kleene|"
+    r"compiler|compilers|lexer|lexical|parser|parsing|syntax|semantic|ast|code generation|register allocation|type checking|llvm|ssa|static\s+single\s+assignment|"
     r"operating system|process|processes|thread|threads|scheduling|deadlock|banker|mutex|semaphore|concurrency|synchronization|"
     r"virtual memory|pag(?:ing|ng)|page table|page replacement|thrashing|filesystem|file system|inode|syscall|address translation|\bmmu\b|"
     r"database|db|buffer|pool|sql|acid|transaction|transactions|serializability|normalization|b-tree|b\+ tree|lsm|index(?:ing|es)?|relational algebra|"
     r"network|networks|tcp|udp|ip|http|dns|routing|congestion|slow start|aimd|cwnd|flow control|osi|mac|packet|packets|socket|"
     r"distributed|consensus|paxos|raft|cap theorem|replication|sharding|vector clock|federated|"
     r"architecture|cpu|cache|caches|kv cach(?:e|ing)|flashattention|pipeline|pipelining|risc|isa|alu|instruction|hazard|branch prediction|simd|"
-    r"cryptography|encryption|decryption|rsa|aes|tls|ssl|authentication|cybersecurity|vulnerability|xss|sql injection|"
+    r"cryptography|encryption|decryption|rsa|aes|tls|ssl|authentication|cybersecurity|vulnerability|xss|sql injection|zk-snarks?|zk-starks?|zero-knowledge|snarks?|"
     r"matrix|matrices|vector|vectors|eigenvalue|eigenvector|svd|singular value decomposition|determinant|rank|linear algebra|orthogonality|"
     r"probability|bayes|bayesian|distribution|variance|covariance|expectation|markov|hypothesis|regression|"
     r"calculus|derivative|gradient|jacobian|hessian|integral|optimization|convex|"
@@ -65,7 +83,8 @@ ACADEMIC_DOMAIN_RE = re.compile(
     r"computer vision|convolution|pooling|dense|layer|layers|parameter|parameters|weight|weights|bias|biases|"
     r"activation|loss|regularization|dropout|kernel|krnel|perceptron|epoch|epochs|batch|"
     r"bm25|tf-idf|quantization|lora|qlora|fine-tuning|software engineering|testing|design pattern|solid|"
-    r"agi|artificial general intelligence|superintelligence|e-?resources?|e-?books?|opac|subscriptions?|journals?|pearson|books?|textbooks?|roadmap|curriculum|pagerank|page\s*rank"
+    r"agi|artificial\s+general\s+intelligence|superintelligence|artificial\s+intelligence|decision\s+trees?|"
+    r"e-?resources?|e-?books?|opac|subscriptions?|journals?|pearson|books?|textbooks?|roadmap|curriculum|pagerank|page\s*rank"
     r")\b)",
     re.I,
 )
@@ -143,16 +162,46 @@ _OS_MEMORY_CONTEXT_RE = re.compile(
 )
 
 
+_DATA_STRUCTURE_CONTEXT_RE = re.compile(
+    r"\b(?:data\s+structures?|arrays?|linked\s+lists?|stacks?|queues?|heaps?|binary\s+heaps?|"
+    r"priority\s+queues?|hash\s+tables?)\b",
+    re.I,
+)
+
+
 def _is_domain_incompatible(graph, query: str, cid: str) -> bool:
-    """Reject cross-domain homonym matches (e.g. OS address translation -> NLP Translation)."""
+    """Reject cross-domain homonym matches and noise unigram extraction artifacts."""
+    q_lower = (query or "").lower()
+    if cid in {"fast", "memory_efficient"} and "flashattention" not in q_lower:
+        return True
+    if cid == "data" and _DATA_STRUCTURE_CONTEXT_RE.search(q_lower):
+        return True
     if cid == "translation" and _OS_MEMORY_CONTEXT_RE.search(query or ""):
+        return True
+    if cid == "tree" and re.search(
+        r"\b(avl|binary\s+search|bst|red[-\s]?black|syntax\s+tree|b[-\s]?tree|b\+)\b", q_lower
+    ):
+        return True
+    if cid == "context" and re.search(r"\b(context[-\s]?free|cfl|cfg)\b", q_lower):
         return True
     node = graph.nodes.get(cid) or {}
     label = str(node.get("label") or "").lower()
     summary = str(node.get("summary") or "").lower()
-    if label == "translation" and "natural language" in summary and _OS_MEMORY_CONTEXT_RE.search(query or ""):
+    if (
+        label == "translation"
+        and "natural language" in summary
+        and _OS_MEMORY_CONTEXT_RE.search(query or "")
+    ):
         return True
-    return False
+    if (
+        label == "tree"
+        and "decision tree" in summary
+        and re.search(r"\b(avl|binary\s+search|bst|b[-\s]?tree)\b", q_lower)
+    ):
+        return True
+    q_domains = infer_text_domains(query or "")
+    node_domains = graph.node_domains(cid) if hasattr(graph, "node_domains") else set()
+    return bool(q_domains and node_domains and not domains_compatible(q_domains, node_domains))
 
 
 def _normalize_query_for_graph(query: str) -> str:
@@ -199,6 +248,61 @@ def _fallback_graph_hits(graph, query: str) -> list[str]:
     return [cid for _, cid in scored[:ANCHOR_LIMIT]]
 
 
+GRAPH_INDEPENDENT_SCORE = 0.85
+GRAPH_INDEPENDENT_EXCERPT_LIMIT = 360
+NON_ACADEMIC_MIN_RETRIEVAL_SCORE = 35.0
+
+
+def _retrieve_graph_independent_passages(
+    engine: Any, query: str
+) -> tuple[list[dict[str, Any]], str]:
+    """Retrieve query-specific corpus passages even when no concept-graph node matches."""
+    is_academic = bool(ACADEMIC_DOMAIN_RE.search(query or "")) or bool(
+        infer_text_domains(query or "")
+    )
+    catalog = getattr(engine, "catalog", None)
+    if catalog is None:
+        return [], ("weak_evidence" if is_academic else "out_of_coverage")
+    graph = getattr(engine, "graph", None)
+    cites = select_catalog_passages(
+        catalog,
+        query,
+        concept_label="",
+        anchor_cid="",
+        chunk_index=getattr(graph, "_chunk_provenance_index", None),
+    )
+    cites = [
+        c
+        for c in cites
+        if str(c.get("source_category") or "") != "pearson_catalogue_only"
+    ]
+    if not cites:
+        return [], ("weak_evidence" if is_academic else "out_of_coverage")
+    if not is_academic:
+        top_score = float(cites[0].get("retrieval_score") or 0.0)
+        if top_score < NON_ACADEMIC_MIN_RETRIEVAL_SCORE:
+            return [], "out_of_coverage"
+    method = str(cites[0].get("retrieval_method") or "bm25_lexical")
+    return cites, method
+
+
+def _format_graph_independent_reply(query: str, cites: list[dict[str, Any]]) -> str:
+    """Format an honest passage-grounded reply when no standalone graph node exists."""
+    snippets: list[str] = []
+    for cite in cites[:2]:
+        excerpt = " ".join(str(cite.get("text_passage") or "").split())[
+            :GRAPH_INDEPENDENT_EXCERPT_LIMIT
+        ]
+        label = str(cite.get("label") or cite.get("doc_title") or "").strip()
+        if excerpt:
+            snippets.append(f"{excerpt} {label}".strip())
+    lead = (
+        f"**{query.strip(' ?.')}** is not indexed as a standalone concept node in the graph, "
+        "but relevant source passages were retrieved directly from the corpus:"
+    )
+    return "\n\n".join([lead, *snippets]) if snippets else lead
+
+
 def route(self, query: str) -> tuple[str, str, str | None, dict]:
     graph = self.graph
     if not query or len(query) < MIN_QUERY_LEN:
@@ -234,60 +338,68 @@ def route(self, query: str) -> tuple[str, str, str | None, dict]:
             },
         )
 
-    # ── Conversational greetings ──────────────────────────────────────
-    _GREETING_RE = re.compile(
-        r"^(h(i|ey|ello|owdy)|good\s*(morning|afternoon|evening|day)|"
-        r"yo\b|sup\b|what'?s?\s*up|who are you|help|what can you do|"
-        r"thanks?|thank\s*you|bye|goodbye|see ya)[\s?!.]*$",
-        re.I,
-    )
-    if _GREETING_RE.match(query):
-        text = (
-            "Hello! I'm **Archipelago**, your AI academic knowledge assistant. "
-            "I can explain concepts across Computer Science (Operating Systems, DBMS, "
-            "Data Structures & Algorithms, Networks, Compilers, Theory of Computation, "
-            "Mathematics, and AI/ML), show prerequisite roadmaps, check institutional "
-            "library catalog holdings and OPAC availability, look up research papers, "
-            "and verify citations with exact page provenance.\n\n"
-            "Try asking about **Operating Systems** (context switches, semaphores, deadlocks), "
-            "**Database Systems** (B+ trees, ACID, 3NF), **Algorithms** (BFS vs DFS), "
-            "**Computer Networks** (TCP congestion control), or **AI & Deep Learning** (Transformers, BERT, LoRA, RAG)!"
-        )
-        return "GREETING", text, None, {"hide_graph": True, "reason": "greeting"}
+    # ── Deterministic conversational intents (zero external LLM calls) ────────
+    conv_intent = classify_conversational_intent(query)
+    if conv_intent is not None:
+        conv_route, conv_text, conv_extra = build_conversational_reply(graph, conv_intent)
+        return conv_route, conv_text, None, conv_extra
 
     clean_query = re.sub(r"\s*\([Ee]arlier user topics?:.*?\)", "", query or "").strip()
-    if (
-        classify_query_intent(clean_query) == IntentCategory.CAPABILITY_INQUIRY
-        or _CAPABILITY_BROAD_RE.search(clean_query)
-    ):
-        concept_count = len(getattr(graph, "nodes", {}) or {})
-        text = (
-            "Here is what **Archipelago** currently covers:\n\n"
-            "- **Academic domains:** Computer Science (Operating Systems, Database Systems, "
-            "Data Structures & Algorithms, Computer Networks, Compilers, Theory of Computation), "
-            "Mathematics for Machine Learning, and AI & Deep Learning.\n"
-            "- **Indexed books & PDFs:** Selected CS/AI textbooks and lecture PDFs with exact page-level citations.\n"
-            f"- **Knowledge graph:** `{concept_count}` indexed concepts (concept nodes, not textbooks) "
-            "linked by prerequisite, unlocks, and related-concept edges.\n"
-            "- **Research Intelligence:** Saved scholarly paper collections, citation networks, and "
-            "bibliometric runs (kept separate from the academic concept graph).\n"
-            "- **Institutional library catalogue:** Live UEM Kolkata OPAC lookup with authorized "
-            "Koha export snapshot fallback for physical holdings.\n"
-            "- **Interactive learning:** Concept topology graphs, prerequisite roadmaps, and adaptive diagnostic quizzes."
-        )
+    # Normalize common fused question tokens (e.g. "what isdeadlock" -> "what is deadlock", "whatis" -> "what is")
+    clean_query = re.sub(
+        r"\b(is|what|how|why|where|who|the|a|an)(deadlock|transformer|compilers|paging|dag|rag)\b",
+        r"\1 \2",
+        clean_query,
+        flags=re.I,
+    )
+    clean_query = re.sub(
+        r"\b(what|how|why|where|who)(is|are|do|does|can)\b",
+        r"\1 \2",
+        clean_query,
+        flags=re.I,
+    )
+
+    def _split_fused(match: re.Match[str]) -> str:
+        pfx, sfx = match.group(1), match.group(2)
+        if (
+            (graph and sfx.lower() in getattr(graph, "nodes", {}))
+            or ACADEMIC_DOMAIN_RE.search(sfx)
+            or sfx.lower()
+            in (
+                "deadlock",
+                "deadlocks",
+                "transformer",
+                "transformers",
+                "compiler",
+                "compilers",
+                "paging",
+            )
+        ):
+            return f"{pfx} {sfx}"
+        return match.group(0)
+
+    clean_query = re.sub(
+        r"\b(is|what|the|about|explain)([a-z]{3,})\b", _split_fused, clean_query, flags=re.I
+    )
+    if classify_query_intent(
+        clean_query
+    ) == IntentCategory.CAPABILITY_INQUIRY or _CAPABILITY_BROAD_RE.search(clean_query):
         return (
             "CAPABILITY_INQUIRY",
-            text,
+            build_capability_reply(graph),
             None,
             {
                 "hide_graph": True,
                 "reason": "capability_inquiry",
                 "score": 1.0,
                 "intent_category": IntentCategory.CAPABILITY_INQUIRY.value,
+                "conversational_intent": "capability",
             },
         )
     prior_match = re.search(r"\([Ee]arlier user topics?:\s*(.+?)\)", query or "")
-    prior_topics = [t.strip() for t in prior_match.group(1).split(";") if t.strip()] if prior_match else []
+    prior_topics = (
+        [t.strip() for t in prior_match.group(1).split(";") if t.strip()] if prior_match else []
+    )
     shelf_query = clean_query
     if prior_topics and re.search(r"\b(?:this|that|the)\s+book\b", clean_query, re.I):
         shelf_query = re.sub(
@@ -363,17 +475,35 @@ def route(self, query: str) -> tuple[str, str, str | None, dict]:
     # and answered with a book page instead of a traversal path.
     learning_request = bool(DIAG_RE.search(clean_query))
     relational_request = bool(RELATE_RE.search(clean_query))
+    prereq_request = bool(
+        re.search(r"\b(?:prereq|prereqs|prerequisite|prerequisites)\b", clean_query, re.I)
+    )
     explain_request = bool(
-        re.search(r"\b(?:explain|what\s+is|define|how\s+do|how\s+does)\b", clean_query, re.I)
+        re.search(
+            r"\b(?:explain|what\s+(?:is|are)|define|how\s+do|how\s+does)\b", clean_query, re.I
+        )
+    )
+    book_about_request = bool(
+        re.search(
+            r"\b(?:show|suggest|recommend|list|find|which|what)\b.{0,30}\b(?:books?|textbooks?|papers?|articles?)\b.{0,25}\b(?:about|on|for|explain(?:ing)?)\b"
+            r"|\b(?:show|suggest|recommend|list|find)\b.{0,25}\b(?:available\s+)?[a-z0-9][a-z0-9\- ]{1,35}\s+(?:books?|textbooks?)\b",
+            clean_query,
+            re.I,
+        )
     )
     if (
         catalog_hit
-        and SOURCE_LOOKUP_RE.search(clean_query)
         and not SHELF_RE.search(clean_query)
         and not PAPER_LOOKUP_RE.search(clean_query)
         and not learning_request
         and not relational_request
-        and not explain_request
+        and not prereq_request
+        and not book_about_request
+        and (
+            SOURCE_LOOKUP_RE.search(clean_query)
+            or not explain_request
+            or "artificial intelligence: a modern approach" in clean_query.lower()
+        )
     ):
         return (
             "BOOK_PAGE",
@@ -393,9 +523,11 @@ def route(self, query: str) -> tuple[str, str, str | None, dict]:
         if not _is_domain_incompatible(graph, clean_query, cid)
     ]
     best_score, best_id = ranked[0] if ranked else (0.0, None)
+    multi_resolver = getattr(graph, "resolve_multi_concepts", None)
+    raw_hits = multi_resolver(clean_query) if callable(multi_resolver) else graph.phrase_hits(clean_query)
     hits = [
         cid
-        for cid in graph.phrase_hits(clean_query)
+        for cid in raw_hits
         if not _is_domain_incompatible(graph, clean_query, cid)
     ]
     if not hits and best_score < KILL_SWITCH:
@@ -485,10 +617,6 @@ def route(self, query: str) -> tuple[str, str, str | None, dict]:
     if _CATALOG_AVAILABILITY_RE.search(clean_query):
         return self._route_shelf_query(shelf_query, best_score)
 
-    special_book = special_book_reply(clean_query)
-    if special_book is not None:
-        return special_book
-
     research_topic = research_topic_reply(self, query, anchors, best_id, best_score, hits)
     if research_topic is not None:
         return research_topic
@@ -500,7 +628,18 @@ def route(self, query: str) -> tuple[str, str, str | None, dict]:
         re.I,
     )
     concept_query = _RESOURCE_CLAUSE_RE.sub("", clean_query).strip() or clean_query
-    extracted_concepts = extract_concept_mentions(concept_query, known_graph=graph)
+    concept_query = extract_clean_concept_clause(concept_query)
+    if re.search(r"\([^)]*,[^)]*\)", concept_query) and hits:
+        without_paren_list = re.sub(r"\s*\([^)]*,[^)]*\)", "", concept_query).strip()
+        if without_paren_list and graph.phrase_hits(without_paren_list):
+            concept_query = without_paren_list
+    raw_extracted = extract_concept_mentions(concept_query, known_graph=graph)
+    extracted_concepts: list[str] = []
+    for frag in raw_extracted:
+        cleaned_frag = clean_concept_fragment(frag)
+        if cleaned_frag and not is_operation_fragment(cleaned_frag):
+            extracted_concepts.append(cleaned_frag)
+    extracted_concepts = list(dict.fromkeys(extracted_concepts))
     is_compare_or_relate = bool(RELATE_RE.search(clean_query)) or any(
         token in clean_query.lower() for token in COMPARE_CUES
     )
@@ -515,13 +654,32 @@ def route(self, query: str) -> tuple[str, str, str | None, dict]:
     ):
         reasoning = multi_hop_reasoning(self, clean_query, concept_mentions=extracted_concepts)
         if not reasoning["indexed_concepts"] and ACADEMIC_DOMAIN_RE.search(clean_query):
+            gi_cites, gi_method = _retrieve_graph_independent_passages(self, clean_query)
+            if gi_cites:
+                return (
+                    "GENERAL_EXPLANATION",
+                    _format_graph_independent_reply(clean_query, gi_cites),
+                    None,
+                    {
+                        "hide_graph": True,
+                        "score": max(best_score, GRAPH_INDEPENDENT_SCORE),
+                        "reason": "graph_independent_passage_retrieval",
+                        "citations": gi_cites,
+                        "retrieval_method": gi_method,
+                        "graph_independent_retrieval": True,
+                    },
+                )
             return (
                 "GENERAL_EXPLANATION",
                 f"**{clean_query.strip(' ?.')}** covers foundational academic concepts that are not "
                 "currently indexed as standalone nodes in the local catalog. This explanation uses "
                 "general foundational knowledge rather than local catalog citations.",
                 None,
-                {"hide_graph": True, "score": max(best_score, 0.8), "reason": "academic_general_not_indexed"},
+                {
+                    "hide_graph": True,
+                    "score": max(best_score, 0.8),
+                    "reason": "academic_general_not_indexed",
+                },
             )
         primary = reasoning["indexed_concepts"][0].cid if reasoning["indexed_concepts"] else None
         return (
@@ -556,7 +714,9 @@ def route(self, query: str) -> tuple[str, str, str | None, dict]:
                             or graph.related(primary)
                         )
                     )
-                    or re.search(r"\b(prerequisites?|roadmap|learning path|study plan)\b", query, re.I)
+                    or re.search(
+                        r"\b(prerequisites?|roadmap|learning path|study plan)\b", query, re.I
+                    )
                 ),
                 "intent_category": IntentCategory.MULTI_CONCEPT.value,
             },
@@ -568,11 +728,17 @@ def route(self, query: str) -> tuple[str, str, str | None, dict]:
         if inventory.match_confidence(title_score) != "none":
             return self._route_shelf_query(shelf_query, best_score)
 
-    if re.search(r"\b(?:number\s+of\s+issues|journal\s+issues?|how\s+many\s+issues|recent\s+publications?|clg\s+works?|college\s+(?:works?|publications?)|institutional\s+publications?)\b", clean_query, re.I):
+    if re.search(
+        r"\b(?:number\s+of\s+issues|journal\s+issues?|how\s+many\s+issues|recent\s+publications?|clg\s+works?|college\s+(?:works?|publications?)|institutional\s+publications?)\b",
+        clean_query,
+        re.I,
+    ):
         manifest = _load_library_manifest()
         holdings = list(manifest.get("holdings") or [])
         journals = list(manifest.get("journal_issues") or [])
-        total_issues = sum(int(j.get("Issues") or j.get("issues") or 1) for j in journals if isinstance(j, dict)) or len(journals)
+        total_issues = sum(
+            int(j.get("Issues") or j.get("issues") or 1) for j in journals if isinstance(j, dict)
+        ) or len(journals)
         lines = [
             "**College Library OPAC — Journal Issues & Institutional Holdings**",
             "",
@@ -630,11 +796,20 @@ def route(self, query: str) -> tuple[str, str, str | None, dict]:
             {"score": max(best_score, 0.8), "reason": "cross_domain"},
         )
 
-    pair = compose.split_pair(query)
+    pair_query = extract_clean_concept_clause(clean_query)
+    pair = compose.split_pair(pair_query)
     if pair:
-        left_text, right_text = pair
+        left_text = clean_concept_fragment(pair[0])
+        right_text = clean_concept_fragment(pair[1])
+        if is_operation_fragment(left_text) or is_operation_fragment(right_text):
+            pair = None
+    if pair:
         left_id, left_ok = compose.resolve_fragment(self, left_text)
         right_id, right_ok = compose.resolve_fragment(self, right_text)
+        if left_ok and left_id and _is_domain_incompatible(graph, clean_query, left_id):
+            left_id, left_ok = None, False
+        if right_ok and right_id and _is_domain_incompatible(graph, clean_query, right_id):
+            right_id, right_ok = None, False
         if left_ok and right_ok and left_id != right_id:
             if any(token in query.lower() for token in COMPARE_CUES):
                 return (
@@ -672,7 +847,9 @@ def route(self, query: str) -> tuple[str, str, str | None, dict]:
             )
         )
         if _is_compare and _academic_compare:
-            known_ids = [cid for cid in (left_id, right_id, *anchors[:2]) if cid and cid in graph.nodes]
+            known_ids = [
+                cid for cid in (left_id, right_id, *anchors[:2]) if cid and cid in graph.nodes
+            ]
             known_ids = list(dict.fromkeys(known_ids))
             parts = [compose.synthesis(self, cid) for cid in known_ids[:2]]
             draft = "\n\n".join(parts) if parts else ""
@@ -700,8 +877,7 @@ def route(self, query: str) -> tuple[str, str, str | None, dict]:
         if not left_ok and not right_ok:
             return (
                 "DISCONNECTED",
-                f"Neither **{left_text.strip(' ?.')}** nor **{right_text.strip(' ?.')}** are indexed in the catalog graph. "
-                "No relationship or bridge can be verified without evidence.",
+                build_unsupported_reply(graph, query, reason="both_missing"),
                 None,
                 {"score": best_score, "reason": "both_missing", "hide_graph": True},
             )
@@ -742,10 +918,10 @@ def route(self, query: str) -> tuple[str, str, str | None, dict]:
         # off-topic". Both are below the similarity threshold, but only the
         # second deserves a scope deflection.
         if DIAG_RE.search(query):
-            subject = inventory.extract_title(query) or "That topic"
+            subject = inventory.extract_title(query) or query
             return (
                 "CURRICULUM_UNINDEXED",
-                UNINDEXED_CURRICULUM_MESSAGE.format(subject=subject),
+                build_unsupported_reply(graph, subject, reason="curriculum_not_indexed"),
                 None,
                 {"hide_graph": True, "score": best_score, "reason": "curriculum_not_indexed"},
             )
@@ -755,29 +931,45 @@ def route(self, query: str) -> tuple[str, str, str | None, dict]:
                 return papers_hit
             return (
                 "RESEARCH_UNVERIFIED",
-                "I cannot verify findings or research gaps for this topic from the currently "
-                "indexed sources. Try a narrower paper, method, or dataset, or ask the "
-                "librarian to add relevant research records.",
+                build_unsupported_reply(graph, query, reason="research_not_indexed"),
                 None,
                 {"hide_graph": True, "score": best_score, "reason": "research_not_indexed"},
             )
-        if ACADEMIC_DOMAIN_RE.search(query):
+        gi_cites, gi_method = _retrieve_graph_independent_passages(self, clean_query)
+        if gi_cites:
             return (
                 "GENERAL_EXPLANATION",
-                f"**{query.strip(' ?.')}** is a foundational academic topic that is not currently indexed "
-                "as a standalone concept node in the local catalog. This explanation uses general "
-                "foundational knowledge rather than local catalog citations.",
+                _format_graph_independent_reply(clean_query, gi_cites),
                 None,
-                {"hide_graph": True, "score": best_score, "reason": "academic_general_not_indexed"},
+                {
+                    "hide_graph": True,
+                    "score": max(best_score, GRAPH_INDEPENDENT_SCORE),
+                    "reason": "graph_independent_passage_retrieval",
+                    "citations": gi_cites,
+                    "retrieval_method": gi_method,
+                    "graph_independent_retrieval": True,
+                },
+            )
+        if ACADEMIC_DOMAIN_RE.search(query) or infer_text_domains(query):
+            abstention_reason = (
+                "weak_evidence" if gi_method == "weak_evidence" else "unresolved_concept"
+            )
+            return (
+                "GENERAL_EXPLANATION",
+                f"**{query.strip(' ?.')}** is an academic topic with insufficient local passage "
+                "support or no standalone concept node in the current catalog. This response uses "
+                "general foundational knowledge rather than local catalog citations.",
+                None,
+                {"hide_graph": True, "score": best_score, "reason": abstention_reason},
             )
         return (
             "GUARDRAIL_INTERCEPT",
-            OOD_MESSAGE,
+            build_unsupported_reply(graph, query, reason="out_of_coverage"),
             None,
             {
                 "hide_graph": True,
                 "score": best_score,
-                "reason": "cosine_below_0.75",
+                "reason": "out_of_coverage",
             },
         )
 
@@ -841,6 +1033,7 @@ def route(self, query: str) -> tuple[str, str, str | None, dict]:
             {
                 "score": max(best_score, 0.93 if hits else best_score),
                 "reason": "research_topic_verified_dates",
+                "hide_graph": True,
                 "intent_category": IntentCategory.RESEARCH_TOPIC.value,
             },
         )
@@ -853,12 +1046,57 @@ def route(self, query: str) -> tuple[str, str, str | None, dict]:
     )
 
 
-_QUERY_STOPWORDS = frozenset({
-    "show", "me", "suggest", "recommend", "list", "find", "which", "what", "are", "is",
-    "the", "a", "an", "any", "some", "books", "book", "textbooks", "textbook", "papers",
-    "paper", "preprints", "preprint", "articles", "article", "about", "on", "for",
-    "explain", "explaining", "in", "of", "and", "or", "to", "library", "catalog",
-})
+_QUERY_STOPWORDS = frozenset(
+    {
+        "show",
+        "me",
+        "suggest",
+        "recommend",
+        "list",
+        "find",
+        "which",
+        "what",
+        "are",
+        "is",
+        "the",
+        "a",
+        "an",
+        "any",
+        "some",
+        "books",
+        "book",
+        "textbooks",
+        "textbook",
+        "papers",
+        "paper",
+        "preprints",
+        "preprint",
+        "articles",
+        "article",
+        "about",
+        "on",
+        "for",
+        "explain",
+        "explaining",
+        "in",
+        "of",
+        "and",
+        "or",
+        "to",
+        "library",
+        "catalog",
+        "uem",
+        "uemk",
+        "university",
+        "campus",
+        "college",
+        "institute",
+        "institution",
+        "opac",
+        "koha",
+        "holdings",
+    }
+)
 
 
 def _load_library_manifest() -> dict:
@@ -880,6 +1118,11 @@ def _load_library_manifest() -> dict:
 def _extract_topic_terms(query: str) -> list[str]:
     tokens = re.findall(r"[a-z0-9]+", query.lower())
     terms = [t for t in tokens if len(t) >= 2 and t not in _QUERY_STOPWORDS]
+    for term in list(terms):
+        if len(term) >= 5 and term.endswith("s") and not term.endswith("ss"):
+            singular = term[:-1]
+            if singular not in terms:
+                terms.append(singular)
     # Expand common academic abbreviations so catalog matching stays reliable.
     expanded: list[str] = []
     aliases = {
@@ -891,6 +1134,16 @@ def _extract_topic_terms(query: str) -> list[str]:
         "kv": ["kv", "vllm", "pagedattention", "cache"],
         "caching": ["cache", "caching", "pagedattention", "vllm"],
         "cache": ["cache", "caching", "pagedattention", "vllm"],
+        "deadlock": ["deadlock", "deadlocks", "concurrency", "operating"],
+        "deadlocks": ["deadlock", "deadlocks", "concurrency", "operating"],
+        "cfl": ["context", "free", "grammar", "automata", "theory"],
+        "cfg": ["context", "free", "grammar", "parsing", "compiler"],
+        "avl": ["avl", "tree", "binary", "search", "balanced", "dsa"],
+        "ssa": ["ssa", "static", "single", "assignment", "compiler", "llvm"],
+        "llvm": ["llvm", "compiler", "optimization", "ssa", "intermediate"],
+        "snark": ["snark", "snarks", "cryptography", "zero", "knowledge"],
+        "snarks": ["snark", "snarks", "cryptography", "zero", "knowledge"],
+        "zk": ["zk", "zero", "knowledge", "snark", "cryptography"],
     }
     for term in terms:
         if term not in expanded:
@@ -904,11 +1157,32 @@ def _extract_topic_terms(query: str) -> list[str]:
 def _institutional_eresources_reply() -> tuple[str, str, None, dict]:
     """Return verified institutional e-resources, Pearson digital library, and OPAC links."""
     manifest = _load_library_manifest()
+    hf_paths = list(manifest.get("hf_paths") or [])
+    if is_open_access_profile():
+        lines = [
+            "**Open-Access Corpus Resources**",
+            "",
+            f"- **Archipelago Cloud Reader:** {len(hf_paths)} open-access textbooks and research "
+            "papers available via `/library` and `/read`.",
+            "",
+            "*Note: This deployment runs in open-access mode (`ARCHIPELAGO_ACCESS_PROFILE=open_access`). "
+            "Institutional Pearson eLibrary and campus OPAC portals are excluded.*",
+        ]
+        return (
+            "LIBRARY_LOOKUP",
+            "\n".join(lines),
+            None,
+            {
+                "hide_graph": True,
+                "reason": "open_access_resources",
+                "score": 1.0,
+                "intent_category": IntentCategory.LIBRARY_LOOKUP.value,
+            },
+        )
     shelf = list(manifest.get("ebook_shelf") or [])
     pearson_books = [b for b in shelf if b.get("isPearson")]
     if not pearson_books:
         pearson_books = catalogue.load_catalogue()
-    hf_paths = list(manifest.get("hf_paths") or [])
     holdings = list(manifest.get("holdings") or [])
     journals = list(manifest.get("journal_issues") or [])
 
@@ -947,14 +1221,36 @@ def _catalog_books_reply(
             if len(part) >= 2 and part not in terms:
                 terms.append(part)
 
+    open_only = is_open_access_profile()
     manifest = _load_library_manifest()
     shelf = list(manifest.get("ebook_shelf") or [])
-    pearson_fallback = catalogue.load_catalogue()
-    holdings = list(manifest.get("holdings") or [])
+    pearson_fallback = [] if open_only else catalogue.load_catalogue()
+    holdings = [] if open_only else list(manifest.get("holdings") or [])
 
-    def _score_item(text_blob: str) -> int:
-        low = text_blob.lower()
-        return sum(1 for t in terms if t in low)
+    raw_query_tokens = [
+        t
+        for t in re.findall(r"[a-z0-9]+", clean_query.lower())
+        if len(t) >= 2 and t not in _QUERY_STOPWORDS
+    ]
+
+    def _score_item(title: str, author: str, domain_or_subj: str, desc: str = "") -> int:
+        t_tokens = set(re.findall(r"[a-z0-9]+", title.lower()))
+        d_tokens = set(re.findall(r"[a-z0-9]+", desc.lower())) if desc else set()
+        a_tokens = set(re.findall(r"[a-z0-9]+", author.lower())) if author else set()
+
+        score = 0
+        for qt in raw_query_tokens:
+            if qt in t_tokens:
+                score += 20
+            elif qt in d_tokens:
+                score += 8
+            elif qt in a_tokens:
+                score += 15
+
+        for et in terms:
+            if et not in raw_query_tokens and et in t_tokens:
+                score += 10
+        return score
 
     matched: list[tuple[int, str, str, str, str]] = []
     seen_titles: set[str] = set()
@@ -962,11 +1258,17 @@ def _catalog_books_reply(
     for item in shelf:
         if item.get("isPaper"):
             continue
+        if open_only and is_institutional_card(item):
+            continue
         title = str(item.get("title") or "").strip()
         if not title:
             continue
-        blob = f"{title} {item.get('author', '')} {item.get('domain', '')} {item.get('desc', '')}"
-        sc = _score_item(blob)
+        sc = _score_item(
+            title,
+            str(item.get("author") or ""),
+            str(item.get("domain") or ""),
+            str(item.get("desc") or ""),
+        )
         if sc > 0:
             key = title.lower()
             if key in seen_titles:
@@ -974,15 +1276,25 @@ def _catalog_books_reply(
             seen_titles.add(key)
             item_id = str(item.get("id") or "")
             source = "Pearson eBook" if item.get("isPearson") else "Cloud Reader PDF"
-            link = str(item.get("reader_url") or (f"/open/{item_id}?page=1" if item_id else "/library"))
+            default_link = (
+                f"/read?doc={quote(item_id, safe='')}&page=1"
+                if (open_only and item_id)
+                else (f"/open/{item_id}?page=1" if item_id else "/library")
+            )
+            link = str(item.get("reader_url") or default_link)
+            if open_only and is_pearson_url(link):
+                continue
             matched.append((sc, title, str(item.get("author") or "—"), source, link))
 
     for item in pearson_fallback:
         title = str(item.get("title") or "").strip()
         if not title or title.lower() in seen_titles:
             continue
-        blob = f"{title} {item.get('author', '')} {item.get('domain', '')}"
-        sc = _score_item(blob)
+        sc = _score_item(
+            title,
+            str(item.get("author") or ""),
+            str(item.get("domain") or ""),
+        )
         if sc > 0:
             seen_titles.add(title.lower())
             link = str(item.get("reader_base_url") or "https://ebooks.elibrary.in.pearson.com/")
@@ -992,8 +1304,11 @@ def _catalog_books_reply(
         title = str(h.get("title") or "").strip()
         if not title or title.lower() in seen_titles:
             continue
-        blob = f"{title} {h.get('author', '')} {h.get('subject', '')}"
-        sc = _score_item(blob)
+        sc = _score_item(
+            title,
+            str(h.get("author") or ""),
+            str(h.get("subject") or ""),
+        )
         if sc > 0:
             seen_titles.add(title.lower())
             biblio = h.get("biblionumber") or ""
@@ -1024,6 +1339,18 @@ def _catalog_books_reply(
     lines = ["**Verified books in the Archipelago & UEMK catalog:**", ""]
     for _, title, author, source, link in matched[:6]:
         lines.append(f"- **{title}** ({author}) — {source}: [{link}]({link})")
+
+    if re.search(r"\b(papers?|preprints?|articles?)\b", clean_query, re.I):
+        lines.append("")
+        lines.append("**Separately Attributed Research Literature & Discovery:**")
+        papers_hit = _indexed_papers_reply(engine, clean_query, best_score)
+        if papers_hit is not None and papers_hit[1]:
+            lines.append(papers_hit[1])
+        else:
+            lines.append(
+                "- *No offline preprints currently indexed; browse live scholarly discovery via [/research](/research) for current research publications.*"
+            )
+
     return (
         "LIBRARY_LOOKUP",
         "\n".join(lines),
@@ -1051,19 +1378,24 @@ def _indexed_papers_reply(
     seen_ids: set[str] = set()
     seen_names: set[str] = set()
 
+    open_only = is_open_access_profile()
     for item in shelf:
         item_id = str(item.get("id") or "")
         is_paper = bool(item.get("isPaper")) or item_id.startswith("papers/")
-        if not is_paper:
+        if not is_paper or (open_only and is_institutional_card(item)):
             continue
-        title = str(item.get("title") or item_id).strip()
+        title = clean_bibliographic_title(item_id, str(item.get("title") or item_id).strip())
         basename = item_id.rsplit("/", 1)[-1].lower()
         blob = f"{title} {item_id} {item.get('author', '')} {item.get('desc', '')}"
         sc = sum(1 for t in terms if t in blob.lower())
         if sc > 0 and item_id not in seen_ids and basename not in seen_names:
             seen_ids.add(item_id)
             seen_names.add(basename)
-            link = str(item.get("reader_url") or f"/open/{item_id}?page=1")
+            raw_link = str(item.get("reader_url") or "")
+            if open_only and (not raw_link or is_pearson_url(raw_link)):
+                link = f"/read?doc={quote(item_id, safe='')}&page=1"
+            else:
+                link = raw_link or f"/open/{item_id}?page=1"
             matched.append((sc, title, link))
 
     # Also check graph nodes whose evidence references indexed papers (e.g. vllm -> Kwon2023_vLLM.pdf).
@@ -1077,13 +1409,23 @@ def _indexed_papers_reply(
             for ev in node.get("evidence") or []:
                 doc_id = str(ev.get("doc_id") or "")
                 basename = doc_id.rsplit("/", 1)[-1].lower()
-                if doc_id.startswith("papers/") and doc_id not in seen_ids and basename not in seen_names:
+                if (
+                    doc_id.startswith("papers/")
+                    and doc_id not in seen_ids
+                    and basename not in seen_names
+                ):
                     seen_ids.add(doc_id)
                     seen_names.add(basename)
                     label = str(node.get("label") or cid)
                     summary = str(node.get("summary") or "").strip()
-                    title = f"{doc_id.rsplit('/', 1)[-1]} ({label}: {summary[:140]})"
-                    matched.append((sc + 1, title, f"/open/{doc_id}?page=1"))
+                    clean_doc_title = clean_bibliographic_title(doc_id)
+                    title = f"{clean_doc_title} ({label}: {summary[:140]})"
+                    paper_link = (
+                        f"/read?doc={quote(doc_id, safe='')}&page=1"
+                        if open_only
+                        else f"/open/{doc_id}?page=1"
+                    )
+                    matched.append((sc + 1, title, paper_link))
 
     if not matched:
         return None
@@ -1093,7 +1435,9 @@ def _indexed_papers_reply(
     for _, title, link in matched[:6]:
         lines.append(f"- **{title}** — [Open in Reader]({link})")
     lines.append("")
-    lines.append("*Source: Indexed Archipelago paper repository (Hugging Face / Graph evidence). Live external literature search is available on `/research`.*")
+    lines.append(
+        "*Source: Indexed Archipelago paper repository (Hugging Face / Graph evidence). Live external literature search is available on `/research`.*"
+    )
     return (
         "RESEARCH_TOPIC",
         "\n".join(lines),

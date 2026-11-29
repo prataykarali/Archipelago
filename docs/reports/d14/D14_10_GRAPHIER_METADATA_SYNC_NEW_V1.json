@@ -1,0 +1,29 @@
+{
+  "status": "VERIFIED_CANDIDATE_METADATA_ONLY",
+  "repository": "Prataykarali/graphier",
+  "repository_visibility": "private",
+  "revision": "ef2c4140110e4341da02a99813ea4ac26646584b",
+  "isolated_path": "d14_10/graph_metadata_candidate_v1_4f6861e6131c",
+  "original_graph_sha256": "4f6861e6131cbccd7f60fa811492b20cba77fd1012acc7aecb9607f63c5c35ac",
+  "metadata_graph_sha256": "939cc30a68cb0d0aed6e0ad0f69e29af0d7943ac263ad2f74c349e15dbaaefed",
+  "provisional_mapping_corpus_sha256": "9c2645794f485d6ab27acdc31db05953fbd37604cc599f2b0f9aa3e23d7f5b99",
+  "nodes": 631,
+  "edges": 1943,
+  "edge_status": "PENDING_REVIEW",
+  "source_passage_text_removed": true,
+  "remote_files_sha256": {
+    "concept_candidate_map_provisional.json": "d94cc530840e07db723195ccf4f7e5545b944b19da94d1ddc6303b622d78473e",
+    "concept_registry.json": "c87b709f9890156432944c70ba537799a112417c373fa3e4178c0da0070fb8c9",
+    "construction_provenance.json": "bf4a1969052a8b5f106ec267475991eb88b1f820d1eebee728dc7332df5c439b",
+    "graph_metadata.json": "939cc30a68cb0d0aed6e0ad0f69e29af0d7943ac263ad2f74c349e15dbaaefed",
+    "manifest.json": "600d48a1fb904b4770cf76514cbd0d2c51690ccfe1ff77556a1a2e7b858cdb65",
+    "typed_relationship_schema.json": "58a202765f915dd9c565b5693e6eac18cfd8c5a7711e62e92e0918b7b71c23b4"
+  },
+  "verification": "Each file was fetched at the recorded revision and its SHA-256 matched the local package file.",
+  "rollback": "Leave existing dataset consumers on their current paths; omit this isolated path or pin the prior repository revision.",
+  "limitations": [
+    "The concept mapping targets an incomplete V4 draft, not a finalized corpus.",
+    "No graph edge has been human verified.",
+    "This upload does not change any hosted runtime or default dataset consumer."
+  ]
+}

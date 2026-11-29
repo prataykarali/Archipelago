@@ -10,6 +10,11 @@ from __future__ import annotations
 
 HF_DOC_MAP = {
     "doc_lora_low_rank_adaptation_of_large": "papers/Hu2021_LoRA.pdf",
+    "doc_attention_is_all_you_need": "papers/Vaswani2017_Attention_Is_All_You_Need.pdf",
+    "doc_bert_pre_training_of_deep_bidirectional": "papers/Devlin2018_BERT.pdf",
+    "doc_direct_preference_optimization_your_language": "papers/Rafailov2023_DPO.pdf",
+    "doc_vllm_efficient_memory_management_for": "papers/Kwon2023_vLLM.pdf",
+    "doc_mathematics_for_machine_learning": "textbooks/Deisenroth_Math_For_ML.pdf",
     "hu2021_lora.pdf": "papers/Hu2021_LoRA.pdf",
     "lora_paper": "papers/Hu2021_LoRA.pdf",
     "dettmers2023_qlora.pdf": "papers/Dettmers2023_QLoRA.pdf",
@@ -26,6 +31,9 @@ HF_DOC_MAP = {
     "bahdanau2014_attention.pdf": "papers/Bahdanau2014_Attention.pdf",
     "kwon2023_vllm.pdf": "papers/Kwon2023_vLLM.pdf",
     "brown2020_gpt3.pdf": "papers/Brown2020_GPT3.pdf",
+    "upload_cb7badb2": "papers/Dao2022_FlashAttention.pdf",
+    "dao2022_flashattention.pdf": "papers/Dao2022_FlashAttention.pdf",
+    "karpukhin2020_dpr.pdf": "papers/Karpukhin2020_DPR.pdf",
 }
 
 DATASET_PREFIXES = ("papers/", "textbooks/", "archipelago-books-cs/")

@@ -14,9 +14,18 @@ export function handleStreamError(err, context) {
                     || (assistantText && assistantText.trim())
                     || (rewriteBuffer && rewriteBuffer.trim())
                     || '';
-                const aborted = !!(err && (err.name === 'AbortError' || /aborted|BodyStreamBuffer/i.test(String(err.message || err))));
+                const errStr = String(err?.message || err || '');
+                const isCancelled = errStr === 'USER_CANCELLED' || /USER_CANCELLED/i.test(errStr);
+                const isTimedOut = /timed out|timeout/i.test(errStr);
+                const aborted = !!(err && (isCancelled || isTimedOut || err.name === 'AbortError' || /aborted|BodyStreamBuffer/i.test(errStr)));
+                const terminalStatus = isCancelled
+                    ? 'cancelled'
+                    : (isTimedOut ? 'timed_out' : (aborted ? 'incomplete_stream' : 'stream_error'));
                 if (partial) {
                     try { if (typewriter && typeof typewriter.flush === 'function') typewriter.flush(); } catch (_) {}
+                    if (window._lastChatMetadata?.trace) {
+                        window._lastChatMetadata.trace.stream_status = terminalStatus;
+                    }
                     try {
                         if (typeof finalizeStreamedBubble === 'function') finalizeStreamedBubble();
                         else {
@@ -35,10 +44,17 @@ export function handleStreamError(err, context) {
                             );
                         } catch (__) {}
                     }
+                    if (window._lastChatMetadata && typeof window.populateInspector === 'function') {
+                        window.populateInspector(window._lastChatMetadata);
+                    }
                     if (aborted && msgEl && !msgEl.querySelector('.stream-abort-note')) {
                         const note = document.createElement('div');
                         note.className = 'stream-abort-note text-amber-300/90 text-xs mt-2 opacity-80';
-                        note.textContent = 'Generation stopped — showing the answer received so far.';
+                        note.textContent = isCancelled
+                            ? 'Generation cancelled by user — showing partial response received.'
+                            : (isTimedOut
+                                ? 'Stream timed out before completion — showing partial response received.'
+                                : 'Incomplete stream — response interrupted before completion (showing partial text received).');
                         msgEl.appendChild(note);
                     }
                     try {
@@ -52,12 +68,34 @@ export function handleStreamError(err, context) {
                         saveSession();
                     } catch (_) {}
                 } else {
-                    if (msgEl && msgEl.querySelector('.typing-indicator, .thinking-orb-loader, .thinking-lightgrid')) {
-                        msgEl.innerHTML = '';
+                    if (msgEl) {
+                        msgEl.classList.remove('ai-typewriter-cursor', 'is-live-streaming');
+                        const wrap = msgEl.closest('.msg-bubble-wrap');
+                        if (wrap) wrap.classList.remove('is-thinking');
+                        if (msgEl.querySelector('.typing-indicator, .thinking-orb-loader, .thinking-lightgrid')) {
+                            msgEl.innerHTML = '';
+                        }
                     }
-                    const why = aborted
-                        ? ((err.message && err.message !== 'The user aborted a request.') ? err.message : 'stream was interrupted')
-                        : (err && err.message ? err.message : 'unknown error');
+                    if (window._lastChatMetadata?.trace) {
+                        window._lastChatMetadata.trace.stream_status = terminalStatus;
+                        if (typeof window.populateInspector === 'function') {
+                            window.populateInspector(window._lastChatMetadata);
+                        }
+                    }
+                    // Preserve unsent/unanswered question on recoverable error or timeout so user can retry.
+                    const draftEl = document.getElementById('chat-input');
+                    if (draftEl && inputVal && !draftEl.value.trim()) {
+                        draftEl.value = inputVal;
+                        draftEl.style.height = 'auto';
+                        draftEl.style.height = Math.min(draftEl.scrollHeight, 200) + 'px';
+                    }
+                    const why = isCancelled
+                        ? 'Generation cancelled. Your question was restored below.'
+                        : (isTimedOut
+                            ? 'The response timed out before completion. Your question was restored below so you can retry.'
+                            : (aborted
+                                ? 'Incomplete stream — connection was interrupted. Your question was restored below so you can retry.'
+                                : (err && err.message ? err.message : 'An unexpected error occurred. Your question was restored below so you can retry.')));
                     if (msgEl) {
                         msgEl.textContent = why;
                     }

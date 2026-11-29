@@ -1,0 +1,22 @@
+{
+  "corpus_sha256": "31fb4cac44be7c25f78ec8652557dadf24dce9bb70639be64ffadf2cd99ced68",
+  "counts": {
+    "Chunk": 1,
+    "Concept": 1,
+    "Document": 1,
+    "HAS_CHUNK": 1,
+    "MENTIONS": 1
+  },
+  "database_path": "data/artifacts/d14_10_kuzu_disposable/v4_sqlite_smoke.db",
+  "frozen_graph_modified": false,
+  "historical_pilot_blockers": [
+    "pilot_corpus/MANIFEST.tsv absent in this worktree",
+    "project .venv/bin/python absent in this worktree",
+    "historical core pilot source rights not cleared for public corpus use"
+  ],
+  "historical_pilot_gate": "NOT_RUN",
+  "procedure": "okf.graph.ingest.ingest_to_kuzu([one V4 SQLite record], db_path=separate_disposable_path, incremental=False)",
+  "source_doc_id": "d14_oa/database_systems/sqlite_architecture_docs.html",
+  "source_passage_id": "v4:c64d0f23f3bfb6c087281917",
+  "status": "DISPOSABLE_TECHNICAL_SMOKE_ONLY"
+}

@@ -2,17 +2,25 @@
 
 from __future__ import annotations
 
+import gzip
+import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import threading
 import time
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
+
+import requests
 
 HERE = Path(__file__).resolve().parent
 _HF_PATHS_LOCK = threading.Lock()
-_HF_PATHS_CACHE: tuple[float, list[str], frozenset[str]] = (0.0, [], frozenset())
-_HF_PATHS_TTL_SEC = 30.0
+_HF_PATHS_CACHE: tuple[float, list[str], dict[str, str]] = (0.0, [], {})
+_HF_PATHS_TTL_SEC = 300.0
+_HF_TREE_TIMEOUT_SEC = 8.0
+DEFAULT_LIBRARY_REPO = "Prataykarali/Library_books"
+DEFAULT_GRAPHIER_REPO = "Prataykarali/graphier"
 STOP = {
     "what",
     "whats",
@@ -51,6 +59,80 @@ STOP = {
 }
 REQUESTED_PAGE_RE = re.compile(r"\b(?:page|p\.)\s*(\d+)\b", re.I)
 MAX_REQUESTED_PAGE = 10000
+CORPUS_V3_ID = "corpus_v3_d14"
+CORPUS_V2_ID = "corpus_v2_d10_3025"
+CORPUS_V4_ID = "corpus_v4_rights_verified"
+CORPUS_V4_3_ID = "corpus_v4_3_minimum_retest_candidate"
+ENV_CORPUS_VERSION = "ARCHIPELAGO_CORPUS_VERSION"
+V3_PASSAGES_FILENAME = "d14_candidate_passages_v3.jsonl"
+V3_PASSAGES_GZ_FILENAME = "d14_candidate_passages_v3.jsonl.gz"
+V2_PASSAGES_FILENAME = "d10_candidate_passages.jsonl"
+V3_MANIFEST_REL = Path("docs") / "reports" / "d14" / "D14_CORPUS_V3_MANIFEST.json"
+V2_MANIFEST_REL = Path("docs") / "reports" / "D10_S4_CANDIDATE_PASSAGE_MANIFEST.json"
+V3_ARTIFACTS_REL = Path("data") / "artifacts" / "corpus_v3_d14" / V3_PASSAGES_FILENAME
+V3_ARTIFACTS_GZ_REL = Path("data") / "artifacts" / "corpus_v3_d14" / V3_PASSAGES_GZ_FILENAME
+_V2_ALIASES = frozenset({CORPUS_V2_ID, "v2", "v2_d10", "d10", "d5-775"})
+_V2_LEGACY_SHA256 = "93f6db39cb10d03beeb41c48469d138be27b62ed90aa59d20dd4c5107fbb2e52"
+_V3_BUNDLED_MANIFEST = HERE / "fixtures" / "d14" / "D14_CORPUS_V3_MANIFEST.json"
+_V4_DRAFT_MANIFEST = HERE.parent / "data/artifacts/corpus_v4_rights_verified_draft/manifest.json"
+_V4_3_MANIFEST = HERE.parent / "data/artifacts/corpus_v4_3_minimum_retest_candidate/manifest.json"
+_GZIP_MAGIC = b"\x1f\x8b"
+_REMOTE_FETCH_TIMEOUT_SEC = (3.0, 20.0)
+
+
+def _version_from_location(location: str) -> str:
+    """Select a candidate version without treating every D14 path as V3."""
+    lowered = location.lower()
+    if "v4_3" in lowered or "v4-3" in lowered:
+        return CORPUS_V4_3_ID
+    if "v4" in lowered:
+        return CORPUS_V4_ID
+    if "v3" in lowered or "d14" in lowered:
+        return CORPUS_V3_ID
+    return CORPUS_V2_ID
+
+
+def resolve_candidate_passages_path(here: Path = HERE) -> tuple[Path | None, str, str]:
+    """Resolve versioned candidate passages JSONL path, source label, and corpus version.
+
+    Defaults to ``corpus_v3_d14`` when available while preserving ``corpus_v2_d10_3025``
+    as an explicit rollback target via ``ARCHIPELAGO_CORPUS_VERSION=corpus_v2_d10_3025``.
+    """
+    env_path = os.environ.get("ARCHIPELAGO_CANDIDATE_PASSAGES", "").strip()
+    if env_path.lower() in {"0", "false", "none"}:
+        return None, "disabled", ""
+    if env_path:
+        path = Path(env_path)
+        ver = _version_from_location(str(path))
+        return path, "env_path", ver
+
+    env_version = os.environ.get(ENV_CORPUS_VERSION, "").strip().lower()
+    v2_cache = here / "cache" / V2_PASSAGES_FILENAME
+    if env_version in _V2_ALIASES:
+        return (
+            (v2_cache, "local_cache_v2", CORPUS_V2_ID)
+            if v2_cache.is_file()
+            else (None, "remote", CORPUS_V2_ID)
+        )
+
+    v3_candidates = (
+        (here.parent / V3_ARTIFACTS_REL, "local_v3_artifacts"),
+        (here.parent / V3_ARTIFACTS_GZ_REL, "local_v3_artifacts_gz"),
+        (here / "cache" / V3_PASSAGES_FILENAME, "local_cache_v3"),
+        (here / "cache" / V3_PASSAGES_GZ_FILENAME, "local_cache_v3_gz"),
+        (here / "fixtures" / V3_PASSAGES_FILENAME, "local_fixtures_v3"),
+        (here / "fixtures" / V3_PASSAGES_GZ_FILENAME, "local_fixtures_v3_gz"),
+    )
+    for candidate, src_label in v3_candidates:
+        if candidate.is_file():
+            return candidate, src_label, CORPUS_V3_ID
+
+    if os.environ.get("ARCHIPELAGO_CANDIDATE_PASSAGES_URL", "").strip():
+        return None, "remote", CORPUS_V3_ID
+
+    if v2_cache.is_file():
+        return v2_cache, "local_cache_v2", CORPUS_V2_ID
+    return None, "remote", env_version or CORPUS_V3_ID
 
 
 def requested_page(query: str) -> int | None:
@@ -66,61 +148,154 @@ def _tokens(text: str) -> set[str]:
     return {tok for tok in re.findall(r"[a-z0-9]{4,}", (text or "").lower()) if tok not in STOP}
 
 
-def load_hf_paths() -> list[str]:
+def _fetch_hf_repo_pdfs(repo: str, token: str) -> list[str]:
+    """Fetch recursive PDF paths from a Hugging Face dataset repo."""
+    if not repo:
+        return []
+    from hf_revision import dataset_revision
+
+    url = f"https://huggingface.co/api/datasets/{repo}/tree/{dataset_revision(repo)}?recursive=true"
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    try:
+        resp = requests.get(url, headers=headers, timeout=_HF_TREE_TIMEOUT_SEC)
+        if resp.status_code != 200:
+            return []
+        items = resp.json()
+        if not isinstance(items, list):
+            return []
+        return [
+            str(item["path"])
+            for item in items
+            if isinstance(item, dict) and str(item.get("path", "")).lower().endswith(".pdf")
+        ]
+    except Exception:
+        return []
+
+
+def _load_hf_repo_map() -> tuple[list[str], dict[str, str]]:
+    """Return ``(all_paths, path_to_repo)`` merged across Library_books and graphier."""
     global _HF_PATHS_CACHE
     now = time.monotonic()
     with _HF_PATHS_LOCK:
         if _HF_PATHS_CACHE[1] and (now - _HF_PATHS_CACHE[0]) < _HF_PATHS_TTL_SEC:
-            return list(_HF_PATHS_CACHE[1])
-    resolved: list[str] = []
+            return list(_HF_PATHS_CACHE[1]), dict(_HF_PATHS_CACHE[2])
+
+    lib_repo = (
+        os.environ.get("HF_LIBRARY_REPO", DEFAULT_LIBRARY_REPO).strip() or DEFAULT_LIBRARY_REPO
+    )
+    graph_repo = (
+        os.environ.get("ARCHIPELAGO_SCHOLARLY_HF_REPO", DEFAULT_GRAPHIER_REPO).strip()
+        or DEFAULT_GRAPHIER_REPO
+    )
+    token = os.environ.get("HF_TOKEN", "").strip()
+
+    path_to_repo: dict[str, str] = {}
     try:
         from remote_cache import load_library_manifest
 
         paths = load_library_manifest().get("hf_paths", [])
-        if isinstance(paths, list) and paths:
-            resolved = [str(path) for path in paths if str(path).endswith(".pdf")]
+        if isinstance(paths, list):
+            for p in paths:
+                sp = str(p).strip().lstrip("/")
+                if sp.lower().endswith(".pdf"):
+                    path_to_repo[sp] = lib_repo
     except Exception:
         pass
-    if not resolved:
-        path = HERE / "cache" / "hf_files.json"
-        if path.is_file():
+
+    if not path_to_repo:
+        cache_path = HERE / "cache" / "hf_files.json"
+        if cache_path.is_file():
             try:
-                payload = json.loads(path.read_text(encoding="utf-8"))
-                resolved = list(payload.get("pdfs") or [])
+                payload = json.loads(cache_path.read_text(encoding="utf-8"))
+                for p in payload.get("pdfs") or []:
+                    sp = str(p).strip().lstrip("/")
+                    if sp.lower().endswith(".pdf"):
+                        path_to_repo[sp] = lib_repo
             except (OSError, json.JSONDecodeError):
-                resolved = []
+                pass
+
+    # Only perform live HF Hub tree fetches when local/manifest paths are absent,
+    # avoiding up to 16s of synchronous cold-start blocking on Vercel.
+    if token and not path_to_repo:
+        for repo in (lib_repo, graph_repo):
+            for sp in _fetch_hf_repo_pdfs(repo, token):
+                clean = sp.strip().lstrip("/")
+                if clean and clean not in path_to_repo:
+                    path_to_repo[clean] = repo
+
+    resolved = list(path_to_repo.keys())
     with _HF_PATHS_LOCK:
-        _HF_PATHS_CACHE = (now, resolved, frozenset(resolved))
-    return list(resolved)
+        _HF_PATHS_CACHE = (now, resolved, path_to_repo)
+    return resolved, path_to_repo
 
 
-def resolve_hf_path(value: str) -> str:
-    """Resolve a reader request only to a dataset file present in the cloud manifest."""
+def load_hf_paths() -> list[str]:
+    paths, _ = _load_hf_repo_map()
+    return paths
+
+
+def _norm_slug(value: str) -> str:
+    stem = value.rsplit("/", 1)[-1]
+    stem = re.sub(r"\.pdf$", "", stem, flags=re.I)
+    stem = re.sub(r"^(?:doc|book|paper|pearson)_+", "", stem, flags=re.I)
+    return re.sub(r"[^a-z0-9]+", "", stem.lower())
+
+
+def resolve_hf_source(value: str) -> tuple[str, str]:
+    """Resolve a reader request to ``(hf_repo, path)`` across Library_books & graphier."""
     raw = (value or "").strip().lstrip("/")
     if not raw:
-        return ""
-    now = time.monotonic()
-    with _HF_PATHS_LOCK:
-        if _HF_PATHS_CACHE[2] and (now - _HF_PATHS_CACHE[0]) < _HF_PATHS_TTL_SEC:
-            paths = _HF_PATHS_CACHE[2]
-        else:
-            paths = frozenset()
+        return "", ""
+    paths, path_to_repo = _load_hf_repo_map()
     if not paths:
-        paths = frozenset(load_hf_paths())
-    if raw in paths:
-        return raw
+        return "", ""
+
+    if raw in path_to_repo:
+        return path_to_repo[raw], raw
+
+    lower_map = {p.lower(): p for p in paths}
+    if raw.lower() in lower_map:
+        matched = lower_map[raw.lower()]
+        return path_to_repo[matched], matched
+
     base = raw.rsplit("/", 1)[-1]
     candidates = (
         raw.removeprefix("papers/"),
+        f"papers/{base}",
         f"books/papers/{base}",
         f"textbooks/{base}",
         f"books/textbooks/{base}",
         f"archipelago-books-cs/{raw}",
+        f"archipelago-books-cs/{base}",
     )
     for candidate in candidates:
-        if candidate in paths:
-            return candidate
-    return ""
+        matched = lower_map.get(candidate.lower())
+        if matched:
+            return path_to_repo[matched], matched
+
+    # Case-insensitive basename match across any subdirectory in Library_books or graphier.
+    base_lower = base.lower()
+    for p in paths:
+        if p.rsplit("/", 1)[-1].lower() == base_lower:
+            return path_to_repo[p], p
+
+    # Normalized slug match for doc_ / book_ / paper_ identifiers.
+    target_slug = _norm_slug(raw)
+    if len(target_slug) >= 5:
+        for p in paths:
+            p_slug = _norm_slug(p)
+            if p_slug == target_slug or (
+                len(p_slug) >= 6 and (target_slug in p_slug or p_slug in target_slug)
+            ):
+                return path_to_repo[p], p
+
+    return "", ""
+
+
+def resolve_hf_path(value: str) -> str:
+    """Resolve a reader request only to a dataset file present in the HF datasets."""
+    _, path = resolve_hf_source(value)
+    return path
 
 
 def hf_title(path: str) -> str:
@@ -144,12 +319,13 @@ def pearson_open(book_id: str, page: int | None) -> str:
 class Catalog:
     def __init__(self, nodes: dict, books: list[dict]):
         self.books = books
+        isolated_v4 = os.environ.get(ENV_CORPUS_VERSION, "").startswith("corpus_v4_3_")
         self.hf = [
             {"path": path, "title": hf_title(path), "tokens": _tokens(hf_title(path))}
-            for path in load_hf_paths()
+            for path in ([] if isolated_v4 else load_hf_paths())
         ]
         self.passages: list[dict] = []
-        for cid, node in nodes.items():
+        for cid, node in ({} if isolated_v4 else nodes).items():
             for source in node.get("sources") or []:
                 doc = str(source.get("doc_id") or "").lstrip("/")
                 text = source.get("text_passage") or ""
@@ -164,6 +340,236 @@ class Catalog:
                         "tokens": _tokens(text),
                     }
                 )
+        self.candidate_passages_info: dict[str, object] = {
+            "loaded": False,
+            "count": 0,
+            "document_count": 0,
+            "sha256": None,
+            "expected_sha256": None,
+            "checksum_verified": False,
+            "source": None,
+            "corpus_version": None,
+        }
+        self._retriever_cache: tuple[int, object] | None = None
+        candidate_index = os.environ.get("ARCHIPELAGO_CANDIDATE_PASSAGES", "").strip()
+        candidate_url = os.environ.get("ARCHIPELAGO_CANDIDATE_PASSAGES_URL", "").strip()
+        if candidate_index or candidate_url or not os.environ.get("PYTEST_CURRENT_TEST"):
+            resolved_path, resolved_src, resolved_ver = resolve_candidate_passages_path(HERE)
+            if resolved_path is not None:
+                self._load_candidate_passages(
+                    resolved_path, source=resolved_src, corpus_version=resolved_ver
+                )
+            elif resolved_src == "remote":
+                self._load_remote_candidate_passages()
+
+    def get_retriever(self) -> object | None:
+        """Return a lazily cached HybridPassageRetriever over ``self.passages``."""
+        count = len(self.passages)
+        if count == 0:
+            return None
+        if self._retriever_cache is not None and self._retriever_cache[0] == count:
+            return self._retriever_cache[1]
+        try:
+            from archipelago.inference.dense_retriever import HybridPassageRetriever
+        except ImportError:
+            return None
+        corpus_ver = str(self.candidate_passages_info.get("corpus_version") or CORPUS_V2_ID)
+        retriever = HybridPassageRetriever(self.passages, corpus_version=corpus_ver)
+        self._retriever_cache = (count, retriever)
+        return retriever
+
+    def _load_remote_candidate_passages(self) -> None:
+        """Fetch the checksum-verified passage index from HTTPS URL or Supabase Storage."""
+        remote_url = os.environ.get("ARCHIPELAGO_CANDIDATE_PASSAGES_URL", "").strip()
+        if remote_url:
+            parsed = urlparse(remote_url)
+            if parsed.scheme.lower() != "https" or not parsed.netloc:
+                self.candidate_passages_info["error"] = "invalid_candidate_passages_url"
+                return
+            cache_key = hashlib.sha256(remote_url.encode("utf-8")).hexdigest()[:12]
+            suffix = ".jsonl.gz" if parsed.path.lower().endswith(".gz") else ".jsonl"
+            cache_path = Path(f"/tmp/archipelago_candidate_passages_url_{cache_key}{suffix}")
+            if not cache_path.is_file():
+                headers: dict[str, str] = {}
+                hf_token = os.environ.get("HF_TOKEN", "").strip()
+                if hf_token and parsed.netloc.lower().endswith("huggingface.co"):
+                    headers["Authorization"] = f"Bearer {hf_token}"
+                try:
+                    resp = requests.get(
+                        remote_url,
+                        headers=headers,
+                        timeout=_REMOTE_FETCH_TIMEOUT_SEC,
+                    )
+                    if resp.status_code != 200 or not resp.content:
+                        self.candidate_passages_info["error"] = f"remote_http_{resp.status_code}"
+                        return
+                    cache_path.write_bytes(resp.content)
+                except (requests.RequestException, OSError):
+                    self.candidate_passages_info["error"] = "remote_fetch_failed"
+                    return
+            ver = _version_from_location(remote_url)
+            self._load_candidate_passages(cache_path, source="https_url", corpus_version=ver)
+            return
+
+        storage_object = os.environ.get("ARCHIPELAGO_CANDIDATE_PASSAGES_STORAGE", "").strip()
+        if not storage_object:
+            return
+        url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+        key = (
+            os.environ.get("SUPABASE_SECRET_KEY", "").strip()
+            or os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+        )
+        if not url or not key:
+            return
+        cache_key = hashlib.sha256(storage_object.encode("utf-8")).hexdigest()[:12]
+        suffix = ".jsonl.gz" if storage_object.lower().endswith(".gz") else ".jsonl"
+        cache_path = Path(f"/tmp/archipelago_candidate_passages_{cache_key}{suffix}")
+        if not cache_path.is_file():
+            try:
+                resp = requests.get(
+                    f"{url}/storage/v1/object/{storage_object.lstrip('/')}",
+                    headers={"apikey": key, "Authorization": f"Bearer {key}"},
+                    timeout=_REMOTE_FETCH_TIMEOUT_SEC,
+                )
+                if resp.status_code != 200 or not resp.content:
+                    self.candidate_passages_info["error"] = f"remote_http_{resp.status_code}"
+                    return
+                cache_path.write_bytes(resp.content)
+            except (requests.RequestException, OSError):
+                self.candidate_passages_info["error"] = "remote_fetch_failed"
+                return
+        ver = _version_from_location(storage_object)
+        self._load_candidate_passages(cache_path, source="supabase_storage", corpus_version=ver)
+
+    def _load_candidate_passages(
+        self, index_path: Path, *, source: str = "local", corpus_version: str = ""
+    ) -> None:
+        """Add rights-approved, deterministic PDF body chunks to catalog retrieval."""
+        if not index_path.is_file():
+            return
+        raw_bytes = index_path.read_bytes()
+        if index_path.suffix.lower() == ".gz" or raw_bytes[:2] == _GZIP_MAGIC:
+            try:
+                raw_bytes = gzip.decompress(raw_bytes)
+            except OSError:
+                self.candidate_passages_info["error"] = "gzip_decompress_failed"
+                return
+        actual_sha = hashlib.sha256(raw_bytes).hexdigest()
+        expected_sha = os.environ.get("ARCHIPELAGO_CANDIDATE_PASSAGES_SHA256", "").strip().lower()
+        detected_version = corpus_version
+        if detected_version == CORPUS_V3_ID and expected_sha == _V2_LEGACY_SHA256:
+            expected_sha = ""
+        if not expected_sha:
+            for manifest_path, ver_id in (
+                (_V4_3_MANIFEST, CORPUS_V4_3_ID),
+                (_V4_DRAFT_MANIFEST, CORPUS_V4_ID),
+                (HERE.parent / V3_MANIFEST_REL, CORPUS_V3_ID),
+                (_V3_BUNDLED_MANIFEST, CORPUS_V3_ID),
+                (HERE.parent / V2_MANIFEST_REL, CORPUS_V2_ID),
+            ):
+                if not manifest_path.is_file():
+                    continue
+                try:
+                    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                    manifest_sha = (
+                        str(
+                            manifest.get("passages_sha256") or ""
+                            if ver_id in {CORPUS_V4_ID, CORPUS_V4_3_ID}
+                            else manifest.get("passage_index_sha256") or ""
+                        )
+                        .strip()
+                        .lower()
+                    )
+                    if manifest_sha and actual_sha == manifest_sha:
+                        expected_sha = manifest_sha
+                        detected_version = str(manifest.get("corpus_version") or ver_id)
+                        break
+                except (OSError, ValueError):
+                    continue
+        if expected_sha and actual_sha != expected_sha:
+            self.candidate_passages_info = {
+                "loaded": False,
+                "count": 0,
+                "document_count": 0,
+                "sha256": actual_sha,
+                "expected_sha256": expected_sha,
+                "checksum_verified": False,
+                "source": source,
+                "corpus_version": detected_version or None,
+                "error": "checksum_mismatch",
+            }
+            return
+        if detected_version.startswith("corpus_v4_") and expected_sha != actual_sha:
+            self.candidate_passages_info["error"] = "v4_checksum_required"
+            return
+        loaded_count = 0
+        loaded_docs: set[str] = set()
+        # Split strictly on LF (\n) so PDF form-feeds (\x0c) or Unicode line separators
+        # inside JSON strings are never misinterpreted as JSONL record boundaries.
+        for line in raw_bytes.decode("utf-8", errors="replace").split("\n"):
+            if not line.strip():
+                continue
+            try:
+                passage = json.loads(line)
+                doc_id = str(passage["doc_id"])
+                page = int(passage.get("page_number") or 0)
+                text = str(passage["text"])
+            except (ValueError, KeyError, TypeError):
+                continue
+            if (page < 1 and not passage.get("section_title")) or not doc_id or not text.strip():
+                continue
+            rec_version = str(passage.get("corpus_version") or "").strip()
+            if rec_version and not detected_version:
+                detected_version = rec_version
+            concept_ids = passage.get("concept_ids")
+            primary_cid = (
+                str(concept_ids[0])
+                if isinstance(concept_ids, list) and concept_ids
+                else str(passage.get("concept_id") or "")
+            )
+            self.passages.append(
+                {
+                    "concept_id": primary_cid,
+                    "concept_ids": list(concept_ids) if isinstance(concept_ids, list) else [],
+                    "doc_id": doc_id,
+                    "page": page,
+                    "text": text,
+                    "tokens": _tokens(text),
+                    "passage_id": str(passage.get("passage_id") or ""),
+                    "printed_page": passage.get("printed_page"),
+                    "pdf_page_index": passage.get("pdf_page_index"),
+                    "text_offset_start": passage.get("text_offset_start"),
+                    "text_offset_end": passage.get("text_offset_end"),
+                    "corpus_version": rec_version or detected_version or CORPUS_V2_ID,
+                    "corpus_checksum_verified": bool(expected_sha and actual_sha == expected_sha),
+                    "domain": str(passage.get("domain") or ""),
+                    "secondary_domains": list(passage.get("secondary_domains") or []),
+                    "source_title": str(passage.get("source_title") or ""),
+                    "authors": str(passage.get("authors") or ""),
+                    "source_url": str(passage.get("source_url") or ""),
+                    "source_version": str(passage.get("source_version") or ""),
+                    "license": str(passage.get("license") or ""),
+                    "license_url": str(passage.get("license_url") or ""),
+                    "rights_evidence_url": str(passage.get("rights_evidence_url") or ""),
+                    "attribution_notice": str(passage.get("attribution_notice") or ""),
+                    "section_title": str(passage.get("section_title") or ""),
+                    "structural_class": str(passage.get("structural_class") or "BODY"),
+                    "quality_score": passage.get("quality_score"),
+                }
+            )
+            loaded_count += 1
+            loaded_docs.add(doc_id)
+        self.candidate_passages_info = {
+            "loaded": loaded_count > 0,
+            "count": loaded_count,
+            "document_count": len(loaded_docs),
+            "sha256": actual_sha,
+            "expected_sha256": expected_sha or None,
+            "checksum_verified": bool(expected_sha and actual_sha == expected_sha),
+            "source": source,
+            "corpus_version": detected_version or CORPUS_V2_ID,
+        }
+        self._retriever_cache = None
 
     def match_hf(self, query: str) -> tuple[dict | None, int]:
         wanted = _tokens(query)
@@ -256,7 +662,12 @@ class Catalog:
                 "label": f"[S1: {item['path'].split('/')[-1]}{f', #page={page}' if page else ''}]",
                 "doc_id": item["path"],
                 "page_number": page,
-                "printed_page": None,
+                "printed_page": passage.get("printed_page") if passage else None,
+                "passage_id": passage.get("passage_id") if passage else None,
+                "chunk_id": passage.get("passage_id") if passage else None,
+                "pdf_page_index": passage.get("pdf_page_index") if passage else None,
+                "text_offset_start": passage.get("text_offset_start") if passage else None,
+                "text_offset_end": passage.get("text_offset_end") if passage else None,
                 "url": url,
                 "pdf_url": url,
             },

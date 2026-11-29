@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 
+from engine.access_profile import active_access_profile, is_open_access_profile
 from flask import Flask, Response, jsonify, request
 
 from ..config import (
@@ -18,10 +19,10 @@ from ..config import (
     SESSION_COOKIE_NAME,
 )
 from ..context import AppContext
-from ..security import is_safe_redirect_target
+from ..security import auth_failure_code, is_safe_redirect_target
 
 PRODUCTION_ENVS = {"production", "prod"}
-ALLOWLISTED_REDIRECT_ORIGINS = ("https://archipelago-librarian.vercel.app",)
+ALLOWLISTED_REDIRECT_ORIGINS: tuple[str, ...] = ()
 
 
 def _is_secure_cookie() -> bool:
@@ -40,12 +41,23 @@ def _set_private_no_store(response: Response) -> Response:
     return response
 
 
+def _session_cookie_max_age() -> int:
+    raw = os.getenv("ARCHIPELAGO_SESSION_MAX_AGE_SECONDS", "").strip()
+    if raw:
+        try:
+            return max(60, int(float(raw)))
+        except ValueError:
+            pass
+    return SESSION_COOKIE_MAX_AGE
+
+
 def _set_session_cookies(response: Response, token: str, csrf_token: str) -> None:
     is_secure = _is_secure_cookie()
+    max_age = _session_cookie_max_age()
     response.set_cookie(
         SESSION_COOKIE_NAME,
         token,
-        max_age=SESSION_COOKIE_MAX_AGE,
+        max_age=max_age,
         httponly=True,
         secure=is_secure,
         samesite="Lax",
@@ -55,7 +67,7 @@ def _set_session_cookies(response: Response, token: str, csrf_token: str) -> Non
         response.set_cookie(
             CSRF_COOKIE_NAME,
             csrf_token,
-            max_age=SESSION_COOKIE_MAX_AGE,
+            max_age=max_age,
             httponly=False,
             secure=is_secure,
             samesite="Lax",
@@ -63,13 +75,18 @@ def _set_session_cookies(response: Response, token: str, csrf_token: str) -> Non
         )
 
 
-def _logout_response(ctx: AppContext) -> Response:
+def _logout_response(ctx: AppContext) -> Response | tuple[Response, int]:
     header = request.headers.get("Authorization", "")
     bearer = header.removeprefix("Bearer ").strip() if header.startswith("Bearer ") else ""
     cookie_token = request.cookies.get(SESSION_COOKIE_NAME, "").strip()
-    for tok in {bearer, cookie_token}:
-        if tok:
-            ctx.auth.end_session(tok)
+    try:
+        for tok in {bearer, cookie_token}:
+            if tok:
+                ctx.auth.end_session(tok)
+    except RuntimeError:
+        return _set_private_no_store(
+            jsonify({"error": "unavailable", "detail": "Session revocation is unavailable."})
+        ), 503
     is_secure = _is_secure_cookie()
     response = jsonify({"authenticated": False, "logged_out": True})
     response.delete_cookie(
@@ -106,6 +123,8 @@ def register(app: Flask, ctx: AppContext) -> None:
                     "publishableKey": key if configured else None,
                     "chatUrl": None,
                     "graphUrl": None,
+                    "access_profile": active_access_profile(),
+                    "open_access_only": is_open_access_profile(),
                 }
             )
         )
@@ -130,9 +149,7 @@ def register(app: Flask, ctx: AppContext) -> None:
             ), 400
         principal, error = ctx.auth.principal()
         if principal is None:
-            return _set_private_no_store(
-                jsonify({"error": "unauthorized", "detail": error})
-            ), 401
+            return _set_private_no_store(jsonify({"error": "unauthorized", "detail": error})), 401
         existing_cookie = request.cookies.get(SESSION_COOKIE_NAME, "").strip()
         rotate = getattr(ctx.auth, "rotate_session", None)
         csrf_token = (
@@ -168,9 +185,7 @@ def register(app: Flask, ctx: AppContext) -> None:
             ), 403
         body = request.get_json(silent=True)
         body_dict = body if isinstance(body, dict) else {}
-        target_origin = str(
-            body_dict.get("target_origin") or body_dict.get("target") or ""
-        ).strip()
+        target_origin = str(body_dict.get("target_origin") or body_dict.get("target") or "").strip()
         nonce = str(body_dict.get("nonce") or body_dict.get("state") or "").strip()
         issue = getattr(ctx.auth, "issue_handoff_ticket", None)
         if not callable(issue):
@@ -202,9 +217,7 @@ def register(app: Flask, ctx: AppContext) -> None:
             ), 503
         principal, error = redeem(ticket, origin=caller_origin, nonce=nonce)
         if principal is None:
-            return _set_private_no_store(
-                jsonify({"error": "unauthorized", "detail": error})
-            ), 401
+            return _set_private_no_store(jsonify({"error": "unauthorized", "detail": error})), 401
         existing_cookie = request.cookies.get(SESSION_COOKIE_NAME, "").strip()
         rotate = getattr(ctx.auth, "rotate_session", None)
         csrf_token = (
@@ -234,9 +247,10 @@ def register(app: Flask, ctx: AppContext) -> None:
             )
         principal, error = ctx.auth.principal()
         if principal is None:
+            reason = auth_failure_code(error)
             return _set_private_no_store(
-                jsonify({"authenticated": False, "detail": error})
-            ), 401
+                jsonify({"authenticated": False, "detail": error, "reason": reason})
+            ), 503 if reason == "upstream_unavailable" else 401
         csrf_for = getattr(ctx.auth, "csrf_token_for", None)
         csrf_token = csrf_for(principal.get("token", "")) if callable(csrf_for) else ""
         return _set_private_no_store(
@@ -250,3 +264,20 @@ def register(app: Flask, ctx: AppContext) -> None:
                 }
             )
         )
+
+    @app.post("/api/auth/keepalive")
+    def auth_keepalive():
+        """Record genuine user interaction (never called by passive background timers)."""
+        if not ctx.auth.required():
+            return _set_private_no_store(jsonify({"authenticated": False, "open": True}))
+        if request.headers.get("X-User-Interaction", "").strip() != "1":
+            return _set_private_no_store(
+                jsonify({"error": "bad_request", "detail": "User interaction header required."})
+            ), 400
+        principal, error = ctx.auth.principal()
+        if principal is None:
+            reason = auth_failure_code(error)
+            return _set_private_no_store(
+                jsonify({"authenticated": False, "detail": error, "reason": reason})
+            ), 503 if reason == "upstream_unavailable" else 401
+        return _set_private_no_store(jsonify({"authenticated": True, "active": True}))

@@ -1,23 +1,27 @@
-// Auto-split from ui/chat/index.html — 08-send-message.js
-// Feature module 9 of 22.
 import { state } from './00-state.js';
 import { setSendButtonState, stopGeneration } from './07-open-page-viewer-modal.js';
-import { dismissGraphChoiceModal, populateTopology } from './11-populate-topology.js';
-import { API_HOST, CHAT_RESPONSE_TIMEOUT_MS, MAX_HISTORY_TURNS_SENT, STREAM_HARD_TIMEOUT_MS, STREAM_IDLE_TIMEOUT_MS, setLibrarianThinking, showStickyAvatar } from './00-current-origin.js';
+import { dismissGraphChoiceModal, populateTopology, renderOkfNodesCard, renderQuizSectionCard } from './11-populate-topology.js';
+import { API_HOST, CHAT_RESPONSE_TIMEOUT_MS, MAX_HISTORY_TURNS_SENT, STREAM_FIRST_BYTE_TIMEOUT_MS, STREAM_HARD_TIMEOUT_MS, STREAM_IDLE_TIMEOUT_MS, setLibrarianThinking, showStickyAvatar } from './00-current-origin.js';
 import { _addChatBubbleEffects, appendMessage } from './09-patterns.js';
 import { _updateGlowState, renderMarkdownSafely } from './01--hide-welcome-with-transitio.js';
 import { _enrichAssistantMarkup, appendEvidenceRail, getResponseCitations } from './02--kw-highlights.js';
 import { wrapLibraryInventorySection } from './03-wrap-library-inventory-secti.js';
 import { renderGraphExperiencePrompt } from './12-choose-graph-experience.js';
 import { populatePipeline } from './10-populate-pipeline.js';
+import { updateBookStackForQuery } from './05-display-books.js';
 import { saveSession } from './20--compact-history.js';
 import { SmoothTypewriterStream, _normText, _shouldReplaceFinal } from './stream-support.js';
+import { extractStreamStatusMarkers, parseAndApplyStreamMetadata, splitSafeStreamChunk } from './stream-markers.js';
+import { postChatRequest } from './08-send-request.js';
+import { handleStreamError } from './08-stream-error.js';
+import { resetChatUi } from './08-stream-cleanup.js';
+import { applyCorpusProfileUi } from './22-welcome-suggestions.js';
+import { renderEvidenceExportBar, renderFollowUpChips } from './23-followups-export.js';
 
         // Main Send Function
         async function sendMessage() {
-            if (state.isGenerating) {
-                stopGeneration();
-            }
+            if (state.isGenerating || window.archipelagoChatAuthChecking) return;
+            if (state.quotaLimitedUntil && Date.now() < state.quotaLimitedUntil) return;
             if (typeof dismissGraphChoiceModal === 'function') {
                 dismissGraphChoiceModal();
             }
@@ -25,6 +29,58 @@ import { SmoothTypewriterStream, _normText, _shouldReplaceFinal } from './stream
             const inputEl = document.getElementById('chat-input');
             const inputVal = (inputEl ? inputEl.value : '').trim();
             if (!inputVal) return;
+
+            // Increment sequence & arm AbortController BEFORE session verification
+            // so clicking Stop cancels cleanly even during pre-send auth checks.
+            state.currentQuerySequence = (state.currentQuerySequence || 0) + 1;
+            const thisQuerySequence = state.currentQuerySequence;
+            const preSendController = new AbortController();
+            state.currentAbortController = preSendController;
+
+            window.archipelagoChatAuthChecking = true;
+            const sendBtnCheck = document.getElementById('send-btn');
+            const sendIconCheck = document.getElementById('send-btn-icon');
+            if (sendBtnCheck) {
+                sendBtnCheck.setAttribute('aria-busy', 'true');
+                sendBtnCheck.title = 'Checking session…';
+            }
+            if (sendIconCheck) {
+                sendIconCheck.className = 'fa-solid fa-spinner fa-spin text-sm';
+            }
+            try {
+                const session = await window.archipelagoVerifyChatSession({ signal: preSendController.signal });
+                if (thisQuerySequence !== state.currentQuerySequence || preSendController.signal.aborted) {
+                    return;
+                }
+                if (!session.authenticated) {
+                    window.archipelagoPromptChatSignIn(inputVal, session.reason);
+                    return;
+                }
+                window.archipelagoClearChatSignInPrompt?.();
+            } catch (error) {
+                if (
+                    thisQuerySequence !== state.currentQuerySequence
+                    || preSendController.signal.aborted
+                    || error?.message === 'USER_CANCELLED'
+                ) {
+                    return;
+                }
+                window.archipelagoPromptChatSignIn(inputVal, error?.reason || 'upstream_unavailable');
+                return;
+            } finally {
+                window.archipelagoChatAuthChecking = false;
+                if (sendBtnCheck) {
+                    sendBtnCheck.removeAttribute('aria-busy');
+                    sendBtnCheck.title = 'Send';
+                }
+                if (sendIconCheck && !state.isGenerating) {
+                    sendIconCheck.className = 'fa-solid fa-arrow-up text-sm';
+                }
+            }
+
+            if (thisQuerySequence !== state.currentQuerySequence) {
+                return;
+            }
 
             if (!state.conversationSessionId) {
                 state.conversationSessionId = 'session_' + Date.now();
@@ -57,6 +113,9 @@ import { SmoothTypewriterStream, _normText, _shouldReplaceFinal } from './stream
 
             // Do not let evidence from a prior answer attach to this response if the server omits metadata.
             window._lastChatMetadata = null;
+            // Phase 1 — SIGIR Demo: clear stale graph state before each new query
+            window._graphNeighborhood = { anchor: null, prereqs: [], unlocks: [], related: [] };
+            populateTopology(null, [], [], [], true);
 
             state.isGenerating = true;
             try { window.isGenerating = true; } catch (_) {}
@@ -64,18 +123,21 @@ import { SmoothTypewriterStream, _normText, _shouldReplaceFinal } from './stream
             setLibrarianThinking(true);
             setSendButtonState('stop');
 
-            state.currentAbortController = new AbortController();
+            state.currentAbortController = preSendController;
             const responseTimeoutId = window.setTimeout(() => {
                 state.currentAbortController?.abort('The response timed out.');
             }, Math.max(CHAT_RESPONSE_TIMEOUT_MS, STREAM_HARD_TIMEOUT_MS));
+            state.activeResponseTimeoutId = responseTimeoutId;
             let streamIdleTimeoutId = null;
-            const armStreamIdleWatchdog = () => {
+            const armStreamIdleWatchdog = (timeoutMs = STREAM_IDLE_TIMEOUT_MS, label = 'Stream idle timeout — no tokens received.') => {
                 if (streamIdleTimeoutId) window.clearTimeout(streamIdleTimeoutId);
                 streamIdleTimeoutId = window.setTimeout(() => {
-                    state.currentAbortController?.abort('Stream idle timeout — no tokens received.');
-                }, STREAM_IDLE_TIMEOUT_MS);
+                    state.currentAbortController?.abort(label);
+                }, timeoutMs);
+                state.activeStreamIdleTimeoutId = streamIdleTimeoutId;
             };
-            armStreamIdleWatchdog();
+            // Before response headers arrive, allow full first-byte budget (auth + retrieval + provider failover).
+            armStreamIdleWatchdog(STREAM_FIRST_BYTE_TIMEOUT_MS, 'Stream timed out waiting for first byte.');
 
             // Hoisted so catch/finally can keep partial GPU SLM text on abort.
             let buffer = '';
@@ -87,6 +149,7 @@ import { SmoothTypewriterStream, _normText, _shouldReplaceFinal } from './stream
             let rewriteBuffer = '';
             let liveRewriteMode = false;
             let typewriter = null;
+            let reader = null;
             let finalizeStreamedBubble = null;
             const chatMsgs = document.getElementById('chat-messages');
             const checkUserScroll = () => {
@@ -96,43 +159,22 @@ import { SmoothTypewriterStream, _normText, _shouldReplaceFinal } from './stream
             };
             if (chatMsgs) {
                 chatMsgs.addEventListener('scroll', checkUserScroll, { passive: true });
+                state.activeScrollTarget = chatMsgs;
+                state.activeScrollHandler = checkUserScroll;
             }
 
             try {
-                // Send only the last N turns — long chats must not bloat the request body.
-                const cleanHistory = state.chatHistory
-                    .slice(-MAX_HISTORY_TURNS_SENT)
-                    .map(h => ({
-                        role: h.role,
-                        content: typeof h.content === 'string' ? h.content : JSON.stringify(h.content || '')
-                    }));
+                const response = await postChatRequest(inputVal, state.currentAbortController.signal, { synthesis: true });
+                // Response headers arrived — tighten watchdog to inter-chunk idle timeout.
+                armStreamIdleWatchdog(STREAM_IDLE_TIMEOUT_MS);
 
-                const response = await fetch(`${API_HOST}/api/chat`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    signal: state.currentAbortController.signal,
-                    body: JSON.stringify({
-                        query: inputVal,
-                        mode: state.currentMode,
-                        history: cleanHistory,
-                        session_id: state.conversationSessionId,
-                        // Enable synthesis so that local SLM generates natural academic answers
-                        synthesis: true
-                    })
-                });
-
-                if (!response.ok) {
-                    throw new Error(`HTTP Error ${response.status}`);
-                }
-
-                const reader = response.body.getReader();
+                reader = response.body.getReader();
+                state.activeStreamReader = reader;
                 const decoder = new TextDecoder();
 
                 // Remove typing dots when the first text comes in
                 let cleanedIndicator = false;
 
-                // Smooth stream paint: grounded first → live typewriter rewrite → final cleanse.
-                
 
                                 // No status chip — stream the model reply directly.
                 const setModelStatus = (_v, _p) => {};
@@ -148,6 +190,7 @@ import { SmoothTypewriterStream, _normText, _shouldReplaceFinal } from './stream
                 let bubbleFinalized = false;
 
                 const paintAssistant = (text) => {
+                    if (thisQuerySequence !== state.currentQuerySequence) return;
                     if (!cleanedIndicator) {
                         msgEl.innerHTML = '';
                         cleanedIndicator = true;
@@ -173,12 +216,13 @@ import { SmoothTypewriterStream, _normText, _shouldReplaceFinal } from './stream
                 typewriter = new SmoothTypewriterStream((textToPaint) => {
                     paintAssistant(textToPaint);
                 }, {
-                    speed: 12,
+                    speed: 4,
                     onLiveChange: (live) => {
-                        if (!msgEl) return;
+                        if (!msgEl || thisQuerySequence !== state.currentQuerySequence) return;
                         msgEl.classList.toggle('is-live-streaming', !!live);
                     }
                 });
+                state.activeTypewriter = typewriter;
 
                 // liveRewriteMode / rewriteBuffer / staticStreamBuffer hoisted above try.
 
@@ -210,29 +254,56 @@ import { SmoothTypewriterStream, _normText, _shouldReplaceFinal } from './stream
                         if (firstFinalize && typeof _addChatBubbleEffects === 'function') {
                             _addChatBubbleEffects(msgEl);
                         }
-                        // Always re-mount paper cards after markdown paint.
+                        // Insert Grounding Status Badge above the message text
+                        if (window._lastChatMetadata?.trace && typeof window.renderGroundingBadge === 'function') {
+                            const badgeWrapId = `grounding-badge-${assistantMsgId}`;
+                            if (!document.getElementById(badgeWrapId)) {
+                                const badgeHtml = window.renderGroundingBadge(window._lastChatMetadata.trace, window._lastChatMetadata);
+                                if (badgeHtml) {
+                                    const wrap = document.createElement('div');
+                                    wrap.id = badgeWrapId;
+                                    wrap.innerHTML = badgeHtml;
+                                    msgEl.parentNode.insertBefore(wrap, msgEl);
+                                }
+                            }
+                        }
                         appendEvidenceRail(msgEl, window._lastChatMetadata);
                         wrapLibraryInventorySection(msgEl, window._lastChatMetadata);
+                        if (finalText && finalText.trim()) {
+                            renderEvidenceExportBar(msgEl, assistantMsgId, { query: inputVal, answerText: finalText, metadata: window._lastChatMetadata });
+                        }
+                        if (window._lastChatMetadata) renderFollowUpChips(msgEl, assistantMsgId, window._lastChatMetadata);
                     }
-                    if (firstFinalize && window._lastChatMetadata && typeof renderGraphExperiencePrompt === 'function') {
-                        renderGraphExperiencePrompt(assistantMsgId, window._lastChatMetadata, { showPopup: true });
+                    if (window._lastChatMetadata) {
+                        if (firstFinalize && typeof updateBookStackForQuery === 'function') updateBookStackForQuery(window._lastChatMetadata);
+                        if (typeof renderQuizSectionCard === 'function' && window._lastChatMetadata.anchor_concept) renderQuizSectionCard(assistantMsgId, window._lastChatMetadata);
                     }
                 };
 
                 const _finishStreamUi = () => {
-                    typewriter.flush();
-                    finalizeStreamedBubble();
+                    if (thisQuerySequence !== state.currentQuerySequence) return;
+                    try { typewriter.flush(); } catch (_) {}
+                    try { finalizeStreamedBubble(); } catch (_) {}
                     setModelStatus(false);
                     state.isGenerating = false;
                     try { window.isGenerating = false; } catch (_) {}
-                    _updateGlowState(false);
+                    try { _updateGlowState(false); } catch (_) {}
                     setSendButtonState('send');
-                    setLibrarianThinking(false);
+                    try { setLibrarianThinking(false); } catch (_) {}
                 };
 
-                const consumeTextChunk = (chunk) => {
-                    if (!chunk) return;
-                    let rest = chunk;
+                const consumeTextChunk = (rawChunk) => {
+                    if (!rawChunk || thisQuerySequence !== state.currentQuerySequence) return;
+                    const { cleaned, streamStatus, streamReason } = extractStreamStatusMarkers(rawChunk);
+                    if (streamStatus && window._lastChatMetadata?.trace) {
+                        window._lastChatMetadata.trace.stream_status = streamStatus;
+                        if (streamReason) window._lastChatMetadata.trace.stream_reason = streamReason;
+                        if (typeof window.populateInspector === 'function') {
+                            window.populateInspector(window._lastChatMetadata);
+                        }
+                    }
+                    let rest = cleaned;
+                    if (!rest) return;
                     while (rest.length) {
                         // Prefer earliest control marker in this buffer slice.
                         const markers = [
@@ -324,36 +395,42 @@ import { SmoothTypewriterStream, _normText, _shouldReplaceFinal } from './stream
                                 assistantText = rest;
                                 typewriter.update(rest, { instant: true });
                             }
-                            awaitingFinalFrame = false;
-                            rest = "";
-                            _finishStreamUi();
-                            break;
                         }
-                        // The final payload may arrive in the next network chunk.
+                        awaitingFinalFrame = false;
                         rest = "";
+                        _finishStreamUi();
                         break;
                     }
                 };
 
                 while (true) {
                     const { done, value } = await reader.read();
+                    if (thisQuerySequence !== state.currentQuerySequence) {
+                        try { await reader.cancel(); } catch (_) {}
+                        return;
+                    }
                     armStreamIdleWatchdog();
                     if (done) {
                         if (streamIdleTimeoutId) window.clearTimeout(streamIdleTimeoutId);
-                        typewriter.flush();
+                        buffer += decoder.decode();
+                        if (buffer) {
+                            const { ready } = splitSafeStreamChunk(buffer, { finalFlush: true });
+                            if (ready) consumeTextChunk(ready);
+                            buffer = '';
+                        }
+                        if (!bubbleFinalized) {
+                            typewriter.flush();
+                        }
                         if (!cleanedIndicator && msgEl) {
                             msgEl.innerHTML = '';
                             cleanedIndicator = true;
                             const wrap = msgEl.closest('.msg-bubble-wrap');
                             if (wrap) wrap.classList.remove('is-thinking');
                         }
-                        if (buffer) {
-                            consumeTextChunk(buffer);
-                            buffer = '';
+                        // Always re-finalize only if not already finalized (or if buffer above flushed)
+                        if (!bubbleFinalized || !document.getElementById(`interactive-zone-${assistantMsgId}`)) {
+                            finalizeStreamedBubble();
                         }
-                        // Always re-finalize after the terminal flush so paper
-                        // cards survive the innerHTML wipe from flush/render.
-                        finalizeStreamedBubble();
                         if (msgEl && window._lastChatMetadata) {
                             appendEvidenceRail(msgEl, window._lastChatMetadata);
                             wrapLibraryInventorySection(msgEl, window._lastChatMetadata);
@@ -374,22 +451,16 @@ import { SmoothTypewriterStream, _normText, _shouldReplaceFinal } from './stream
                             const metaStr = buffer.substring(0, idx).trim();
                             buffer = buffer.substring(idx + '[STREAM_START]'.length).replace(/^\n+/, '');
                             metadataParsed = true;
-
-                            try {
-                                const metadata = JSON.parse(metaStr);
-                                window._lastChatMetadata = metadata;
-                                populatePipeline(metadata);
-                                populateTopology(metadata.anchor_concept, metadata.prerequisites, metadata.unlocks, metadata.related_concepts || metadata.related || []);
-                                // renderHorizontalGraphCard & roadmap_assessment deferred until typing finishes
-                            } catch (err) {
-                                console.error('Error parsing pipeline metadata:', err);
-                            }
+                            parseAndApplyStreamMetadata(metaStr, {
+                                applyCorpusProfileUi, populatePipeline, populateTopology, updateBookStackForQuery,
+                            });
                         }
                     }
 
                     if (metadataParsed && buffer) {
-                        consumeTextChunk(buffer);
-                        buffer = '';
+                        const { ready, remainder } = splitSafeStreamChunk(buffer, { finalFlush: false });
+                        buffer = remainder;
+                        if (ready) consumeTextChunk(ready);
                     }
                 }
 
@@ -404,85 +475,40 @@ import { SmoothTypewriterStream, _normText, _shouldReplaceFinal } from './stream
                 }
 
             } catch (err) {
-                console.error(err);
-                // Keep any grounded / partial SLM text already painted. Wiping the
-                // bubble on AbortError ("BodyStreamBuffer was aborted") made GPU
-                // replies look like total failures after metadata + first paint.
-                const partial = (staticStreamBuffer && staticStreamBuffer.trim())
-                    || (assistantText && assistantText.trim())
-                    || (rewriteBuffer && rewriteBuffer.trim())
-                    || '';
-                const aborted = !!(err && (err.name === 'AbortError' || /aborted|BodyStreamBuffer/i.test(String(err.message || err))));
-                if (partial) {
-                    try { if (typewriter && typeof typewriter.flush === 'function') typewriter.flush(); } catch (_) {}
-                    try {
-                        if (typeof finalizeStreamedBubble === 'function') finalizeStreamedBubble();
-                        else {
-                            renderMarkdownSafely(
-                                msgEl,
-                                partial,
-                                window._lastChatMetadata ? getResponseCitations(window._lastChatMetadata) : null
-                            );
-                        }
-                    } catch (_) {
-                        try {
-                            renderMarkdownSafely(
-                                msgEl,
-                                partial,
-                                window._lastChatMetadata ? getResponseCitations(window._lastChatMetadata) : null
-                            );
-                        } catch (__) {}
-                    }
-                    if (aborted && msgEl && !msgEl.querySelector('.stream-abort-note')) {
-                        const note = document.createElement('div');
-                        note.className = 'stream-abort-note text-amber-300/90 text-xs mt-2 opacity-80';
-                        note.textContent = 'Generation stopped — showing the answer received so far.';
-                        msgEl.appendChild(note);
-                    }
-                    try {
-                        state.chatHistory.push({ role: 'user', content: inputVal });
-                        state.chatHistory.push({
-                            role: 'assistant',
-                            content: partial,
-                            citations: getResponseCitations(window._lastChatMetadata),
-                            metadata: window._lastChatMetadata,
-                        });
-                        saveSession();
-                    } catch (_) {}
-                } else {
-                    if (msgEl && msgEl.querySelector('.typing-indicator, .thinking-orb-loader, .thinking-lightgrid')) {
-                        msgEl.innerHTML = '';
-                    }
-                    const why = aborted
-                        ? ((err.message && err.message !== 'The user aborted a request.') ? err.message : 'stream was interrupted')
-                        : (err && err.message ? err.message : 'unknown error');
-                    if (msgEl) {
-                        msgEl.innerHTML = `<div class="text-rose-400 flex items-center gap-2 border border-rose-500/20 bg-rose-500/5 p-3 rounded-lg"><i class="fa-solid fa-circle-exclamation"></i>Failed to stream generation: ${why}. Ensure the local model / inference server is running.</div>`;
+                if (thisQuerySequence !== state.currentQuerySequence) return;
+                if (err && err.status === 401) {
+                    const draftEl = document.getElementById('chat-input');
+                    if (draftEl && !draftEl.value.trim()) draftEl.value = inputVal;
+                    window.archipelagoPromptChatSignIn(inputVal, err.reason);
+                    (msgEl?.closest('.assistant-row') || msgEl?.closest('.flex.w-full'))?.remove();
+                    return;
+                }
+                if (err && err.status === 429) {
+                    const draftEl = document.getElementById('chat-input');
+                    if (draftEl && !draftEl.value.trim()) {
+                        draftEl.value = inputVal;
+                        draftEl.style.height = 'auto';
+                        draftEl.style.height = Math.min(draftEl.scrollHeight, 200) + 'px';
                     }
                 }
+                handleStreamError(err, {
+                    msgEl, staticStreamBuffer, assistantText, rewriteBuffer,
+                    typewriter, finalizeStreamedBubble, inputVal
+                });
             } finally {
                 window.clearTimeout(responseTimeoutId);
                 if (streamIdleTimeoutId) window.clearTimeout(streamIdleTimeoutId);
                 if (chatMsgs) chatMsgs.removeEventListener('scroll', checkUserScroll);
-                state.isGenerating = false;
-                try { window.isGenerating = false; } catch (_) {}
-                _updateGlowState(false);
-                setSendButtonState('send');
-                setLibrarianThinking(false);
-                state.currentAssistantRow = null;
-                state.currentAbortController = null;
-                const sendBtn = document.getElementById('send-btn');
-                if (sendBtn) {
-                    sendBtn.disabled = false;
-                    sendBtn.classList.remove('opacity-50', 'pointer-events-none');
+                if (thisQuerySequence === state.currentQuerySequence) {
+                    resetChatUi({ responseTimeoutId, streamIdleTimeoutId, chatMsgs, checkUserScroll, typewriter, reader });
+                } else {
+                    if (typewriter && typeof typewriter.stop === 'function') {
+                        try { typewriter.stop(); } catch (_) {}
+                    }
+                    if (!state.isGenerating) {
+                        setSendButtonState('send');
+                    }
                 }
-                const inputEl = document.getElementById('chat-input');
-                if (inputEl) {
-                    inputEl.disabled = false;
-                    setTimeout(() => { try { inputEl.focus(); } catch (_) {} }, 50);
-                }
-                // Single sticky librarian: think → hi (loops constantly)
-                setLibrarianThinking(false);
             }
         }
 
