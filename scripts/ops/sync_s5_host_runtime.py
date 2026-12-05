@@ -109,6 +109,7 @@ MODULES = (
     "archipelago/scholarly/intelligence/workbook_extra.py",
     "archipelago/scholarly/intelligence/workbook_formats.py",
     "archipelago/scholarly/intelligence/workbook_metrics.py",
+    "archipelago/scholarly/intelligence/workbook_rankable3.py",
     "archipelago/scholarly/intelligence/workbook_schema.py",
     "archipelago/scholarly/intelligence/workbook_schema_extra.py",
     "archipelago/scholarly/intelligence/workbook_sheets_citations.py",

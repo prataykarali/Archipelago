@@ -95,7 +95,7 @@ function buildRunCard(run) {
   const browsePapers = topicEl("a", "topic-action secondary", "Browse Papers →");
   browsePapers.href = `/research/papers?run=${encodeURIComponent(runId)}`;
   const excelLink = topicEl("a", "topic-action secondary", "Download Excel (.xlsx)");
-  const xlsxUrl = `/api/research/intelligence/runs/${encodeURIComponent(runId)}/xlsx?mode=standard`;
+  const xlsxUrl = `/api/research/intelligence/runs/${encodeURIComponent(runId)}/xlsx?mode=rankable3`;
   excelLink.href = xlsxUrl;
   actions.append(openDossier, browsePapers, excelLink);
   card.append(actions);

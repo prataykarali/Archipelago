@@ -267,3 +267,69 @@ def test_vercel_wsgi_staging_guard_is_opt_in(monkeypatch: pytest.MonkeyPatch) ->
         RuntimeError, match="Release blocked: Supabase project is not Research Staging"
     ):
         vercel_wsgi.create_vercel_app()
+
+
+def test_rankable3_workbook_has_only_three_sheets_with_author_indices() -> None:
+    """mode='rankable3' exports only Authors, Publications, Papers with deterministic indices."""
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+
+    from archipelago.scholarly.intelligence.enrichment_metrics import (
+        enrich_author_observations_with_bibliometrics,
+    )
+    from archipelago.scholarly.intelligence.workbook import build_workbook
+
+    papers = [
+        {
+            "paper_id": "p1",
+            "title": "Deterministic Graph Scaling",
+            "doi": "10.1000/graph-1",
+            "year": 2024,
+            "venue": "Journal of Graph ML",
+            "citation_count": 25,
+            "reference_count": 12,
+            "authors": [{"name": "Ada Researcher", "openalex_id": "A100"}],
+            "source_metadata": {"author_openalex_ids": ["A100"]},
+            "venue_details": {
+                "venue_name": "Journal of Graph ML",
+                "venue_type": "journal",
+                "h_index": 42,
+                "two_year_mean_citedness": 3.4,
+                "provider": "openalex",
+            },
+        }
+    ]
+    author_obs = [
+        {
+            "id": "A100",
+            "openalex_id": "A100",
+            "name": "Ada Researcher",
+            "provider": "openalex",
+            "enrichment_status": "AVAILABLE",
+            "metrics": {"publication_count": 1, "citation_count": 25},
+        }
+    ]
+    enrich_author_observations_with_bibliometrics(papers, author_obs, session=None)
+    run = {
+        "options": {"topic": "graph scaling"},
+        "retrieved_at": "2026-12-05T12:00:00Z",
+        "papers": papers,
+        "author_observations": author_obs,
+    }
+    book = load_workbook(BytesIO(build_workbook(run, mode="rankable3").getvalue()))
+    assert book.sheetnames == ["Authors", "Publications", "Papers"]
+
+    authors_ws = book["Authors"]
+    a_col = {c.value: i for i, c in enumerate(authors_ws[1], 1)}
+    assert authors_ws.cell(2, a_col["h_index"]).value == 1
+    assert authors_ws.cell(2, a_col["i10_index"]).value == 1
+    assert authors_ws.cell(2, a_col["i20_index"]).value == 1
+    assert authors_ws.cell(2, a_col["g_index"]).value == 1
+
+    papers_ws = book["Papers"]
+    p_col = {c.value: i for i, c in enumerate(papers_ws[1], 1)}
+    assert papers_ws.cell(2, p_col["lead_author_h_index"]).value == 1
+    assert papers_ws.cell(2, p_col["lead_author_i10_index"]).value == 1
+    assert papers_ws.cell(2, p_col["lead_author_i20_index"]).value == 1
+    assert papers_ws.cell(2, p_col["venue_h_index"]).value == 42

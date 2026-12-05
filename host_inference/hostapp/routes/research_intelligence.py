@@ -286,7 +286,7 @@ def register(app: Flask, _ctx: AppContext) -> None:
         from archipelago.scholarly.intelligence import workbook
 
         mode = (request.args.get("mode") or "standard").strip().lower()
-        if mode not in {"standard", "advanced", "relational"}:
+        if mode not in {"standard", "advanced", "relational", "rankable3"}:
             return jsonify({"error": "invalid_export_mode"}), 400
         workbook.safe_cell = _safe_workbook_cell
         try:

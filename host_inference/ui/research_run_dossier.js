@@ -295,7 +295,7 @@ function renderRunTopic(dossier, context) {
   if (statusEl) statusEl.textContent = `${paperCount} source-linked papers${retrievedText} · ${abstractsCount} with provider abstracts`;
 
   const actions = dossierEl("topic-actions");
-  const xlsx = `/api/research/intelligence/runs/${encodeURIComponent(context.run)}/xlsx?mode=standard`;
+  const xlsx = `/api/research/intelligence/runs/${encodeURIComponent(context.run)}/xlsx?mode=rankable3`;
   const excelLink = dossierLink("Download Excel workbook (.xlsx) ↗", xlsx, "topic-action");
   const papersUrl = `/research/papers?run=${encodeURIComponent(context.run)}`;
   if (actions) {

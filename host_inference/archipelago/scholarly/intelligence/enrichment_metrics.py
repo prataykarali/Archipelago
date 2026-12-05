@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 import os
 import re
@@ -19,7 +20,8 @@ from archipelago.scholarly.intelligence.bibliometrics import (
 from archipelago.scholarly.intelligence.enrichment_http import _get_json_with_retry
 
 OPENALEX_AUTHOR_ID_RE = re.compile(r"^(?:https://openalex\.org/)?(A\d+)$")
-DEFAULT_INVENTORY_AUTHOR_LIMIT = 10
+DEFAULT_INVENTORY_AUTHOR_LIMIT = 50
+INVENTORY_FETCH_WORKERS = 5
 OPENALEX_WORKS_PAGE_SIZE = 200
 
 
@@ -120,8 +122,12 @@ def _collect_author_paper_stats(papers: list[dict[str, Any]]) -> dict[str, dict[
                         "corresponding_author_count": 0,
                         "collaborators": set(),
                         "international_papers": 0,
+                        "in_run_citations": [],
                     },
                 )
+                cit_val = paper.get("citation_count")
+                if isinstance(cit_val, int) and not isinstance(cit_val, bool) and cit_val >= 0:
+                    entry["in_run_citations"].append(cit_val)
                 if idx == 0:
                     entry["first_author_count"] += 1
                 if total > 0 and idx == total - 1:
@@ -153,10 +159,38 @@ def enrich_author_observations_with_bibliometrics(
     year = reporting_year or datetime.now(UTC).year
     timestamp = retrieved_at or datetime.now(UTC).isoformat()
     paper_stats = _collect_author_paper_stats(papers)
-    should_fetch = fetch_work_inventories or (
-        os.getenv("ARCHIPELAGO_FETCH_AUTHOR_INVENTORIES", "").strip() == "1"
-    )
-    fetched_count = 0
+    env_flag = os.getenv("ARCHIPELAGO_FETCH_AUTHOR_INVENTORIES", "").strip()
+    should_fetch = fetch_work_inventories or (env_flag != "0")
+
+    inventory_by_oid: dict[str, tuple[list[int] | None, int | None, int | None]] = {}
+    if should_fetch and session is not None:
+        eligible_oids: list[str] = []
+        seen_oids: set[str] = set()
+        for obs in author_obs:
+            if not isinstance(obs, dict) or obs.get("metrics") is None:
+                continue
+            provider = str(obs.get("provider") or "openalex")
+            oid = str(obs.get("id") or "")
+            if (
+                provider == "openalex"
+                and OPENALEX_AUTHOR_ID_RE.fullmatch(oid)
+                and oid not in seen_oids
+            ):
+                seen_oids.add(oid)
+                eligible_oids.append(oid)
+                if len(eligible_oids) >= max_inventory_authors:
+                    break
+        if eligible_oids:
+            with ThreadPoolExecutor(max_workers=INVENTORY_FETCH_WORKERS) as pool:
+                futures = {
+                    oid: pool.submit(_fetch_openalex_author_works, session, oid)
+                    for oid in eligible_oids
+                }
+                for oid, fut in futures.items():
+                    try:
+                        inventory_by_oid[oid] = fut.result()
+                    except Exception:
+                        inventory_by_oid[oid] = (None, None, None)
 
     for obs in author_obs:
         if not isinstance(obs, dict) or obs.get("metrics") is None:
@@ -170,21 +204,19 @@ def enrich_author_observations_with_bibliometrics(
         first_year = metrics.get("first_publication_year") or metrics.get("earliest_year")
         expected_works = metrics.get("publication_count")
 
-        if (
-            should_fetch
-            and session is not None
-            and provider == "openalex"
-            and OPENALEX_AUTHOR_ID_RE.fullmatch(oid)
-            and fetched_count < max_inventory_authors
-        ):
-            fetched_count += 1
-            wc, wy, wexp = _fetch_openalex_author_works(session, oid)
+        if oid in inventory_by_oid:
+            wc, wy, wexp = inventory_by_oid[oid]
             if wc:
                 work_citations = wc
                 if wy is not None and (first_year is None or wy < first_year):
                     first_year = wy
                 if wexp is not None and expected_works is None:
                     expected_works = wexp
+
+        if work_citations is None and st_row.get("in_run_citations"):
+            work_citations = list(st_row["in_run_citations"])
+            if expected_works is None:
+                expected_works = len(work_citations)
 
         if work_citations is not None:
             computed = compute_author_bibliometrics(
@@ -207,12 +239,21 @@ def enrich_author_observations_with_bibliometrics(
                 highly_cited_threshold=HIGHLY_CITED_THRESHOLD,
                 computed_at=timestamp,
             )
-            # Keep provider's own exact reported h/i10 when our 200-work slice is partial.
+            # Keep provider's own exact reported h/i10/mean when our work slice is partial.
             if computed["completeness_status"] == "incomplete_lower_bound":
                 if isinstance(metrics.get("h_index"), int):
                     computed["h_index"] = metrics["h_index"]
                 if isinstance(metrics.get("i10_index"), int):
                     computed["i10_index"] = metrics["i10_index"]
+                pub_cnt = metrics.get("publication_count")
+                cit_cnt = metrics.get("citation_count")
+                if (
+                    isinstance(pub_cnt, int)
+                    and pub_cnt > 0
+                    and isinstance(cit_cnt, int)
+                    and cit_cnt >= 0
+                ):
+                    computed["mean_citations"] = round(cit_cnt / pub_cnt, 2)
         else:
             computed = compute_author_bibliometrics(
                 None,

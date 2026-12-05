@@ -256,7 +256,7 @@ function renderRun(run, dossier = null, dossierError = null, prepareExport = fal
   const excelLink = s5('excel-link');
   if (prepareExport) void prepareResearchExcelLink(
     excelLink,
-    `/api/research/intelligence/runs/${encodeURIComponent(activeRunId)}/xlsx?mode=standard`,
+    `/api/research/intelligence/runs/${encodeURIComponent(activeRunId)}/xlsx?mode=rankable3`,
     `archipelago-research-${activeRunId.slice(0, 8)}-relational.xlsx`,
     s5('provider-status')
   );
