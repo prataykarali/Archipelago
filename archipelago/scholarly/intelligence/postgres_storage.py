@@ -108,7 +108,13 @@ class PostgresResearchStore:
         """Write a versioned snapshot in one committed transaction."""
         run_id, topic = str(uuid.uuid4()), payload["options"]["topic"]
         if self._use_rpc():
-            args = {"id": run_id, "owner_id": owner, "schema_version": payload["schema"], "topic": topic, "payload": payload}
+            args = {
+                "id": run_id,
+                "owner_id": owner,
+                "schema_version": payload["schema"],
+                "topic": topic,
+                "payload": payload,
+            }
             self._rpc("save_run", args)
             return run_id
         with self._connect() as db, db.cursor() as cursor:
@@ -119,7 +125,32 @@ class PostgresResearchStore:
             )
         return run_id
 
-    def get_run(self, run_id: str, owner: str | None = None, manager: bool = False) -> dict[str, Any] | None:
+    def update_run(self, run_id: str, owner: str, payload: dict[str, Any]) -> str:
+        """Update an existing snapshot, falling back to a new versioned run if RPC lacks update."""
+        if self._use_rpc():
+            try:
+                res = self._rpc(
+                    "update_run",
+                    {"id": run_id, "owner_id": owner, "payload": payload},
+                )
+                return str(res.get("run_id") or run_id)
+            except Exception:
+                return self.save_run(owner, payload)
+        with self._connect() as db, db.cursor() as cursor:
+            cursor.execute(
+                "UPDATE research_intelligence.s5_runs SET payload = %s WHERE id = %s AND owner_id = %s",
+                (json.dumps(payload), run_id, owner),
+            )
+            if cursor.rowcount == 0:
+                cursor.execute(
+                    "UPDATE research_intelligence.s5_runs SET payload = %s WHERE id = %s",
+                    (json.dumps(payload), run_id),
+                )
+        return run_id
+
+    def get_run(
+        self, run_id: str, owner: str | None = None, manager: bool = False
+    ) -> dict[str, Any] | None:
         """Return snapshot for caller or institutional access."""
         del manager
         if self._use_rpc():
@@ -131,7 +162,10 @@ class PostgresResearchStore:
                 except Exception:
                     pass
             try:
-                res = self._rpc("get_run", {"id": run_id, "owner_id": owner or "00000000-0000-0000-0000-000000000000"})
+                res = self._rpc(
+                    "get_run",
+                    {"id": run_id, "owner_id": owner or "00000000-0000-0000-0000-000000000000"},
+                )
                 if res.get("found"):
                     return res.get("payload")
             except Exception:
@@ -145,13 +179,21 @@ class PostgresResearchStore:
                 )
                 row = cursor.fetchone()
                 if row:
-                    return row["payload"] if isinstance(row["payload"], dict) else json.loads(row["payload"])
+                    return (
+                        row["payload"]
+                        if isinstance(row["payload"], dict)
+                        else json.loads(row["payload"])
+                    )
             cursor.execute(
                 "SELECT payload FROM research_intelligence.s5_runs WHERE id = %s",
                 (run_id,),
             )
             row = cursor.fetchone()
-        return (row["payload"] if isinstance(row["payload"], dict) else json.loads(row["payload"])) if row else None
+        return (
+            (row["payload"] if isinstance(row["payload"], dict) else json.loads(row["payload"]))
+            if row
+            else None
+        )
 
     def list_runs(self, owner: str | None = None) -> list[dict[str, Any]]:
         """Page the caller's most recent research snapshots, with institutional fallback."""
@@ -193,7 +235,10 @@ class PostgresResearchStore:
         """Save a disabled monitor; activation requires an explicit request."""
         monitor_id, cadence = str(uuid.uuid4()), validate_cadence(cadence_hours)
         if self._use_rpc():
-            self._rpc("save_monitor", {"id": monitor_id, "owner_id": owner, "options": options, "cadence_hours": cadence})
+            self._rpc(
+                "save_monitor",
+                {"id": monitor_id, "owner_id": owner, "options": options, "cadence_hours": cadence},
+            )
             return monitor_id
         with self._connect() as db, db.cursor() as cursor:
             cursor.execute(
@@ -225,7 +270,9 @@ class PostgresResearchStore:
                 "next_run_at": row["next_run_at"].isoformat() if row["next_run_at"] else None,
                 "last_run": str(row["last_run_id"]) if row["last_run_id"] else None,
                 "last_error": row["last_error"],
-                "last_success_at": row["last_success_at"].isoformat() if row["last_success_at"] else None,
+                "last_success_at": row["last_success_at"].isoformat()
+                if row["last_success_at"]
+                else None,
                 "consecutive_failures": row["consecutive_failures"],
             }
             for row in rows
@@ -234,7 +281,11 @@ class PostgresResearchStore:
     def set_monitor_enabled(self, monitor_id: str, owner: str, enabled: bool) -> bool:
         """Activate only the caller's monitor and set its first due time."""
         if self._use_rpc():
-            return bool(self._rpc("set_monitor_enabled", {"id": monitor_id, "owner_id": owner, "enabled": enabled}).get("ok"))
+            return bool(
+                self._rpc(
+                    "set_monitor_enabled", {"id": monitor_id, "owner_id": owner, "enabled": enabled}
+                ).get("ok")
+            )
         with self._connect() as db, db.cursor() as cursor:
             cursor.execute(
                 "UPDATE research_intelligence.s5_monitors SET enabled = %s, "
@@ -248,7 +299,12 @@ class PostgresResearchStore:
         """Update an owned monitor's interval without triggering a refresh."""
         cadence = validate_cadence(cadence_hours)
         if self._use_rpc():
-            return bool(self._rpc("set_monitor_cadence", {"id": monitor_id, "owner_id": owner, "cadence_hours": cadence}).get("ok"))
+            return bool(
+                self._rpc(
+                    "set_monitor_cadence",
+                    {"id": monitor_id, "owner_id": owner, "cadence_hours": cadence},
+                ).get("ok")
+            )
         with self._connect() as db, db.cursor() as cursor:
             cursor.execute(
                 "UPDATE research_intelligence.s5_monitors SET cadence_hours = %s, "
@@ -261,7 +317,9 @@ class PostgresResearchStore:
     def delete_monitor(self, monitor_id: str, owner: str) -> bool:
         """Remove an owned monitor and its cascading execution history and updates."""
         if self._use_rpc():
-            return bool(self._rpc("delete_monitor", {"id": monitor_id, "owner_id": owner}).get("ok"))
+            return bool(
+                self._rpc("delete_monitor", {"id": monitor_id, "owner_id": owner}).get("ok")
+            )
         with self._connect() as db, db.cursor() as cursor:
             cursor.execute(
                 "DELETE FROM research_intelligence.s5_monitors WHERE id = %s AND owner_id = %s",
@@ -272,7 +330,9 @@ class PostgresResearchStore:
     def make_monitor_due(self, monitor_id: str, owner: str) -> bool:
         """Queue an explicit owner-triggered refresh for immediate claiming."""
         if self._use_rpc():
-            return bool(self._rpc("make_monitor_due", {"id": monitor_id, "owner_id": owner}).get("ok"))
+            return bool(
+                self._rpc("make_monitor_due", {"id": monitor_id, "owner_id": owner}).get("ok")
+            )
         with self._connect() as db, db.cursor() as cursor:
             cursor.execute(
                 "UPDATE research_intelligence.s5_monitors SET next_run_at = now() "
@@ -284,7 +344,9 @@ class PostgresResearchStore:
     def claim_monitor(self, monitor_id: str, now: str, lease_until: str) -> dict[str, Any] | None:
         """Atomically lease one due monitor across scheduler instances."""
         if self._use_rpc():
-            claimed = self._rpc("claim_monitor", {"id": monitor_id, "now": now, "lease_until": lease_until}).get("claimed")
+            claimed = self._rpc(
+                "claim_monitor", {"id": monitor_id, "now": now, "lease_until": lease_until}
+            ).get("claimed")
             return claimed if isinstance(claimed, dict) else None
         with self._connect() as db, db.cursor() as cursor:
             cursor.execute(
@@ -308,7 +370,9 @@ class PostgresResearchStore:
     def due_monitor_ids(self, limit: int = MAX_LIST_ROWS) -> list[str]:
         """Find due monitors for the dedicated S5 scheduler."""
         if self._use_rpc():
-            ids = self._rpc("due_monitor_ids", {"limit": min(limit, MAX_LIST_ROWS)}).get("ids") or []
+            ids = (
+                self._rpc("due_monitor_ids", {"limit": min(limit, MAX_LIST_ROWS)}).get("ids") or []
+            )
             return [str(item) for item in ids]
         with self._connect() as db, db.cursor() as cursor:
             cursor.execute(
@@ -325,7 +389,10 @@ class PostgresResearchStore:
         """Record outcome and move the next check beyond this lease."""
         history_id = str(uuid.uuid4())
         if self._use_rpc():
-            self._rpc("finish_monitor", {"id": monitor_id, "history_id": history_id, "run_id": run_id, "error": error})
+            self._rpc(
+                "finish_monitor",
+                {"id": monitor_id, "history_id": history_id, "run_id": run_id, "error": error},
+            )
             return
         now = datetime.now(UTC)
         status = "failed" if error else "updated" if run_id else "unchanged"
@@ -358,13 +425,26 @@ class PostgresResearchStore:
                     "INSERT INTO research_intelligence.s5_monitor_history "
                     "(id, monitor_id, owner_id, run_id, status, error_code, started_at) "
                     "VALUES (%s, %s, %s, %s, %s, %s, %s)",
-                    (history_id, monitor_id, row["owner_id"], run_id, status, error, row["lease_started_at"] or now),
+                    (
+                        history_id,
+                        monitor_id,
+                        row["owner_id"],
+                        run_id,
+                        status,
+                        error,
+                        row["lease_started_at"] or now,
+                    ),
                 )
 
     def list_history(self, monitor_id: str, owner: str) -> list[dict[str, Any]]:
         """Return execution history after checking monitor ownership."""
         if self._use_rpc():
-            return list(self._rpc("list_history", {"monitor_id": monitor_id, "owner_id": owner}).get("history") or [])
+            return list(
+                self._rpc("list_history", {"monitor_id": monitor_id, "owner_id": owner}).get(
+                    "history"
+                )
+                or []
+            )
         with self._connect() as db, db.cursor() as cursor:
             cursor.execute(
                 "SELECT h.id, h.run_id, h.status, h.error_code, h.finished_at "
@@ -398,7 +478,15 @@ class PostgresResearchStore:
         """Insert one idempotent in-app notification."""
         event_id = str(uuid.uuid4())
         if self._use_rpc():
-            args = {"id": event_id, "owner_id": owner, "monitor_id": monitor_id, "run_id": run_id, "kind": kind, "subject_id": subject_id, "payload": payload}
+            args = {
+                "id": event_id,
+                "owner_id": owner,
+                "monitor_id": monitor_id,
+                "run_id": run_id,
+                "kind": kind,
+                "subject_id": subject_id,
+                "payload": payload,
+            }
             self._rpc("add_event", args)
             return
         with self._connect() as db, db.cursor() as cursor:

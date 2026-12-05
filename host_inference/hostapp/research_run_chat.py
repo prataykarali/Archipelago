@@ -26,13 +26,14 @@ COLLECTION = re.compile(
     r"(?:last|latest|recent|saved|previous)\s+(?:\d+\s+)?(?:research\s+)?(?:papers?|runs?|searches?|monitors?)|"
     r"that author|the author|authors?|h-index|i10|journals?|conferences?|"
     r"venues?|citation relationships?|cit(?:es|ations?)|export|excel|workbook|spreadsheet|"
+    r"research\s+methods?|methods?\s+and\s+datasets?|datasets?|"
     r"new papers|topic monitors?|monitoring|arxiv|dblp|openaire|datacite|opencitations|pubmed|europe pmc|"
     r"duplicat(?:ed|es))\b",
     re.I,
 )
 RESEARCH_WORDS = re.compile(
     r"\b(papers?|authors?|h-index|i10|journals?|conferences?|venues?|abstracts?|"
-    r"collection|collected|runs?|monitors?|monitoring|research methods?|citation relationships?|citations?|"
+    r"collection|collected|runs?|monitors?|monitoring|research methods?|datasets?|citation relationships?|citations?|"
     r"export|excel|xlsx|workbook|spreadsheet|"
     r"arxiv|dblp|openaire|datacite|opencitations|pubmed|europe pmc|duplicat(?:ed|es))\b",
     re.I,
@@ -107,11 +108,38 @@ def _markdown_title(value: Any) -> str:
     return re.sub(r"([\\\[\]()*_`])", r"\\\1", str(value or "Untitled"))
 
 
+COLLECTION_PRONOUNS = frozenset(
+    {
+        "the",
+        "some",
+        "these",
+        "those",
+        "all",
+        "collected",
+        "saved",
+        "my",
+        "our",
+        "current",
+        "existing",
+        "listed",
+        "retrieved",
+        "fetched",
+        "above",
+    }
+)
+
+
+def _is_snapshot_only_phrase(raw_topic: str) -> bool:
+    tokens = [tok.casefold() for tok in raw_topic.split() if tok.strip()]
+    return not tokens or all(tok in COLLECTION_PRONOUNS for tok in tokens)
+
+
 def _list(run: dict[str, Any], run_id: str) -> str:
     lines = [
         f"This collection for “{run['options']['topic']}” has {len(run['papers'])} papers "
         f"(requested up to {run['options']['top_k']}; stored order: {run.get('ordering')}). "
-        f"[Browse comparable discovery ranks](/research/papers?run={run_id}); these are not scientific-quality scores."
+        f"[Browse saved papers](/research/papers?run={run_id}) · [Open topic dossier](/research/topic?run={run_id}); "
+        "metadata is unranked and strictly source-attributed."
     ]
     for i, p in enumerate(run["papers"], 1):
         authors = ", ".join(a["name"] for a in p["authors"][:6]) or "authors unavailable"
@@ -132,8 +160,9 @@ def _answer(
         return "The stored collection contains no papers that matched the topic, so there is nothing to report."
     if EXPORT.search(query):
         return (
-            f"Open the [Papers page](/research/papers?run={run_id}) and select Download paper data (Excel). "
-            f"Its four sheets contain complete comparable paper and author fields for {len(papers)} papers."
+            f"Download the relational Excel workbook (.xlsx) from `/api/research/intelligence/runs/{run_id}/xlsx` "
+            f"or open the [Topic dossier](/research/topic?run={run_id}) / [Papers page](/research/papers?run={run_id}) "
+            f"for {len(papers)} papers across 14 relational sheets, Data Dictionary, and Metric Definitions."
         )
     if NEW_PAPERS.search(query):
         return new_papers
@@ -343,7 +372,13 @@ def research_chat_reply(
     if not is_research_request(query, run is not None):
         return None
     raw_topic = (find.group("topic") or find.group("pre_topic") or "").strip() if find else ""
-    if raw_topic and raw_topic.casefold() not in {"the", "some", "these", "all", "collected", "my"}:
+    explicit_topic = find.group("topic") is not None if find else False
+    is_followup_on_saved = run is not None and bool(COLLECTION.search(query)) and not explicit_topic
+    if (
+        raw_topic
+        and not is_followup_on_saved
+        and (explicit_topic or not _is_snapshot_only_phrase(raw_topic))
+    ):
         topic = re.sub(r"[?.!]+$", "", raw_topic)
         req_k = (
             int(find.group("count"))

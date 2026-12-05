@@ -5,8 +5,15 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
+from archipelago.scholarly.contracts.field_status import (
+    FieldStatus,
+    is_missing_placeholder,
+    normalize_legacy_status,
+    sanitize_field_value,
+)
 from archipelago.scholarly.extraction.semantic_guard import valid_evidence_item
 
+YEAR_PREFIX_LEN = 4
 CONTRACT_VERSION = "3.0.0"
 FIELDS = {
     "identity": "paper_id title subtitle doi arxiv_id openalex_id semantic_scholar_id pmid pmcid abstract keywords topics field_of_study subfields publication_date preprint_date revision_date publication_type journal conference venue_id publisher issn eissn volume issue pages language open_access_status license pdf_url landing_page_url",
@@ -32,6 +39,7 @@ FIELDS = {
 ALIASES = {
     ("identity", "publication_type"): ("paper_identity", "paper_type"),
     ("identity", "journal"): ("paper_identity", "journal_or_conference"),
+    ("identity", "open_access_status"): ("paper_identity", "open_access_status"),
     ("authors", "orcid"): ("paper_identity", "orcid"),
     ("author_bibliometrics", "total_publications"): ("author_metrics", "publication_count"),
     ("author_bibliometrics", "academic_age"): ("author_metrics", "academic_career_age"),
@@ -93,19 +101,67 @@ def _source_value(record: dict[str, Any], path: str) -> Any:
 
 def _reported_value(value: Any) -> Any:
     """Discard source placeholders without discarding legitimate zero values."""
-    if isinstance(value, str) and value.strip().casefold() in {
-        "unknown",
-        "not reported",
-        "not available",
-        "n/a",
-        "null",
-        "none",
-        "",
-    }:
+    return None if is_missing_placeholder(value) else value
+
+
+def _unique_institution_count(institutions: Any) -> int | None:
+    """Count unique non-empty institutions whether given as strings or dicts."""
+    if not isinstance(institutions, list) or not institutions:
         return None
-    if isinstance(value, (list, dict)) and not value:
-        return None
-    return value
+    seen: set[str] = set()
+    for item in institutions:
+        if isinstance(item, dict):
+            key = next(
+                (
+                    val
+                    for val in (
+                        item.get("ror"),
+                        item.get("id"),
+                        item.get("openalex_id"),
+                        item.get("display_name"),
+                        item.get("name"),
+                    )
+                    if not is_missing_placeholder(val)
+                ),
+                None,
+            )
+            if key is not None:
+                text = str(key).strip()
+            elif any(not is_missing_placeholder(val) for val in item.values()):
+                text = repr(sorted((str(k), v) for k, v in item.items()))
+            else:
+                text = ""
+        elif item is not None:
+            text = str(item).strip()
+        else:
+            text = ""
+        if text and not is_missing_placeholder(text):
+            seen.add(text)
+    return len(seen) or None
+
+
+def _reporting_year(
+    extracted: dict[str, Any] | None,
+    pointer: dict[str, Any],
+    record: dict[str, Any],
+) -> int | None:
+    """Extract an integer reporting year when explicitly available."""
+    metadata = record.get("metadata") or {}
+    for candidate in (
+        (extracted or {}).get("reporting_year"),
+        pointer.get("reporting_year"),
+        metadata.get("reporting_year"),
+        metadata.get("year"),
+        metadata.get("publication_date"),
+        record.get("published_at"),
+    ):
+        if isinstance(candidate, int) and not isinstance(candidate, bool):
+            return candidate
+        if isinstance(candidate, str) and len(candidate) >= YEAR_PREFIX_LEN:
+            prefix = candidate[:YEAR_PREFIX_LEN]
+            if prefix.isdigit():
+                return int(prefix)
+    return None
 
 
 def _verified_extraction(record: dict[str, Any], group: str, name: str) -> dict[str, Any] | None:
@@ -160,13 +216,10 @@ def expand_contract(okf: dict[str, Any], record: dict[str, Any]) -> dict[str, An
                 authors = (record.get("metadata") or {}).get("authors")
                 value = len(authors) if isinstance(authors, list) and authors else None
             if group == "authors" and name == "institution_count":
-                institutions = (record.get("metadata") or {}).get("institutions")
-                value = (
-                    len(set(institutions))
-                    if isinstance(institutions, list) and institutions
-                    else None
+                value = _unique_institution_count(
+                    (record.get("metadata") or {}).get("institutions")
                 )
-            status = (
+            raw_status = (
                 "inferred"
                 if extracted is not None
                 else "derived"
@@ -175,18 +228,54 @@ def expand_contract(okf: dict[str, Any], record: dict[str, Any]) -> dict[str, An
                 and value is not None
                 else "observed"
                 if from_source
-                else legacy.get("status", "unknown" if value is None else "observed")
+                else legacy.get("status") or ("unknown" if value is None else "observed")
             )
-            if value is None and status != "not_applicable":
-                status = "unknown"
+            field_status = normalize_legacy_status(
+                raw_status,
+                value=value,
+                has_verified_evidence=(extracted is not None),
+            )
+            value = sanitize_field_value(value, field_status)
+            is_derived = field_status == FieldStatus.DERIVED
+            status = (
+                "not_applicable"
+                if field_status == FieldStatus.NOT_APPLICABLE
+                else "unknown"
+                if value is None
+                else "derived"
+                if is_derived
+                else raw_status.value
+                if isinstance(raw_status, FieldStatus)
+                else raw_status
+                if isinstance(raw_status, str)
+                else "unknown"
+            )
             pointer = (legacy.get("provenance") or [{}])[0]
             formula_inputs = (
                 {path: _source_value(record, path) for path in FORMULA_SOURCES.get(name, ())}
-                if status == "derived"
+                if is_derived
                 else None
             )
-            if status == "derived" and not formula_inputs:
+            if is_derived and not formula_inputs:
                 formula_inputs = {"source_pointer": pointer.get("json_pointer")}
+            provider = (
+                (extracted or {}).get("source_api")
+                or pointer.get("source_api")
+                or record.get("source_name")
+            )
+            source_snapshot_time = (
+                (extracted or {}).get("source_timestamp")
+                or pointer.get("source_timestamp")
+                or (record.get("metadata") or {}).get("source_timestamp")
+            )
+            extraction_method = (
+                "slm_quote_match"
+                if extracted is not None
+                else "deterministic"
+                if is_derived
+                else pointer.get("verification_status")
+            )
+            provenance_source = extracted or pointer or legacy
             feature = {
                 "feature_name": name,
                 "value": value,
@@ -200,13 +289,18 @@ def expand_contract(okf: dict[str, Any], record: dict[str, Any]) -> dict[str, An
                 if group in {"authors", "author_bibliometrics"}
                 else "candidate_feature",
                 "status": status,
-                "source_api": (extracted or {}).get("source_api")
-                or pointer.get("source_api")
-                or record.get("source_name"),
+                "field_status": field_status.value,
+                "provider": provider,
+                "source_id": record.get("record_key"),
+                "source_url": (extracted or {}).get("source_url")
+                or pointer.get("source_url")
+                or record.get("source_url"),
+                "retrieval_timestamp": source_snapshot_time,
+                "reporting_year": _reporting_year(extracted, pointer, record),
+                "method": extraction_method,
+                "source_api": provider,
                 "source_record_id": record.get("record_key"),
-                "source_snapshot_time": (extracted or {}).get("source_timestamp")
-                or pointer.get("source_timestamp")
-                or (record.get("metadata") or {}).get("source_timestamp"),
+                "source_snapshot_time": source_snapshot_time,
                 "paper_id": record.get("record_key"),
                 "pdf_sha256": (record.get("metadata") or {}).get("pdf_sha256"),
                 "page_number": (extracted or {}).get("pdf_page") or pointer.get("pdf_page"),
@@ -215,11 +309,7 @@ def expand_contract(okf: dict[str, Any], record: dict[str, Any]) -> dict[str, An
                 "figure_id": (extracted or {}).get("figure_id") or pointer.get("figure"),
                 "evidence_text": (extracted or {}).get("evidence_text")
                 or pointer.get("evidence_text"),
-                "extraction_method": "slm_quote_match"
-                if extracted is not None
-                else "deterministic"
-                if status == "derived"
-                else pointer.get("verification_status"),
+                "extraction_method": extraction_method,
                 "extractor_version": (extracted or {}).get("extractor_version")
                 or legacy.get("extractor_version"),
                 "formula_name": pointer.get("formula")
@@ -230,14 +320,19 @@ def expand_contract(okf: dict[str, Any], record: dict[str, Any]) -> dict[str, An
                     if group == "authors" and name == "institution_count"
                     else None
                 ),
-                "formula_version": "1.0.0" if status == "derived" else None,
+                "formula_version": "1.0.0" if is_derived else None,
                 "formula_inputs": formula_inputs,
+                "inventory_size": provenance_source.get("inventory_size"),
+                "expected_size": provenance_source.get("expected_size"),
+                "coverage": provenance_source.get("coverage"),
+                "completeness_status": provenance_source.get("completeness_status"),
+                "time_window": provenance_source.get("time_window"),
                 "confidence": (extracted or {}).get("extraction_confidence")
                 or legacy.get("confidence"),
                 "verification_status": (extracted or {}).get("verification_status")
                 or (
                     "computed"
-                    if status == "derived"
+                    if is_derived
                     else pointer.get("verification_status") or "not_available"
                 ),
                 "computed_at": now,

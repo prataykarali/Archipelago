@@ -1,6 +1,39 @@
-<section class="atlas-stage" aria-labelledby="atlas-title">
-  <div id="atlas-canvas" aria-label="Full-screen interactive research graph"></div>
-  <div class="atlas-top"><p class="eyebrow">ARCHIPELAGO / RESEARCH NETWORK</p><h1 id="atlas-title">Explore the research atlas</h1><p id="atlas-status" role="status">Loading verified topics…</p><a href="/research" class="atlas-back">← Start a new ingestion</a></div>
-  <div class="atlas-controls"><button id="atlas-minus" aria-label="Zoom out">−</button><button id="atlas-fit">Fit graph</button><button id="atlas-plus" aria-label="Zoom in">+</button><button id="atlas-reset">All topics</button></div>
-  <aside class="atlas-directory" aria-live="polite"><h2 id="atlas-directory-title">Topics</h2><p id="atlas-directory-summary">Select a glowing circle to open its paper network.</p><div id="atlas-directory-items"></div></aside>
+<section class="topics-saved-shell" aria-labelledby="topics-saved-heading">
+  <div class="topics-saved-head">
+    <div>
+      <p class="eyebrow">ARCHIPELAGO / RESEARCH DISCOVERY</p>
+      <h1 id="topics-saved-heading">Research Topics &amp; Parameter Dossiers</h1>
+      <p id="topics-saved-status" role="status">Loading saved topic runs and scholarly parameters…</p>
+    </div>
+    <div class="topics-saved-actions">
+      <a href="/research" class="topic-action">← New Topic Search</a>
+    </div>
+  </div>
+  <div class="topics-highlight-banner">
+    <strong>Highlighted Parameters (Non-Ranked):</strong>
+    <span>Author <code>h-index</code>, <code>i10</code> / <code>i20</code> / <code>i100</code>, <code>g-index</code>, <code>m-quotient</code>, <code>e-index</code></span>
+    <span>Paper Citations &amp; Velocity (1y / 3y / 5y, FWCI)</span>
+    <span>Venues, Institutions, Methods, Datasets, Reproducibility &amp; 13-Status Provenance</span>
+  </div>
+  <div id="topics-runs-grid" class="topics-runs-grid" aria-live="polite"></div>
+</section>
+
+<section id="atlas-stage" class="atlas-stage" aria-labelledby="atlas-title" hidden>
+  <div id="atlas-canvas" aria-label="Interactive research graph"></div>
+  <div class="atlas-top">
+    <p class="eyebrow">ARCHIPELAGO / RESEARCH NETWORK</p>
+    <h2 id="atlas-title">Research citation &amp; topic atlas</h2>
+    <p id="atlas-status" role="status">Ready</p>
+  </div>
+  <div class="atlas-controls">
+    <button id="atlas-minus" type="button" aria-label="Zoom out">−</button>
+    <button id="atlas-fit" type="button">Fit graph</button>
+    <button id="atlas-plus" type="button" aria-label="Zoom in">+</button>
+    <button id="atlas-reset" type="button">All topics</button>
+  </div>
+  <aside class="atlas-directory" aria-live="polite">
+    <h3 id="atlas-directory-title">Topics</h3>
+    <p id="atlas-directory-summary">Select a topic to inspect its saved papers.</p>
+    <div id="atlas-directory-items"></div>
+  </aside>
 </section>

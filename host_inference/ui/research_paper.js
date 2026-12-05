@@ -257,7 +257,7 @@ window.addEventListener('load', async () => {
   const params = new URLSearchParams(location.search);
   if (params.has('run') || params.has('example')) return;
   if (!await window.archipelagoResearchReady) return;
-  const key = params.get('key') || '';
+  const key = params.get('key') || params.get('record_key') || '';
   if (!/^[a-f0-9]{64}$/.test(key)) {
     const subtitle = paperEl('paper-subtitle');
     if (subtitle) subtitle.textContent = 'Invalid paper link.';

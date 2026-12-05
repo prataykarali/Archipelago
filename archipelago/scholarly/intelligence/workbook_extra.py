@@ -1,221 +1,203 @@
-"""Normalized extra sheets (10-14) and Coverage_Audit for the S5 Excel workbook."""
+"""Populate Sheet 14 (Provider Health & Errors) and Reference Tabs 15-16."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
-from .graph import author_key
+from archipelago.scholarly.contracts.field_status import FieldStatus
 
-EXTRA_HEADERS: dict[str, list[str]] = {
-    "Institutions_Affiliations": [
-        "Institution Key", "Institution Name", "ROR ID", "OpenAlex Institution ID",
-        "Country Code", "Institution Type", "Linked Paper IDs", "Linked Author IDs", "Provider",
-    ],
-    "Funding_Grants": [
-        "Paper ID", "Funder Name", "Funder ID / DOI", "Award / Grant ID", "Provider",
-    ],
-    "Research_Claims": [
-        "Paper ID", "Claim Type", "Normalized Value", "Exact Evidence",
-        "Source URL", "Location", "Extraction Method", "Status", "Reviewed At",
-    ],
-    "Metric_Observations": [
-        "Entity Type", "Entity ID", "Metric Name", "Value", "Provider",
-        "Observation Timestamp", "Metric Definition", "Coverage / Notes",
-    ],
-    "Coverage_Audit": [
-        "Entity / Field", "Total Entities", "Eligible", "Attempted",
-        "Successful", "Pending", "Errors", "Populated Count", "Coverage %", "Primary Missing Reason",
-    ],
-}
+from .workbook_cells import clean_str, resolve_status, safe_int
+from .workbook_dictionary import build_data_dictionary_rows
+from .workbook_entities import WorkbookContext
+from .workbook_metrics import METRIC_DEFINITIONS_ROWS
 
 
-def populate_extra_sheets(
-    add: Any,
+def populate_health_and_reference_sheets(
+    add: Callable[[str, list[Any]], None],
     run: dict[str, Any],
-    author_rows_meta: list[dict[str, Any]],
-    venue_rows_meta: list[dict[str, Any]],
+    ctx: WorkbookContext,
 ) -> None:
-    """Populate sheets 10-14 with institutions, grants, claims, metric observations, and Coverage_Audit."""
-    papers = run.get("papers") or []
-    observations = {row["id"]: row for row in run.get("author_observations") or []}
-    institutions: dict[str, dict[str, Any]] = {}
-    seen_inst_names: dict[str, str] = {}
-
-    def _linked_author_id(paper: dict[str, Any], idx: int) -> str | None:
-        author_ids = paper.get("author_ids") or []
-        aid = author_ids[idx] if idx < len(author_ids) else None
-        if aid:
-            text = str(aid)
-            if text.startswith(("author:", "author-unverified:")):
-                return text
-            return f"author:{text.rsplit('/', 1)[-1]}"
-        if idx < len(paper.get("authors") or []):
-            return author_key(paper, idx)
-        return None
-
-    for paper in papers:
-        pid = paper["paper_id"]
-        prov = paper.get("citation_provider") or paper.get("source") or "provider"
-        for grant in paper.get("grants") or []:
-            add(
-                "Funding_Grants",
-                [pid, grant.get("funder_name"), grant.get("funder_id"), grant.get("award_id"), grant.get("provider") or prov],
-            )
-        for claim in paper.get("claims") or []:
-            add(
-                "Research_Claims",
-                [
-                    pid, claim.get("claim_type"), claim.get("normalized_value"), claim.get("exact_evidence"),
-                    claim.get("source_url") or paper.get("url"), claim.get("location"),
-                    claim.get("extraction_method"), claim.get("status"), claim.get("reviewed_at"),
-                ],
-            )
-        for obs in paper.get("citation_observations") or []:
-            add(
-                "Metric_Observations",
-                [
-                    "Paper", pid, "citation_count", obs.get("count"), obs.get("provider"),
-                    paper.get("retrieved_at") or run.get("retrieved_at"),
-                    "Provider indexed citation count (zero is valid)", "Paper-level citation observation",
-                ],
-            )
-        if paper.get("fwci") is not None:
-            add(
-                "Metric_Observations",
-                [
-                    "Paper", pid, "fwci", paper.get("fwci"), "openalex",
-                    paper.get("retrieved_at") or run.get("retrieved_at"),
-                    "OpenAlex Field-Weighted Citation Impact", "Field-normalized citation indicator",
-                ],
-            )
-        if paper.get("citations_per_year") is not None:
-            add(
-                "Metric_Observations",
-                [
-                    "Paper", pid, "citations_per_year", paper.get("citations_per_year"),
-                    paper.get("citation_provider") or prov,
-                    paper.get("retrieved_at") or run.get("retrieved_at"),
-                    "Derived single-provider citations divided by years since publication",
-                    "Derived from provider citation count",
-                ],
-            )
-        if paper.get("influential_citations") is not None:
-            add(
-                "Metric_Observations",
-                [
-                    "Paper", pid, "influential_citations", paper.get("influential_citations"),
-                    "semantic_scholar",
-                    paper.get("retrieved_at") or run.get("retrieved_at"),
-                    "Semantic Scholar influential citation count",
-                    "Semantic Scholar Academic Graph",
-                ],
-            )
-        for idx, inst_list in enumerate(paper.get("author_institutions") or []):
-            linked_aid = _linked_author_id(paper, idx)
-            for inst in inst_list or []:
-                name = inst.get("name")
-                if not name:
-                    continue
-                ikey = inst.get("ror") or inst.get("id") or name.casefold()
-                seen_inst_names.setdefault(name.casefold(), ikey)
-                rec = institutions.setdefault(
-                    ikey,
-                    {
-                        "key": ikey, "name": name, "ror": inst.get("ror"), "id": inst.get("id"),
-                        "cc": inst.get("country_code"), "type": inst.get("type"),
-                        "papers": set(), "authors": set(), "provider": prov,
-                    },
-                )
-                rec["papers"].add(pid)
-                if linked_aid:
-                    rec["authors"].add(linked_aid)
-        for idx, author in enumerate(paper.get("authors") or []):
-            linked_aid = _linked_author_id(paper, idx)
-            for name in author.get("institutions") or []:
-                if not name:
-                    continue
-                ikey = seen_inst_names.get(name.casefold()) or name.casefold()
-                seen_inst_names.setdefault(name.casefold(), ikey)
-                rec = institutions.setdefault(
-                    ikey,
-                    {
-                        "key": ikey, "name": name, "ror": None, "id": None,
-                        "cc": None, "type": None,
-                        "papers": set(), "authors": set(), "provider": prov,
-                    },
-                )
-                rec["papers"].add(pid)
-                if linked_aid:
-                    rec["authors"].add(linked_aid)
-
-    for rec in institutions.values():
+    """Populate Provider Health & Errors, Data Dictionary, and Metric Definitions."""
+    for src in run.get("sources") or []:
+        if not isinstance(src, dict):
+            continue
+        raw_status = clean_str(src.get("status")) or FieldStatus.SOURCE_UNAVAILABLE.value
+        mapped_status = (
+            raw_status
+            if raw_status in {"live", "live_partial", "live_empty"}
+            else resolve_status(raw_status, default=FieldStatus.SOURCE_UNAVAILABLE).value
+        )
         add(
-            "Institutions_Affiliations",
+            "Provider Health & Errors",
             [
-                rec["key"], rec["name"], rec["ror"], rec["id"], rec["cc"], rec["type"],
-                "; ".join(sorted(rec["papers"])), "; ".join(sorted(rec["authors"])), rec["provider"],
+                clean_str(src.get("source")) or "unknown",
+                "discovery",
+                ctx.run_id,
+                mapped_status,
+                clean_str(src.get("http_status") or src.get("error_code")),
+                clean_str(src.get("error") or f"records={src.get('record_count', 0)}"),
+                safe_int(src.get("attempts")),
+                safe_int(src.get("record_count")),
+                0,
+                mapped_status in {FieldStatus.RATE_LIMITED.value, FieldStatus.FETCH_FAILED.value},
+                ctx.retrieved_at,
             ],
         )
 
-    for a in author_rows_meta:
-        obs = a.get("obs") or observations.get(a.get("short") or "") or {}
-        metrics = obs.get("metrics") or {}
-        for mname in ("publication_count", "citation_count", "h_index", "i10_index"):
-            if metrics.get(mname) is not None:
-                add(
-                    "Metric_Observations",
-                    [
-                        "Author", a["key"], mname, metrics[mname], obs.get("provider") or "openalex",
-                        obs.get("retrieved_at"), metrics.get("definition"), metrics.get("coverage"),
-                    ],
-                )
+    audit_providers = ((run.get("enrichment_audit") or {}).get("providers")) or {}
+    for prov, stats in audit_providers.items():
+        if not isinstance(stats, dict):
+            continue
+        failures = stats.get("failures") or []
+        if not failures:
+            add(
+                "Provider Health & Errors",
+                [
+                    prov,
+                    "enrichment",
+                    ctx.run_id,
+                    "live",
+                    None,
+                    "No enrichment errors recorded",
+                    safe_int(stats.get("attempts")),
+                    safe_int(stats.get("successes")),
+                    0,
+                    False,
+                    ctx.retrieved_at,
+                ],
+            )
+            continue
+        for fail in failures:
+            err = clean_str(fail.get("error") if isinstance(fail, dict) else fail) or "fetch_failed"
+            st = (
+                FieldStatus.RATE_LIMITED.value
+                if "429" in err or "rate" in err.casefold()
+                else FieldStatus.FETCH_FAILED.value
+            )
+            add(
+                "Provider Health & Errors",
+                [
+                    prov,
+                    "enrichment",
+                    clean_str(fail.get("entity_id") if isinstance(fail, dict) else None)
+                    or ctx.run_id,
+                    st,
+                    clean_str(fail.get("http_status") if isinstance(fail, dict) else None),
+                    err,
+                    safe_int(stats.get("attempts")),
+                    safe_int(stats.get("successes")),
+                    1,
+                    True,
+                    ctx.retrieved_at,
+                ],
+            )
 
-    for v in venue_rows_meta:
-        det = v.get("details") or {}
-        for mname in ("openalex_2yr_mean_citedness", "h_index", "i10_index", "works_count", "cited_by_count"):
-            if det.get(mname) is not None:
-                add(
-                    "Metric_Observations",
-                    [
-                        "Venue", v["vid"], mname, det[mname], det.get("provider") or "openalex",
-                        det.get("retrieved_at"),
-                        "OpenAlex source metric (not Clarivate JIF / Scopus CiteScore)",
-                        "OpenAlex source profile",
-                    ],
-                )
+    seen_health_keys = {
+        (clean_str(src.get("source")) or "unknown", "discovery")
+        for src in (run.get("sources") or [])
+        if isinstance(src, dict)
+    } | {(prov, "enrichment") for prov, stats in audit_providers.items() if isinstance(stats, dict)}
 
-    # Coverage_Audit
-    n_papers = len(papers)
-    n_authors = len(author_rows_meta)
-    n_venues = len(venue_rows_meta)
-    elig_auth = sum(1 for a in author_rows_meta if a.get("short"))
-    att_auth = sum(1 for a in author_rows_meta if a.get("short") and a.get("short") in observations)
-    ok_auth = sum(
-        1 for a in author_rows_meta
-        if (observations.get(a.get("short") or "") or {}).get("enrichment_status") == "AVAILABLE"
-    )
-    pend_auth = sum(
-        1 for a in author_rows_meta
-        if (observations.get(a.get("short") or "") or {}).get("enrichment_status") == "ENRICHMENT_PENDING"
-    )
-    err_auth = max(0, att_auth - ok_auth - pend_auth)
+    for entry in run.get("provider_health") or []:
+        if not isinstance(entry, dict):
+            continue
+        scope = clean_str(entry.get("scope_type") or entry.get("stage")) or "enrichment"
+        prov_name = clean_str(entry.get("provider")) or "unknown"
+        if (prov_name, scope) in seen_health_keys or (
+            scope == "stage2_enrichment" and (prov_name, "enrichment") in seen_health_keys
+        ):
+            continue
+        add(
+            "Provider Health & Errors",
+            [
+                prov_name,
+                scope,
+                clean_str(entry.get("entity_id")) or ctx.run_id,
+                resolve_status(
+                    entry.get("health_status") or entry.get("status"),
+                    default=FieldStatus.SOURCE_UNAVAILABLE,
+                ).value,
+                clean_str(entry.get("http_or_error_code") or entry.get("http_status")),
+                clean_str(entry.get("issue_summary") or entry.get("error")),
+                safe_int(entry.get("attempts")),
+                safe_int(entry.get("successes")),
+                safe_int(entry.get("pending_count")),
+                bool(entry.get("retry_eligible", True)),
+                clean_str(entry.get("recorded_at")) or ctx.retrieved_at,
+            ],
+        )
 
-    refs_pop = sum(bool(p.get("references")) for p in papers)
-    gr_affil = sum(1 for p in papers if (p.get("google_research") or {}).get("google_author_affiliation"))
-    gr_official = sum(1 for p in papers if (p.get("google_research") or {}).get("official_listing"))
-    audit_rows = [
-        ("Papers: DOI", n_papers, n_papers, n_papers, sum(bool(p.get("doi")) for p in papers), 0, 0, sum(bool(p.get("doi")) for p in papers), "PROVIDER_FIELD_ABSENT"),
-        ("Papers: Abstract", n_papers, n_papers, n_papers, sum(bool(p.get("abstract")) for p in papers), 0, 0, sum(bool(p.get("abstract")) for p in papers), "PROVIDER_FIELD_ABSENT"),
-        ("Papers: Methods", n_papers, n_papers, n_papers, sum(bool(p.get("methods")) for p in papers), 0, 0, sum(bool(p.get("methods")) for p in papers), "NOT_FOUND_IN_AVAILABLE_EVIDENCE"),
-        ("Papers: Datasets", n_papers, n_papers, n_papers, sum(bool(p.get("datasets")) for p in papers), 0, 0, sum(bool(p.get("datasets")) for p in papers), "NOT_FOUND_IN_AVAILABLE_EVIDENCE"),
-        ("Papers: Evaluation Metrics", n_papers, n_papers, n_papers, sum(bool(p.get("evaluation_metrics")) for p in papers), 0, 0, sum(bool(p.get("evaluation_metrics")) for p in papers), "NOT_FOUND_IN_AVAILABLE_EVIDENCE"),
-        ("Papers: Google Research Official Listing", n_papers, n_papers, n_papers, gr_official, 0, 0, gr_official, "AUTOMATED_ACCESS_RESTRICTED"),
-        ("Papers: Google Author Affiliation", n_papers, n_papers, n_papers, gr_affil, 0, 0, gr_affil, "PROVIDER_FIELD_ABSENT"),
-        ("Papers: References Populated", n_papers, n_papers, n_papers, refs_pop, 0, 0, refs_pop, "PROVIDER_FIELD_ABSENT"),
-        ("Authors: Provider Bibliometrics", n_authors, elig_auth, att_auth, ok_auth, pend_auth, err_auth, ok_auth, "IDENTITY_UNRESOLVED" if elig_auth < n_authors else "PROVIDER_FIELD_ABSENT"),
-        ("Venues: Official URL", n_venues, n_venues, n_venues, sum(bool((v.get("details") or {}).get("url")) for v in venue_rows_meta), 0, 0, sum(bool((v.get("details") or {}).get("url")) for v in venue_rows_meta), "PROVIDER_FIELD_ABSENT"),
-        ("Venues: Licensed JIF/CiteScore/SJR", n_venues, 0, 0, 0, 0, 0, 0, "LICENSE_RESTRICTED"),
-    ]
-    for label, tot, elig, att, ok, pend, err, pop, reason in audit_rows:
-        pct = round((pop / tot) * 100, 1) if tot else 0.0
-        add("Coverage_Audit", [label, tot, elig, att, ok, pend, err, pop, pct, reason])
+    for queued in run.get("enrichment_queue") or []:
+        eid = (
+            queued.get("entity_id") or queued.get("author_id")
+            if isinstance(queued, dict)
+            else queued
+        )
+        prov = queued.get("provider") if isinstance(queued, dict) else "author_queue"
+        add(
+            "Provider Health & Errors",
+            [
+                clean_str(prov) or "author_queue",
+                "author_queue",
+                clean_str(eid) or ctx.run_id,
+                FieldStatus.ENRICHMENT_PENDING.value,
+                None,
+                "Queued for deferred author enrichment",
+                0,
+                0,
+                1,
+                True,
+                ctx.retrieved_at,
+            ],
+        )
+
+    for paper in ctx.papers:
+        pid = str(paper["paper_id"])
+        if paper.get("retraction_status") is True:
+            add(
+                "Provider Health & Errors",
+                [
+                    clean_str(paper.get("source")) or "provider",
+                    "paper_field",
+                    pid,
+                    FieldStatus.VERIFIED.value,
+                    "retracted",
+                    "Provider marked work retracted",
+                    None,
+                    None,
+                    0,
+                    False,
+                    ctx.retrieved_at,
+                ],
+            )
+        for match in paper.get("identity_review") or []:
+            add(
+                "Provider Health & Errors",
+                [
+                    clean_str(paper.get("source")) or "provider",
+                    "paper_field",
+                    pid,
+                    FieldStatus.IDENTITY_AMBIGUOUS.value,
+                    "ambiguous_identity",
+                    clean_str(match),
+                    None,
+                    None,
+                    1,
+                    True,
+                    ctx.retrieved_at,
+                ],
+            )
+
+    counts = {
+        "papers": len(ctx.papers),
+        "authors": len(ctx.authors),
+        "venues": len(ctx.venues),
+        "institutions": len(ctx.institutions),
+        "enrichment_pending": ctx.enrichment_pending_count,
+    }
+    for row in build_data_dictionary_rows(ctx.run_id, ctx.topic, ctx.retrieved_at, counts):
+        add("Data Dictionary", row)
+
+    for metric_row in METRIC_DEFINITIONS_ROWS:
+        add("Metric Definitions", list(metric_row))

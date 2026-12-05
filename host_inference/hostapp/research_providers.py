@@ -11,9 +11,17 @@ from xml.etree import ElementTree
 
 import requests
 
+from archipelago.scholarly.discovery.resilient_http import reliability_client
+
 SOURCE_TIMEOUT_SECONDS = 10
-SOURCE_RESULTS = 20
+DEFAULT_SOURCE_RESULTS = 50
+MAX_SOURCE_RESULTS = 500
+CACHE_TTL_SECONDS = 900.0
 MAX_ABSTRACT_CHARS = 12000
+MAX_TITLE_CHARS = 300
+MAX_URL_CHARS = 500
+MAX_ID_CHARS = 100
+MAX_DATE_CHARS = 10
 SPACE = re.compile(r"\s+")
 ARXIV_NS = {
     "atom": "http://www.w3.org/2005/Atom",
@@ -23,6 +31,10 @@ ARXIV_NS = {
 
 def _plain(value: object, limit: int = MAX_ABSTRACT_CHARS) -> str:
     return SPACE.sub(" ", str(value or "")).strip()[:limit]
+
+
+def _clamp_limit(limit: int) -> int:
+    return min(max(1, limit), MAX_SOURCE_RESULTS)
 
 
 def _record(
@@ -45,7 +57,7 @@ def _record(
     return {
         "record_key": sha256(f"paper:{normalized.lower()}".encode()).hexdigest(),
         "kind": "paper",
-        "title": _plain(title, 300),
+        "title": _plain(title, MAX_TITLE_CHARS),
         "source_url": source_url,
         "source_name": provider,
         "topic": topic,
@@ -62,25 +74,36 @@ def _record(
     }
 
 
-def arxiv_papers(topic: str, user_id: str | None) -> list[dict[str, object]]:
+def arxiv_papers(
+    topic: str,
+    user_id: str | None,
+    limit: int = DEFAULT_SOURCE_RESULTS,
+) -> list[dict[str, object]]:
     """Find engineering and science preprints through arXiv's Atom API."""
-    response = requests.get(
+    response, err = reliability_client().get(
+        requests.Session(),
+        "arxiv",
         "https://export.arxiv.org/api/query",
         params={
             "search_query": f"all:{topic}",
             "start": 0,
-            "max_results": SOURCE_RESULTS,
+            "max_results": _clamp_limit(limit),
             "sortBy": "relevance",
             "sortOrder": "descending",
         },
         headers={"User-Agent": "ArchipelagoResearch/1.0 (academic discovery)"},
         timeout=SOURCE_TIMEOUT_SECONDS,
+        ttl_seconds=CACHE_TTL_SECONDS,
     )
+    if response is None:
+        raise requests.RequestException(err or "arxiv_request_failed")
     response.raise_for_status()
     root = ElementTree.fromstring(response.content)
-    records = []
+    records: list[dict[str, object]] = []
     for entry in root.findall("atom:entry", ARXIV_NS):
-        identifier = _plain(entry.findtext("atom:id", default="", namespaces=ARXIV_NS), 500)
+        identifier = _plain(
+            entry.findtext("atom:id", default="", namespaces=ARXIV_NS), MAX_URL_CHARS
+        )
         source_url = identifier.replace("http://", "https://", 1)
         pdf_url = next(
             (
@@ -90,7 +113,9 @@ def arxiv_papers(topic: str, user_id: str | None) -> list[dict[str, object]]:
             ),
             None,
         )
-        published = _plain(entry.findtext("atom:published", default="", namespaces=ARXIV_NS), 10)
+        published = _plain(
+            entry.findtext("atom:published", default="", namespaces=ARXIV_NS), MAX_DATE_CHARS
+        )
         record = _record(
             provider="arXiv",
             identifier=source_url,
@@ -100,7 +125,9 @@ def arxiv_papers(topic: str, user_id: str | None) -> list[dict[str, object]]:
             topic=topic,
             user_id=user_id,
             published=published or None,
-            doi=_plain(entry.findtext("arxiv:doi", default="", namespaces=ARXIV_NS), 300),
+            doi=_plain(
+                entry.findtext("arxiv:doi", default="", namespaces=ARXIV_NS), MAX_TITLE_CHARS
+            ),
             pdf_url=pdf_url,
             extra_metadata={
                 "arxiv_id": source_url.rstrip("/").rsplit("/", 1)[-1],
@@ -118,24 +145,38 @@ def arxiv_papers(topic: str, user_id: str | None) -> list[dict[str, object]]:
     return records
 
 
-def europe_pmc_papers(topic: str, user_id: str | None) -> list[dict[str, object]]:
+def europe_pmc_papers(
+    topic: str,
+    user_id: str | None,
+    limit: int = DEFAULT_SOURCE_RESULTS,
+) -> list[dict[str, object]]:
     """Find biomedical papers and open-access full-text links."""
-    response = requests.get(
+    response, err = reliability_client().get(
+        requests.Session(),
+        "europe_pmc",
         "https://www.ebi.ac.uk/europepmc/webservices/rest/search",
-        params={"query": topic, "format": "json", "pageSize": SOURCE_RESULTS, "resultType": "core"},
+        params={
+            "query": topic,
+            "format": "json",
+            "pageSize": _clamp_limit(limit),
+            "resultType": "core",
+        },
         headers={"User-Agent": "ArchipelagoResearch/1.0 (academic discovery)"},
         timeout=SOURCE_TIMEOUT_SECONDS,
+        ttl_seconds=CACHE_TTL_SECONDS,
     )
+    if response is None:
+        raise requests.RequestException(err or "europe_pmc_request_failed")
     response.raise_for_status()
     payload = response.json()
     items = payload.get("resultList", {}).get("result", [])
     if not isinstance(items, list):
         raise ValueError("Unexpected Europe PMC response")
-    records = []
+    records: list[dict[str, object]] = []
     for item in items:
         if not isinstance(item, dict):
             continue
-        doi = _plain(item.get("doi"), 300)
+        doi = _plain(item.get("doi"), MAX_TITLE_CHARS)
         identifier = f"{item.get('source', 'MED')}/{item.get('id', '')}"
         source_url = (
             f"https://doi.org/{doi}" if doi else f"https://europepmc.org/article/{identifier}"
@@ -156,11 +197,11 @@ def europe_pmc_papers(topic: str, user_id: str | None) -> list[dict[str, object]
             provider="Europe PMC",
             identifier=identifier,
             source_url=source_url,
-            title=_plain(item.get("title"), 300),
+            title=_plain(item.get("title"), MAX_TITLE_CHARS),
             abstract=_plain(item.get("abstractText")),
             topic=topic,
             user_id=user_id,
-            published=_plain(item.get("firstPublicationDate"), 10) or None,
+            published=_plain(item.get("firstPublicationDate"), MAX_DATE_CHARS) or None,
             doi=doi,
             pdf_url=pdf_url,
             extra_metadata={
@@ -168,11 +209,16 @@ def europe_pmc_papers(topic: str, user_id: str | None) -> list[dict[str, object]
                 if item.get("authorString")
                 else [],
                 "venue": item.get("journalTitle"),
+                "volume": item.get("journalVolume"),
+                "issue": item.get("issue"),
+                "pages": item.get("pageInfo"),
                 "paper_type": item.get("pubType"),
                 "citation_count": item.get("citedByCount"),
-                "is_open_access": item.get("isOpenAccess") == "Y"
-                if item.get("isOpenAccess") in {"Y", "N"}
-                else None,
+                "is_open_access": (
+                    item.get("isOpenAccess") == "Y"
+                    if item.get("isOpenAccess") in {"Y", "N"}
+                    else None
+                ),
             },
         )
         if record:
@@ -180,39 +226,53 @@ def europe_pmc_papers(topic: str, user_id: str | None) -> list[dict[str, object]
     return records
 
 
-def semantic_scholar_papers(topic: str, user_id: str | None) -> list[dict[str, object]]:
+def semantic_scholar_papers(
+    topic: str,
+    user_id: str | None,
+    limit: int = DEFAULT_SOURCE_RESULTS,
+) -> list[dict[str, object]]:
     """Query Semantic Scholar when a server-side API key is configured."""
     key = os.getenv("SEMANTIC_SCHOLAR_API_KEY", "").strip()
     if not key:
         return []
-    response = requests.get(
+    response, err = reliability_client().get(
+        requests.Session(),
+        "semantic_scholar",
         "https://api.semanticscholar.org/graph/v1/paper/search",
         params={
             "query": topic,
-            "limit": SOURCE_RESULTS,
-            "fields": "title,abstract,year,externalIds,openAccessPdf,url,authors,citationCount,referenceCount,influentialCitationCount,publicationTypes,journal,isOpenAccess",
+            "limit": _clamp_limit(limit),
+            "fields": (
+                "title,abstract,year,externalIds,openAccessPdf,url,authors,"
+                "citationCount,referenceCount,influentialCitationCount,publicationTypes,journal,isOpenAccess"
+            ),
         },
         headers={"User-Agent": "ArchipelagoResearch/1.0", "x-api-key": key},
         timeout=SOURCE_TIMEOUT_SECONDS,
+        ttl_seconds=CACHE_TTL_SECONDS,
     )
+    if response is None:
+        raise requests.RequestException(err or "semantic_scholar_request_failed")
     response.raise_for_status()
     payload = response.json()
     items = payload.get("data", [])
     if not isinstance(items, list):
         raise ValueError("Unexpected Semantic Scholar response")
-    records = []
+    records: list[dict[str, object]] = []
     for item in items:
         if not isinstance(item, dict):
             continue
         ids: dict[str, Any] = item.get("externalIds") or {}
-        doi = _plain(ids.get("DOI"), 300)
-        paper_id = _plain(item.get("paperId"), 100)
+        doi = _plain(ids.get("DOI"), MAX_TITLE_CHARS)
+        paper_id = _plain(item.get("paperId"), MAX_ID_CHARS)
         pdf = item.get("openAccessPdf") or {}
+        raw_journal = item.get("journal")
+        journal: dict[str, Any] = raw_journal if isinstance(raw_journal, dict) else {}
         record = _record(
             provider="Semantic Scholar",
             identifier=paper_id,
-            source_url=f"https://doi.org/{doi}" if doi else _plain(item.get("url"), 500),
-            title=_plain(item.get("title"), 300),
+            source_url=f"https://doi.org/{doi}" if doi else _plain(item.get("url"), MAX_URL_CHARS),
+            title=_plain(item.get("title"), MAX_TITLE_CHARS),
             abstract=_plain(item.get("abstract")),
             topic=topic,
             user_id=user_id,
@@ -228,9 +288,9 @@ def semantic_scholar_papers(topic: str, user_id: str | None) -> list[dict[str, o
                 "citation_count": item.get("citationCount"),
                 "reference_count": item.get("referenceCount"),
                 "influential_citations": item.get("influentialCitationCount"),
-                "venue": (item.get("journal") or {}).get("name")
-                if isinstance(item.get("journal"), dict)
-                else None,
+                "venue": journal.get("name"),
+                "volume": journal.get("volume"),
+                "pages": journal.get("pages"),
                 "paper_type": item.get("publicationTypes"),
                 "is_open_access": item.get("isOpenAccess"),
             },

@@ -99,7 +99,11 @@ class AnswerThisProvider:
         sha = hashlib.sha256(resp.content).hexdigest()
         payload = resp.json()
         items = payload.get("results") or payload.get("papers") or []
-        records = [_normalize_answerthis_item(item, sha, ANSWERTHIS_API_VERIFIED) for item in items if item.get("title")]
+        records = [
+            _normalize_answerthis_item(item, sha, ANSWERTHIS_API_VERIFIED)
+            for item in items
+            if item.get("title")
+        ]
         return {
             "source": "answerthis",
             "status": ANSWERTHIS_API_VERIFIED,
@@ -128,7 +132,7 @@ def _normalize_answerthis_item(
             if (a.get("name") if isinstance(a, dict) else a)
         ]
     year = item.get("year") or item.get("publication_year")
-    pub_date = f"{int(year)}-01-01" if str(year or "").isdigit() else None
+    pub_date = f"{int(str(year))}-01-01" if str(year or "").isdigit() else None
     url = item.get("url") or (f"https://doi.org/{doi}" if doi else None)
     paper = PaperRecord(
         title=title,
@@ -150,7 +154,9 @@ def _normalize_answerthis_item(
             source_url=url,
             fetched_at=datetime.now(UTC).isoformat(),
         ),
-        "citation_count": item.get("citation_count") if isinstance(item.get("citation_count"), int) else None,
+        "citation_count": item.get("citation_count")
+        if isinstance(item.get("citation_count"), int)
+        else None,
         "source_metadata": {"answerthis_status": verification_status},
     }
 
@@ -165,12 +171,20 @@ def import_answerthis_export(raw_content: str, fmt: str = "auto") -> dict[str, A
     items: list[dict[str, Any]] = []
     if detected == "json":
         parsed = json.loads(text)
-        raw_list = parsed if isinstance(parsed, list) else (parsed.get("results") or parsed.get("papers") or [])
+        raw_list = (
+            parsed
+            if isinstance(parsed, list)
+            else (parsed.get("results") or parsed.get("papers") or [])
+        )
         items = [x for x in raw_list if isinstance(x, dict)]
     else:
         reader = csv.DictReader(io.StringIO(text))
         items = [dict(row) for row in reader]
-    records = [_normalize_answerthis_item(it, digest, ANSWERTHIS_IMPORTED_VALIDATION) for it in items if it.get("title")]
+    records = [
+        _normalize_answerthis_item(it, digest, ANSWERTHIS_IMPORTED_VALIDATION)
+        for it in items
+        if it.get("title")
+    ]
     return {
         "status": ANSWERTHIS_IMPORTED_VALIDATION,
         "record_count": len(records),
@@ -185,7 +199,9 @@ def compare_against_answerthis(
 ) -> dict[str, Any]:
     """Compare Archipelago results against AnswerThis records by DOI and normalized title."""
     arch_dois = {str(p.get("doi")).strip().casefold() for p in archipelago_papers if p.get("doi")}
-    arch_titles = {normalize_title(p.get("title") or "") for p in archipelago_papers if p.get("title")}
+    arch_titles = {
+        normalize_title(p.get("title") or "") for p in archipelago_papers if p.get("title")
+    }
     matched = 0
     unmatched: list[str] = []
     for rec in answerthis_records:

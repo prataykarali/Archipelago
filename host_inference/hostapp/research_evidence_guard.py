@@ -53,7 +53,116 @@ GENERIC_DATA_DESCRIPTION = re.compile(
     r"^(?:dermoscopic|clinical|medical|training|testing)(?:\s+(?:images?|data|samples?))?$",
     re.I,
 )
-UNNAMED_SINGLE_WORD = re.compile(r"[A-Z][a-z]+")
+NON_DATASET_SINGLE_WORDS = frozenset(
+    {
+        "abstract",
+        "algorithm",
+        "algorithms",
+        "approach",
+        "approaches",
+        "architecture",
+        "architectures",
+        "audio",
+        "baseline",
+        "baselines",
+        "benchmark",
+        "benchmarks",
+        "clinical",
+        "conclusion",
+        "corpora",
+        "corpus",
+        "custom",
+        "data",
+        "dataset",
+        "datasets",
+        "dermoscopic",
+        "different",
+        "document",
+        "documents",
+        "evaluation",
+        "experiment",
+        "experiments",
+        "figure",
+        "figures",
+        "framework",
+        "frameworks",
+        "image",
+        "images",
+        "introduction",
+        "many",
+        "medical",
+        "method",
+        "methods",
+        "metric",
+        "metrics",
+        "model",
+        "models",
+        "n/a",
+        "na",
+        "news",
+        "none",
+        "null",
+        "official",
+        "other",
+        "paper",
+        "papers",
+        "patients",
+        "pipeline",
+        "pipelines",
+        "proposed",
+        "public",
+        "real",
+        "result",
+        "results",
+        "sample",
+        "samples",
+        "several",
+        "speech",
+        "study",
+        "synthetic",
+        "system",
+        "table",
+        "tables",
+        "task",
+        "tasks",
+        "test",
+        "testing",
+        "text",
+        "texts",
+        "train",
+        "training",
+        "unknown",
+        "validation",
+        "various",
+        "video",
+        "work",
+        # Standalone language / demonym names (e.g., "news in Albanian")
+        "albanian",
+        "arabic",
+        "bangla",
+        "bengali",
+        "chinese",
+        "dutch",
+        "english",
+        "french",
+        "german",
+        "hindi",
+        "indonesian",
+        "italian",
+        "japanese",
+        "korean",
+        "persian",
+        "polish",
+        "portuguese",
+        "russian",
+        "spanish",
+        "swedish",
+        "thai",
+        "turkish",
+        "urdu",
+        "vietnamese",
+    }
+)
 RESEARCH_CLAIM_SIGNAL = re.compile(
     r"\b(?:find|found|show|demonstrat\w*|indicat\w*|suggest\w*|"
     r"improv\w*|outperform\w*|achiev\w*|reduc\w*|increas\w*|"
@@ -77,8 +186,8 @@ def field_role_supported(group: str, field: str, value: str, evidence: str) -> b
             and bool(TECHNIQUE_VALUE.search(value) or TECHNIQUE_ACRONYM.search(value))
         )
     if (group, field) == ("methodology", "contributions"):
-        return bool(CONTRIBUTION_ROLE.search(evidence)) and not value.casefold().startswith(
-            ("is ", "was ", "are ")
+        return bool(CONTRIBUTION_ROLE.search(evidence)) and not re.match(
+            r"^(?:is|was|are)\s+", value.strip(), re.I
         )
     if (group, field) in {
         ("datasets", "dataset_size"),
@@ -98,19 +207,22 @@ def field_role_supported(group: str, field: str, value: str, evidence: str) -> b
         ("datasets", "benchmark_names"),
     }:
         return True
+    stripped_value = value.strip()
     if (
-        GENERIC_DATASET_NAME.fullmatch(value.strip())
-        or value.casefold().startswith(("we ", "we\n", "our ", "our\n", "this ", "this\n"))
-        or GENERIC_DATA_DESCRIPTION.fullmatch(value.strip())
-        or UNNAMED_SINGLE_WORD.fullmatch(value.strip())
+        GENERIC_DATASET_NAME.fullmatch(stripped_value)
+        or re.match(r"^(?:we|our|this)\s+", stripped_value, re.I) is not None
+        or GENERIC_DATA_DESCRIPTION.fullmatch(stripped_value)
+        or stripped_value.casefold() in NON_DATASET_SINGLE_WORDS
     ):
         return False
-    position = evidence.casefold().find(value.casefold())
+    position = evidence.casefold().find(stripped_value.casefold())
     if position < 0:
         return False
     if not (DATASET_ROLE.search(evidence) or EXPERIMENT_ROLE.search(evidence)):
         return False
-    trailing = evidence[position + len(value) : position + len(value) + MODEL_ROLE_WINDOW]
+    trailing = evidence[
+        position + len(stripped_value) : position + len(stripped_value) + MODEL_ROLE_WINDOW
+    ]
     return MODEL_ROLE.match(trailing) is None
 
 
@@ -120,7 +232,13 @@ def valid_evidence_item(item: object, record: dict[str, Any]) -> bool:
         return False
     group, field = item.get("group"), item.get("field")
     value, quote = item.get("value"), item.get("evidence_text")
-    if not all(isinstance(part, str) and part.strip() for part in (group, field, value, quote)):
+    if not (
+        isinstance(group, str)
+        and isinstance(field, str)
+        and isinstance(value, str)
+        and isinstance(quote, str)
+        and all(part.strip() for part in (group, field, value, quote))
+    ):
         return False
     if value.casefold() not in quote.casefold():
         return False

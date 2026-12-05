@@ -72,18 +72,30 @@ def test_filters_and_workbook_are_real_typed_cells(tmp_path):
     book = load_workbook(BytesIO(build_workbook(saved).getvalue()))
     assert book.sheetnames == list(HEADERS)
     papers = {c.value: i for i, c in enumerate(book["Papers"][1], 1)}
-    assert book["Papers"].cell(2, papers["Year"]).value == 2025
-    assert book["Papers"].cell(2, papers["Citations"]).value == 7
-    assert book["Papers"].cell(2, papers["DOI"]).hyperlink is not None
-    assert book["Papers"].cell(2, papers["Publication date"]).number_format == "yyyy-mm-dd"
-    assert book["References"]["B2"].value == "https://openalex.org/W2"
+    assert book["Papers"].cell(2, papers["year"]).value == 2025
+    assert book["Papers"].cell(2, papers["primary_citation_count"]).value == 7
+    assert book["Papers"].cell(2, papers["doi"]).hyperlink is not None
+    assert book["Papers"].cell(2, papers["publication_date"]).number_format == "yyyy-mm-dd"
+    cit_rels = {c.value: i for i, c in enumerate(book["Citation Relationships"][1], 1)}
+    assert (
+        book["Citation Relationships"].cell(2, cit_rels["cited_work_ref"]).value
+        == "https://openalex.org/W2"
+    )
     assert "Topic_Rankings" not in book.sheetnames
-    assert book["Topic_Results"]["C2"].value == 1
+    assert book["Papers"].cell(2, papers["collection_order"]).value == 1
     every_header = [c.value for ws in book for c in ws[1]]
-    assert not any(("score" in str(h).lower() and h != "CiteScore") or "rank" in str(h).lower() for h in every_header)
-    assert book["Authors"]["L2"].value == "IDENTITY_UNRESOLVED"  # i10 unavailable, not zero
-    assert "Coverage_Audit" in book.sheetnames
-    assert len(book.sheetnames) == 14
+    assert not any(
+        ("score" in str(h).lower() and h != "CiteScore") or "rank" in str(h).lower()
+        for h in every_header
+    )
+    authors = {c.value: i for i, c in enumerate(book["Authors"][1], 1)}
+    assert book["Authors"].cell(2, authors["enrichment_status"]).value == "ENRICHMENT_PENDING"
+    author_bib = {c.value: i for i, c in enumerate(book["Author Bibliometrics"][1], 1)}
+    assert book["Author Bibliometrics"].cell(2, author_bib["i10_index"]).value is None
+    assert "Provider Health & Errors" in book.sheetnames
+    assert "Data Dictionary" in book.sheetnames
+    assert "Metric Definitions" in book.sheetnames
+    assert len(book.sheetnames) == 16
     assert run["papers"][0]["author_ids"] == []
 
 

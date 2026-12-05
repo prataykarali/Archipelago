@@ -1,4 +1,4 @@
-"""Deterministic ranking evidence scoped to the papers in one search."""
+"""Deterministic, search-scoped metadata parameter helpers (no ranking or scoring)."""
 
 from __future__ import annotations
 
@@ -262,10 +262,13 @@ def venue_values(name: str, papers: list[dict[str, Any]], topic: str) -> dict[st
     return dict(zip(VENUE_FIELDS, values, strict=True))
 
 
-def ranking_year(run: dict[str, Any]) -> int:
+def retrieval_year(run: dict[str, Any]) -> int:
     """Use retrieval year so downloaded results do not change with the clock."""
     retrieved = str(run.get("retrieved_at") or "")
     return int(retrieved[:4]) if retrieved[:4].isdigit() else date.today().year
+
+
+ranking_year = retrieval_year
 
 
 def matching_paper(title: Any, year: Any, papers: list[dict[str, Any]]) -> dict[str, Any] | None:

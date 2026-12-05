@@ -142,12 +142,18 @@ def test_academic_neighborhood_exposes_saved_node_facts(hosted_app):
 
 
 def test_research_page_renders_new_atlas_and_versioned_controls() -> None:
-    from hostapp.research_pages import render_research_page
+    from hostapp.research_pages import ASSET_VERSION, render_research_page
 
     html = render_research_page("papers").get_data(as_text=True)
-    assert "Research intelligence" in html
-    assert "Papers to collect (maximum)" in html
-    assert "research_intelligence.js?v=20261112s5" in html
+    assert "Research papers" in html
+    assert "Discovery pool size" in html
+    assert f"research_intelligence.js?v={ASSET_VERSION}" in html
+    assert f"research_download.js?v={ASSET_VERSION}" in html
+    assert f"research_metrics_ui.js?v={ASSET_VERSION}" in html
+
+    topics_html = render_research_page("topics").get_data(as_text=True)
+    assert f"research_topics.js?v={ASSET_VERSION}" in topics_html
+    assert f"research_metrics_ui.js?v={ASSET_VERSION}" in topics_html
 
 
 def test_research_login_preserves_progress_job_link() -> None:

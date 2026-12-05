@@ -7,6 +7,7 @@ from datetime import date
 from http import HTTPStatus
 import importlib.util
 import logging
+import math
 import os
 import re
 from typing import Any, cast
@@ -43,18 +44,15 @@ def _retired_run(run: dict[str, Any] | None) -> bool:
 
 
 def _retired_response() -> tuple[Any, int]:
-    return jsonify(
-        {
-            "error": "legacy_run_retired",
-            "message": "Run a fresh topic search to use the current Excel format.",
-        }
-    ), HTTPStatus.GONE
+    return jsonify({"error": "legacy_run_retired"}), HTTPStatus.GONE
 
 
 def _safe_workbook_cell(value: Any) -> Any:
-    """Prevent spreadsheet formula execution from untrusted metadata."""
-    if value is None or isinstance(value, (int, float, bool, date)):
+    """Prevent spreadsheet formula execution and strip non-finite floats."""
+    if value is None or isinstance(value, (int, bool, date)):
         return value
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None
     text = str(value)[:MAX_CELL_CHARS]
     stripped = text.lstrip(" \t\r\n")
     if text.startswith(_FORMULA_PREFIXES) or stripped.startswith(("=", "+", "-", "@")):
@@ -288,7 +286,7 @@ def register(app: Flask, _ctx: AppContext) -> None:
         from archipelago.scholarly.intelligence import workbook
 
         mode = (request.args.get("mode") or "standard").strip().lower()
-        if mode not in {"standard", "advanced"}:
+        if mode not in {"standard", "advanced", "relational"}:
             return jsonify({"error": "invalid_export_mode"}), 400
         workbook.safe_cell = _safe_workbook_cell
         try:
@@ -311,8 +309,7 @@ def register(app: Flask, _ctx: AppContext) -> None:
             as_attachment=True,
             download_name=safe_name,
         )
-        if mode == "standard":
-            response.headers["X-Archipelago-Export-Schema"] = "paper-venue-v2"
+        response.headers["X-Archipelago-Export-Schema"] = "relational-v3"
         response.headers["Cache-Control"] = "private, no-store, no-cache, must-revalidate"
         response.headers["Pragma"] = "no-cache"
         response.headers["Vary"] = "Authorization, Cookie"
@@ -372,7 +369,9 @@ def register(app: Flask, _ctx: AppContext) -> None:
                 if isinstance(payload, dict)
                 else DEFAULT_CADENCE_HOURS
             )
-            monitor_id = hosted_store().save_monitor(str(_principal()["id"]), options, cadence_hours)
+            monitor_id = hosted_store().save_monitor(
+                str(_principal()["id"]), options, cadence_hours
+            )
         except ValueError as exc:
             return jsonify({"error": str(exc)}), 400
         except (OSError, RuntimeError):

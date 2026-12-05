@@ -214,3 +214,29 @@ FULLTEXT_CATEGORIES = frozenset(
         "research_usefulness",
     }
 )
+OKF_SEMANTIC_RELATIONS: frozenset[str] = frozenset(
+    {
+        "contrasts_with",
+        "uses",
+        "extends",
+        "evaluated_by",
+        "variant_of",
+        "part_of",
+    }
+)
+PROVENANCE_POINTER_FIELDS: tuple[str, ...] = (
+    "provider",
+    "source_id",
+    "source_url",
+    "retrieval_timestamp",
+    "reporting_year",
+    "method",
+    "formula_name",
+    "formula_version",
+    "formula_inputs",
+    "inventory_size",
+    "expected_size",
+    "coverage",
+    "completeness_status",
+    "time_window",
+)

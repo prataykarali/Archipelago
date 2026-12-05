@@ -15,13 +15,42 @@ ALL_MACHINE_SOURCES = (
     "datacite",
     "europe_pmc",
     "pubmed",
+    "doaj",
+    "core",
+    "oai_pmh",
 )
 
 DOMAIN_PROFILES: dict[str, tuple[str, ...]] = {
-    "biomedical": ("openalex", "semantic_scholar", "europe_pmc", "pubmed", "crossref", "openaire"),
-    "datasets_software": ("openalex", "datacite", "crossref", "openaire", "arxiv"),
-    "ai_cs": ("openalex", "semantic_scholar", "arxiv", "dblp", "crossref", "openaire"),
-    "general": ("openalex", "crossref", "semantic_scholar", "arxiv", "openaire", "datacite"),
+    "biomedical": (
+        "openalex",
+        "semantic_scholar",
+        "europe_pmc",
+        "pubmed",
+        "crossref",
+        "openaire",
+        "doaj",
+    ),
+    "datasets_software": ("openalex", "datacite", "crossref", "openaire", "arxiv", "core"),
+    "ai_cs": (
+        "openalex",
+        "semantic_scholar",
+        "arxiv",
+        "dblp",
+        "crossref",
+        "openaire",
+        "core",
+        "doaj",
+    ),
+    "general": (
+        "openalex",
+        "crossref",
+        "semantic_scholar",
+        "arxiv",
+        "openaire",
+        "datacite",
+        "doaj",
+        "core",
+    ),
 }
 
 BIOMED_RE = re.compile(

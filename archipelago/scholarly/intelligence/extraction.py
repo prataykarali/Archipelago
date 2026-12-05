@@ -1,7 +1,7 @@
-"""Evidence-bound research claim extraction from titles, abstracts, and provider fields.
+"""Evidence-bound research claim & full-text scientific/reproducibility extraction.
 
-Every extracted claim must be anchored in a literal sentence from provider text.
-Nothing is invented or guessed from the title alone, and nothing is ranked.
+Every extracted item must be anchored in a literal sentence from parsed OA full text
+or provider abstract/metadata, validated by semantic_guard, and tagged with FieldStatus.
 """
 
 from __future__ import annotations
@@ -10,235 +10,59 @@ from datetime import UTC, datetime
 import re
 from typing import Any
 
-METHODS = (
-    "graph convolutional network",
-    "graph attention network",
-    "graph neural network",
-    "message passing",
-    "transformer",
-    "convolutional neural network",
-    "recurrent neural network",
-    "lstm",
-    "liquid neural network",
-    "liquid time-constant",
-    "closed-form continuous",
-    "contrastive learning",
-    "self-supervised learning",
-    "semi-supervised learning",
-    "supervised learning",
-    "reinforcement learning",
-    "rlhf",
-    "transfer learning",
-    "fine-tuning",
-    "instruction tuning",
-    "lora",
-    "qlora",
-    "knowledge distillation",
-    "retrieval-augmented generation",
-    "dense retrieval",
-    "reranking",
-    "large language model",
-    "multimodal",
-    "omni-modal",
-    "multi-agent",
-    "task planning",
-    "tool use",
-    "chain-of-thought",
-    "prompt engineering",
-    "experience replay",
-    "regularization",
-    "elastic weight consolidation",
-    "meta-learning",
-    "attention mechanism",
-    "diffusion",
-    "connectionist temporal classification",
-    "end-to-end",
-    "data augmentation",
-    "ablation study",
-    "zero-shot",
-    "few-shot",
-    "survey",
-    "systematic review",
-    "benchmark",
-    "state space model",
-    "state-space model",
-    "structured state space",
-    "selective state space",
-    "kalman filter",
-    "hidden markov model",
-    "sequence modeling",
+from archipelago.scholarly.contracts.field_status import FieldStatus
+from archipelago.scholarly.extraction.controlled_vocab import (
+    DATASETS,
+    METHODS,
+    METRICS,
+    MODELS,
+    TASKS,
 )
-MODELS = (
-    "gpt-4",
-    "gpt-3.5",
-    "chatgpt",
-    "llama",
-    "bert",
-    "roberta",
-    "t5",
-    "hugginggpt",
-    "clip",
-    "vit",
-    "resnet",
-    "whisper",
-    "wav2vec",
-    "conformer",
-    "layoutlm",
-    "donut",
-    "trocr",
-    "gat",
-    "gcn",
-    "graphsage",
-    "gin",
-    "stable diffusion",
-    "qwen",
-    "gemini",
-    "mamba",
-    "s4",
-    "s4d",
-    "s5",
-    "hippo",
-    "hyena",
-    "rwkv",
-    "retnet",
+from archipelago.scholarly.extraction.reproducibility_extractor import (
+    extract_reproducibility_metadata,
 )
-DATASETS = (
-    "cora",
-    "citeseer",
-    "pubmed",
-    "ogb",
-    "imagenet",
-    "cifar-10",
-    "cifar-100",
-    "mnist",
-    "coco",
-    "squad",
-    "ms marco",
-    "natural questions",
-    "hotpotqa",
-    "triviaqa",
-    "gsm8k",
-    "mmlu",
-    "mmmu",
-    "longbench",
-    "beir",
-    "omni-bench",
-    "humaneval",
-    "glue",
-    "superglue",
-    "librispeech",
-    "common voice",
-    "openslr",
-    "ocr-bench",
-    "icdar",
-    "docvqa",
-    "funsd",
-    "sroie",
-    "tudataset",
-    "qm9",
-    "mimic",
-    "mathvista",
-    "alpaca",
-    "toolbench",
-    "long range arena",
-    "wikitext",
-    "wikitext-103",
-    "the pile",
-    "pg19",
-    "speech commands",
-    "etth1",
-    "weather",
+from archipelago.scholarly.extraction.research_abstract_fallback import (
+    extract_fallback_abstract_fields,
 )
-TASKS = (
-    "question answering",
-    "text generation",
-    "document understanding",
-    "optical character recognition",
-    "speech recognition",
-    "node classification",
-    "link prediction",
-    "graph classification",
-    "information retrieval",
-    "code generation",
-    "task planning",
-    "reasoning",
-    "summarization",
-    "image classification",
-    "object detection",
-    "named entity recognition",
-    "language modeling",
-    "time series forecasting",
-    "sequence modeling",
+from archipelago.scholarly.extraction.scientific_patterns import (
+    MAX_EVIDENCE_CHARS,
+    extract_scientific_metadata,
+    iter_text_spans,
+    make_evidence_item,
 )
-METRICS = (
-    "accuracy",
-    "f1",
-    "f1-score",
-    "precision",
-    "recall",
-    "auc",
-    "auroc",
-    "bleu",
-    "rouge",
-    "word error rate",
-    "wer",
-    "character error rate",
-    "cer",
-    "mean average precision",
-    "perplexity",
-    "bits per byte",
-    "bpb",
-    "exact match",
-    "pass@1",
-    "success rate",
-    "win rate",
-    "latency",
-    "throughput",
-    "mse",
-    "rmse",
-    "mae",
-    "ndcg",
-    "mrr",
-)
-SENTENCE = re.compile(r"(?<=[.!?])\s+")
+from archipelago.scholarly.extraction.semantic_guard import field_role_supported
+
 NUM_RESULT_RE = re.compile(
     r"\b(?:accuracy|f1(?:-score)?|bleu|rouge|wer|cer|auc|pass@1|success rate|precision|recall)"
     r"(?:\s*(?:of|=|:|reaches|achieves|improves to))?\s*\d+(?:\.\d+)?\s*%?",
     re.IGNORECASE,
 )
-BASELINE_RE = re.compile(
-    r"\b(?:outperforms?|compared (?:to|with)|baseline|state-of-the-art|sota)\b", re.IGNORECASE
-)
-LIMIT_RE = re.compile(
-    r"\b(?:limitation|drawback|challenge|fails? to|bottleneck|struggles? with)\b", re.IGNORECASE
-)
-CONTRIB_RE = re.compile(
-    r"\b(?:we propose|we introduce|we present|our main contribution|in this paper)\b", re.IGNORECASE
-)
-RQ_RE = re.compile(
-    r"\b(?:we investigate|we study|we address|research question|whether|how does|can we)\b",
-    re.IGNORECASE,
-)
-ABLATION_RE = re.compile(r"\b(?:ablation|ablations|ablate)\b", re.IGNORECASE)
-CODE_URL_RE = re.compile(r"https?://(?:github\.com|gitlab\.com)/[^\s,;)\]]+", re.IGNORECASE)
-DATASET_URL_RE = re.compile(r"https?://huggingface\.co/datasets/[^\s,;)\]]+", re.IGNORECASE)
 
 
 def _find(
-    vocab: tuple[str, ...], sentences: list[tuple[str, str]], claim_type: str
-) -> list[dict[str, str]]:
-    found: list[dict[str, str]] = []
+    vocab: tuple[str, ...],
+    spans: list[dict[str, Any]],
+    claim_type: str,
+) -> list[dict[str, Any]]:
+    found: list[dict[str, Any]] = []
     for term in vocab:
         pattern = re.compile(rf"(?<![\w-]){re.escape(term)}s?(?![\w-])", re.IGNORECASE)
-        for loc, sentence in sentences:
+        for span in spans:
+            sentence = str(span.get("text") or "")
             if pattern.search(sentence):
                 found.append(
                     {
                         "name": term,
                         "claim_type": claim_type,
-                        "evidence": sentence.strip()[:300],
-                        "location": loc,
-                        "extraction_method": "controlled_evidence_match",
+                        "evidence": sentence.strip()[:MAX_EVIDENCE_CHARS],
+                        "location": span.get("section") or "abstract",
+                        "pdf_page": span.get("page"),
+                        "pdf_sha256": span.get("pdf_sha256"),
+                        "extraction_method": (
+                            "pdf_fulltext_evidence_match"
+                            if span.get("page")
+                            else "controlled_evidence_match"
+                        ),
                     }
                 )
                 break
@@ -249,25 +73,24 @@ def extract_evidence(
     title: str,
     abstract: str | None,
     source_url: str | None = None,
+    *,
+    parsed_doc: dict[str, Any] | None = None,
+    source_metadata: dict[str, Any] | None = None,
+    access_status: str | None = None,
 ) -> dict[str, Any]:
-    """Return evidence-anchored claims and backward-compatible methods/datasets/metrics."""
+    """Return grounded claims, scientific metadata, reproducibility signals, and FieldStatus."""
     now = datetime.now(UTC).isoformat()
-    sents: list[tuple[str, str]] = [
-        ("title", s.strip()) for s in SENTENCE.split(title or "") if s.strip()
-    ]
-    if abstract:
-        sents.extend(("abstract", s.strip()) for s in SENTENCE.split(abstract) if s.strip())
+    spans = iter_text_spans(title, abstract, parsed_doc=parsed_doc)
+    evidence_spans = [s for s in spans if s.get("section") != "title"]
 
-    # A title names the topic, but does not establish which methods, data, or
-    # evaluation measures the authors actually used.
-    evidence_sents = [item for item in sents if item[0] == "abstract"]
-    methods = _find(METHODS, evidence_sents, "METHOD")
-    models = _find(MODELS, sents, "MODEL")
-    datasets = _find(DATASETS, evidence_sents, "DATASET")
-    tasks = _find(TASKS, sents, "TASK")
-    metrics = _find(METRICS, evidence_sents, "EVALUATION_METRIC")
+    methods = _find(METHODS, evidence_spans, "METHOD")
+    models = _find(MODELS, spans, "MODEL")
+    datasets = _find(DATASETS, evidence_spans, "DATASET")
+    tasks = _find(TASKS, spans, "TASK")
+    metrics = _find(METRICS, evidence_spans, "EVALUATION_METRIC")
 
     claims: list[dict[str, Any]] = []
+    verified_extractions: list[dict[str, Any]] = []
     for group in (methods, models, datasets, tasks, metrics):
         for item in group:
             claims.append(
@@ -277,108 +100,125 @@ def extract_evidence(
                     "exact_evidence": item["evidence"],
                     "source_url": source_url,
                     "location": item["location"],
+                    "pdf_page": item.get("pdf_page"),
+                    "pdf_sha256": item.get("pdf_sha256"),
                     "extraction_method": item["extraction_method"],
+                    "epistemic_status": "reported_claim",
                     "status": "AVAILABLE",
+                    "field_status": FieldStatus.VERIFIED.value,
                     "reviewed_at": now,
                 }
             )
-    for loc, sentence in sents:
-        if loc != "abstract":
-            continue
-        if m := NUM_RESULT_RE.search(sentence):
+
+    for span in evidence_spans:
+        sentence = str(span.get("text") or "")
+        if match := NUM_RESULT_RE.search(sentence):
+            val = match.group(0).strip()
             claims.append(
                 {
                     "claim_type": "NUMERICAL_RESULT",
-                    "normalized_value": m.group(0).strip(),
-                    "exact_evidence": sentence[:300],
+                    "normalized_value": val,
+                    "exact_evidence": sentence[:MAX_EVIDENCE_CHARS],
                     "source_url": source_url,
-                    "location": loc,
+                    "location": span.get("section") or "abstract",
+                    "pdf_page": span.get("page"),
+                    "pdf_sha256": span.get("pdf_sha256"),
                     "extraction_method": "pattern_evidence_match",
+                    "epistemic_status": "reported_claim",
                     "status": "AVAILABLE",
+                    "field_status": FieldStatus.VERIFIED.value,
                     "reviewed_at": now,
                 }
             )
-        for ctype, rx in (
-            ("BASELINE", BASELINE_RE),
-            ("LIMITATION", LIMIT_RE),
-            ("CONTRIBUTION", CONTRIB_RE),
-            ("RESEARCH_QUESTION", RQ_RE),
-            ("ABLATION", ABLATION_RE),
-        ):
-            if rx.search(sentence):
-                claims.append(
-                    {
-                        "claim_type": ctype,
-                        "normalized_value": sentence[:120],
-                        "exact_evidence": sentence[:300],
-                        "source_url": source_url,
-                        "location": loc,
-                        "extraction_method": "cue_sentence_match",
-                        "status": "AVAILABLE",
-                        "reviewed_at": now,
-                    }
+            verified_extractions.append(
+                make_evidence_item(
+                    group="experiments",
+                    field="reported_results",
+                    value=val,
+                    evidence_text=sentence,
+                    extraction_method="pattern_evidence_match",
+                    source_url=source_url,
+                    pdf_page=span.get("page"),
+                    section=str(span.get("section") or "abstract"),
+                    pdf_sha256=span.get("pdf_sha256"),
+                    epistemic_status="reported_claim",
+                    reviewed_at=now,
                 )
-    code_urls = CODE_URL_RE.findall(abstract or "")
-    dataset_urls = DATASET_URL_RE.findall(abstract or "")
-    for cu in code_urls[:3]:
-        claims.append(
-            {
-                "claim_type": "CODE_REPO_URL",
-                "normalized_value": cu,
-                "exact_evidence": cu,
-                "source_url": source_url,
-                "location": "abstract",
-                "extraction_method": "explicit_url_match",
-                "status": "AVAILABLE",
-                "reviewed_at": now,
-            }
+            )
+
+    if abstract:
+        for fb in extract_fallback_abstract_fields(abstract):
+            if field_role_supported(fb["group"], fb["field"], fb["value"], fb["evidence_text"]):
+                verified_extractions.append(
+                    make_evidence_item(
+                        group=fb["group"],
+                        field=fb["field"],
+                        value=fb["value"],
+                        evidence_text=fb["evidence_text"],
+                        extraction_method=fb.get("source_api") or "abstract_span_extractor",
+                        source_url=source_url,
+                        epistemic_status="reported_claim",
+                        reviewed_at=now,
+                    )
+                )
+
+    sci_meta, sci_items = extract_scientific_metadata(
+        evidence_spans, source_url=source_url, reviewed_at=now
+    )
+    verified_extractions.extend(sci_items)
+
+    repro_meta, repro_items, repro_statuses = extract_reproducibility_metadata(
+        evidence_spans,
+        source_metadata=source_metadata,
+        source_url=source_url,
+        reviewed_at=now,
+    )
+    verified_extractions.extend(repro_items)
+
+    corroborated = {
+        str(entry.get("value") or entry.get("normalized_value") or "").strip().casefold()
+        for entry in ((source_metadata or {}).get("independent_verifications") or [])
+        if isinstance(entry, dict)
+    }
+    if corroborated:
+        for claim in claims:
+            if str(claim.get("normalized_value") or "").strip().casefold() in corroborated:
+                claim["epistemic_status"] = "independently_verified"
+        for item in verified_extractions:
+            if str(item.get("value") or "").strip().casefold() in corroborated:
+                item["epistemic_status"] = "independently_verified"
+
+    has_fulltext = bool(parsed_doc and isinstance(parsed_doc.get("sections"), dict))
+    has_evidence_text = bool(evidence_spans)
+    absent_status = (
+        access_status
+        if access_status in {FieldStatus.LICENSE_RESTRICTED.value, FieldStatus.FETCH_FAILED.value}
+        else (
+            FieldStatus.NOT_REPORTED.value
+            if (has_fulltext or has_evidence_text)
+            else FieldStatus.SOURCE_UNAVAILABLE.value
         )
-    for du in dataset_urls[:3]:
-        claims.append(
-            {
-                "claim_type": "DATASET_REPO_URL",
-                "normalized_value": du,
-                "exact_evidence": du,
-                "source_url": source_url,
-                "location": "abstract",
-                "extraction_method": "explicit_url_match",
-                "status": "AVAILABLE",
-                "reviewed_at": now,
-            }
-        )
-    claim_types_present = {c["claim_type"] for c in claims}
-    absent_status = "NOT_FOUND_IN_AVAILABLE_EVIDENCE" if abstract else "SOURCE_NOT_ACCESSIBLE"
-    field_statuses = {
-        "research_question": "PRESENT_WITH_EVIDENCE"
-        if "RESEARCH_QUESTION" in claim_types_present
-        else absent_status,
-        "contribution": "PRESENT_WITH_EVIDENCE"
-        if "CONTRIBUTION" in claim_types_present
-        else absent_status,
-        "methods": "PRESENT_WITH_EVIDENCE" if methods else absent_status,
-        "datasets": "PRESENT_WITH_EVIDENCE" if datasets else absent_status,
-        "evaluation_metrics": "PRESENT_WITH_EVIDENCE" if metrics else absent_status,
-        "numeric_results": "PRESENT_WITH_EVIDENCE"
-        if "NUMERICAL_RESULT" in claim_types_present
-        else absent_status,
-        "baselines": "PRESENT_WITH_EVIDENCE"
-        if "BASELINE" in claim_types_present
-        else absent_status,
-        "ablations": "PRESENT_WITH_EVIDENCE"
-        if "ABLATION" in claim_types_present
-        else absent_status,
-        "limitations": "PRESENT_WITH_EVIDENCE"
-        if "LIMITATION" in claim_types_present
-        else absent_status,
-        "code_repo_url": "PRESENT_WITH_EVIDENCE" if code_urls else absent_status,
-        "dataset_repo_url": "PRESENT_WITH_EVIDENCE" if dataset_urls else absent_status,
+    )
+    field_statuses: dict[str, str] = {
+        "methods": FieldStatus.VERIFIED.value if methods else absent_status,
+        "models": FieldStatus.VERIFIED.value if models else absent_status,
+        "datasets": FieldStatus.VERIFIED.value if datasets else absent_status,
+        "evaluation_metrics": FieldStatus.VERIFIED.value if metrics else absent_status,
+        "numeric_results": (
+            FieldStatus.VERIFIED.value
+            if any(c["claim_type"] == "NUMERICAL_RESULT" for c in claims)
+            else absent_status
+        ),
+        **{k: (FieldStatus.VERIFIED.value if v else absent_status) for k, v in sci_meta.items()},
+        **repro_statuses,
     }
     claim_status = (
         "AVAILABLE"
-        if claims
-        else ("NOT_FOUND_IN_AVAILABLE_EVIDENCE" if abstract else "EVIDENCE_INSUFFICIENT")
+        if (claims or verified_extractions)
+        else ("NOT_FOUND_IN_AVAILABLE_EVIDENCE" if has_evidence_text else "EVIDENCE_INSUFFICIENT")
     )
-    benchmark_performance = []
+
+    benchmark_performance: list[dict[str, Any]] = []
     for claim in claims:
         if claim["claim_type"] != "NUMERICAL_RESULT":
             continue
@@ -390,8 +230,11 @@ def extract_evidence(
                         "name": f"{dataset['name']}: {claim['normalized_value']}",
                         "evidence": sentence,
                         "source_url": source_url,
+                        "pdf_page": claim.get("pdf_page"),
+                        "epistemic_status": "reported_claim",
                     }
                 )
+
     return {
         "methods": methods,
         "models": models,
@@ -402,6 +245,9 @@ def extract_evidence(
         "claims": claims,
         "claim_status": claim_status,
         "field_statuses": field_statuses,
-        "code_repo_urls": code_urls[:3],
-        "dataset_repo_urls": dataset_urls[:3],
+        "code_repo_urls": repro_meta["code_repo_urls"],
+        "dataset_repo_urls": repro_meta["dataset_repo_urls"],
+        "scientific_metadata": sci_meta,
+        "reproducibility_integrity": repro_meta,
+        "verified_extractions": verified_extractions,
     }

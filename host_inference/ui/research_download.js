@@ -4,7 +4,7 @@ const preparedResearchExports = new WeakMap();
 const activeResearchControllers = new WeakMap();
 const trackedExportControllers = new Set();
 const trackedExportUrls = new Set();
-const RESEARCH_EXPORT_SCHEMA = "paper-venue-v2";
+const RESEARCH_EXPORT_SCHEMA = "relational-v3";
 
 function revokeResearchExportUrl(url) {
   if (!url) return;
@@ -72,13 +72,16 @@ async function prepareResearchExcelLink(link, endpoint, filename, status) {
       revokeResearchExportUrl(url);
       return;
     }
+    const safeName = (filename || "archipelago-research.xlsx").toLowerCase().endsWith(".xlsx")
+      ? (filename || "archipelago-research.xlsx")
+      : `${filename}.xlsx`;
     trackedExportUrls.add(url);
     preparedResearchExports.set(link, url);
     link.href = url;
-    link.download = filename;
+    link.download = safeName;
     link.removeAttribute("aria-disabled");
     link.removeAttribute("aria-busy");
-    link.textContent = "Download paper data (Excel)";
+    link.textContent = "Download Excel workbook (.xlsx)";
     link.onclick = null;
   } catch (error) {
     if (error?.name === "AbortError" || link.dataset.exportGeneration !== generation) return;

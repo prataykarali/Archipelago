@@ -11,7 +11,7 @@ from archipelago.scholarly.discovery.provider_selector import select_providers
 from archipelago.scholarly.pipeline.relevance import relevance_score
 
 RESEARCH_SOURCES = ("openalex", "crossref", "arxiv", "semantic_scholar")
-MAX_CONCURRENT_PROVIDERS = 4
+MAX_CONCURRENT_PROVIDERS = 6
 
 
 class DiscoveryOrchestrator:

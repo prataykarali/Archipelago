@@ -497,15 +497,16 @@ def test_excel_export_is_owner_scoped_private_and_formula_safe(hosted_app, as_us
     assert "Authorization" in resp.headers.get("Vary", "") and "Cookie" in resp.headers.get("Vary", "")
     assert "attachment" in resp.headers["Content-Disposition"]
 
+    assert resp.headers.get("X-Archipelago-Export-Schema") == "relational-v3"
     book = load_workbook(BytesIO(resp.data))
     assert book.sheetnames == list(HEADERS), "sheet schema changed"
     papers = book["Papers"]
     assert [c.value for c in papers[1]] == HEADERS["Papers"], "column schema changed"
     col = {c.value: i for i, c in enumerate(papers[1], 1)}
-    title_cell = papers.cell(2, col["Title"])
+    title_cell = papers.cell(2, col["Paper Title"])
     assert title_cell.data_type == "s" and title_cell.value == "'" + malicious
-    assert papers.cell(2, col["Year"]).value == 2025, "numeric metric altered"
-    assert papers.cell(2, col["Citations"]).value == 7, "numeric metric altered"
+    assert papers.cell(2, col["year"]).value == 2025, "numeric metric altered"
+    assert papers.cell(2, col["primary_citation_count"]).value == 7, "numeric metric altered"
 
     as_user("user-b")
     for suffix in ("", "/graph", "/xlsx"):

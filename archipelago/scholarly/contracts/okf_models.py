@@ -13,6 +13,11 @@ import uuid
 
 from pydantic import BaseModel, Field
 
+from archipelago.scholarly.contracts.field_status import (
+    FieldStatus,
+    normalize_legacy_status,
+)
+
 
 class StatusEnum(StrEnum):
     OBSERVED = "observed"
@@ -21,6 +26,10 @@ class StatusEnum(StrEnum):
     UNKNOWN = "unknown"
     NOT_REPORTED = "not_reported"
     NOT_APPLICABLE = "not_applicable"
+
+    def to_field_status(self) -> FieldStatus:
+        """Map legacy OKF status enum into the unified 13-state FieldStatus."""
+        return normalize_legacy_status(self.value)
 
 
 class ClaimTypeEnum(StrEnum):
@@ -212,6 +221,8 @@ class FeatureObservation(BaseModel):
     derivation_json: dict[str, Any] | None = None
     comparability_status: str | None = "comparable"
     comparability_reasons: list[str] | None = None
+    field_status: FieldStatus | None = None
+    field_provenance: dict[str, Any] | None = None
 
 
 class OKFPaperRecord(BaseModel):

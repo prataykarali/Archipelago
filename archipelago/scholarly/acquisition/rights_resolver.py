@@ -8,8 +8,18 @@ from __future__ import annotations
 from typing import Any
 from urllib.parse import urlparse
 
-OPEN_LICENSE_MARKERS = ("creativecommons.org/licenses/", "creativecommons.org/publicdomain/")
+OPEN_LICENSE_MARKERS = (
+    "creativecommons.org/licenses/",
+    "creativecommons.org/publicdomain/",
+    "cc-by",
+    "cc0",
+    "publicdomain",
+    "odc-by",
+    "mit",
+    "apache-2.0",
+)
 TRUSTED_PREPRINT_HOSTS = frozenset({"arxiv.org", "export.arxiv.org"})
+TRUSTED_OA_HOSTS = frozenset({"europepmc.org", "pmc.ncbi.nlm.nih.gov", "doaj.org"})
 
 
 class RightsResolver:
@@ -47,17 +57,24 @@ class RightsResolver:
                 "reason": "arxiv_paper_access",
             }
 
-        if (
-            is_open_access is True
-            and license_str
-            and any(marker in license_str.lower() for marker in OPEN_LICENSE_MARKERS)
-        ):
+        if is_open_access is True and license_str:
+            low_license = license_str.strip().lower()
+            if any(marker in low_license for marker in OPEN_LICENSE_MARKERS):
+                return {
+                    "decision": "store_and_process",
+                    "can_fetch_fulltext": True,
+                    "license": license_str,
+                    "redistribution_allowed": False,
+                    "reason": "explicit_open_license",
+                }
+
+        if is_open_access is True and host in TRUSTED_OA_HOSTS:
             return {
                 "decision": "store_and_process",
                 "can_fetch_fulltext": True,
                 "license": license_str,
                 "redistribution_allowed": False,
-                "reason": "explicit_open_license",
+                "reason": "trusted_oa_repository",
             }
 
         return {

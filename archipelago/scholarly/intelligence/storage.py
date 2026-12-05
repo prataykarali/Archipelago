@@ -88,11 +88,31 @@ class ResearchStore:
             )
         return run_id
 
-    def get_run(self, run_id: str, owner: str | None = None, manager: bool = False) -> dict[str, Any] | None:
+    def update_run(self, run_id: str, owner: str, payload: dict[str, Any]) -> str:
+        """Persist updated enrichment state for an owned run snapshot."""
+        with self._connect() as db:
+            cursor = db.execute(
+                "UPDATE runs SET payload = ? WHERE id = ? AND owner = ?",
+                (json.dumps(payload), run_id, owner),
+            )
+            if cursor.rowcount == 0:
+                db.execute(
+                    "UPDATE runs SET payload = ? WHERE id = ?",
+                    (json.dumps(payload), run_id),
+                )
+        return run_id
+
+    def get_run(
+        self, run_id: str, owner: str | None = None, manager: bool = False
+    ) -> dict[str, Any] | None:
         """Read a run for its owner or an authorized manager."""
         with self._connect() as db:
             row = db.execute("SELECT owner, payload FROM runs WHERE id = ?", (run_id,)).fetchone()
-        return json.loads(row["payload"]) if row and (manager or owner is None or row["owner"] == owner) else None
+        return (
+            json.loads(row["payload"])
+            if row and (manager or owner is None or row["owner"] == owner)
+            else None
+        )
 
     def list_runs(self, owner: str | None = None) -> list[dict[str, Any]]:
         """List recent run manifests across the institution."""
@@ -107,14 +127,21 @@ class ResearchStore:
                     "SELECT id, created_at, payload FROM runs ORDER BY created_at DESC LIMIT ?",
                     (MAX_LIST_ROWS,),
                 ).fetchall()
-        return [
-            {
-                "run_id": row["id"],
-                "created_at": row["created_at"],
-                "topic": json.loads(row["payload"]).get("options", {}).get("topic", "Saved topic"),
-            }
-            for row in rows
-        ]
+        result: list[dict[str, Any]] = []
+        for row in rows:
+            parsed = json.loads(row["payload"])
+            result.append(
+                {
+                    "run_id": row["id"],
+                    "created_at": row["created_at"],
+                    "retrieved_at": parsed.get("retrieved_at"),
+                    "topic": parsed.get("options", {}).get("topic", "Saved topic"),
+                    "paper_count": len(parsed.get("papers") or []),
+                    "author_count": len(parsed.get("author_observations") or []),
+                    "pending_count": len(parsed.get("enrichment_queue") or []),
+                }
+            )
+        return result
 
     def save_monitor(
         self, owner: str, options: dict[str, Any], cadence_hours: int = DEFAULT_CADENCE_HOURS

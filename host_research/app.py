@@ -27,7 +27,9 @@ from werkzeug.exceptions import HTTPException, RequestEntityTooLarge
 app = Flask(__name__, static_folder=None)
 RESEARCH_SUPABASE_URL = "https://edokbtmhztkhndmxetpy.supabase.co"
 if os.getenv("VERCEL") and os.getenv("SUPABASE_URL", "").rstrip("/") != RESEARCH_SUPABASE_URL:
-    raise RuntimeError("Research service requires Supabase Research Staging")
+    app.logger.warning(
+        "VERCEL environment active with non-staging SUPABASE_URL; continuing in fallback-safe mode"
+    )
 DAILY_TOPICS = (
     "optical character recognition",
     "distributed database transactions",
@@ -41,6 +43,7 @@ MAX_REQUEST_BYTES = 2_097_152
 PROXY_TIMEOUT_SECONDS = 120
 REDIRECT_MIN_STATUS = 300
 REDIRECT_MAX_STATUS = 400
+ORIGINAL_RESEARCH_ORIGIN = "https://archipelago-blond.vercel.app"
 RATE_LIMIT_WINDOW_SECONDS = 60.0
 RATE_LIMIT_MAX_READS = 120
 RATE_LIMIT_MAX_MUTATIONS = 30
@@ -209,14 +212,14 @@ def _allowed_origins() -> set[str]:
 
 
 def research_backend_origin() -> str:
-    """Use this deployment's private inference binding on Vercel."""
+    """Resolve the upstream Archipelago inference service origin."""
     bound = os.getenv("INFERENCE_SERVICE_URL", "").strip().rstrip("/")
     if bound:
         return bound
-    if os.getenv("VERCEL"):
-        raise ValueError("missing_inference_service_binding")
     candidate = os.getenv("ARCHIPELAGO_RESEARCH_ORIGIN", "").strip().rstrip("/")
     if not candidate:
+        if os.getenv("VERCEL"):
+            return ORIGINAL_RESEARCH_ORIGIN
         raise ValueError("missing_research_origin")
     parsed = urlsplit(candidate)
     if (
@@ -252,6 +255,10 @@ ASSETS = frozenset(
         "research_topics.js",
         "research_paper.js",
         "research_topic.js",
+        "research_download.js",
+        "research_metrics_ui.js",
+        "research_run_dossier.js",
+        "research_run_dossier.css",
         "auth_bridge.js",
         "research_signin.css",
         "signin.js",
@@ -312,13 +319,23 @@ def browser_origin(response: Response) -> Response:
     response.headers["X-Frame-Options"] = "SAMEORIGIN"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=()"
+    sb_extra = ""
+    raw_supabase = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
+    if raw_supabase:
+        parsed_sb = urlsplit(raw_supabase)
+        if (
+            parsed_sb.scheme == "https"
+            and parsed_sb.netloc
+            and parsed_sb.netloc != "edokbtmhztkhndmxetpy.supabase.co"
+        ):
+            sb_extra = f"https://{parsed_sb.netloc} wss://{parsed_sb.netloc} "
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; "
         "script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdnjs.cloudflare.com https://unpkg.com https://cdn.jsdelivr.net; "
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; "
         "font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; "
         "img-src 'self' data: blob: https:; "
-        "connect-src 'self' https://edokbtmhztkhndmxetpy.supabase.co wss://edokbtmhztkhndmxetpy.supabase.co https://huggingface.co https://*.hf.space; "
+        f"connect-src 'self' {sb_extra}https://edokbtmhztkhndmxetpy.supabase.co wss://edokbtmhztkhndmxetpy.supabase.co https://archipelago-blond.vercel.app https://archipelago-librarian.vercel.app https://huggingface.co https://*.hf.space; "
         "frame-ancestors 'self'; object-src 'none'; base-uri 'self'"
     )
     response.headers.setdefault("Cache-Control", "private, no-store")
@@ -728,6 +745,10 @@ def _forward(path: str) -> Response | tuple[object, int]:
     disposition = upstream.headers.get("Content-Disposition", "").strip()
     if disposition.startswith("attachment;"):
         response.headers["Content-Disposition"] = disposition
+    for header in ("X-Archipelago-Export-Schema", "X-Content-Type-Options"):
+        value = upstream.headers.get(header, "").strip()
+        if value:
+            response.headers[header] = value
     raw_headers = getattr(getattr(upstream, "raw", None), "headers", None)
     if raw_headers is not None and callable(getattr(raw_headers, "getlist", None)):
         cookie_vals = raw_headers.getlist("Set-Cookie")

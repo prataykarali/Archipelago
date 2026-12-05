@@ -17,6 +17,13 @@ import requests
 from archipelago.scholarly.discovery.resilient_http import reliability_client
 
 GOOGLE_RESEARCH_PUBS_URL = "https://research.google/pubs/"
+GOOGLE_RESEARCH_TIMEOUT_SECONDS = 10
+GOOGLE_RESEARCH_TTL_SECONDS = 3600.0
+HTTP_UNAUTHORIZED = 401
+HTTP_FORBIDDEN = 403
+HTTP_TOO_MANY_REQUESTS = 429
+HTTP_UNAVAILABLE_FOR_LEGAL = 451
+RESTRICTED_HTTP_CODES = frozenset({HTTP_UNAUTHORIZED, HTTP_FORBIDDEN, HTTP_UNAVAILABLE_FOR_LEGAL})
 GOOGLE_ROR_IDS = frozenset(
     {
         "https://ror.org/00njsd438",  # Google (United States)
@@ -50,8 +57,8 @@ def check_google_research_access(
         "google_research",
         GOOGLE_RESEARCH_PUBS_URL,
         headers={"User-Agent": "Archipelago-Research/2.0 (academic metadata discovery)"},
-        timeout=10,
-        ttl_seconds=3600.0,
+        timeout=GOOGLE_RESEARCH_TIMEOUT_SECONDS,
+        ttl_seconds=GOOGLE_RESEARCH_TTL_SECONDS,
         max_retries=1,
     )
     if resp is None:
@@ -65,7 +72,7 @@ def check_google_research_access(
             "records": [],
         }
     sha = hashlib.sha256(resp.content).hexdigest()
-    if resp.status_code in {401, 403, 451}:
+    if resp.status_code in RESTRICTED_HTTP_CODES:
         return {
             "source": "google_research",
             "status": "automated_access_restricted",
@@ -76,11 +83,11 @@ def check_google_research_access(
             "record_count": 0,
             "records": [],
         }
-    if resp.status_code == 429:
+    if resp.status_code == HTTP_TOO_MANY_REQUESTS:
         return {
             "source": "google_research",
             "status": "rate_limited",
-            "http_status": 429,
+            "http_status": HTTP_TOO_MANY_REQUESTS,
             "error": "http_429",
             "rate_limited": True,
             "official_url": nav_url,
@@ -103,9 +110,7 @@ def check_google_research_access(
 def _is_google_institution(name: str | None = None, ror: str | None = None) -> bool:
     if ror and ror.strip().lower().rstrip("/") in GOOGLE_ROR_IDS:
         return True
-    if name and GOOGLE_INST_RE.search(name):
-        return True
-    return False
+    return bool(name and GOOGLE_INST_RE.search(name))
 
 
 def classify_google_research_paper(
@@ -134,7 +139,9 @@ def classify_google_research_paper(
 
     for idx, author in enumerate(authors):
         name = author.get("name") or f"Author {idx + 1}"
-        has_google = any(_is_google_institution(name=inst) for inst in (author.get("institutions") or []))
+        has_google = any(
+            _is_google_institution(name=inst) for inst in (author.get("institutions") or [])
+        )
         if not has_google and idx < len(author_insts):
             for inst_obj in author_insts[idx] or []:
                 if isinstance(inst_obj, dict) and _is_google_institution(
@@ -158,7 +165,9 @@ def classify_google_research_paper(
     return {
         "official_listing": is_official,
         "official_listing_status": (
-            "GOOGLE_RESEARCH_OFFICIAL_LISTING" if is_official else "NOT_VERIFIED_IN_OFFICIAL_LISTING"
+            "GOOGLE_RESEARCH_OFFICIAL_LISTING"
+            if is_official
+            else "NOT_VERIFIED_IN_OFFICIAL_LISTING"
         ),
         "google_author_affiliation": bool(google_authors),
         "google_affiliated_authors": google_authors,

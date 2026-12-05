@@ -113,17 +113,27 @@ def import_scholar_citations(
     """Parse user-exported BibTeX/RIS, preserve provenance, and deduplicate safely."""
     text = (raw_text or "").strip()
     if not text:
-        return {"records": [], "errors": ["empty_import_payload"], "source_type": USER_IMPORT_SOURCE_TYPE}
+        return {
+            "records": [],
+            "errors": ["empty_import_payload"],
+            "source_type": USER_IMPORT_SOURCE_TYPE,
+        }
 
     chosen = fmt.lower().strip()
     if chosen == "auto":
-        chosen = "bibtex" if text.lstrip().startswith("@") else ("ris" if "TY  -" in text else "unknown")
+        chosen = (
+            "bibtex" if text.lstrip().startswith("@") else ("ris" if "TY  -" in text else "unknown")
+        )
     if chosen == "bibtex":
         parsed, errors = _parse_bibtex(text)
     elif chosen == "ris":
         parsed, errors = _parse_ris(text)
     else:
-        return {"records": [], "errors": ["unsupported_or_malformed_format"], "source_type": USER_IMPORT_SOURCE_TYPE}
+        return {
+            "records": [],
+            "errors": ["unsupported_or_malformed_format"],
+            "source_type": USER_IMPORT_SOURCE_TYPE,
+        }
 
     sha = hashlib.sha256(text.encode("utf-8")).hexdigest()
     now = datetime.now(UTC).isoformat().replace("+00:00", "Z")
@@ -184,7 +194,8 @@ def import_scholar_citations(
                 "year": c["paper"].publication_date,
                 "venue": c["paper"].venue,
                 "authors": [a.model_dump(mode="json") for a in c["paper"].authors],
-                "source_type": (c.get("source_metadata") or {}).get("source_type") or c.get("source"),
+                "source_type": (c.get("source_metadata") or {}).get("source_type")
+                or c.get("source"),
                 "is_user_imported": bool((c.get("source_metadata") or {}).get("is_user_imported")),
             }
             for c in canonical

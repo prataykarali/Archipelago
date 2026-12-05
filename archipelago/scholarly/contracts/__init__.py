@@ -1,5 +1,18 @@
 """Contracts package for scholarly evidence intelligence platform."""
 
+from __future__ import annotations
+
+from archipelago.scholarly.contracts.field_status import (
+    PROVENANCE_KEYS,
+    ZERO_ALLOWED_STATUSES,
+    FieldObservationRecord,
+    FieldProvenance,
+    FieldStatus,
+    build_field_observation,
+    is_missing_placeholder,
+    normalize_legacy_status,
+    sanitize_field_value,
+)
 from archipelago.scholarly.contracts.okf_models import (
     ClaimRecord,
     ClaimTypeEnum,
@@ -20,6 +33,8 @@ from archipelago.scholarly.contracts.okf_models import (
 )
 
 __all__ = [
+    "PROVENANCE_KEYS",
+    "ZERO_ALLOWED_STATUSES",
     "ClaimRecord",
     "ClaimTypeEnum",
     "DatasetRecord",
@@ -27,6 +42,9 @@ __all__ = [
     "ExperimentRecord",
     "ExperimentalResult",
     "FeatureObservation",
+    "FieldObservationRecord",
+    "FieldProvenance",
+    "FieldStatus",
     "OKFPaperRecord",
     "PaperAuthor",
     "PaperIdentifiers",
@@ -36,4 +54,8 @@ __all__ = [
     "RelationRecord",
     "RelationTypeEnum",
     "StatusEnum",
+    "build_field_observation",
+    "is_missing_placeholder",
+    "normalize_legacy_status",
+    "sanitize_field_value",
 ]

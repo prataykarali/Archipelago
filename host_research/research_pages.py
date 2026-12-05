@@ -16,13 +16,18 @@ PAGE_DETAILS = {
     "topic": ("Topic dossier", "Source-backed overview of all saved papers for one topic."),
 }
 PAGE_SCRIPTS = {
-    "papers": ("research_intelligence.js",),
+    "papers": ("research_download.js", "research_metrics_ui.js", "research_intelligence.js"),
     "progress": ("research_progress.js",),
-    "topics": ("research_topics.js",),
-    "paper": ("research_paper.js",),
-    "topic": ("research_topic.js",),
+    "topics": ("research_download.js", "research_metrics_ui.js", "research_topics.js"),
+    "paper": ("research_metrics_ui.js", "research_run_dossier.js", "research_paper.js"),
+    "topic": (
+        "research_download.js",
+        "research_metrics_ui.js",
+        "research_run_dossier.js",
+        "research_topic.js",
+    ),
 }
-ASSET_VERSION = "20261114s5"
+ASSET_VERSION = "20261205m5v1"
 
 
 def render_research_page(page: str) -> Response:
