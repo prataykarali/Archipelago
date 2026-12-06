@@ -21,7 +21,6 @@ from .enrichment import _get_json_with_retry
 
 ENTITY_RE = re.compile(r"^[AS]\d+$")
 MAX_WORKS_PER_INVENTORY = 10_000
-MAX_OPENCITATIONS_BYTES = 5_000_000
 PAGE_SIZE = 100
 CACHE_DAYS = 30
 CACHE_TABLE = "bibliometric_inventory_cache"
