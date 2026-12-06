@@ -215,14 +215,13 @@ function metricGrid(rows) {
 }
 
 function renderRun(run, dossier = null, dossierError = null, prepareExport = false) {
-  const normalizedTitle = value => String(value || '').trim().toLocaleLowerCase().replace(/\s+/g, ' ');
   const details = dossier?.papers || [];
   const paperRows = (run.papers || []).map((paper, originalIndex) => ({
     paper,
     originalIndex,
-    detail: details.find(detail =>
-      detail.doi && paper.doi && String(paper.doi).toLocaleLowerCase() === String(detail.doi).toLocaleLowerCase()
-    ) || details.find(detail => normalizedTitle(paper.title) === normalizedTitle(detail.title)) || null
+    detail: details.find(detail => detail.paper_id && paper.paper_id && detail.paper_id === paper.paper_id)
+      || details.find(detail => detail.doi && paper.doi && String(paper.doi).toLocaleLowerCase() === String(detail.doi).toLocaleLowerCase())
+      || null
   })).filter(row => !dossier || row.detail);
   s5('intelligence-results').hidden = false;
   const effectiveRunId = validRunId(activeRunId) ? activeRunId : (validRunId(run?.run_id) ? run.run_id : '');

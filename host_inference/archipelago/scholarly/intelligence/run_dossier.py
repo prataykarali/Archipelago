@@ -71,6 +71,7 @@ def _paper_detail(paper: dict[str, Any], index: int, values: list[Any]) -> dict[
         sources.append({"name": name, "url": url})
     return {
         "index": index,
+        "paper_id": str(paper.get("paper_id") or ""),
         "title": title,
         "authors": [
             str(author["name"])
