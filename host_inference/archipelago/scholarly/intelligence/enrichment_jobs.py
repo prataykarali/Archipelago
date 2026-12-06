@@ -14,12 +14,14 @@ from typing import Any
 
 import requests
 
+from .budget_guard import budget_snapshot
 from .inventory_enrichment import (
     advance_inventory,
     advance_opencitations,
     advance_semantic_scholar,
 )
 from .storage import hosted_store
+from .supplementary_enrichment import advance_paper_extras, advance_venue_aggregates
 
 TABLE = "bibliometric_enrichment_jobs"
 JOB_CLASSES = ("papers", "authors", "venues", "citations")
@@ -79,6 +81,9 @@ def _step(run: dict[str, Any], job_class: str) -> dict[str, Any]:
     if job_class == "authors":
         return advance_inventory(run, kinds={"author"})
     if job_class == "venues":
+        agg = advance_venue_aggregates(run)
+        if agg.get("status") != "complete":
+            return agg
         result = advance_inventory(run, kinds={"venue"})
         if result.get("status") == "complete":
             from .venue_metric_registry import upsert_openalex_venue_metrics
@@ -88,9 +93,13 @@ def _step(run: dict[str, Any], job_class: str) -> dict[str, Any]:
             except (RuntimeError, requests.RequestException, ValueError) as exc:
                 result = {**result, "venue_registry": {"status": "unavailable",
                                                        "error": type(exc).__name__}}
-        return result
+        return {**result, "venue_aggregates": agg}
     if job_class == "papers":
-        return advance_semantic_scholar(run)
+        s2 = advance_semantic_scholar(run)
+        if s2.get("status") != "complete":
+            return s2
+        extras = advance_paper_extras(run)
+        return {**extras, "semantic_scholar": s2}
     if job_class == "citations":
         return advance_opencitations(run)
     # Legacy single job admitted before the four-class split.
@@ -100,6 +109,76 @@ def _step(run: dict[str, Any], job_class: str) -> dict[str, Any]:
         return (advance_semantic_scholar(run)
                 if opencitations.get("status") == "complete" else opencitations)
     return inventory
+
+
+def run_enrichment_status(run_id: str, owner_id: str) -> dict[str, Any]:
+    """Return durable per-class enrichment progress and budget status for a run."""
+    classes = {cls: {"status": "PENDING", "attempts": 0, "last_error": None} for cls in JOB_CLASSES}
+    try:
+        url, headers = _client()
+        resp = requests.get(
+            f"{url}/rest/v1/{TABLE}",
+            headers=headers,
+            params={
+                "run_id": f"eq.{run_id}",
+                "owner_id": f"eq.{owner_id}",
+                "select": "job_key,status,attempts,last_error,updated_at",
+            },
+            timeout=10,
+        )
+        resp.raise_for_status()
+        for row in resp.json() if isinstance(resp.json(), list) else []:
+            cls = _job_class(str(row.get("job_key") or ""))
+            if cls in classes:
+                classes[cls] = {
+                    "status": row.get("status") or "PENDING",
+                    "attempts": int(row.get("attempts") or 0),
+                    "last_error": row.get("last_error"),
+                    "updated_at": row.get("updated_at"),
+                }
+    except (RuntimeError, requests.RequestException, ValueError):
+        pass
+    completed = sum(1 for item in classes.values() if item["status"] == "COMPLETE")
+    cancelled = any(item["status"] == "CANCELLED" for item in classes.values())
+    overall = (
+        "CANCELLED"
+        if cancelled
+        else "COMPLETE"
+        if completed == len(JOB_CLASSES)
+        else "IN_PROGRESS"
+    )
+    return {
+        "run_id": run_id,
+        "overall_status": overall,
+        "completed_classes": completed,
+        "total_classes": len(JOB_CLASSES),
+        "classes": classes,
+        "budgets": budget_snapshot(),
+    }
+
+
+def cancel_run_jobs(run_id: str, owner_id: str) -> dict[str, Any]:
+    """Cancel pending or running enrichment jobs owned by ``owner_id``."""
+    url, headers = _client()
+    resp = requests.patch(
+        f"{url}/rest/v1/{TABLE}",
+        headers={**headers, "Prefer": "return=representation"},
+        params={
+            "run_id": f"eq.{run_id}",
+            "owner_id": f"eq.{owner_id}",
+            "status": "in.(PENDING,RUNNING)",
+        },
+        json={
+            "status": "CANCELLED",
+            "lease_until": None,
+            "last_error": "cancelled_by_owner",
+            "updated_at": datetime.now(UTC).isoformat(),
+        },
+        timeout=10,
+    )
+    resp.raise_for_status()
+    rows = resp.json() if isinstance(resp.json(), list) else []
+    return {"run_id": run_id, "cancelled": len(rows), "status": "CANCELLED"}
 
 
 def tick(max_steps: int = 12) -> dict[str, Any]:
@@ -135,6 +214,8 @@ def tick(max_steps: int = 12) -> dict[str, Any]:
                 "provider_unavailable",
                 "rate_limited",
                 "BULK_REQUIRED",
+                "budget_exhausted",
+                "BUDGET_EXHAUSTED",
             }:
                 break
         retry = _retry_minutes(int(job.get("attempts") or 1))

@@ -13,7 +13,7 @@ from openpyxl.utils import get_column_letter
 from .bibliometric_schema import SHEET_METRICS
 from .bibliometric_values import author_metrics, paper_metrics, publication_metrics
 from .graph import author_key, venue_key
-from .metric_registry import REGISTRY
+from .metric_registry import METRIC_SPECS, REGISTRY
 from .standard_validation import distinct_standard_papers
 from .workbook_standard import _valid_author_name
 
@@ -104,10 +104,19 @@ def _append(sheet: Any, identity: list[str | None], metrics: dict[str, Any]) -> 
         )
         if cell.column > len(IDENTITY_COLUMNS[name]):
             metric = SHEET_METRICS[name][cell.column - len(IDENTITY_COLUMNS[name]) - 1]
-            provider, method, _status = REGISTRY[name][metric]
+            spec = METRIC_SPECS[name][metric]
+            status_label = (
+                "NUMERIC OBSERVATION/DERIVATION"
+                if isinstance(cell.value, (int, float))
+                else str(cell.value)
+            )
             cell.comment = Comment(
-                f"Provider: {provider}\nPathway: {method}\nStatus: "
-                f"{'NUMERIC OBSERVATION/DERIVATION' if isinstance(cell.value, (int, float)) else cell.value}",
+                f"Provider: {spec.primary_source}\n"
+                f"Formula: {spec.formula}\n"
+                f"Unit: {spec.unit}\n"
+                f"Completeness: {spec.required_inventory_completeness}\n"
+                f"Licensing: {spec.licensing_restrictions}\n"
+                f"Status: {status_label}",
                 "Archipelago provenance",
             )
             if isinstance(cell.value, (int, float)):

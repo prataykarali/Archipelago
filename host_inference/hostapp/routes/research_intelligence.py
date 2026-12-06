@@ -368,10 +368,50 @@ def register(app: Flask, _ctx: AppContext) -> None:
             return _retired_response()
         return jsonify(preview_run(hydrate_run(run))) if run else (jsonify({"error": "not_found"}), 404)
 
+    @app.get("/api/research/intelligence/metric-registry")  # type: ignore[misc]
+    def intelligence_metric_registry() -> ResponseReturnValue:
+        """Return the machine-readable 83-metric specification and daily budget snapshot."""
+        from archipelago.scholarly.intelligence.budget_guard import budget_snapshot
+        from archipelago.scholarly.intelligence.metric_registry import export_registry_payload
+
+        return jsonify({**export_registry_payload(), "budgets": budget_snapshot()})
+
+    @app.get("/api/research/intelligence/runs/<uuid:run_id>/enrichment-status")  # type: ignore[misc]
+    def intelligence_enrichment_status(run_id: uuid.UUID) -> ResponseReturnValue:
+        """Return durable per-class enrichment completion state for the run owner."""
+        from archipelago.scholarly.intelligence.enrichment_jobs import run_enrichment_status
+
+        run = _run(run_id)
+        if not run:
+            return jsonify({"error": "not_found"}), 404
+        return jsonify(run_enrichment_status(str(run_id), str(_principal()["id"])))
+
+    @app.post("/api/research/intelligence/runs/<uuid:run_id>/cancel-enrichment")  # type: ignore[misc]
+    def intelligence_cancel_enrichment(run_id: uuid.UUID) -> ResponseReturnValue:
+        """Cancel pending or running enrichment jobs for the run owner."""
+        from archipelago.scholarly.intelligence.enrichment_jobs import cancel_run_jobs
+
+        run = _run(run_id)
+        if not run:
+            return jsonify({"error": "not_found"}), 404
+        try:
+            return jsonify(cancel_run_jobs(str(run_id), str(_principal()["id"])))
+        except (OSError, RuntimeError):
+            LOGGER.exception("Enrichment cancellation unavailable")
+            return jsonify({"error": "enrichment_queue_unavailable"}), 503
+
     @app.post("/api/research/intelligence/runs/<uuid:run_id>/inventory-step")  # type: ignore[misc]
     def intelligence_inventory_step(run_id: uuid.UUID) -> ResponseReturnValue:
-        """Advance a cached author or venue inventory without holding a search open."""
-        from archipelago.scholarly.intelligence.inventory_enrichment import advance_inventory
+        """Advance cached venue aggregates, paper extras, and author/venue inventories."""
+        from archipelago.scholarly.intelligence.inventory_enrichment import (
+            advance_inventory,
+            advance_opencitations,
+            advance_semantic_scholar,
+        )
+        from archipelago.scholarly.intelligence.supplementary_enrichment import (
+            advance_paper_extras,
+            advance_venue_aggregates,
+        )
 
         requested = request.args.get("steps", type=int)
         steps = requested if requested is not None and 1 <= requested <= MAX_INVENTORY_STEPS else 1
@@ -382,12 +422,22 @@ def register(app: Flask, _ctx: AppContext) -> None:
             run = _run(run_id)
             if not run:
                 return jsonify({"error": "not_found"}), 404
+            venue_agg = advance_venue_aggregates(run)
+            paper_extras = advance_paper_extras(run)
+            s2_res = advance_semantic_scholar(run) if time.monotonic() < deadline else {"status": "deferred"}
+            oc_res = advance_opencitations(run, max_papers=2) if time.monotonic() < deadline else {"status": "deferred"}
             for _ in range(steps):
-                result = advance_inventory(run)
-                processed += 1
-                if result.get("status") in {"complete", "BULK_REQUIRED", "PROVIDER_UNAVAILABLE"}:
-                    break
                 if time.monotonic() >= deadline:
+                    break
+                result = advance_inventory(run, kinds={"author"})
+                processed += 1
+                if result.get("status") in {
+                    "complete",
+                    "BULK_REQUIRED",
+                    "PROVIDER_UNAVAILABLE",
+                    "BUDGET_EXHAUSTED",
+                    "budget_exhausted",
+                }:
                     break
         except (OSError, RuntimeError):
             LOGGER.exception("Research inventory cache unavailable")
@@ -395,7 +445,16 @@ def register(app: Flask, _ctx: AppContext) -> None:
         except Exception:
             LOGGER.exception("Research inventory step failed")
             return jsonify({"error": "inventory_step_failed"}), 503
-        return jsonify({**result, "inventories_advanced": processed})
+        return jsonify(
+            {
+                **result,
+                "inventories_advanced": processed,
+                "venue_aggregates": venue_agg,
+                "paper_extras": paper_extras,
+                "semantic_scholar": s2_res,
+                "opencitations": oc_res,
+            }
+        )
 
     @app.get("/api/research/intelligence/runs/<uuid:run_id>/dossier")  # type: ignore[misc]
     def intelligence_dossier(run_id: uuid.UUID) -> ResponseReturnValue:

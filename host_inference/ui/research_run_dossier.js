@@ -241,6 +241,86 @@ function renderRunPaper(dossier, paper, context) {
   if (audit) audit.remove();
 }
 
+let enrichmentCancelled = false;
+
+function buildNumericSorter(dossier, name, group) {
+  const wrap = document.createElement("div");
+  wrap.className = "run-metric-sorter";
+  const headers = name === "PAPERS" ? (dossier.paper_headers || [])
+    : name === "AUTHORS" ? (dossier.author_headers || [])
+    : (dossier.publication_headers || []);
+  const rows = name === "PAPERS"
+    ? (dossier.papers || []).map(p => ({ label: p.title || "Untitled", values: p.rankable_values || [] }))
+    : name === "AUTHORS"
+    ? (dossier.authors || []).map(a => ({ label: (a.values || [])[1] || a.key, values: a.values || [] }))
+    : (dossier.publications || []).map(v => ({ label: (v.values || [])[1] || v.key, values: v.values || [] }));
+  const metricNames = (group.metrics || []).map(m => m.name);
+  if (!metricNames.length || !rows.length) return wrap;
+
+  const controls = document.createElement("div");
+  controls.style.cssText = "display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap;";
+  const select = document.createElement("select");
+  select.setAttribute("aria-label", `Sort ${name} by metric`);
+  metricNames.forEach(m => {
+    const opt = document.createElement("option");
+    opt.value = m;
+    opt.textContent = m;
+    select.append(opt);
+  });
+  const dirBtn = document.createElement("button");
+  dirBtn.type = "button";
+  dirBtn.className = "topic-action secondary";
+  let desc = true;
+  dirBtn.textContent = "High → Low";
+  const out = document.createElement("ol");
+  out.style.cssText = "margin:6px 0 0 18px;font-size:0.9rem;line-height:1.5;";
+
+  const renderSorted = () => {
+    out.replaceChildren();
+    const metric = select.value;
+    const idx = headers.indexOf(metric);
+    if (idx < 0) return;
+    const numeric = [];
+    const unavailable = [];
+    for (const r of rows) {
+      const val = r.values[idx];
+      if (typeof val === "number" && Number.isFinite(val)) {
+        numeric.push({ label: r.label, val });
+      } else {
+        unavailable.push({ label: r.label, status: reportedRankingValue(val) ? String(val) : "Unavailable" });
+      }
+    }
+    numeric.sort((a, b) => desc ? b.val - a.val : a.val - b.val);
+    if (!numeric.length) {
+      const li = document.createElement("li");
+      li.textContent = `No numeric observations yet (${unavailable.length} unavailable/pending excluded from numerical sort).`;
+      out.append(li);
+      return;
+    }
+    numeric.slice(0, 10).forEach(item => {
+      const li = document.createElement("li");
+      li.textContent = `${item.label} — ${dossierText(item.val)}`;
+      out.append(li);
+    });
+    if (unavailable.length) {
+      const note = document.createElement("li");
+      note.style.opacity = "0.7";
+      note.textContent = `${unavailable.length} record(s) without numeric observation excluded from numerical ranking.`;
+      out.append(note);
+    }
+  };
+  select.addEventListener("change", renderSorted);
+  dirBtn.addEventListener("click", () => {
+    desc = !desc;
+    dirBtn.textContent = desc ? "High → Low" : "Low → High";
+    renderSorted();
+  });
+  controls.append(select, dirBtn);
+  wrap.append(controls, out);
+  renderSorted();
+  return wrap;
+}
+
 function renderRunTopic(dossier, context) {
   const query = context.run ? `run=${encodeURIComponent(context.run)}` : "example=state-space-models";
   
@@ -269,6 +349,20 @@ function renderRunTopic(dossier, context) {
     actions.append(excelLink, dossierLink("Browse papers ↗", papersUrl, "topic-action secondary"));
     if (context.run) {
       actions.append(dossierLink("Ask chat about this topic ↗", `/chat?research_run_id=${encodeURIComponent(context.run)}`, "topic-action secondary"));
+      const cancelBtn = document.createElement("button");
+      cancelBtn.type = "button";
+      cancelBtn.id = "topic-cancel-enrichment";
+      cancelBtn.className = "topic-action secondary";
+      cancelBtn.textContent = "Pause enrichment";
+      cancelBtn.addEventListener("click", async () => {
+        enrichmentCancelled = true;
+        cancelBtn.disabled = true;
+        cancelBtn.textContent = "Enrichment paused";
+        try {
+          await fetch(`/api/research/intelligence/runs/${encodeURIComponent(context.run)}/cancel-enrichment`, { method: "POST" });
+        } catch (_) { /* Local pause remains active. */ }
+      });
+      actions.append(cancelBtn);
     }
   }
   
@@ -329,7 +423,7 @@ function renderRunTopic(dossier, context) {
         const value = document.createElement("dd"); value.textContent = `${metric.populated} of ${group.row_count} records`;
         item.append(term, value); list.append(item);
       }
-      details.append(list); metricPreview.append(details);
+      details.append(list, buildNumericSorter(dossier, name, group)); metricPreview.append(details);
     }
   }
   
@@ -404,6 +498,18 @@ function renderRunTopic(dossier, context) {
         const claimsCount = paper.extracted?.claims?.length || 0;
         const sourceCount = paper.sources?.length || 0;
         
+        const paperHeaderVal = hdr => {
+          const idx = (dossier.paper_headers || []).indexOf(hdr);
+          return idx >= 0 && Array.isArray(paper.rankable_values) ? paper.rankable_values[idx] : null;
+        };
+        for (const [hdr, lbl] of [["Total citation count", "cites"], ["FWCI", "FWCI"], ["Reference count", "refs"], ["Institution count", "inst"], ["Collaborating country count", "countries"]]) {
+          const mv = paperHeaderVal(hdr);
+          if (typeof mv === "number" && Number.isFinite(mv)) {
+            const b = document.createElement("span");
+            b.textContent = `${dossierText(mv)} ${lbl}`;
+            badges.append(b);
+          }
+        }
         if (methodsCount) {
           const b = document.createElement("span"); b.textContent = `${methodsCount} methods`; badges.append(b);
         }
@@ -533,20 +639,33 @@ window.addEventListener("load", async () => {
 });
 
 async function enrichInventories(run) {
+  enrichmentCancelled = false;
   const status = dossierEl("topic-bibliometrics-status");
-  const endpoint = `/api/research/intelligence/runs/${encodeURIComponent(run)}/inventory-step?steps=6`;
+  const endpoint = `/api/research/intelligence/runs/${encodeURIComponent(run)}/inventory-step?steps=4`;
   for (let step = 0; step < 40; step++) {
+    if (enrichmentCancelled) {
+      if (status) status.textContent = "Enrichment paused by user. Saved progress is preserved in the database.";
+      return;
+    }
     try {
       const response = await fetch(endpoint, { method: "POST", cache: "no-store" });
       if (!response.ok) throw new Error(`Inventory service returned ${response.status}`);
       const progress = await response.json();
+      if (progress.status === "budget_exhausted" || progress.status === "BUDGET_EXHAUSTED") {
+        if (status) status.textContent = "Daily provider budget reached. Enrichment paused safely without extra cost; saved progress will resume tomorrow.";
+        return;
+      }
       if (progress.status === "complete") {
-        if (status) status.textContent = `Author and venue inventory pass finished: ${progress.completed}/${progress.total} complete${progress.bulk_required ? `; ${progress.bulk_required} requires bulk data` : ""}${progress.partial ? `; ${progress.partial} partial` : ""}. Refreshing metrics…`;
+        if (status) status.textContent = `Bibliometric enrichment finished: ${progress.completed}/${progress.total} complete${progress.bulk_required ? `; ${progress.bulk_required} requires bulk data` : ""}${progress.partial ? `; ${progress.partial} partial` : ""}. Refreshing metrics…`;
         const refreshed = await fetch(`/api/research/intelligence/runs/${encodeURIComponent(run)}/dossier`, { cache: "no-store" });
         if (refreshed.ok) renderRunTopic(await refreshed.json(), { run });
         return;
       }
-      if (status) status.textContent = `Checking complete ${progress.kind} publication history: ${progress.works_fetched}/${progress.expected_count ?? "?"} works for ${progress.entity_id}; ${progress.completed}/${progress.total} inventories complete. Blank metrics remain unavailable until verified.`;
+      if (status) status.textContent = `Enriching ${progress.kind || "bibliometrics"}: ${progress.works_fetched ?? 0}/${progress.expected_count ?? "?"} works for ${progress.entity_id || "run"}; ${progress.completed ?? 0}/${progress.total ?? 0} inventories complete. Unavailable values stay labelled.`;
+      if (step % 2 === 1) {
+        const refreshed = await fetch(`/api/research/intelligence/runs/${encodeURIComponent(run)}/dossier`, { cache: "no-store" });
+        if (refreshed.ok) renderRunTopic(await refreshed.json(), { run });
+      }
       if (progress.status === "PROVIDER_UNAVAILABLE") return;
       if (progress.status === "BULK_REQUIRED" || progress.status === "PARTIAL") continue;
     } catch (error) {

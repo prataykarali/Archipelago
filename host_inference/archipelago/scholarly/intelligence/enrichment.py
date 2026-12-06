@@ -37,16 +37,28 @@ def _get_json_with_retry(
     timeout: int = DEFAULT_TIMEOUT_SECONDS,
 ) -> tuple[dict[str, Any] | None, str | None]:
     """Execute GET with rate-limit-aware backoff; return (payload, error_status)."""
-    if url.startswith("https://api.openalex.org/") and (
-        api_key := os.getenv("OPENALEX_API_KEY", "").strip()
-    ):
-        params = {**(params or {}), "api_key": api_key}
+    if url.startswith("https://api.openalex.org/"):
+        extra: dict[str, Any] = {}
+        if api_key := os.getenv("OPENALEX_API_KEY", "").strip():
+            extra["api_key"] = api_key
+        mailto = (
+            os.getenv("OPENALEX_MAILTO", "").strip()
+            or os.getenv("ARCHIPELAGO_CONTACT_EMAIL", "").strip()
+        )
+        if mailto:
+            extra["mailto"] = mailto
+        if extra:
+            params = {**extra, **(params or {})}
     for attempt in range(MAX_RETRIES + 1):
         try:
             resp = client.get(url, params=params, timeout=timeout)
             if resp.status_code == 429 or resp.status_code >= 500:
                 if attempt < MAX_RETRIES:
-                    time.sleep(0.4 * (attempt + 1))
+                    retry_after = resp.headers.get("Retry-After", "").strip()
+                    wait = 0.4 * (attempt + 1)
+                    if retry_after.isdigit():
+                        wait = min(3.0, max(0.4, float(retry_after)))
+                    time.sleep(wait)
                     continue
                 return (
                     None,
@@ -788,16 +800,21 @@ def enrich_papers_multi_provider(
 
     # 1. Batched OpenAlex DOI enrichment for papers NOT already from OpenAlex
     oa_targets = [p for p in papers if p.get("doi") and not _has_prov(p, "openalex")][
-        :max_per_provider
+        : max(max_per_provider, BATCH_SIZE)
     ]
     if oa_targets:
         dois_filter = "|".join(f"https://doi.org/{p['doi'].strip().lower()}" for p in oa_targets)
         audit["openalex"]["attempts"] += len(oa_targets)
+        oa_params: dict[str, Any] = {"filter": f"doi:{dois_filter}", "per-page": len(oa_targets)}
+        if oa_key := os.getenv("OPENALEX_API_KEY", "").strip():
+            oa_params["api_key"] = oa_key
+        if oa_mailto := (os.getenv("OPENALEX_MAILTO", "").strip() or email):
+            oa_params["mailto"] = oa_mailto
         resp, err = reliability_client().get(
             client,
             "openalex",
             "https://api.openalex.org/works",
-            params={"filter": f"doi:{dois_filter}", "per-page": len(oa_targets)},
+            params=oa_params,
             headers=headers,
             timeout=DEFAULT_TIMEOUT_SECONDS,
             ttl_seconds=ttl,
@@ -815,9 +832,11 @@ def enrich_papers_multi_provider(
                 item = by_doi.get(d)
                 if item:
                     oa_id = item.get("id")
-                    p.setdefault("identifiers", {})["openalex_id"] = (
-                        p["identifiers"].get("openalex_id") or oa_id
-                    )
+                    ids = p.setdefault("identifiers", {})
+                    ids["openalex_id"] = ids.get("openalex_id") or oa_id
+                    pmid_raw = str((item.get("ids") or {}).get("pmid") or "").rsplit("/", 1)[-1]
+                    if pmid_raw.isdigit() and not ids.get("pubmed_id"):
+                        ids["pubmed_id"] = pmid_raw
                     meta = p.setdefault("source_metadata", {})
                     if item.get("fwci") is not None and p.get("fwci") is None:
                         p["fwci"] = item.get("fwci")
@@ -830,6 +849,32 @@ def enrich_papers_multi_provider(
                         meta["counts_by_year"] = item["counts_by_year"]
                     if item.get("cited_by_percentile_year") is not None:
                         meta["cited_by_percentile_year"] = item["cited_by_percentile_year"]
+                        p["cited_by_percentile_year"] = item["cited_by_percentile_year"]
+                    if isinstance(item.get("institutions_distinct_count"), int) and p.get("institutions_distinct_count") is None:
+                        p["institutions_distinct_count"] = item["institutions_distinct_count"]
+                    if isinstance(item.get("countries_distinct_count"), int) and p.get("countries_distinct_count") is None:
+                        p["countries_distinct_count"] = item["countries_distinct_count"]
+                    authorships = item.get("authorships") or []
+                    if p.get("institutions_distinct_count") is None and authorships:
+                        inst_ids = {
+                            str(inst.get("id"))
+                            for a in authorships
+                            if isinstance(a, dict)
+                            for inst in (a.get("institutions") or [])
+                            if isinstance(inst, dict) and inst.get("id")
+                        }
+                        if inst_ids:
+                            p["institutions_distinct_count"] = len(inst_ids)
+                    if p.get("countries_distinct_count") is None and authorships:
+                        c_codes = {
+                            str(code).upper()
+                            for a in authorships
+                            if isinstance(a, dict)
+                            for code in (a.get("countries") or [])
+                            if code
+                        }
+                        if c_codes:
+                            p["countries_distinct_count"] = len(c_codes)
                     if isinstance(item.get("referenced_works"), list):
                         p["reference_count"] = len(item["referenced_works"])
                         if not p.get("references"):
@@ -841,7 +886,7 @@ def enrich_papers_multi_provider(
                     if not meta.get("author_openalex_ids"):
                         meta["author_openalex_ids"] = [
                             (a.get("author") or {}).get("id")
-                            for a in (item.get("authorships") or [])
+                            for a in authorships
                         ]
                     if not p.get("topics"):
                         p["topics"] = [
@@ -1074,6 +1119,16 @@ def enrich_papers_multi_provider(
         )
         now = datetime.now(UTC).isoformat()
         if resp is not None and resp.ok:
+            attrs = (_safe_json(resp).get("data") or {}).get("attributes") or {}
+            views = attrs.get("viewsCount")
+            downloads = attrs.get("downloadsCount")
+            usage = p.setdefault("usage_metrics", {})
+            if isinstance(views, int) and not isinstance(views, bool) and views >= 0:
+                usage["views"] = views
+                usage["provider"] = "datacite"
+            if isinstance(downloads, int) and not isinstance(downloads, bool) and downloads >= 0:
+                usage["downloads"] = downloads
+                usage["provider"] = "datacite"
             _attach_provenance(p, "datacite", doi, f"https://doi.org/{doi}", now)
             audit["datacite"]["successes"] += 1
             secondary_matches["datacite"] += 1

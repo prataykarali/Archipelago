@@ -16,10 +16,12 @@ from typing import Any
 
 import requests
 
+from .budget_guard import reserve_budget
 from .enrichment import _get_json_with_retry
 
 ENTITY_RE = re.compile(r"^[AS]\d+$")
 MAX_WORKS_PER_INVENTORY = 10_000
+MAX_OPENCITATIONS_BYTES = 5_000_000
 PAGE_SIZE = 100
 CACHE_DAYS = 30
 CACHE_TABLE = "bibliometric_inventory_cache"
@@ -117,13 +119,21 @@ def _save_state(kind: str, entity_id: str, state: dict[str, Any], session: reque
 
 
 def _fetch_page(kind: str, entity_id: str, cursor: str, page: int, session: requests.Session, page_size: int = PAGE_SIZE) -> tuple[dict[str, Any] | None, str | None]:
+    allowed, _budget = reserve_budget("openalex", cost=1, session=session)
+    if not allowed:
+        return None, "BUDGET_EXHAUSTED"
     field = "authorships.author.id" if kind == "author" else "primary_location.source.id"
+    select = (
+        "id,cited_by_count,publication_year,fwci,authorships"
+        if kind == "author"
+        else "id,cited_by_count,publication_year,fwci"
+    )
     paging = ({"cursor": cursor} if os.getenv("OPENALEX_API_KEY", "").strip()
               else {"page": page})
     return _get_json_with_retry(
         session, "https://api.openalex.org/works",
         params={"filter": f"{field}:{entity_id}", "per_page": page_size,
-                **paging, "select": "id,cited_by_count,publication_year"},
+                **paging, "select": select},
         timeout=12,
     )
 
@@ -189,8 +199,34 @@ def advance_inventory(
                 if not isinstance(cites, int) or cites < 0:
                     state["invalid_work_count"] = state.get("invalid_work_count", 0) + 1
                     continue
-                works[str(item["id"])] = {"id": item["id"], "cited_by_count": cites,
-                                          "publication_year": year if isinstance(year, int) else None}
+                entry: dict[str, Any] = {
+                    "id": item["id"],
+                    "cited_by_count": cites,
+                    "publication_year": year if isinstance(year, int) else None,
+                }
+                if isinstance(item.get("fwci"), (int, float)) and not isinstance(item.get("fwci"), bool):
+                    entry["fwci"] = float(item["fwci"])
+                if kind == "author" and isinstance(item.get("authorships"), list):
+                    coauthors: list[str] = []
+                    is_first = False
+                    is_corr: bool | None = None
+                    for pos, auth in enumerate(item["authorships"]):
+                        if not isinstance(auth, dict):
+                            continue
+                        aid = str((auth.get("author") or {}).get("id") or "").rsplit("/", 1)[-1]
+                        if aid:
+                            if aid == entity_id:
+                                if pos == 0 or auth.get("author_position") == "first":
+                                    is_first = True
+                                if isinstance(auth.get("is_corresponding"), bool):
+                                    is_corr = bool(is_corr or auth["is_corresponding"])
+                            else:
+                                coauthors.append(aid)
+                    entry["coauthors"] = coauthors
+                    entry["is_first"] = is_first
+                    if is_corr is not None:
+                        entry["is_corresponding"] = is_corr
+                works[str(item["id"])] = entry
             state["works"] = list(works.values())
             state["pages"] = int(state.get("pages") or 0) + 1
             state["cursor"] = meta.get("next_cursor")
@@ -306,178 +342,20 @@ def hydrate_run(run: dict[str, Any], session: requests.Session | None = None) ->
             observations = paper.setdefault("citation_observations", [])
             if not any(o.get("provider") == "semantic_scholar" for o in observations):
                 observations.append({"provider": "semantic_scholar", "count": state["citation_count"]})
+    try:
+        from .supplementary_enrichment import hydrate_supplementary
+
+        hydrate_supplementary(prepared, session)
+    except (RuntimeError, requests.RequestException, ValueError):
+        pass
     return prepared
 
 
-def _opencitations_dois(run: dict[str, Any]) -> list[str]:
-    return list(dict.fromkeys(
-        doi for paper in run.get("papers") or []
-        if (doi := str(paper.get("doi") or "").strip().lower().removeprefix("https://doi.org/"))
-    ))
-
-
-def load_opencitations_states(run: dict[str, Any], session: requests.Session | None = None) -> dict[str, dict[str, Any]]:
-    """Read provider-scoped DOI citation classifications from the shared cache."""
-    creds = _credentials()
-    if not creds:
-        raise RuntimeError("metric_cache_not_configured")
-    dois = _opencitations_dois(run)
-    if not dois:
-        return {}
-    url, key = creds
-    keys = [_cache_key("paper_oc", doi) for doi in dois]
-    response = (session or requests.Session()).get(
-        f"{url}/rest/v1/{CACHE_TABLE}", headers=_cache_headers(key),
-        params={"cache_key": f"in.({','.join(keys)})", "select": "cache_key,response,expires_at", "limit": 100},
-        timeout=10,
-    )
-    response.raise_for_status()
-    now = datetime.now(UTC)
-    by_key: dict[str, dict[str, Any]] = {}
-    payload = response.json()
-    for row in payload if isinstance(payload, list) else []:
-        try:
-            expiry = datetime.fromisoformat(str(row.get("expires_at")).replace("Z", "+00:00"))
-        except (ValueError, TypeError):
-            continue
-        if expiry > now and isinstance(row.get("response"), dict):
-            by_key[row["cache_key"]] = row["response"]
-    return {doi: by_key[_cache_key("paper_oc", doi)] for doi in dois
-            if _cache_key("paper_oc", doi) in by_key}
-
-
-def load_semantic_scholar_states(run: dict[str, Any], session: requests.Session | None = None) -> dict[str, dict[str, Any]]:
-    """Read identifier-verified batch observations without changing saved runs."""
-    creds = _credentials()
-    if not creds:
-        raise RuntimeError("metric_cache_not_configured")
-    dois = _opencitations_dois(run)
-    if not dois:
-        return {}
-    url, key = creds
-    keys = [_cache_key("paper_s2", doi) for doi in dois]
-    response = (session or requests.Session()).get(
-        f"{url}/rest/v1/{CACHE_TABLE}", headers=_cache_headers(key),
-        params={"cache_key": f"in.({','.join(keys)})", "select": "cache_key,response,expires_at", "limit": 100},
-        timeout=10,
-    )
-    response.raise_for_status()
-    now = datetime.now(UTC)
-    payload = response.json()
-    by_key: dict[str, dict[str, Any]] = {}
-    for row in payload if isinstance(payload, list) else []:
-        try:
-            expiry = datetime.fromisoformat(str(row.get("expires_at")).replace("Z", "+00:00"))
-        except (ValueError, TypeError):
-            continue
-        if expiry > now and isinstance(row.get("response"), dict):
-            by_key[row["cache_key"]] = row["response"]
-    return {doi: by_key[_cache_key("paper_s2", doi)] for doi in dois
-            if _cache_key("paper_s2", doi) in by_key}
-
-
-def advance_semantic_scholar(run: dict[str, Any], session: requests.Session | None = None) -> dict[str, Any]:
-    """Retry all still-unresolved DOI IDs through the official 500-ID batch API."""
-    client = session or requests.Session()
-    target_dois = _opencitations_dois(run)
-    states = load_semantic_scholar_states(run, client)
-    pending = [doi for doi in target_dois if (states.get(doi) or {}).get("status")
-               not in {"COMPLETE", "NOT_FOUND", "IDENTITY_MISMATCH"}]
-    if not pending:
-        return {"status": "complete", "completed": len(states), "total": len(target_dois),
-                "identity_mismatches": sum(s.get("status") == "IDENTITY_MISMATCH"
-                                           for s in states.values())}
-    headers = {"Accept": "application/json"}
-    if key := os.getenv("SEMANTIC_SCHOLAR_API_KEY", "").strip():
-        headers["x-api-key"] = key
-    try:
-        response = client.post(
-            "https://api.semanticscholar.org/graph/v1/paper/batch",
-            params={"fields": "paperId,externalIds,citationCount,influentialCitationCount,referenceCount,url"},
-            headers=headers, json={"ids": [f"DOI:{doi}" for doi in pending[:100]]}, timeout=20,
-        )
-        if response.status_code == 429:
-            return {"status": "rate_limited", "http_status": 429,
-                    "completed": len(states), "total": len(target_dois)}
-        response.raise_for_status()
-        items = response.json()
-        if not isinstance(items, list) or len(items) != min(len(pending), 100):
-            raise ValueError("invalid_semantic_scholar_batch")
-    except (requests.RequestException, ValueError) as exc:
-        return {"status": "provider_unavailable", "error": type(exc).__name__,
-                "completed": len(states), "total": len(target_dois)}
-    for doi, item in zip(pending[:100], items, strict=True):
-        state: dict[str, Any] = {"provider": "semantic_scholar", "doi": doi,
-                                 "retrieved_at": datetime.now(UTC).isoformat(),
-                                 "http_status": response.status_code}
-        if isinstance(item, dict) and item.get("paperId"):
-            returned = str((item.get("externalIds") or {}).get("DOI") or "").lower().removeprefix("https://doi.org/")
-            if returned != doi:
-                state.update({"status": "IDENTITY_MISMATCH", "returned_doi": returned})
-            else:
-                state.update({"status": "COMPLETE", "paper_id": item["paperId"],
-                              "citation_count": item.get("citationCount"),
-                              "influential_citations": item.get("influentialCitationCount"),
-                              "reference_count": item.get("referenceCount"),
-                              "source_url": item.get("url")})
-        else:
-            state["status"] = "NOT_FOUND"
-        _save_state("paper_s2", doi, state, client)
-        states[doi] = state
-    return {"status": "pending", "completed": sum(
-        state.get("status") in {"COMPLETE", "NOT_FOUND", "IDENTITY_MISMATCH"} for state in states.values()),
-        "total": len(target_dois)}
-
-
-def advance_opencitations(run: dict[str, Any], session: requests.Session | None = None,
-                          max_papers: int = 3) -> dict[str, Any]:
-    """Fetch bounded incoming edges; do not mix OpenCitations counts with OpenAlex."""
-    client = session or requests.Session()
-    dois = _opencitations_dois(run)
-    states = load_opencitations_states(run, client)
-    pending = [doi for doi in dois if (states.get(doi) or {}).get("status")
-               not in {"COMPLETE", "NOT_FOUND"}]
-    if not pending:
-        return {"status": "complete", "completed": sum(
-            state.get("status") == "COMPLETE" for state in states.values()),
-            "total": len(dois)}
-    processed = 0
-    for doi in pending[:max(1, min(max_papers, 5))]:
-        state: dict[str, Any] = {"provider": "opencitations", "doi": doi,
-                                 "retrieved_at": datetime.now(UTC).isoformat()}
-        try:
-            response = client.get(
-                f"https://api.opencitations.net/index/v2/citations/doi:{doi}",
-                headers={"Accept": "application/json"}, timeout=15,
-            )
-            state["http_status"] = response.status_code
-            state["response_sha256"] = hashlib.sha256(response.content).hexdigest()
-            if response.status_code == 429:
-                return {"status": "rate_limited", "completed": len(states),
-                        "total": len(dois), "processed": processed}
-            if response.status_code == 404:
-                state["status"] = "NOT_FOUND"
-            else:
-                response.raise_for_status()
-                edges = response.json()
-                if not isinstance(edges, list):
-                    raise ValueError("invalid_opencitations_response")
-                classes = [str(edge.get("author_sc") or "").lower()
-                           for edge in edges if isinstance(edge, dict)]
-                state.update({
-                    "status": "COMPLETE", "incoming_citation_count": len(edges),
-                    "author_self_count": classes.count("yes"),
-                    "author_nonself_count": classes.count("no"),
-                    "classification_complete": len(classes) == len(edges)
-                    and all(value in {"yes", "no"} for value in classes),
-                    "scope": "OpenCitations indexed incoming edges only",
-                })
-        except (requests.RequestException, ValueError) as exc:
-            return {"status": "provider_unavailable", "error": type(exc).__name__,
-                    "completed": len(states), "total": len(dois), "processed": processed}
-        _save_state("paper_oc", doi, state, client)
-        states[doi] = state
-        processed += 1
-    return {"status": "pending", "completed": sum(
-        state.get("status") == "COMPLETE" for state in states.values()),
-        "total": len(dois), "processed": processed}
+from .citation_graph_enrichment import (  # noqa: E402, F401
+    MAX_OPENCITATIONS_BYTES,
+    _opencitations_dois,
+    advance_opencitations,
+    advance_semantic_scholar,
+    load_opencitations_states,
+    load_semantic_scholar_states,
+)

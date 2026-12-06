@@ -61,7 +61,12 @@ def _year(run: dict[str, Any]) -> int:
     return int(raw[:4]) if raw[:4].isdigit() else date.today().year
 
 
-def _index_metrics(works: Any, as_of_year: int) -> dict[str, Any]:
+def _index_metrics(
+    works: Any,
+    as_of_year: int,
+    *,
+    author_id: str | None = None,
+) -> dict[str, Any]:
     """Calculate exact work-distribution indices only from a complete inventory."""
     if not isinstance(works, list):
         return {}
@@ -93,7 +98,7 @@ def _index_metrics(works: Any, as_of_year: int) -> dict[str, Any]:
     )
     h5 = sum(count >= rank for rank, count in enumerate(h5_counts, 1))
     duration = as_of_year - min(years) + 1 if years else None
-    return {
+    result: dict[str, Any] = {
         "h-index": h,
         "i10-index": sum(c >= 10 for c in citations),
         "i20-index": sum(c >= 20 for c in citations),
@@ -112,6 +117,30 @@ def _index_metrics(works: Any, as_of_year: int) -> dict[str, Any]:
         "Publications per year": len(citations) / duration if dates_complete and duration else None,
         "m-quotient": h / duration if dates_complete and duration else None,
     }
+    fwci_vals = [
+        val for w in records.values() if (val := observed(w.get("fwci"))) is not None
+    ]
+    if fwci_vals:
+        result["FWCI"] = sum(fwci_vals) / len(fwci_vals)
+    if author_id:
+        norm_aid = str(author_id).rsplit("/", 1)[-1]
+        if records and all(isinstance(w.get("coauthors"), list) for w in records.values()):
+            coauthors = {
+                str(cid).rsplit("/", 1)[-1]
+                for w in records.values()
+                for cid in w["coauthors"]
+                if cid
+            } - {norm_aid}
+            result["Co-author count"] = len(coauthors)
+        if records and all(isinstance(w.get("is_first"), bool) for w in records.values()):
+            result["First-author paper count"] = sum(
+                1 for w in records.values() if w["is_first"]
+            )
+        if records and all(isinstance(w.get("is_corresponding"), bool) for w in records.values()):
+            result["Corresponding-author paper count"] = sum(
+                1 for w in records.values() if w["is_corresponding"]
+            )
+    return result
 
 
 def author_metrics(observation: dict[str, Any] | None, run: dict[str, Any]) -> dict[str, Any]:
@@ -138,7 +167,13 @@ def author_metrics(observation: dict[str, Any] | None, run: dict[str, Any]) -> d
     # OpenAlex author counts_by_year covers a recent reporting window. Its
     # oldest year cannot establish a lifetime career start.
     if metrics.get("inventory_status") == "COMPLETE":
-        values.update(_index_metrics(metrics.get("works_inventory"), _year(run)))
+        values.update(
+            _index_metrics(
+                metrics.get("works_inventory"),
+                _year(run),
+                author_id=str(observation.get("id") or ""),
+            )
+        )
     return values
 
 
@@ -165,7 +200,16 @@ def publication_metrics(details: dict[str, Any]) -> dict[str, Any]:
     if details.get("inventory_status") == "COMPLETE":
         works = details.get("works_inventory")
         indexed = _index_metrics(works, date.today().year)
-        for metric in ("h-index", "h5-index", "i10-index", "i100-index", "g-index", "Total citations", "Total publications"):
+        for metric in (
+            "h-index",
+            "h5-index",
+            "i10-index",
+            "i100-index",
+            "g-index",
+            "Total citations",
+            "Total publications",
+            "FWCI",
+        ):
             if metric in indexed:
                 values[metric] = indexed[metric]
         if indexed:
@@ -181,6 +225,19 @@ def publication_metrics(details: dict[str, Any]) -> dict[str, Any]:
             )
             h5 = indexed.get("h5-index")
             values["h5-median"] = median(recent_counts[:h5]) if h5 else None
+    agg = details.get("openalex_aggregates")
+    if isinstance(agg, dict) and agg.get("status") == "COMPLETE":
+        total_w = observed(agg.get("total_works"))
+        cited_w = observed(agg.get("cited_works"))
+        uncited_w = observed(agg.get("uncited_works"))
+        i100_w = observed(agg.get("i100_count"))
+        if values.get("i100-index") is None and i100_w is not None:
+            values["i100-index"] = int(i100_w)
+        if total_w and total_w > 0:
+            if values.get("Cited publication percentage") is None and cited_w is not None:
+                values["Cited publication percentage"] = PERCENT * cited_w / total_w
+            if values.get("Uncited publication percentage") is None and uncited_w is not None:
+                values["Uncited publication percentage"] = PERCENT * uncited_w / total_w
     # Authorized dataset imports (SCImago, CWTS, JCR, Scopus) land in the
     # Supabase venue registry. Only a numeric, rights-tagged observation is
     # copied into the sheet; absent imports keep their labelled status.
@@ -199,6 +256,10 @@ def paper_metrics(paper: dict[str, Any], run: dict[str, Any]) -> dict[str, Any]:
     metadata = paper.get("source_metadata") or {}
     icite = paper.get("icite_metrics") or {}
     dimensions = paper.get("dimensions_metrics") or {}
+    incites = paper.get("incites_metrics") or {}
+    altmetric = paper.get("altmetric_metrics") or {}
+    mendeley = paper.get("mendeley_metrics") or {}
+    usage = paper.get("usage_metrics") or {}
     opencitations = paper.get("opencitations_metrics") or {}
     values.update(
         {
@@ -207,10 +268,18 @@ def paper_metrics(paper: dict[str, Any], run: dict[str, Any]) -> dict[str, Any]:
             "Reference count": observed(paper.get("reference_count")),
             "FWCI": observed(paper.get("fwci")),
             "RCR": observed(icite.get("rcr")),
+            "CNCI": observed(incites.get("cnci"))
+            if incites.get("provider") == "clarivate_incites" else None,
             # Export FCR means Dimensions Field Citation Ratio. NIH iCite's
             # similarly abbreviated Field Citation Rate is not equivalent.
             "FCR": observed(dimensions.get("field_citation_ratio"))
             if dimensions.get("provider") == "dimensions" else None,
+            "Altmetric Attention Score": observed(altmetric.get("score"))
+            if altmetric.get("provider") == "altmetric" else None,
+            "Download count": observed(usage.get("downloads")),
+            "View count": observed(usage.get("views")),
+            "Reader count": observed(mendeley.get("reader_count"))
+            if mendeley.get("provider") == "mendeley" else None,
             "Institution count": observed(paper.get("institutions_distinct_count")),
             "Collaborating country count": observed(paper.get("countries_distinct_count")),
         }
@@ -255,8 +324,11 @@ def paper_metrics(paper: dict[str, Any], run: dict[str, Any]) -> dict[str, Any]:
     if isinstance(year_percentile, dict):
         low = observed(year_percentile.get("min"))
         high = observed(year_percentile.get("max"))
-        if low is not None and low == high and high <= PERCENT:
-            values["Publication-year citation percentile"] = low
+        if low is not None and high is not None and low <= high <= PERCENT:
+            if low == high:
+                values["Publication-year citation percentile"] = low
+            elif high - low == 1:
+                values["Publication-year citation percentile"] = (low + high) / 2.0
     elif (point := observed(year_percentile)) is not None and point <= PERCENT:
         values["Publication-year citation percentile"] = point
     return values
