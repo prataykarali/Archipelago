@@ -234,6 +234,20 @@ def hydrate_run(run: dict[str, Any], session: requests.Session | None = None) ->
             venue["inventory_provider"] = "openalex"
             venue["inventory_retrieved_at"] = state.get("retrieved_at")
     try:
+        from .venue_metric_registry import load_openalex_venue_metrics
+        venue_metrics = load_openalex_venue_metrics(prepared, session)
+    except (RuntimeError, requests.RequestException, ValueError):
+        venue_metrics = {}
+    for paper in prepared.get("papers") or []:
+        venue = paper.get("venue_details") or {}
+        sid = str(venue.get("id") or "").rsplit("/", 1)[-1]
+        metric = venue_metrics.get(sid)
+        if metric and venue.get("provider") == "openalex":
+            venue["openalex_2yr_mean_citedness"] = metric["metric_value"]
+            venue["metric_registry_source"] = "supabase.venue_metric_registry"
+            venue["metric_registry_version"] = metric.get("dataset_version")
+            venue["metric_registry_hash"] = metric.get("dataset_hash")
+    try:
         oc_states = load_opencitations_states(prepared, session)
     except (RuntimeError, requests.RequestException, ValueError):
         oc_states = {}

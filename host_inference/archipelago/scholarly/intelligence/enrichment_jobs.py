@@ -71,6 +71,8 @@ def tick(max_steps: int = 8) -> dict[str, Any]:
         for _ in range(max(1, min(max_steps, 12))):
             inventory = advance_inventory(run, max_pages=2)
             if inventory.get("status") == "complete":
+                from .venue_metric_registry import upsert_openalex_venue_metrics
+                registry_result = upsert_openalex_venue_metrics(run)
                 oc_result = advance_opencitations(run, max_papers=3)
                 result = (advance_semantic_scholar(run)
                           if oc_result.get("status") == "complete" else oc_result)
@@ -80,7 +82,8 @@ def tick(max_steps: int = 8) -> dict[str, Any]:
             if result.get("status") == "complete":
                 _update(key, status="COMPLETE", lease_until=None, last_error=None)
                 return {"status": "complete", "steps": steps, "inventory": inventory,
-                        "paper_enrichment": result}
+                        "paper_enrichment": result,
+                        "venue_registry": registry_result if inventory.get("status") == "complete" else None}
             if result.get("status") in {"PROVIDER_UNAVAILABLE", "PARTIAL", "rate_limited", "provider_unavailable"}:
                 break
         retry = min(60, 2 ** min(int(job.get("attempts") or 1), 6))
