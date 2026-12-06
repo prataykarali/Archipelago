@@ -16,7 +16,7 @@ PAGE_DETAILS = {
     "topic": ("Topic dossier", "Source-backed overview of all saved papers for one topic."),
 }
 PAGE_SCRIPTS = {
-    "papers": ("research_download.js", "research_intelligence.js"),
+    "papers": ("research_download.js", "research_intelligence.js", "research_enrichment.js"),
     "progress": ("research_progress.js",),
     "topics": ("research_topics.js",),
     "paper": ("research_run_dossier.js", "research_paper.js"),
@@ -24,7 +24,7 @@ PAGE_SCRIPTS = {
 }
 SHELL = UI / "research_shell.html"
 FRAGMENTS = UI / "research_pages"
-ASSET_VERSION = "20261206v2"
+ASSET_VERSION = "20261206v3"
 
 
 def render_research_page(page: str) -> Response:

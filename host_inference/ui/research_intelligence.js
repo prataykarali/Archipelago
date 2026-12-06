@@ -354,6 +354,7 @@ function showRun(run) {
       if (activeRunId !== runId) return;
       renderRun(run, dossier);
       s5('intelligence-status').textContent = `Loaded ${s5('paper-results').children.length} verified paper pages.`;
+      if (document.body.classList.contains('research-browse-mode')) void enrichPapersRun(run, runId);
     })
     .catch(error => {
       if (activeRunId !== runId) return;
