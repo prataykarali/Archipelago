@@ -157,9 +157,9 @@ def advance_inventory(
                      for kind, eid, _count in targets}
     if not pending:
         return {"status": "complete",
-                "completed": sum(s.get("status") == "COMPLETE" for s in scoped_states.values()),
-                "bulk_required": sum(s.get("status") == "BULK_REQUIRED" for s in scoped_states.values()),
-                "partial": sum(s.get("status") == "PARTIAL" for s in scoped_states.values()),
+                "completed": sum((s or {}).get("status") == "COMPLETE" for s in scoped_states.values()),
+                "bulk_required": sum((s or {}).get("status") == "BULK_REQUIRED" for s in scoped_states.values()),
+                "partial": sum((s or {}).get("status") == "PARTIAL" for s in scoped_states.values()),
                 "total": len(targets)}
     # Small inventories give useful exact indices first, without altering paper order.
     kind, entity_id, expected = min(pending, key=lambda item: (item[2] is None, item[2] or 0))
@@ -245,7 +245,7 @@ def advance_inventory(
         _save_state(kind, entity_id, state, client)
     states[(kind, entity_id)] = state
     scoped_states[(kind, entity_id)] = state
-    completed = sum(s.get("status") == "COMPLETE" for s in scoped_states.values())
+    completed = sum((s or {}).get("status") == "COMPLETE" for s in scoped_states.values())
     return {"status": state["status"], "kind": kind, "entity_id": entity_id,
             "works_fetched": len(state.get("works") or []), "expected_count": state.get("expected_count"),
             "pages": state.get("pages"), "completed": int(completed), "total": len(targets)}

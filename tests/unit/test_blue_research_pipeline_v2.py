@@ -16,7 +16,7 @@ HOST_INFERENCE_ROOT = str(Path(__file__).resolve().parents[2] / "host_inference"
 if HOST_INFERENCE_ROOT not in sys.path:
     sys.path.insert(0, HOST_INFERENCE_ROOT)
 
-from archipelago.scholarly.intelligence import budget_guard  # noqa: E402
+from archipelago.scholarly.intelligence import budget_guard, inventory_enrichment  # noqa: E402
 from archipelago.scholarly.intelligence.bibliometric_schema import (  # noqa: E402
     AUTHOR_METRICS,
     PAPER_METRICS,
@@ -58,6 +58,22 @@ def test_metric_registry_exact_83_headers_and_machine_readable() -> None:
     payload = export_registry_payload()
     assert payload["total_metrics"] == 83
     assert set(payload["sheets"]) == {"AUTHORS", "PUBLICATIONS", "PAPERS"}
+
+
+@pytest.mark.unit
+def test_new_inventory_targets_do_not_break_export_progress(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A new run has no checkpoints for most authors, so their states are None."""
+    monkeypatch.setattr(inventory_enrichment, "load_states", lambda run, session: {})
+    monkeypatch.setattr(
+        inventory_enrichment,
+        "_targets",
+        lambda run: [("author", "A1", 10_001), ("author", "A2", 10_002)],
+    )
+    monkeypatch.setattr(inventory_enrichment, "_save_state", lambda *args: None)
+    progress = inventory_enrichment.advance_inventory({})
+    assert progress["status"] == "BULK_REQUIRED"
+    assert progress["completed"] == 0
+    assert progress["total"] == 2
     for sheet, names in SHEET_METRICS.items():
         specs = METRIC_SPECS[sheet]
         assert tuple(specs.keys()) == names
