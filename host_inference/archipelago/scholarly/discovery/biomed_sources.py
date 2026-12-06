@@ -96,7 +96,13 @@ def search_europe_pmc(session: requests.Session, query: str, limit: int) -> dict
 
 def search_pubmed(session: requests.Session, query: str, limit: int) -> dict[str, Any]:
     """Query NCBI PubMed E-utilities (esearch + esummary) respecting rate limits."""
-    params: dict[str, Any] = {"db": "pubmed", "term": query, "retmode": "json", "retmax": min(max(1, limit), 20)}
+    # PubMed's default all-fields ranking can return twenty tangential newest
+    # records before a topical title is reached. Prefer an exact phrase in
+    # title/abstract; fall back to the normal search if that has no matches.
+    phrase = " ".join(query.split())
+    focused = 2 <= len(phrase.split()) <= 6 and all(ch.isalnum() or ch.isspace() or ch == '-' for ch in phrase)
+    params: dict[str, Any] = {"db": "pubmed", "term": f'"{phrase}"[Title/Abstract]' if focused else query,
+                              "retmode": "json", "retmax": min(max(1, limit), 20)}
     api_key = os.getenv("NCBI_API_KEY", "").strip()
     if api_key:
         params["api_key"] = api_key
@@ -106,6 +112,14 @@ def search_pubmed(session: requests.Session, query: str, limit: int) -> dict[str
         return {"status": "rate_limited", "http_status": 429, "error": "http_429", "rate_limited": True, "raw_sha256": sha, "raw_body": s_resp.content, "records": []}
     s_resp.raise_for_status()
     id_list = (s_resp.json().get("esearchresult") or {}).get("idlist") or []
+    if not id_list and focused:
+        params["term"] = query
+        s_resp = session.get(PUBMED_SEARCH_URL, params=params, timeout=TIMEOUT_SECONDS)
+        sha = hashlib.sha256(s_resp.content).hexdigest()
+        if s_resp.status_code == 429:
+            return {"status": "rate_limited", "http_status": 429, "error": "http_429", "rate_limited": True, "raw_sha256": sha, "raw_body": s_resp.content, "records": []}
+        s_resp.raise_for_status()
+        id_list = (s_resp.json().get("esearchresult") or {}).get("idlist") or []
     if not id_list:
         return {"status": "live_empty", "http_status": s_resp.status_code, "raw_sha256": sha, "raw_body": s_resp.content, "records": []}
 

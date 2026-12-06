@@ -20,7 +20,7 @@ ALL_MACHINE_SOURCES = (
 DOMAIN_PROFILES: dict[str, tuple[str, ...]] = {
     "biomedical": ("openalex", "semantic_scholar", "europe_pmc", "pubmed", "crossref", "openaire"),
     "datasets_software": ("openalex", "datacite", "crossref", "openaire", "arxiv"),
-    "ai_cs": ("openalex", "semantic_scholar", "arxiv", "dblp", "crossref", "openaire"),
+    "ai_cs": ("openalex", "semantic_scholar", "arxiv", "dblp", "crossref", "openaire", "datacite"),
     "general": ("openalex", "crossref", "semantic_scholar", "arxiv", "openaire", "datacite"),
 }
 

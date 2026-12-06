@@ -4,8 +4,8 @@ const API_PREFIX = "/api/";
 const LOGIN_PATH = "/login";
 // Pages anyone may read without signing in.
 const OPEN_PATHS = new Set(["/", "/landing", "/chat", "/library"]);
-const STUDENT_ROUTES = new Set(["/chat", "/library"]);
-const STAFF_ROUTES = new Set(["/chat", "/library", "/graph"]);
+const STUDENT_ROUTES = new Set(["/chat", "/library", "/research"]);
+const STAFF_ROUTES = new Set(["/chat", "/library", "/research", "/graph"]);
 
 async function loadConfig() {
   try {
@@ -536,4 +536,3 @@ window.archipelagoOpenUserManagementModal = async (principal) => {
 
   await loadUsers();
 };
-

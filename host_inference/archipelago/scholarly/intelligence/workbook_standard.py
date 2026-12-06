@@ -563,7 +563,7 @@ def build_standard_workbook(run: dict[str, Any]) -> BytesIO:
     sh.append(["Notes & limitations", ""])
     sh.cell(sh.max_row, 1).font = SUBTITLE_FONT
     notes = [
-        "Blank metric cells mean the connected sources did not verify that value. Missing counts are never converted to zero. All requested parameter columns remain visible.",
+        "Blank metric cells mean the connected sources did not verify that value. Missing counts are never converted to zero. Columns with no observations in this search are listed below instead of filling the data sheets.",
         "Citation counts reflect a single attributed database (with observation provider); Citations/year = citations / max(1, current_year - year + 1).",
         "Methods, datasets, and evaluation metrics are extracted strictly from verified abstracts and structured metadata.",
         "Author rows are merged only when verified by persistent identifiers (ORCID, OpenAlex, or Semantic Scholar).",
@@ -1072,6 +1072,29 @@ def build_standard_workbook(run: dict[str, Any]) -> BytesIO:
             sh.append([f"{sheet.title}: {label}", summary])
             sh.cell(sh.max_row, 1).font = BODY_FONT
             sh.cell(sh.max_row, 2).font = BODY_FONT
+
+    # Keep the working sheets useful when a provider cannot supply a metric.
+    # The Start Here availability table above still records every omitted field.
+    essential = {
+        "Papers": {"Paper title", "Authors", "Year", "Publication venue", "DOI", "Paper link"},
+        "Authors": {"Author name", "Verified affiliations", "ORCID", "Profile URL"},
+        "Publications": {"Venue name", "Category", "Publisher", "Official link"},
+    }
+    for sheet in (papers_sh, authors_sh, pubs_sh):
+        widths_by_header = {
+            str(sheet.cell(1, col).value): sheet.column_dimensions[get_column_letter(col)].width
+            for col in range(1, sheet.max_column + 1)
+        }
+        for col in range(sheet.max_column, 0, -1):
+            label = str(sheet.cell(1, col).value)
+            if label in essential[sheet.title]:
+                continue
+            if all(sheet.cell(row, col).value is None for row in range(2, sheet.max_row + 1)):
+                sheet.delete_cols(col)
+        for col in range(1, sheet.max_column + 1):
+            label = str(sheet.cell(1, col).value)
+            sheet.column_dimensions[get_column_letter(col)].width = widths_by_header.get(label, 20)
+        sheet.auto_filter.ref = f"A1:{sheet.cell(1, sheet.max_column).coordinate}"
 
     output = BytesIO()
     book.save(output)

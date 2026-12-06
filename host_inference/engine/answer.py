@@ -89,6 +89,8 @@ class Engine:
             path = HERE.parent / "okf_graph.json"
         elif (CACHE / "okf_graph.json").is_file():
             path = CACHE / "okf_graph.json"
+        elif (HERE / "fixtures" / "okf_graph.json").is_file():
+            path = HERE / "fixtures" / "okf_graph.json"
         else:
             path = HERE.parent / "okf_graph.json"
         self.graph = LibraryGraph(path)

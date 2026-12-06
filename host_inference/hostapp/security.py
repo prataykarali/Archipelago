@@ -441,10 +441,19 @@ class AuthGuard:
         role = str(profiles[0].get("role") or "")
         if role not in AUTH_ROLES:
             return None, "Your account role is not permitted in Archipelago."
+        allowed_accounts = {
+            "student": "student",
+            "faculty": "faculty",
+            "librarian": "librarian",
+            "admin": "administrator",
+        }
+        username = str(profiles[0].get("username") or "").strip().casefold()
+        if allowed_accounts.get(username) != role:
+            return None, "This account is not enabled for Archipelago."
         principal = {
             "id": user_id,
             "role": role,
-            "username": profiles[0].get("username") or "",
+            "username": username,
             "token": token,
         }
         if not principal["id"]:

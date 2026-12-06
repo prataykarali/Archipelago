@@ -154,7 +154,7 @@ class PostgresResearchStore:
         return (row["payload"] if isinstance(row["payload"], dict) else json.loads(row["payload"])) if row else None
 
     def list_runs(self, owner: str | None = None) -> list[dict[str, Any]]:
-        """Page the caller's most recent research snapshots, with institutional fallback."""
+        """Page the caller's recent research snapshots."""
         if self._use_rpc():
             runs: list[dict[str, Any]] = []
             if owner:
@@ -162,7 +162,7 @@ class PostgresResearchStore:
                     runs = list(self._rpc("list_runs", {"owner_id": owner}).get("runs") or [])
                 except Exception:
                     pass
-            if not runs:
+            if not owner:
                 try:
                     runs = list(self._rpc("list_runs", {}).get("runs") or [])
                 except Exception:
@@ -172,7 +172,7 @@ class PostgresResearchStore:
             if owner:
                 cursor.execute(
                     "SELECT id, created_at, topic FROM research_intelligence.s5_runs "
-                    "ORDER BY CASE WHEN owner_id::text = %s THEN 0 ELSE 1 END, created_at DESC LIMIT %s",
+                    "WHERE owner_id::text = %s ORDER BY created_at DESC LIMIT %s",
                     (owner, MAX_LIST_ROWS),
                 )
             else:

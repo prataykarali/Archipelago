@@ -190,8 +190,6 @@ class OpenAlexAdapter:
                 "landing_page_url": prim_loc.get("landing_page_url"),
                 "version_status": prim_loc.get("version"),
                 "oa_status": oa_info.get("oa_status"),
-                "fwci": item.get("fwci"),
-                "citation_normalized_percentile": item.get("citation_normalized_percentile"),
                 "countries_distinct_count": item.get("countries_distinct_count"),
                 "institutions_distinct_count": item.get("institutions_distinct_count"),
                 "grants": [
@@ -209,6 +207,9 @@ class OpenAlexAdapter:
                 else None,
                 "referenced_works": item.get("referenced_works"),
                 "counts_by_year": item.get("counts_by_year"),
+                "fwci": item.get("fwci"),
+                "citation_normalized_percentile": item.get("citation_normalized_percentile"),
+                "cited_by_percentile_year": item.get("cited_by_percentile_year"),
                 "keywords": [
                     entry["display_name"]
                     for entry in item.get("keywords") or []

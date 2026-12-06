@@ -33,8 +33,8 @@
         <option value="librarian">Librarian</option>
         <option value="administrator">Administrator</option>
       </select>
-      <label for="username">Username / enrollment number</label>
-      <input id="username" autocomplete="username" maxlength="64" placeholder="Username or enrollment number" required>
+      <label for="username">Username</label>
+      <input id="username" autocomplete="username" maxlength="64" placeholder="student, faculty, librarian, or admin" required>
       <label for="password">Password</label>
       <input id="password" type="password" autocomplete="current-password" placeholder="Your password" required>
       <div id="message" role="status" aria-live="polite"></div>
@@ -49,7 +49,7 @@
 
   <script type="module">
     const EMAIL_DOMAIN = ".iem.archipelago.invalid";
-    const USERNAME_PATTERN = /^[A-Za-z0-9._-]{3,64}$/;
+    const ROLE_USERNAMES = {student: "student", faculty: "faculty", librarian: "librarian", administrator: "admin"};
     const form = document.querySelector("#login-form");
     const message = document.querySelector("#message");
     const roleSelect = document.querySelector("#role");
@@ -72,7 +72,7 @@
 
     function accountEmail(username, role) {
       const cleaned = username.trim().toLowerCase();
-      return cleaned.includes("@") ? cleaned : `${cleaned}@${role}${EMAIL_DOMAIN}`;
+      return `${cleaned}@${role}${EMAIL_DOMAIN}`;
     }
 
     function destinationForRole(role, config) {
@@ -92,9 +92,9 @@
         return fallback.href;
       }
 
-      const allowedPrefixes = ["/chat", "/library", "/read", "/open", "/reader.html"];
+      const allowedPrefixes = ["/chat", "/library", "/read", "/open", "/reader.html", "/research"];
       if (["faculty", "librarian", "administrator"].includes(role)) {
-        allowedPrefixes.push("/research", "/graph");
+        allowedPrefixes.push("/graph");
       }
       const isAllowed = allowedPrefixes.some(prefix => target.pathname.startsWith(prefix));
       if (!isAllowed) {
@@ -123,8 +123,8 @@
       const role = roleSelect.value;
       const username = usernameInput.value.trim();
       const password = passwordInput.value;
-      if (!username.includes("@") && !USERNAME_PATTERN.test(username)) {
-        message.textContent = "Username must be between 3 and 64 characters.";
+      if (username.toLowerCase() !== ROLE_USERNAMES[role]) {
+        message.textContent = "Choose the account type that matches your username.";
         return;
       }
 

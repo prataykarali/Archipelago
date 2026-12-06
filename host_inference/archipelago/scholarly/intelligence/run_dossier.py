@@ -6,9 +6,11 @@ from collections import Counter
 from typing import Any
 
 from .ranking_preview import preview_run
-from .search_rankings import author_identity_key, ordered_author_keys
+from .graph import venue_key
+from .graph import author_key
 from .standard_validation import distinct_standard_papers
 from .workbook_standard import _valid_author_name
+from .workbook_rankable import IDENTITY_COLUMNS
 
 EXTRACTION_FIELDS = ("methods", "datasets", "evaluation_metrics", "claims")
 
@@ -76,12 +78,13 @@ def _paper_detail(paper: dict[str, Any], index: int, values: list[Any]) -> dict[
             if isinstance(author, dict) and _valid_author_name(author)
         ],
         "author_keys": [
-            author_identity_key(paper, author_index)
+            author_key(paper, author_index)
             for author_index, author in enumerate(paper.get("authors") or [])
             if isinstance(author, dict) and _valid_author_name(author)
         ],
         "year": paper.get("year") or int(str(paper.get("publication_date"))[:4]),
         "venue": str(paper.get("venue") or ""),
+        "venue_key": venue_key(paper),
         "publication_type": str(paper.get("publication_type") or ""),
         "doi": str(paper.get("doi") or ""),
         "url": _https(paper.get("url") or paper.get("oa_url")),
@@ -114,22 +117,17 @@ def _paper_detail(paper: dict[str, Any], index: int, values: list[Any]) -> dict[
 def build_run_dossier(run: dict[str, Any]) -> dict[str, Any]:
     """Align paper details and topic totals to the cleansed standard workbook."""
     preview = preview_run(run)
-    valid_papers = [
-        paper
-        for paper in distinct_standard_papers(run.get("papers") or [])
-        if any(_valid_author_name(author) for author in paper.get("authors") or [])
-    ]
-    ranking_rows = preview["sheets"]["Papers"]["rows"]
+    valid_papers = distinct_standard_papers(run.get("papers") or [])
+    ranking_rows = preview["sheets"]["PAPERS"]["rows"]
     if len(valid_papers) != len(ranking_rows):
         raise ValueError("dossier_workbook_mismatch")
     papers = [
         _paper_detail(paper, index, ranking_rows[index]["values"])
         for index, paper in enumerate(valid_papers)
     ]
-    author_keys = ordered_author_keys(valid_papers)
-    author_rows = preview["sheets"]["Authors"]["rows"]
-    if len(author_keys) != len(author_rows):
-        raise ValueError("dossier_author_workbook_mismatch")
+    author_rows = preview["sheets"]["AUTHORS"]["rows"]
+    author_keys = [row["values"][0] for row in author_rows]
+    publication_rows = preview["sheets"]["PUBLICATIONS"]["rows"]
     extracted_counts: dict[str, dict[str, int]] = {}
     for field in EXTRACTION_FIELDS:
         counts = Counter(
@@ -144,17 +142,43 @@ def build_run_dossier(run: dict[str, Any]) -> dict[str, Any]:
         for paper in papers
         for source in {s["name"]: s for s in paper["sources"]}.values()
     )
+    metric_coverage = {}
+    for sheet_name in ("AUTHORS", "PUBLICATIONS", "PAPERS"):
+        sheet = preview["sheets"][sheet_name]
+        identity_count = len(IDENTITY_COLUMNS[sheet_name])
+        metric_coverage[sheet_name] = {
+            "row_count": len(sheet["rows"]),
+            "metrics": [
+                {
+                    "name": header,
+                    "populated": sum(
+                        isinstance(row["values"][index], (int, float))
+                        and not isinstance(row["values"][index], bool)
+                        for row in sheet["rows"]
+                    ),
+                }
+                for index, header in enumerate(sheet["headers"])
+                if index >= identity_count
+            ],
+        }
     return {
         "topic": preview["topic"],
         "retrieved_at": preview["retrieved_at"],
         "paper_count": len(papers),
-        "author_count": len(preview["sheets"]["Authors"]["rows"]),
-        "author_headers": preview["sheets"]["Authors"]["headers"],
+        "author_count": len(preview["sheets"]["AUTHORS"]["rows"]),
+        "publication_count": len(preview["sheets"]["PUBLICATIONS"]["rows"]),
+        "metric_coverage": metric_coverage,
+        "author_headers": preview["sheets"]["AUTHORS"]["headers"],
+        "publication_headers": preview["sheets"]["PUBLICATIONS"]["headers"],
+        "publications": [
+            {"key": row["values"][0], "values": row["values"]}
+            for row in publication_rows
+        ],
         "authors": [
             {"key": key, "values": row["values"]}
             for key, row in zip(author_keys, author_rows, strict=True)
         ],
-        "paper_headers": preview["sheets"]["Papers"]["headers"],
+        "paper_headers": preview["sheets"]["PAPERS"]["headers"],
         "extracted_counts": extracted_counts,
         "years": dict(sorted(years.items(), reverse=True)),
         "providers": dict(providers.most_common()),

@@ -5,7 +5,7 @@ const DOSSIER_SECTIONS = [
   ["methods", "Methods"], ["datasets", "Datasets and benchmarks"],
   ["evaluation_metrics", "Evaluation metrics"], ["claims", "Extracted claims"]
 ];
-const RANKING_IDENTITY_HEADERS = new Set(["Paper", "Paper Title", "Title", "Authors", "Publication Year", "Year", "Venue Name", "Venue", "Paper Link", "DOI", "Verified Sources"]);
+const RANKING_IDENTITY_HEADERS = new Set(["Paper ID", "Paper", "Paper Title", "Title", "Author IDs", "Venue ID", "Authors", "Publication Year", "Year", "Venue Name", "Venue", "Paper Link", "DOI", "Verified Sources"]);
 
 function reportedRankingValue(value) {
   return value !== null && value !== undefined && value !== "" &&
@@ -22,7 +22,7 @@ function rankingGrid(rows) {
   const grid = document.createElement("dl"); grid.className = "run-metric-grid";
   rows.forEach(([header, raw]) => {
     const item = document.createElement("div");
-    if (!reportedRankingValue(raw)) item.className = "run-metric-missing";
+    if (!Number.isFinite(raw)) item.className = "run-metric-missing";
     const term = document.createElement("dt"); term.textContent = header;
     const description = document.createElement("dd");
     description.textContent = reportedRankingValue(raw) ? dossierText(raw) : "Not reported";
@@ -155,10 +155,10 @@ function renderRunPaper(dossier, paper, context) {
   const stats = dossierEl("paper-stat-strip");
   if (stats) {
     stats.replaceChildren();
-    addDossierStat(stats, "Discovery fit", value("Discovery Fit Score (%)"), "◎");
-    addDossierStat(stats, "Rank in search", value("Discovery Rank"), "▤");
-    addDossierStat(stats, "Title match", value("Title Query Match (%)"), "◷");
-    addDossierStat(stats, "Source records", value("Verified Source Count"), "✦");
+    addDossierStat(stats, "Citations", value("Total citation count"), "❞");
+    addDossierStat(stats, "Authors", value("Author count"), "♙");
+    addDossierStat(stats, "References", value("Reference count"), "▤");
+    addDossierStat(stats, "FWCI", value("FWCI"), "◎");
   }
   
   const tabs = dossierEl("paper-tabs");
@@ -180,37 +180,47 @@ function renderRunPaper(dossier, paper, context) {
       tabs.append(dossierLink(label, `#run-${field}`));
     }
     
-    const metrics = dossierCard("Ranking parameters and coverage", "run-rankings", true);
+    const metrics = dossierCard("Paper bibliometrics · 25 metrics", "run-rankings", true);
     const rows = rankingRows(dossier, paper);
     const coverage = document.createElement("p");
     coverage.className = "run-ranking-coverage";
-    coverage.textContent = `${rows.length} complete discovery parameters. Fit = 50% title match + 25% abstract match + 15% recency + 10% source corroboration, normalized within this saved search. This ranks discovery fit, not scientific quality. Abstract match is zero when no abstract was supplied.`;
+    coverage.textContent = `${rows.filter(([, value]) => Number.isFinite(value)).length} of ${rows.length} numeric values reported or derived from connected sources. Pending and unavailable values are labelled; observed zero remains numeric.`;
     metrics.append(coverage);
     metrics.append(rankingGrid(rows));
     dashboard.append(metrics);
-    tabs.append(dossierLink("Ranking parameters", "#run-rankings"));
+    tabs.append(dossierLink("Bibliometrics", "#run-rankings"));
     
     if (Array.isArray(dossier.authors) && Array.isArray(paper.author_keys) && paper.author_keys.length) {
-      const authors = dossierCard("Authors in this search", "run-author-rankings", true);
+      const authors = dossierCard("Author bibliometrics · 28 metrics each", "run-author-rankings", true);
       const note = document.createElement("p");
-      note.textContent = "Byline measures use only the saved papers in this search. They do not claim a global author impact rank.";
+      note.textContent = "Provider profile values cover indexed career works. Distribution indices are shown only when a complete inventory is verified.";
       authors.append(note);
       paper.author_keys.forEach((key, index) => {
         const author = dossier.authors.find(item => item.key === key);
         if (!author) return;
         const heading = document.createElement("h3");
-        heading.textContent = (Array.isArray(paper.authors) ? paper.authors[index] : null) || author.values[0];
-        authors.append(heading, rankingGrid((dossier.author_headers || []).slice(1).map((lbl, off) => [lbl, author.values[off + 1]])));
+        heading.textContent = (Array.isArray(paper.authors) ? paper.authors[index] : null) || author.values[1];
+        authors.append(heading, rankingGrid((dossier.author_headers || []).slice(2).map((lbl, off) => [lbl, author.values[off + 2]])));
       });
       dashboard.append(authors);
       tabs.append(dossierLink("Authors", "#run-author-rankings"));
+    }
+
+    const venue = dossier.publications?.find(item => item.key === paper.venue_key);
+    if (venue) {
+      const card = dossierCard("Publication venue · 30 metrics", "run-venue-metrics", true);
+      const note = document.createElement("p");
+      note.textContent = "Licensed journal indicators remain unavailable unless a verified ISSN-linked provider supplies them. OpenAlex two-year mean citedness is a separate measure, not JIF.";
+      card.append(note, rankingGrid((dossier.publication_headers || []).slice(2).map((label, offset) => [label, venue.values[offset + 2]])));
+      dashboard.append(card);
+      tabs.append(dossierLink("Venue", "#run-venue-metrics"));
     }
     
     const reported = Object.entries(paper.provider_metrics || {});
     if (reported.length) {
       const provider = dossierCard("Additional provider facts", "run-provider-facts", true);
       const note = document.createElement("p");
-      note.textContent = "These values are reported by connected sources. Coverage differs by provider and they do not enter the complete discovery fit score.";
+      note.textContent = "These values are reported by connected sources. Coverage differs by provider and citation counts may use different corpora.";
       provider.append(note, rankingGrid(reported));
       dashboard.append(provider);
       tabs.append(dossierLink("Provider facts", "#run-provider-facts"));
@@ -266,7 +276,7 @@ function renderRunTopic(dossier, context) {
   if (papersLink) papersLink.href = papersUrl;
 
   if (context.run && typeof prepareResearchExcelLink === "function") {
-    void prepareResearchExcelLink(excelLink, xlsx, `archipelago-research-${context.run.slice(0, 8)}-paper-venue-v2.xlsx`, statusEl);
+    void prepareResearchExcelLink(excelLink, xlsx, `archipelago-research-${context.run.slice(0, 8)}-bibliometrics.xlsx`, statusEl);
   }
   
   const stats = dossierEl("topic-stats");
@@ -274,7 +284,7 @@ function renderRunTopic(dossier, context) {
     stats.replaceChildren();
     const providersCount = dossier.providers ? Object.keys(dossier.providers).length : 0;
     const authorCount = dossier.author_count || 0;
-    for (const [label, count, icon] of [["Papers", paperCount, "▤"], ["Authors", authorCount, "♙"], ["Source providers", providersCount, "✦"]]) {
+    for (const [label, count, icon] of [["Papers", paperCount, "▤"], ["Authors", authorCount, "♙"], ["Venues", dossier.publication_count || 0, "⌂"], ["Source providers", providersCount, "✦"]]) {
       const tile = document.createElement("div"); tile.className = "topic-stat";
       const symbol = document.createElement("span"); symbol.textContent = icon;
       const copy = document.createElement("div");
@@ -292,6 +302,35 @@ function renderRunTopic(dossier, context) {
   const conclusion = dossierEl("topic-conclusion");
   if (conclusion) {
     conclusion.textContent = `${paperCount} source-linked papers span ${Object.keys(yearsObj).length} publication years${latestYear ? `, most recently ${latestYear}` : ""}. ${abstractsCount} have provider abstracts; ${reported.methods || 0} report methods, ${reported.datasets || 0} name datasets or benchmarks, ${reported.evaluation_metrics || 0} report evaluation metrics, and ${reported.claims || 0} contain extracted claims. These counts describe source coverage, not scientific quality.`;
+  }
+
+  const metricPreview = dossierEl("topic-bibliometrics-preview");
+  const metricStatus = dossierEl("topic-bibliometrics-status");
+  if (metricPreview && dossier.metric_coverage) {
+    metricPreview.replaceChildren();
+    const groups = ["AUTHORS", "PUBLICATIONS", "PAPERS"];
+    const totalMetrics = groups.reduce((sum, name) => sum + (dossier.metric_coverage[name]?.metrics.length || 0), 0);
+    const populated = groups.reduce((sum, name) => sum + (dossier.metric_coverage[name]?.metrics.filter(m => m.populated > 0).length || 0), 0);
+    if (metricStatus) metricStatus.textContent = `${totalMetrics} metric fields in the export; ${populated} have at least one numeric value in this topic. The workbook labels unavailable and pending values; zero remains numeric.`;
+    for (const name of groups) {
+      const group = dossier.metric_coverage[name];
+      if (!group) continue;
+      const details = document.createElement("details");
+      if (name === "PAPERS") details.open = true;
+      const summary = document.createElement("summary");
+      summary.textContent = `${name} · ${group.row_count} records · ${group.metrics.filter(m => m.populated > 0).length}/${group.metrics.length} fields populated`;
+      details.append(summary);
+      const list = document.createElement("dl");
+      list.className = "run-metric-grid";
+      for (const metric of group.metrics) {
+        const item = document.createElement("div");
+        if (!metric.populated) item.className = "run-metric-missing";
+        const term = document.createElement("dt"); term.textContent = metric.name;
+        const value = document.createElement("dd"); value.textContent = `${metric.populated} of ${group.row_count} records`;
+        item.append(term, value); list.append(item);
+      }
+      details.append(list); metricPreview.append(details);
+    }
   }
   
   const coverage = dossierEl("topic-coverage");
@@ -382,7 +421,7 @@ function renderRunTopic(dossier, context) {
         }
         card.append(badges);
         
-        if (paper.abstract) {
+    if (paper.abstract) {
           const abstract = document.createElement("p");
           abstract.className = "topic-paper-abstract";
           abstract.textContent = paper.abstract.length > 240 ? `${paper.abstract.slice(0, 240)}…` : paper.abstract;
@@ -425,6 +464,23 @@ function renderSavedTopicPreview(savedRun, runId) {
   }
   const papersLink = dossierEl("topic-papers-link");
   if (papersLink) papersLink.href = papersUrl;
+  const count = dossierEl("topic-paper-count");
+  if (count) count.textContent = `${papers.length} papers`;
+  const list = dossierEl("topic-paper-list");
+  if (list) {
+    list.replaceChildren();
+    papers.forEach((paper, index) => {
+      const card = document.createElement("article");
+      card.className = "topic-paper-card";
+      const title = document.createElement("h3");
+      title.textContent = `${String(index + 1).padStart(2, "0")} · ${paper.title || "Untitled paper"}`;
+      const byline = document.createElement("p");
+      byline.textContent = [(paper.authors || []).map(author => author.name).join(", "), paper.venue, paper.year].filter(Boolean).join(" · ");
+      card.append(title, byline);
+      if (paper.url?.startsWith("https://")) card.append(dossierLink("Open provider record ↗", paper.url));
+      list.append(card);
+    });
+  }
 }
 
 window.addEventListener("load", async () => {
@@ -447,13 +503,6 @@ window.addEventListener("load", async () => {
     if (run && !/^[a-f0-9-]{36}$/i.test(run)) throw new Error("Invalid research run.");
     
     const url = run ? `/api/research/intelligence/runs/${encodeURIComponent(run)}/dossier` : "/research/example/dossiers.json";
-    if (run && !paperPage) {
-      try {
-        const savedResponse = await fetch(`/api/research/intelligence/runs/${encodeURIComponent(run)}`, { cache: "no-store" });
-        if (savedResponse.ok) renderSavedTopicPreview(await savedResponse.json(), run);
-      } catch (_) { /* The dossier request below can still restore this topic. */ }
-    }
-    
     const response = await fetch(url, { cache: "no-store" });
     if (!response.ok) throw new Error(`Research dossier unavailable (${response.status}).`);
     const dossier = await response.json();
@@ -461,13 +510,20 @@ window.addEventListener("load", async () => {
       const paperParam = params.get("paper");
       const index = paperParam === null ? NaN : Number(paperParam);
       if (!Number.isInteger(index) || index < 0 || index >= (dossier.papers || []).length) {
-        throw new Error("Choose a paper from the ranking table.");
+        throw new Error("Choose a paper from the topic paper list.");
       }
       renderRunPaper(dossier, dossier.papers[index], { run, example });
     } else {
       renderRunTopic(dossier, { run, example });
+      if (run) enrichInventories(run);
     }
   } catch (error) {
+    if (run && !paperPage) {
+      try {
+        const savedResponse = await fetch(`/api/research/intelligence/runs/${encodeURIComponent(run)}`, { cache: "no-store" });
+        if (savedResponse.ok) renderSavedTopicPreview(await savedResponse.json(), run);
+      } catch (_) { /* The explicit error below remains visible. */ }
+    }
     if (status) {
       status.textContent = `Detailed topic metrics could not load (${error.message}). Browse saved papers from the Papers link.`;
     }
@@ -475,3 +531,28 @@ window.addEventListener("load", async () => {
     if (loadProgress) loadProgress.hidden = true;
   }
 });
+
+async function enrichInventories(run) {
+  const status = dossierEl("topic-bibliometrics-status");
+  const endpoint = `/api/research/intelligence/runs/${encodeURIComponent(run)}/inventory-step`;
+  for (let step = 0; step < 120; step++) {
+    try {
+      const response = await fetch(endpoint, { method: "POST", cache: "no-store" });
+      if (!response.ok) throw new Error(`Inventory service returned ${response.status}`);
+      const progress = await response.json();
+      if (progress.status === "complete") {
+        if (status) status.textContent = `Author and venue inventory pass finished: ${progress.completed}/${progress.total} complete${progress.bulk_required ? `; ${progress.bulk_required} requires bulk data` : ""}${progress.partial ? `; ${progress.partial} partial` : ""}. Refreshing metrics…`;
+        const refreshed = await fetch(`/api/research/intelligence/runs/${encodeURIComponent(run)}/dossier`, { cache: "no-store" });
+        if (refreshed.ok) renderRunTopic(await refreshed.json(), { run });
+        return;
+      }
+      if (status) status.textContent = `Checking complete ${progress.kind} publication history: ${progress.works_fetched}/${progress.expected_count ?? "?"} works for ${progress.entity_id}; ${progress.completed}/${progress.total} inventories complete. Blank metrics remain unavailable until verified.`;
+      if (progress.status === "PROVIDER_UNAVAILABLE") return;
+      if (progress.status === "BULK_REQUIRED" || progress.status === "PARTIAL") continue;
+    } catch (error) {
+      if (status) status.textContent = `Inventory enrichment paused: ${error.message}. Saved progress will resume on your next visit.`;
+      return;
+    }
+  }
+  if (status) status.textContent = "Inventory enrichment paused after this batch. Progress is saved and will resume when the topic is opened again.";
+}

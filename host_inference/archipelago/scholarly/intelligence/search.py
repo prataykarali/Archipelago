@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 import html
+import os
 import re
 from typing import Any
 
 from archipelago.scholarly.discovery.canonicalizer import normalize_title
 from archipelago.scholarly.discovery.google_research import (
-    check_google_research_access,
     classify_google_research_paper,
     google_research_search_url,
 )
@@ -19,6 +19,7 @@ from archipelago.scholarly.discovery.scholar_deeplink import generate_scholar_ur
 from .enrichment import (
     detect_author_collisions,
     enrich_authors,
+    enrich_icite_papers,
     enrich_orcid_authors,
     enrich_papers_multi_provider,
     enrich_s2_authors,
@@ -27,13 +28,13 @@ from .enrichment import (
     venue_observation,
 )
 from .extraction import extract_evidence
-from .relevance_engine import concept_anchor_coverage, disambiguate_query, evaluate_relevance
-from .semantic_rerank import rerank_candidates, semantic_rank_cutoff
+from .relevance_engine import disambiguate_query, evaluate_relevance
+from .standard_validation import valid_standard_paper
 
 DEFAULT_TOP_K = 30
 MAX_TOP_K = 500
 DISPLAY_PAPER_CAP = 30
-SOURCE_MULTIPLIER = 3
+SOURCE_MULTIPLIER = 1.5
 MAX_CANDIDATE_FETCH = 500
 SSM_QUERY_RE = re.compile(r"\b(?:state[- ]space|space state) models?\b", re.IGNORECASE)
 SSM_EVIDENCE_RE = re.compile(
@@ -253,7 +254,7 @@ def validate_options(payload: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("invalid_year")
     if start and end and start > end:
         raise ValueError("invalid_year_range")
-    sort = str(payload.get("sort") or "newest").strip()
+    sort = str(payload.get("sort") or "provider").strip()
     if sort == "most_cited":
         sort = "citations"
     if sort not in SORT_DEFINITIONS:
@@ -295,9 +296,9 @@ def discover(
         if isinstance(payload.get("sources"), list)
         else None
     )
-    fetch_limit = min(
-        MAX_CANDIDATE_FETCH, max(options["top_k"] * SOURCE_MULTIPLIER, options["top_k"] + 50)
-    )
+    # One provider page per source keeps the synchronous Vercel request within
+    # its runtime while searching across every domain-selected provider.
+    fetch_limit = min(MAX_CANDIDATE_FETCH, max(45, int(options["top_k"] * SOURCE_MULTIPLIER)))
     if explicit_sources is not None:
         candidates, sources = engine.discover_with_status(
             search_query, fetch_limit, explicit_sources=explicit_sources
@@ -310,17 +311,14 @@ def discover(
         )
     else:
         candidates, sources = engine.discover_with_status(search_query, fetch_limit)
-    semantic_scores, semantic_audit = rerank_candidates(options["topic"], candidates)
-    semantic_cutoff = semantic_rank_cutoff(semantic_scores, semantic_audit.get("control_baseline"))
-    strongest_scores = sorted(semantic_scores.values(), reverse=True)
-    strong_semantic_cutoff = (
-        strongest_scores[max(0, len(strongest_scores) // 10 - 1)] if strongest_scores else None
-    )
-    control_baseline = semantic_audit.get("control_baseline")
+    semantic_audit = {"status": "not_run", "reason": "provider_order_without_model_ranking"}
     rows: list[dict[str, Any]] = []
     rel_eligible_by_prov: dict[str, int] = {}
     rel_rejected_by_prov: dict[str, dict[str, int]] = {}
-    for candidate_index, candidate in enumerate(candidates):
+    filter_rejections: dict[str, int] = {}
+    def reject(reason: str) -> None:
+        filter_rejections[reason] = filter_rejections.get(reason, 0) + 1
+    for candidate in candidates:
         paper = candidate["paper"]
         clean_title = clean_scholarly_text(paper.title)
         clean_abstract = clean_scholarly_text(paper.abstract) if paper.abstract else None
@@ -331,46 +329,56 @@ def discover(
         )
         metadata = candidate.get("source_metadata") or {}
         if options["year_from"] and (year is None or year < options["year_from"]):
+            reject("year_before_requested_range_or_missing")
             continue
         if options["year_to"] and (year is None or year > options["year_to"]):
+            reject("year_after_requested_range_or_missing")
             continue
         if (
             options["open_access"] is not None
             and paper.is_open_access is not options["open_access"]
         ):
+            reject("open_access_filter")
             continue
         if (
             options["paper_type"]
             and options["paper_type"].casefold() not in (paper.publication_type or "").casefold()
         ):
+            reject("paper_type_filter")
             continue
         if options["venue"] and options["venue"].casefold() not in (paper.venue or "").casefold():
+            reject("venue_filter")
             continue
         if options["author"] and not any(
             options["author"].casefold() in (a.name or "").casefold() for a in paper.authors
         ):
+            reject("author_filter")
             continue
         if options["institution"] and not any(
             options["institution"].casefold() in (inst or "").casefold()
             for a in paper.authors
             for inst in (a.institutions or [])
         ):
+            reject("institution_filter")
             continue
         if (
             options["publisher"]
             and options["publisher"].casefold()
             not in str(metadata.get("publisher") or "").casefold()
         ):
+            reject("publisher_filter")
             continue
         if (
             options["provider"]
             and options["provider"].casefold() not in str(candidate.get("source") or "").casefold()
         ):
+            reject("provider_filter")
             continue
         fields = " ".join(
             str(value) for value in (metadata.get("topics") or metadata.get("keywords") or [])
         )
         if options["field"] and options["field"].casefold() not in fields.casefold():
+            reject("field_filter")
             continue
         rel_eval = evaluate_relevance(
             options["topic"], clean_title, clean_abstract, fields, metadata.get("research_domain")
@@ -378,40 +386,9 @@ def discover(
         eligible, eligibility_reason = assess_topic_eligibility(
             options["topic"], clean_title, clean_abstract, fields
         )
-        model_score = semantic_scores.get(candidate_index)
-        anchor_coverage = concept_anchor_coverage(options["topic"], clean_title, clean_abstract)
-        if (
-            not eligible
-            and model_score is not None
-            and semantic_cutoff is not None
-            and model_score >= semantic_cutoff
-            and (
-                anchor_coverage >= 0.5
-                or (
-                    strong_semantic_cutoff is not None
-                    and model_score >= strong_semantic_cutoff
-                    and isinstance(control_baseline, (int, float))
-                    and model_score >= control_baseline + 1.1
-                )
-            )
-            and (clean_abstract or anchor_coverage == 1.0)
-            and not eligibility_reason.startswith("missing_central_concepts")
-            and not eligibility_reason.startswith("field_mismatch")
-        ):
-            eligible = True
-            eligibility_reason = "semantic_rerank_with_concept_anchor"
-            rel_eval = {
-                **rel_eval,
-                "label": "RELEVANT",
-                "eligible": True,
-                "confidence": max(float(rel_eval.get("confidence") or 0.0), 0.55),
-                "reason": eligibility_reason,
-                "semantic_model": semantic_audit.get("model"),
-                "semantic_logit": model_score,
-                "concept_anchor_coverage": anchor_coverage,
-            }
         psrc = str(candidate.get("source") or "unknown")
         if not eligible:
+            reject(f"relevance:{eligibility_reason}")
             rej_map = rel_rejected_by_prov.setdefault(psrc, {})
             rej_map[eligibility_reason] = rej_map.get(eligibility_reason, 0) + 1
             continue
@@ -533,6 +510,7 @@ def discover(
             "citation_observations": citation_observations,
             "fwci": metadata.get("fwci"),
             "citation_normalized_percentile": metadata.get("citation_normalized_percentile"),
+            "cited_by_percentile_year": metadata.get("cited_by_percentile_year"),
             "references": metadata.get("referenced_works") or [],
             "reference_count": metadata.get("reference_count"),
             "source_metadata": metadata,
@@ -591,17 +569,20 @@ def discover(
         }
         row_obj["google_research"] = classify_google_research_paper(row_obj)
         rows.append(row_obj)
-    versioned: dict[tuple[str, str, str, int | None], dict[str, Any]] = {}
-    unique: list[dict[str, Any]] = []
+    pre_dedup_count = len(rows)
+    versioned: dict[tuple[str, str, str, int | None], int] = {}
+    dedup_rows: list[dict[str, Any]] = []
     for row in rows:
         key = _version_key(row)
         if key is None:
-            unique.append(row)
+            dedup_rows.append(row)
             continue
-        prior = versioned.get(key)
-        if prior is None or (row["doi"] or "") > (prior["doi"] or ""):
-            versioned[key] = row
-    dedup_rows = unique + list(versioned.values())
+        prior_index = versioned.get(key)
+        if prior_index is None:
+            versioned[key] = len(dedup_rows)
+            dedup_rows.append(row)
+        elif (row["doi"] or "") > (dedup_rows[prior_index]["doi"] or ""):
+            dedup_rows[prior_index] = row
     by_work: dict[tuple[str, str], dict[str, Any]] = {}
     rows = []
     for row in dedup_rows:
@@ -699,7 +680,8 @@ def discover(
             ),
             reverse=True,
         )
-    selected = rows[: options["top_k"]]
+    exportable_rows = [row for row in rows if valid_standard_paper(row)]
+    selected = exportable_rows[: options["top_k"]]
     for position, row in enumerate(selected, 1):
         row["collection_order"] = position
     retrieved_at = datetime.now(UTC).isoformat()
@@ -708,9 +690,18 @@ def discover(
         from archipelago.scholarly.discovery.extended_sources import fetch_opencitations_for_dois
 
         try:
-            enrichment_audit = enrich_papers_multi_provider(selected, session=engine.sources.session)
+            enrichment_audit = enrich_papers_multi_provider(
+                selected, session=engine.sources.session,
+                max_per_provider=min(len(selected), max(1, min(500, int(os.getenv("RESEARCH_ENRICHMENT_PAPER_CAP", "30"))))),
+            )
         except Exception:
             enrichment_audit = {"providers": {}, "secondary_matches": {}}
+        try:
+            enrichment_audit["nih_icite"] = enrich_icite_papers(
+                selected, session=engine.sources.session
+            )
+        except Exception:
+            enrichment_audit["nih_icite"] = {"status": "provider_unavailable"}
         try:
             enriched_venues = enrich_venues(selected, session=engine.sources.session)
         except Exception:
@@ -719,13 +710,18 @@ def discover(
         try:
             oc_dois = [str(r["doi"]) for r in selected if r.get("doi")][:8]
             if oc_dois:
-                oc_map = fetch_opencitations_for_dois(engine.sources.session, oc_dois, max_dois=5)
+                oc_map = fetch_opencitations_for_dois(engine.sources.session, oc_dois, max_dois=2)
         except Exception:
             oc_map = {}
-        try:
-            gr_status = check_google_research_access(engine.sources.session, options["topic"])
-        except Exception:
-            gr_status = {"source": "google_research", "status": "unavailable"}
+        # Google Research is a navigation source, not a metadata provider.
+        # The online access probe can stall each synchronous Vercel search.
+        gr_status = {
+            "source": "google_research",
+            "status": "navigation_only_unverified",
+            "official_url": google_research_search_url(options["topic"]),
+            "record_count": 0,
+            "records": [],
+        }
         sources_out = [*sources, gr_status]
         oa_authors: list[dict[str, Any]] = []
         s2_authors: list[dict[str, Any]] = []
@@ -735,11 +731,11 @@ def discover(
         except Exception:
             pass
         try:
-            s2_authors = enrich_s2_authors(selected, session=engine.sources.session, max_authors=5)
+            s2_authors = enrich_s2_authors(selected, session=engine.sources.session, max_authors=2)
         except Exception:
             pass
         try:
-            orcid_map = enrich_orcid_authors(selected, session=engine.sources.session, max_authors=5)
+            orcid_map = enrich_orcid_authors(selected, session=engine.sources.session, max_authors=2)
         except Exception:
             pass
         orcid_obs = orcid_author_observations(orcid_map)
@@ -808,13 +804,26 @@ def discover(
     selection["waterfall"] = waterfall
     selection["source_contributions"] = source_contributions
     selection["final_returned_count"] = len(selected)
+    selection["exclusion_summary"] = {
+        "discovered_candidates": len(candidates),
+        "excluded_before_deduplication": len(candidates) - pre_dedup_count,
+        "duplicate_versions_or_works": pre_dedup_count - len(rows),
+        "eligible_after_deduplication": len(rows),
+        "excluded_before_export": len(rows) - len(exportable_rows),
+        "excluded_by_requested_limit": max(0, len(exportable_rows) - len(selected)),
+        "exported": len(selected),
+        "requested_limit": options["top_k"],
+        "server_maximum": DISPLAY_PAPER_CAP,
+        "relevance_reasons_by_provider": rel_rejected_by_prov,
+        "filter_and_relevance_reasons": filter_rejections,
+    }
     selection["rate_limits_encountered"] = [
         s["source"] for s in sources_out if s.get("rate_limited")
     ]
     sort_info = SORT_DEFINITIONS[sort_mode]
     return {
         "schema": "archipelago.research_intelligence.v2",
-        "export_format_version": "rich30.v1",
+        "export_format_version": "bibliometric83.v2",
         "options": options,
         "retrieved_at": retrieved_at,
         "sources": sources_out,

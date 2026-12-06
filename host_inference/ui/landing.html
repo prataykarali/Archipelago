@@ -142,6 +142,10 @@
           Library details &rarr;
         </a>
       </div>
+      <div class="mt-4 flex flex-wrap items-center justify-center gap-4 text-xs font-semibold">
+        <a href="/librarian" class="text-emerald-200 hover:text-white">Librarian Space ↗</a>
+        <a href="/research" class="text-violet-200 hover:text-white">Research ↗</a>
+      </div>
     </section>
 
     <!-- Institutional Portals & Repositories Bar -->
@@ -198,8 +202,8 @@
         </div>
 
         <div>
-          <label class="block text-[11px] font-mono text-white/60 mb-1 uppercase">Username or Email</label>
-          <input type="text" id="modal-username" required placeholder="12024002028038 or user@uem.edu.in" class="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-white/20 text-white text-xs focus:outline-none focus:border-purple-400 placeholder-white/30" />
+          <label class="block text-[11px] font-mono text-white/60 mb-1 uppercase">Username</label>
+          <input type="text" id="modal-username" required placeholder="student, faculty, librarian, or admin" class="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-white/20 text-white text-xs focus:outline-none focus:border-purple-400 placeholder-white/30" />
         </div>
 
         <div>
@@ -302,8 +306,9 @@
       const username = document.getElementById("modal-username").value.trim();
       const password = document.getElementById("modal-password").value;
 
-      if (!username) {
-        if (msg) msg.textContent = "Please enter your username or email.";
+      const roleUsernames = {student: "student", faculty: "faculty", librarian: "librarian", administrator: "admin"};
+      if (username.toLowerCase() !== roleUsernames[role]) {
+        if (msg) msg.textContent = "Choose the account type that matches your username.";
         return;
       }
 
@@ -312,17 +317,22 @@
       try {
         const { config, supabase } = await window.archipelagoAuthReady;
         if (!config?.configured || !supabase) throw new Error("Supabase sign-in is not configured.");
-        const email = username.includes("@") ? username : `${username.toLowerCase()}@${role}.iem.archipelago.invalid`;
+        const email = `${username.toLowerCase()}@${role}.iem.archipelago.invalid`;
         const { data, error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
 
         // Establish session cookie with backend
         if (data?.session) {
-          await fetch("/api/auth/session", {
+          const sessionResponse = await fetch("/api/auth/session", {
             method: "POST",
             headers: { Authorization: `Bearer ${data.session.access_token}` },
             credentials: "same-origin"
           });
+          const verified = await sessionResponse.json().catch(() => ({}));
+          if (!sessionResponse.ok || verified.authenticated !== true || verified.role !== role) {
+            await supabase.auth.signOut();
+            throw new Error(verified.detail || "This account is not enabled for Archipelago.");
+          }
         }
 
         window.location.assign(targetDestination);

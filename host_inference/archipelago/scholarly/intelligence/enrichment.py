@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 import os
 import re
@@ -15,6 +16,7 @@ from archipelago.scholarly.discovery.scholar_deeplink import generate_scholar_au
 
 AUTHOR_ID = re.compile(r"^(?:https://openalex\.org/)?(A\d+)$")
 SOURCE_ID = re.compile(r"^(?:https://openalex\.org/)?(S\d+)$")
+ISSN_ID = re.compile(r"^\d{4}-\d{3}[\dXx]$")
 ORCID_RE = re.compile(r"(\d{4}-\d{4}-\d{4}-\d{3}[\dX])")
 BATCH_SIZE = 50
 DEFAULT_AUTHOR_BATCHES = 4
@@ -25,6 +27,7 @@ _AUTHOR_CACHE: dict[str, dict[str, Any]] = {}
 _S2_AUTHOR_CACHE: dict[str, dict[str, Any]] = {}
 _ORCID_CACHE: dict[str, dict[str, Any]] = {}
 _VENUE_CACHE: dict[str, dict[str, Any]] = {}
+_ISSN_SOURCE_CACHE: dict[str, str | None] = {}
 
 
 def _get_json_with_retry(
@@ -68,8 +71,8 @@ def _author_observation_from_oa(
     observed_at: str,
 ) -> dict[str, Any]:
     stats = data.get("summary_stats") or {}
-    counts = data.get("counts_by_year") or []
-    years = [c.get("year") for c in counts if isinstance(c.get("year"), int)]
+    counts = data.get("counts_by_year")
+    years = [c.get("year") for c in (counts or []) if isinstance(c.get("year"), int)]
     affs = []
     current_affs = []
     latest_aff_year = -1
@@ -117,7 +120,7 @@ def _author_observation_from_oa(
                 (row for row in counts if isinstance(row.get("year"), int)),
                 key=lambda row: row["year"],
                 reverse=True,
-            )[:10],
+            )[:10] if isinstance(counts, list) else None,
             "earliest_year": min(years) if years else None,
             "latest_year": max(years) if years else None,
             "definition": "OpenAlex indexed works and citations at retrieval time",
@@ -239,6 +242,31 @@ def enrich_venues(
     client = session or requests.Session()
     by_id: dict[str, dict[str, Any]] = {}
     to_fetch: list[str] = []
+    for paper in papers:
+        metadata = paper.get("source_metadata") or {}
+        if metadata.get("venue_id"):
+            continue
+        other_issns = metadata.get("venue_issn") or []
+        if isinstance(other_issns, str):
+            other_issns = [other_issns]
+        candidates = [metadata.get("venue_issn_l"), *other_issns]
+        for raw_issn in candidates:
+            issn = str(raw_issn or "").strip().upper()
+            if not ISSN_ID.fullmatch(issn):
+                continue
+            if issn not in _ISSN_SOURCE_CACHE:
+                result, _error = _get_json_with_retry(
+                    client, f"https://api.openalex.org/sources/issn:{issn}"
+                )
+                returned_issns = [str(item).upper() for item in (result or {}).get("issn") or []]
+                matches = issn == str((result or {}).get("issn_l") or "").upper() or issn in returned_issns
+                _ISSN_SOURCE_CACHE[issn] = str(result.get("id")) if result and matches and SOURCE_ID.fullmatch(str(result.get("id") or "")) else None
+            resolved = _ISSN_SOURCE_CACHE[issn]
+            if resolved:
+                metadata["venue_id"] = resolved
+                metadata["venue_resolution_status"] = "verified_issn"
+                paper["source_metadata"] = metadata
+                break
     for paper in papers:
         vid = (paper.get("source_metadata") or {}).get("venue_id")
         match = SOURCE_ID.fullmatch(vid) if isinstance(vid, str) else None
@@ -684,6 +712,56 @@ def _safe_json(resp: Any) -> dict[str, Any]:
         return {}
 
 
+def enrich_icite_papers(
+    papers: list[dict[str, Any]], session: requests.Session | None = None
+) -> dict[str, Any]:
+    """Batch DOI-checked NIH iCite RCR and field citation rates for PMIDs.
+
+    NIH's field citation rate is retained as provider metadata. It is not the
+    Dimensions Field Citation Ratio (FCR) requested by the export schema.
+    """
+    by_pmid: dict[str, dict[str, Any]] = {}
+    for paper in papers:
+        raw = str((paper.get("identifiers") or {}).get("pubmed_id") or "").rsplit("/", 1)[-1]
+        if raw.isdigit():
+            by_pmid[raw] = paper
+    if not by_pmid:
+        return {"status": "no_pmid", "requested": 0, "matched": 0}
+    data, error = _get_json_with_retry(
+        session or requests.Session(),
+        "https://icite.od.nih.gov/api/pubs",
+        params={
+            "pmids": ",".join(by_pmid),
+            "fl": "pmid,doi,relative_citation_ratio,field_citation_rate",
+        },
+        timeout=12,
+    )
+    if not data or not isinstance(data.get("data"), list):
+        return {"status": error or "provider_unavailable", "requested": len(by_pmid), "matched": 0}
+    matched = 0
+    observed_at = datetime.now(UTC).isoformat()
+    for record in data["data"]:
+        if not isinstance(record, dict):
+            continue
+        pmid = str(record.get("pmid") or "")
+        paper = by_pmid.get(pmid)
+        if not paper:
+            continue
+        doi = str(paper.get("doi") or "").casefold().removeprefix("https://doi.org/")
+        returned_doi = str(record.get("doi") or "").casefold().removeprefix("https://doi.org/")
+        if doi and returned_doi and doi != returned_doi:
+            continue
+        paper["icite_metrics"] = {
+            "rcr": record.get("relative_citation_ratio"),
+            "icite_field_citation_rate": record.get("field_citation_rate"),
+            "provider": "nih_icite",
+            "retrieved_at": observed_at,
+            "pmid": pmid,
+        }
+        matched += 1
+    return {"status": "available", "requested": len(by_pmid), "matched": matched}
+
+
 def enrich_papers_multi_provider(
     papers: list[dict[str, Any]],
     session: requests.Session | None = None,
@@ -748,6 +826,10 @@ def enrich_papers_multi_provider(
                         and p.get("citation_normalized_percentile") is None
                     ):
                         p["citation_normalized_percentile"] = item["citation_normalized_percentile"]
+                    if item.get("counts_by_year") is not None and not meta.get("counts_by_year"):
+                        meta["counts_by_year"] = item["counts_by_year"]
+                    if item.get("cited_by_percentile_year") is not None:
+                        meta["cited_by_percentile_year"] = item["cited_by_percentile_year"]
                     if isinstance(item.get("referenced_works"), list):
                         p["reference_count"] = len(item["referenced_works"])
                         if not p.get("references"):
@@ -784,18 +866,25 @@ def enrich_papers_multi_provider(
     cr_targets = [p for p in papers if p.get("doi") and not _has_prov(p, "crossref")][
         :max_per_provider
     ]
-    for p in cr_targets:
+    def _crossref_response(paper: dict[str, Any]) -> tuple[Any, str | None]:
+        # A Session must not be shared across worker threads. The reliability
+        # limiter is process-safe and still enforces the Crossref budget.
+        with requests.Session() as worker:
+            return reliability_client().get(
+                worker,
+                "crossref",
+                f"https://api.crossref.org/works/{paper['doi'].strip()}",
+                headers=headers,
+                timeout=DEFAULT_TIMEOUT_SECONDS,
+                ttl_seconds=ttl,
+                max_retries=1,
+            )
+
+    with ThreadPoolExecutor(max_workers=min(4, max(1, len(cr_targets)))) as pool:
+        cr_responses = list(pool.map(_crossref_response, cr_targets))
+    for p, (resp, err) in zip(cr_targets, cr_responses, strict=True):
         doi = p["doi"].strip()
         audit["crossref"]["attempts"] += 1
-        resp, err = reliability_client().get(
-            client,
-            "crossref",
-            f"https://api.crossref.org/works/{doi}",
-            headers=headers,
-            timeout=DEFAULT_TIMEOUT_SECONDS,
-            ttl_seconds=ttl,
-            max_retries=1,
-        )
         now = datetime.now(UTC).isoformat()
         if resp is not None and resp.ok:
             msg = _safe_json(resp).get("message") or {}
@@ -850,7 +939,9 @@ def enrich_papers_multi_provider(
                 }
             )
 
-    # 3. Semantic Scholar enrichment (server-side API key if set; stop gracefully on 429)
+    # 3. Resolve all eligible identifiers in one Semantic Scholar batch.  A
+    # response position is never treated as proof of identity: verify its DOI
+    # or arXiv identifier before attaching any metric to a paper.
     s2_headers = {"User-Agent": "Archipelago-Research/2.0"}
     if os.getenv("SEMANTIC_SCHOLAR_API_KEY"):
         s2_headers["x-api-key"] = os.environ["SEMANTIC_SCHOLAR_API_KEY"]
@@ -860,100 +951,69 @@ def enrich_papers_multi_provider(
         if not _has_prov(p, "semantic_scholar")
         and (p.get("doi") or (p.get("identifiers") or {}).get("arxiv_id"))
     ][:max_per_provider]
-    for p in s2_targets:
-        ids = p.get("identifiers") or {}
-        lookup_id = f"DOI:{p['doi']}" if p.get("doi") else f"ARXIV:{ids['arxiv_id']}"
-        audit["semantic_scholar"]["attempts"] += 1
-        resp, err = reliability_client().get(
-            client,
-            "semantic_scholar",
-            f"https://api.semanticscholar.org/graph/v1/paper/{lookup_id}",
-            params={
-                "fields": "paperId,citationCount,influentialCitationCount,referenceCount,fieldsOfStudy,isOpenAccess,openAccessPdf,authors.authorId,authors.name,url"
-            },
-            headers=s2_headers,
-            timeout=DEFAULT_TIMEOUT_SECONDS,
-            ttl_seconds=ttl,
-            max_retries=1,
-        )
-        now = datetime.now(UTC).isoformat()
-        if resp is not None and resp.ok:
-            item = _safe_json(resp)
-            s2_pid = item.get("paperId")
-            if s2_pid:
-                ids["semantic_scholar_id"] = ids.get("semantic_scholar_id") or s2_pid
-                p["identifiers"] = ids
-                meta = p.setdefault("source_metadata", {})
-                if not meta.get("author_s2_ids"):
-                    meta["author_s2_ids"] = [a.get("authorId") for a in (item.get("authors") or [])]
-                if item.get("influentialCitationCount") is not None:
-                    p["influential_citations"] = item.get("influentialCitationCount")
-                if p.get("reference_count") is None and isinstance(item.get("referenceCount"), int):
-                    p["reference_count"] = item["referenceCount"]
-                pdf = item.get("openAccessPdf") or {}
-                if not p.get("oa_url") and pdf.get("url"):
-                    p["oa_url"] = pdf["url"]
-                _record_citation_obs(p, "semantic_scholar", item.get("citationCount"))
-                _attach_provenance(p, "semantic_scholar", s2_pid, item.get("url"), now)
-                audit["semantic_scholar"]["successes"] += 1
-                secondary_matches["semantic_scholar"] += 1
-        else:
-            is_rl = bool((resp is not None and resp.status_code == 429) or (err and "429" in err))
-            audit["semantic_scholar"]["failures"].append(
-                {
-                    "entity_id": p["paper_id"],
-                    "error": "HTTP 429 rate_limited"
-                    if is_rl
-                    else (
-                        err or (f"HTTP {resp.status_code}" if resp is not None else "unavailable")
-                    ),
-                }
+    if s2_targets:
+        lookup_ids = [
+            f"DOI:{p['doi']}" if p.get("doi")
+            else f"ARXIV:{(p.get('identifiers') or {})['arxiv_id']}"
+            for p in s2_targets
+        ]
+        audit["semantic_scholar"]["attempts"] = len(s2_targets)
+        try:
+            resp = client.post(
+                "https://api.semanticscholar.org/graph/v1/paper/batch",
+                params={"fields": "paperId,externalIds,citationCount,influentialCitationCount,referenceCount,fieldsOfStudy,isOpenAccess,openAccessPdf,authors.authorId,authors.name,url,year"},
+                headers=s2_headers,
+                json={"ids": lookup_ids},
+                timeout=15,
             )
-            if is_rl:
-                break
-
-    # 4. OpenAIRE enrichment by DOI
-    oa_air_targets = [p for p in papers if p.get("doi") and not _has_prov(p, "openaire")][
-        :max_per_provider
-    ]
-    for p in oa_air_targets:
-        doi = p["doi"].strip()
-        audit["openaire"]["attempts"] += 1
-        resp, err = reliability_client().get(
-            client,
-            "openaire",
-            "https://api.openaire.eu/graph/v1/researchProducts",
-            params={"pid": doi, "pageSize": 1},
-            headers={"Accept": "application/json"},
-            timeout=DEFAULT_TIMEOUT_SECONDS,
-            ttl_seconds=ttl,
-            max_retries=1,
-        )
-        now = datetime.now(UTC).isoformat()
-        if resp is not None and resp.ok:
-            items = _safe_json(resp).get("results") or []
-            if items:
-                item = items[0]
-                oaire_id = str(item.get("id") or "").strip() or None
-                ids = p.setdefault("identifiers", {})
-                if oaire_id and not ids.get("openaire_id"):
-                    ids["openaire_id"] = oaire_id
-                url = (
-                    f"https://explore.openaire.eu/search/publication?pid={oaire_id}"
-                    if oaire_id
-                    else None
+            if resp.status_code == 200 and isinstance(resp.json(), list):
+                batch = resp.json()
+                if len(batch) != len(s2_targets):
+                    raise ValueError("semantic_scholar_batch_length_mismatch")
+                now = datetime.now(UTC).isoformat()
+                for p, item in zip(s2_targets, batch, strict=True):
+                    if not isinstance(item, dict) or not item.get("paperId"):
+                        continue
+                    external = item.get("externalIds") or {}
+                    expected_doi = str(p.get("doi") or "").lower().removeprefix("https://doi.org/")
+                    returned_doi = str(external.get("DOI") or "").lower().removeprefix("https://doi.org/")
+                    expected_arxiv = str((p.get("identifiers") or {}).get("arxiv_id") or "").lower()
+                    returned_arxiv = str(external.get("ArXiv") or "").lower()
+                    if not ((expected_doi and expected_doi == returned_doi)
+                            or (not expected_doi and expected_arxiv and expected_arxiv == returned_arxiv)):
+                        audit["semantic_scholar"]["failures"].append(
+                            {"entity_id": p.get("paper_id"), "error": "identifier_mismatch"}
+                        )
+                        continue
+                    ids = p.setdefault("identifiers", {})
+                    s2_pid = item["paperId"]
+                    ids["semantic_scholar_id"] = ids.get("semantic_scholar_id") or s2_pid
+                    meta = p.setdefault("source_metadata", {})
+                    if not meta.get("author_s2_ids"):
+                        meta["author_s2_ids"] = [a.get("authorId") for a in (item.get("authors") or [])]
+                    if item.get("influentialCitationCount") is not None:
+                        p["influential_citations"] = item["influentialCitationCount"]
+                    if p.get("reference_count") is None and isinstance(item.get("referenceCount"), int):
+                        p["reference_count"] = item["referenceCount"]
+                    pdf = item.get("openAccessPdf") or {}
+                    if not p.get("oa_url") and pdf.get("url"):
+                        p["oa_url"] = pdf["url"]
+                    _record_citation_obs(p, "semantic_scholar", item.get("citationCount"))
+                    _attach_provenance(p, "semantic_scholar", s2_pid, item.get("url"), now)
+                    audit["semantic_scholar"]["successes"] += 1
+                    secondary_matches["semantic_scholar"] += 1
+            else:
+                audit["semantic_scholar"]["failures"].append(
+                    {"entity_id": "batch", "error": f"HTTP {resp.status_code}"}
                 )
-                _attach_provenance(p, "openaire", oaire_id or doi, url, now)
-                audit["openaire"]["successes"] += 1
-                secondary_matches["openaire"] += 1
-        else:
-            audit["openaire"]["failures"].append(
-                {
-                    "entity_id": p["paper_id"],
-                    "error": err
-                    or (f"HTTP {resp.status_code}" if resp is not None else "unavailable"),
-                }
+        except (requests.RequestException, ValueError) as exc:
+            audit["semantic_scholar"]["failures"].append(
+                {"entity_id": "batch", "error": type(exc).__name__}
             )
+
+    # The former researchProducts detail URL returns HTTP 405. OpenAIRE
+    # discovery remains active; avoid repeated invalid detail requests.
+    audit["openaire"]["status"] = "detail_endpoint_unsupported_http_405"
 
     # 5. arXiv enrichment for papers with arxiv_id not yet carrying arXiv provenance
     arx_targets = [

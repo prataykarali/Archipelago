@@ -13,11 +13,17 @@
   <link rel="stylesheet" href="/research_studio.css?v=20261114s5">
   <link rel="stylesheet" href="/research_atlas.css?v=20261117recenttopics">
   <link rel="stylesheet" href="/research_paper.css?v=20261026k">
-  <link rel="stylesheet" href="/research_topic.css?v=20261117completefit">
+  <link rel="stylesheet" href="/research_topic.css?v=20261205metrics83">
   <link rel="stylesheet" href="/research_intelligence.css?v=20261117completefit">
   <link rel="stylesheet" href="/research_rankings.css?v=20261117blondunified">
   <link rel="stylesheet" href="/research_run_dossier.css?v=20261117blondunified">
   <style>body[data-research-page="paper"] .research-page-heading, body[data-research-page="topic"] .research-page-heading { display: none; }</style>
+  <style>
+    .research-graph-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:1rem;margin:2.5rem auto 1.5rem;max-width:1100px}
+    .research-graph-links a{display:flex;align-items:center;justify-content:space-between;min-height:86px;padding:1.3rem 1.6rem;border:1px solid rgba(191,155,255,.55);border-radius:16px;background:rgba(35,15,59,.85);box-shadow:0 18px 48px rgba(0,0,0,.35);color:white;font-weight:800;font-size:clamp(1rem,1.5vw,1.25rem);text-decoration:none;transition:border-color 150ms ease,transform 150ms ease}
+    .research-graph-links a:hover{border-color:#e9d5ff;transform:translateY(-2px)}
+    .research-graph-links a:last-child{background:linear-gradient(125deg,rgba(96,26,133,.9),rgba(149,26,119,.85))}
+  </style>
   <script type="module" src="/auth_bridge.js"></script>
   <script src="/research_common.js" defer></script>
   __SCRIPTS__
@@ -39,6 +45,11 @@
       <p>__SUBTITLE__</p>
     </header>
     __CONTENT__
+    <nav class="research-graph-links" aria-label="Knowledge graphs">
+      <a href="/librarian">Librarian Space <span aria-hidden="true">↗</span></a>
+      <a href="/graph">Academic knowledge graph <span aria-hidden="true">↗</span></a>
+      <a href="/library">Library repository <span aria-hidden="true">↗</span></a>
+    </nav>
     <footer class="research-privacy-footer" style="margin-top:32px;padding-top:16px;border-top:1px solid rgba(148,163,184,0.2);font-size:12px;color:#64748b;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;">
       <span>Privacy &amp; Terms: Institutional research queries &amp; saved runs are processed via Supabase, OpenAlex, Crossref, Semantic Scholar &amp; arXiv. No third-party ad trackers.</span>
       <button type="button" onclick="window.archipelagoClearClientStorage && window.archipelagoClearClientStorage({ includeHistory: true }); alert('Cleared saved local research and browser history.');" style="background:transparent;border:1px solid rgba(148,163,184,0.4);border-radius:6px;padding:4px 10px;font-size:11px;color:inherit;cursor:pointer;">Clear local research state</button>

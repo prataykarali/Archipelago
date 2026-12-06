@@ -8,10 +8,9 @@ from typing import Any
 from archipelago.scholarly.discovery.canonicalizer import Canonicalizer
 from archipelago.scholarly.discovery.live_sources import LiveResearchSources
 from archipelago.scholarly.discovery.provider_selector import select_providers
-from archipelago.scholarly.pipeline.relevance import relevance_score
 
 RESEARCH_SOURCES = ("openalex", "crossref", "arxiv", "semantic_scholar")
-MAX_CONCURRENT_PROVIDERS = 4
+MAX_CONCURRENT_PROVIDERS = 7
 
 
 class DiscoveryOrchestrator:
@@ -42,7 +41,8 @@ class DiscoveryOrchestrator:
             responses = [future.result() for future in futures]
         raw = [item for response in responses for item in response.records]
         candidates = self.canonicalizer.canonicalize_candidates(raw)
-        candidates.sort(key=lambda item: -relevance_score(item, query)[0])
+        # Canonicalization keeps the selected providers' retrieval order. A
+        # relevance score must not silently reorder the exported records.
 
         waterfall: dict[str, dict[str, Any]] = {}
         for response in responses:

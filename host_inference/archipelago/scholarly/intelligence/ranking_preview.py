@@ -1,4 +1,4 @@
-"""Expose the paper and author ranking sheets used by the standard export."""
+"""Expose the three independent bibliometric sheets used by the export."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from openpyxl import load_workbook
 
 from .workbook import build_workbook
 
-RANKING_SHEETS = ("Papers", "Authors")
+RANKING_SHEETS = ("AUTHORS", "PUBLICATIONS", "PAPERS")
 
 
 def preview_workbook(workbook: BytesIO, topic: str, retrieved_at: str) -> dict[str, Any]:
@@ -43,7 +43,7 @@ def preview_workbook(workbook: BytesIO, topic: str, retrieved_at: str) -> dict[s
 
 
 def preview_run(run: dict[str, Any]) -> dict[str, Any]:
-    """Build a rankable preview using the export's exact cleansing rules."""
+    """Build a three-sheet preview using the export's exact cleansing rules."""
     return preview_workbook(
         build_workbook(run, mode="standard"),
         str((run.get("options") or {}).get("topic") or "Research"),

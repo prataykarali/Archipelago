@@ -1,6 +1,7 @@
 const topicEl = id => document.getElementById(id);
 const TOPIC_PREVIEW_CHARS = 260;
 const TOPIC_SHOW_SECTIONS = 5;
+const METRIC_SHEETS = ['AUTHORS', 'PUBLICATIONS', 'PAPERS'];
 
 function topicLink(label, href, className = '') {
   const link = document.createElement('a');
@@ -78,11 +79,72 @@ function renderTopic(data) {
   data.papers.forEach((paper, index) => list.append(paperCard(paper, index)));
 }
 
+function renderMetricTable(name, data) {
+  const columns = data.headers;
+  const section = document.createElement('section');
+  const title = document.createElement('h3');
+  title.textContent = `${name} (${data.rows.length} rows, first 5 shown)`;
+  section.append(title);
+  const scroll = document.createElement('div');
+  scroll.className = 'topic-metric-scroll';
+  const table = document.createElement('table');
+  const head = document.createElement('thead');
+  const heading = document.createElement('tr');
+  columns.forEach(column => { const cell = document.createElement('th'); cell.textContent = column; heading.append(cell); });
+  head.append(heading);
+  const body = document.createElement('tbody');
+  data.rows.slice(0, 5).forEach(row => {
+    const tr = document.createElement('tr');
+    columns.forEach((_, index) => {
+      const cell = document.createElement('td');
+      const value = row.values[index];
+      cell.textContent = value === null || value === undefined ? '—' : String(value);
+      tr.append(cell);
+    });
+    body.append(tr);
+  });
+  table.append(head, body); scroll.append(table); section.append(scroll);
+  return section;
+}
+
+async function loadTopicBibliometrics(topic) {
+  const status = topicEl('topic-bibliometrics-status');
+  const actions = topicEl('topic-bibliometrics-actions');
+  const preview = topicEl('topic-bibliometrics-preview');
+  const searchUrl = `/research/papers?topic=${encodeURIComponent(topic)}`;
+  try {
+    const response = await fetch('/api/research/intelligence/runs', { cache: 'no-store' });
+    if (!response.ok) throw new Error('Saved research runs are unavailable.');
+    const runs = (await response.json()).runs || [];
+    const match = runs.find(run => String(run.topic || '').trim().toLowerCase() === topic.toLowerCase());
+    if (!match) {
+      status.textContent = 'No saved bibliometric workbook for this topic yet.';
+      actions.append(topicLink('Fetch scholarly metrics', searchUrl, 'topic-action'));
+      return;
+    }
+    const runId = encodeURIComponent(match.run_id);
+    const result = await fetch(`/api/research/intelligence/runs/${runId}/preview`, { cache: 'no-store' });
+    if (!result.ok) throw new Error('The saved workbook preview is unavailable.');
+    const data = await result.json();
+    status.textContent = `Saved research run from ${data.retrieved_at}. Blank metrics were not reported by connected providers.`;
+    actions.append(
+      topicLink('Download 83-metric workbook', `/api/research/intelligence/runs/${runId}/xlsx`, 'topic-action'),
+      topicLink('Open research run', `/research/papers?run=${runId}`, 'topic-action secondary')
+    );
+    for (const name of METRIC_SHEETS) preview.append(renderMetricTable(name, data.sheets[name]));
+  } catch (error) {
+    status.textContent = error.message;
+    actions.append(topicLink('Search this topic', searchUrl, 'topic-action'));
+  }
+}
+
 window.addEventListener('load', async () => {
   const params = new URLSearchParams(location.search);
   if (params.has('run') || params.has('example')) return;
   if (!await window.archipelagoResearchReady) return;
   const topic = params.get('name')?.trim() || '';
+  topicEl('topic-title').textContent = topic;
+  topicEl('topic-breadcrumb').textContent = topic;
   if (topic.length < 3) {
     const status = topicEl('topic-status');
     if (status) status.textContent = 'Choose a topic from the research graph.';
@@ -94,6 +156,7 @@ window.addEventListener('load', async () => {
     renderTopic(await response.json());
   } catch (error) {
     const status = topicEl('topic-status');
-    if (status) status.textContent = error.message;
+    if (status) status.textContent = 'No local ingestion is saved for this topic yet.';
   }
+  await loadTopicBibliometrics(topic);
 });

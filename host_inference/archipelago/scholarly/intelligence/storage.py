@@ -95,11 +95,11 @@ class ResearchStore:
         return json.loads(row["payload"]) if row and (manager or owner is None or row["owner"] == owner) else None
 
     def list_runs(self, owner: str | None = None) -> list[dict[str, Any]]:
-        """List recent run manifests across the institution."""
+        """List recent run manifests visible to the owner."""
         with self._connect() as db:
             if owner:
                 rows = db.execute(
-                    "SELECT id, created_at, payload FROM runs ORDER BY CASE WHEN owner = ? THEN 0 ELSE 1 END, created_at DESC LIMIT ?",
+                    "SELECT id, created_at, payload FROM runs WHERE owner = ? ORDER BY created_at DESC LIMIT ?",
                     (owner, MAX_LIST_ROWS),
                 ).fetchall()
             else:

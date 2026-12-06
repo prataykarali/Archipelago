@@ -24,7 +24,7 @@ PAGE_SCRIPTS = {
 }
 SHELL = UI / "research_shell.html"
 FRAGMENTS = UI / "research_pages"
-ASSET_VERSION = "20261122stages4"
+ASSET_VERSION = "20261206federationv2"
 
 
 def render_research_page(page: str) -> Response:

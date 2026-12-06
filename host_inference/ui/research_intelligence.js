@@ -18,8 +18,8 @@ const SEARCH_STATUS_STAGES = [
   "Normalizing titles, abstracts and publication venue metadata…",
   "Computing query relevance scores and filtering candidates…",
   "Enriching author metrics, ORCID citations and affiliations…",
-  "Assembling discovery fit rankings and source corroboration…",
-  "Structuring 4-section Excel export (Paper, Author, Publication, Resource)…",
+  "Preserving provider retrieval order and source observations…",
+  "Preparing five-sheet Excel export (Start Here, Papers, Authors, Publications, Sources)…",
   "Saving complete research run to durable library database…",
   "Finalizing paper dossier and rendering results…"
 ];
@@ -223,12 +223,7 @@ function renderRun(run, dossier = null, dossierError = null, prepareExport = fal
     detail: details.find(detail =>
       detail.doi && paper.doi && String(paper.doi).toLocaleLowerCase() === String(detail.doi).toLocaleLowerCase()
     ) || details.find(detail => normalizedTitle(paper.title) === normalizedTitle(detail.title)) || null
-  })).filter(row => !dossier || row.detail).sort((a, b) => {
-    const scoreColumn = dossier?.paper_headers?.indexOf('Discovery Fit Score (%)') ?? -1;
-    const aScore = scoreColumn >= 0 ? a.detail?.rankable_values?.[scoreColumn] : null;
-    const bScore = scoreColumn >= 0 ? b.detail?.rankable_values?.[scoreColumn] : null;
-    return typeof aScore === 'number' && typeof bScore === 'number' ? bScore - aScore : a.originalIndex - b.originalIndex;
-  });
+  })).filter(row => !dossier || row.detail);
   s5('intelligence-results').hidden = false;
   const effectiveRunId = validRunId(activeRunId) ? activeRunId : (validRunId(run?.run_id) ? run.run_id : '');
   const browsingMode = document.body.classList.contains('research-browse-mode');
@@ -244,13 +239,13 @@ function renderRun(run, dossier = null, dossierError = null, prepareExport = fal
     s5('paper-list-link').textContent = '← Find papers';
     s5('paper-list-link').href = '/research#topic-form';
   }
-  s5('retrieved-at').textContent = `Retrieved ${run.retrieved_at} · ${paperRows.length} source-linked papers · Discovery rank compares query match, recency and source corroboration within this search; it is not scientific quality.`;
-  s5('provider-status').textContent = (run.sources || []).map(source => `${source.source}: ${source.status} (${source.record_count})`).join(' · ') + (dossierError ? ' · Detailed rankings are temporarily unavailable; saved paper records are shown.' : '');
+  s5('retrieved-at').textContent = `Retrieved ${run.retrieved_at} · ${paperRows.length} source-linked papers · Provider retrieval order is preserved.`;
+  s5('provider-status').textContent = (run.sources || []).map(source => `${source.source}: ${source.status} (${source.record_count})`).join(' · ') + (dossierError ? ' · Detailed bibliometrics are temporarily unavailable; saved paper records are shown.' : '');
   const excelLink = s5('excel-link');
   if (prepareExport) void prepareResearchExcelLink(
     excelLink,
     `/api/research/intelligence/runs/${encodeURIComponent(activeRunId)}/xlsx?mode=standard`,
-    `archipelago-research-${activeRunId.slice(0, 8)}-complete-ranking.xlsx`,
+    `archipelago-research-${activeRunId.slice(0, 8)}-bibliometrics.xlsx`,
     s5('provider-status')
   );
   const list = s5('paper-results');
@@ -261,18 +256,17 @@ function renderRun(run, dossier = null, dossierError = null, prepareExport = fal
     const article = document.createElement('article');
     article.className = 'research-card';
     const title = document.createElement('h3');
-    const rankColumn = dossier?.paper_headers?.indexOf('Discovery Rank') ?? -1;
-    const rank = rankColumn >= 0 ? detail?.rankable_values?.[rankColumn] : null;
-    title.textContent = `${rank ? `#${rank} · ` : `#${originalIndex + 1} · `}${paper.title}`;
+    title.textContent = `#${originalIndex + 1} · ${paper.title}`;
     const facts = document.createElement('p');
     facts.textContent = [paper.authors?.map(author => author.name).join(', '), paper.venue].filter(Boolean).join(' · ');
-    const metricRows = ['Discovery Fit Score (%)', 'Title Query Match (%)', 'Abstract Query Match (%)', 'Recency Within Search (%)', 'Source Corroboration Within Search (%)', 'Verified Source Count', 'Author Count', 'Abstract Reported', 'Metadata Completeness (%)', 'Paper Age at Retrieval (Years)', 'DOI Reported', 'Public Full-Text Link Reported', 'Venue Reported', 'Venue Papers in This Search']
+    const metricRows = ['Total citation count', 'Influential citation count', 'Reference count', 'Citations (1 year)', 'Citations (3 years)', 'Citations (5 years)', 'FWCI', 'Author count', 'Institution count', 'Collaborating country count']
       .map(header => {
         const index = (dossier?.paper_headers || []).indexOf(header);
         return [header, index >= 0 ? detail?.rankable_values?.[index] : null];
       }).filter(([, value]) => value !== null && value !== undefined);
     const coverage = document.createElement('p');
-    coverage.textContent = detail ? `${metricRows.length} complete comparable values · fit = 50% title + 25% abstract + 15% recency + 10% source corroboration` : 'Loading comparable ranking values…';
+    const numericCount = metricRows.filter(([, value]) => Number.isFinite(value)).length;
+    coverage.textContent = detail ? `${numericCount} numeric values across ${metricRows.length} displayed fields · open the paper page for all 25 metrics.` : 'Loading paper bibliometrics…';
     article.append(title, facts, coverage);
     if (metricRows.length) article.append(metricGrid(metricRows));
     const paperDetail = document.createElement('a');
@@ -303,7 +297,7 @@ function renderRun(run, dossier = null, dossierError = null, prepareExport = fal
     authorSummary.textContent = 'Author parameters';
     authorDetails.append(authorSummary);
     const authorCoverage = document.createElement('p');
-    authorCoverage.textContent = 'Comparable byline counts cover this saved search only.';
+    authorCoverage.textContent = 'Profile metrics are provider-attributed. Pending and unavailable values are labelled; lifetime indices require a complete publication inventory.';
     authorDetails.append(authorCoverage);
     const providerIds = paperAuthorIds(paper);
     paper.authors?.forEach((author, index) => {
@@ -313,7 +307,7 @@ function renderRun(run, dossier = null, dossierError = null, prepareExport = fal
       if (rankedAuthor) {
         const heading = document.createElement('h4');
         heading.textContent = author.name;
-        authorDetails.append(heading, metricGrid(dossier.author_headers.slice(1).map((label, offset) => [label, rankedAuthor.values[offset + 1]])));
+        authorDetails.append(heading, metricGrid(dossier.author_headers.slice(2).map((label, offset) => [label, rankedAuthor.values[offset + 2]])));
         if (observation?.source_url?.startsWith('https://')) {
           const source = document.createElement('a');
           source.href = observation.source_url;
@@ -330,25 +324,13 @@ function renderRun(run, dossier = null, dossierError = null, prepareExport = fal
       const isAuthorAt = (record, position) => id
         ? paperAuthorIds(record)[position] === id
         : record.authors?.[position]?.name?.trim().toLocaleLowerCase() === author.name?.trim().toLocaleLowerCase();
-      const bylineYears = bylinePapers.map(record => record.year).filter(Number.isInteger).sort((a, b) => a - b);
-      const allQueryWords = new Set((run.options?.topic || '').toLocaleLowerCase().match(/\w+/g) || []);
-      const queryWords = new Set([...allQueryWords].filter(word => !new Set(['a', 'an', 'and', 'for', 'in', 'of', 'on', 'the', 'to', 'with']).has(word)));
-      if (!queryWords.size) allQueryWords.forEach(word => queryWords.add(word));
-      const matches = bylinePapers.map(record => {
-        const titleWords = new Set((record.title || '').toLocaleLowerCase().match(/\w+/g) || []);
-        return queryWords.size ? 100 * [...queryWords].filter(word => titleWords.has(word)).length / queryWords.size : 0;
-      });
       const bylineCoauthors = new Set(bylinePapers.flatMap(record => (record.authors || []).map(person => person.name?.trim().toLocaleLowerCase()).filter(name => name && name !== author.name?.trim().toLocaleLowerCase())));
       const heading = document.createElement('h4');
       heading.textContent = author.name;
       authorDetails.append(heading, metricGrid([
         ['Papers in this search', String(bylinePapers.length)],
-        ['Mean title match in this search (%)', matches.length ? metricNumber(matches.reduce((sum, value) => sum + value, 0) / matches.length, 1) : '0'],
-        ['Newest paper year in this search', bylineYears.length ? String(bylineYears.at(-1)) : '—'],
-        ['Median paper year in this search', bylineYears.length ? String((bylineYears[Math.floor((bylineYears.length - 1) / 2)] + bylineYears[Math.ceil((bylineYears.length - 1) / 2)]) / 2) : '—'],
         ['Distinct coauthor bylines in this search', String(bylineCoauthors.size)],
         ['First-author publications (this search)', String(bylinePapers.filter(record => isAuthorAt(record, 0)).length)],
-        ['Last-author publications (this search)', String(bylinePapers.filter(record => isAuthorAt(record, (record.authors?.length || 1) - 1)).length)],
       ]));
       if (observation?.source_url?.startsWith('https://')) {
         const authorSource = document.createElement('a');
@@ -376,7 +358,7 @@ function showRun(run) {
     })
     .catch(error => {
       if (activeRunId !== runId) return;
-      s5('provider-status').textContent += ` · Detailed rankings unavailable (${error.message}); saved paper records remain visible.`;
+      s5('provider-status').textContent += ` · Detailed bibliometrics unavailable (${error.message}); saved paper records remain visible.`;
     });
 }
 
@@ -448,6 +430,8 @@ window.addEventListener('load', async () => {
   if (browsing) document.body.classList.add('research-browse-mode');
   if (!await window.archipelagoResearchReady) return;
   const savedRunId = restoreResearchForm();
+  const topicFromUrl = new URLSearchParams(location.search).get('topic');
+  if (topicFromUrl && !savedRunId) s5('topic-input').value = topicFromUrl;
   s5('intelligence-form').addEventListener('submit', async event => {
     event.preventDefault();
     const form = event.currentTarget;

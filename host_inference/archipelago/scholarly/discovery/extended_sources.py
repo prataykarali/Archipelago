@@ -19,7 +19,7 @@ from archipelago.scholarly.contracts.okf_models import (
 
 TIMEOUT_SECONDS = 15
 DBLP_URL = "https://dblp.org/search/publ/api"
-OPENAIRE_URL = "https://api.openaire.eu/graph/v1/researchProducts"
+OPENAIRE_URL = "https://api.openaire.eu/graph/v2/researchProducts"
 DATACITE_URL = "https://api.datacite.org/dois"
 OPENCITATIONS_COUNT_URL = "https://api.opencitations.net/index/v2/citation-count/doi:"
 OPENCITATIONS_CITING_URL = "https://api.opencitations.net/index/v2/citations/doi:"

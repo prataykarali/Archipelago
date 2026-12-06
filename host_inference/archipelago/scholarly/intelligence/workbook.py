@@ -1,4 +1,4 @@
-"""Nine-sheet consolidated Excel export from a persisted research snapshot.
+"""Three-sheet bibliometric export, with an internal legacy audit mode.
 
 Metadata only: no ranking, scoring or composite metrics. Unknown values stay
 empty (or "N/A" for provider metrics) and are never replaced by zero.
@@ -160,7 +160,7 @@ def _metric(value: Any, missing_reason: str = NA) -> Any:
 
 
 def build_workbook(run: dict[str, Any], mode: str = "standard") -> BytesIO:
-    """Build either the 5-sheet Standard Export (default) or 14-sheet Advanced Technical Export."""
+    """Build the stable 83-metric public export or the internal advanced audit workbook."""
     normalized_mode = (mode or "standard").strip().casefold()
     if normalized_mode == "standard":
         from .workbook_rankable import build_rankable_workbook

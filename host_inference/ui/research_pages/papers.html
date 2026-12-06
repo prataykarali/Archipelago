@@ -5,7 +5,7 @@
 <section id="topic-form" class="research-simple" aria-labelledby="s5-heading">
   <p class="eyebrow">SCHOLARLY METADATA / S5</p>
   <h2 id="s5-heading">Research papers</h2>
-  <p>Search up to 30 deduplicated, source-linked papers. The separate Papers page ranks discovery fit using complete query, date and source fields; provider citation facts remain attributed on each paper page.</p>
+  <p>Search up to 30 deduplicated, source-linked papers in provider retrieval order. Open each paper for its source-attributed bibliometric fields. The Excel export labels pending and unavailable measurements separately from numeric zeros.</p>
   <form id="intelligence-form" class="research-search">
     <label for="topic-input">Research topic</label>
     <div class="research-search-row"><input id="topic-input" name="topic" minlength="3" maxlength="200" required placeholder="e.g. efficient retrieval augmented generation"><button type="submit">Find papers</button></div>
@@ -13,7 +13,7 @@
       <label>Papers to collect (maximum) <select name="top_k"><option>20</option><option selected>30</option></select></label>
       <label>From year <input name="year_from" type="number" min="1800" max="2100"></label>
       <label>To year <input name="year_to" type="number" min="1800" max="2100"></label>
-      <input name="sort" type="hidden" value="evidence_completeness">
+      <input name="sort" type="hidden" value="provider">
     </div>
   </form>
   <p id="intelligence-status" role="status">Ready to search.</p>
@@ -29,8 +29,14 @@
     <p class="research-progress-note">The service does not report a percentage or internal stages. Elapsed time starts when you submit; you can return to this page to check for a saved result.</p>
   </div>
   <section id="intelligence-results" hidden aria-labelledby="results-heading">
-    <h2 id="results-heading">Paper results</h2><p>Comparable discovery measures are complete for every admitted paper. A score ranks fit to this search, not scientific quality. A zero title or abstract match is an observed match count, not an imputed citation.</p><p id="provider-status"></p><p id="retrieved-at"></p>
+    <h2 id="results-heading">Paper results</h2><p>Each admitted paper keeps its provider records and separate bibliometric fields. Pending and unavailable values are labelled; a reported zero remains numeric.</p><p id="provider-status"></p><p id="retrieved-at"></p>
     <div class="research-result-actions"><a id="excel-link" href="#">Download paper data (Excel)</a><a id="topic-dossier-link" href="#">Open total topic summary ↗</a><a id="paper-list-link" href="#paper-results">Browse paper pages ↓</a></div>
     <div id="paper-results"></div>
   </section>
+</section>
+<section class="research-card research-atlas-entry" aria-labelledby="atlas-heading">
+  <p class="eyebrow">EXPLORE / CONNECT</p>
+  <h2 id="atlas-heading">Research atlas</h2>
+  <p>Follow the connections between papers and explore the wider academic graph.</p>
+  <a class="research-hero-action" href="/research/topics">Open the full-screen graph <span aria-hidden="true">↗</span></a>
 </section>
