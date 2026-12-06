@@ -70,13 +70,12 @@ def register(app: Flask, ctx: AppContext) -> None:
         """Keep scholarly topic and paper nodes separate from the academic graph."""
         try:
             records, truncated = list_graph_records()
+            # Every active saved paper is part of the atlas. The ingestion
+            # pipeline tag records provenance; it must not decide visibility,
+            # otherwise hosted intake (metadata and abstract records) vanishes
+            # from the graph while the topic inventory still counts it.
             graph = project_research_graph(
-                [
-                    record
-                    for record in records
-                    if record.get("kind") == "paper"
-                    and (record.get("metadata") or {}).get("ingestion_pipeline") == "local_indra_v3"
-                ],
+                [record for record in records if record.get("kind") == "paper"],
                 {},
             )
             graph["truncated"] = truncated

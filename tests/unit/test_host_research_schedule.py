@@ -50,6 +50,7 @@ def test_schedule_fetches_requested_topic_with_valid_secret(monkeypatch) -> None
 
     monkeypatch.setattr(research_schedule, "discover_papers", discover)
     monkeypatch.setattr(research_schedule, "save_records", lambda records: len(records))
+    monkeypatch.setattr(research_schedule, "list_records", lambda *args, **kwargs: [])
     monkeypatch.setattr(research_schedule, "audit_action", lambda **kwargs: None)
     client = _app().test_client()
     response = client.get(
@@ -62,7 +63,8 @@ def test_schedule_fetches_requested_topic_with_valid_secret(monkeypatch) -> None
     assert response.json["topics"][0]["scholar_review_url"].startswith(
         "https://scholar.google.com/"
     )
-    assert response.json["topics"][0]["ingestion_status"] == "not_started"
+    assert response.json["topics"][0]["ingestion_status"] == "metadata_and_abstract_saved"
+    assert response.json["topics"][0]["retired_off_topic"] == 0
     assert response.json["college"] == "not_attempted"
 
 

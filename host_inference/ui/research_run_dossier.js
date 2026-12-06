@@ -534,8 +534,8 @@ window.addEventListener("load", async () => {
 
 async function enrichInventories(run) {
   const status = dossierEl("topic-bibliometrics-status");
-  const endpoint = `/api/research/intelligence/runs/${encodeURIComponent(run)}/inventory-step`;
-  for (let step = 0; step < 120; step++) {
+  const endpoint = `/api/research/intelligence/runs/${encodeURIComponent(run)}/inventory-step?steps=6`;
+  for (let step = 0; step < 40; step++) {
     try {
       const response = await fetch(endpoint, { method: "POST", cache: "no-store" });
       if (!response.ok) throw new Error(`Inventory service returned ${response.status}`);

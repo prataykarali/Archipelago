@@ -44,7 +44,10 @@ function paperCard(paper, index) {
   authors.textContent = [paper.authors.join(', '), paper.venue, paper.year].filter(Boolean).join(' · ') || paper.provider;
   card.append(authors);
   const badges = document.createElement('div'); badges.className = 'topic-paper-badges';
-  const status = paper.access_state === 'FULLTEXT_EXTRACTED' ? '✓ Indra OCR · quote checked' : paper.access_state === 'FULLTEXT_NO_VERIFIED_FIELDS' ? 'Indra read · no verified PDF field' : 'Metadata + abstract';
+  const status = paper.extraction_state === 'QUOTE_VERIFIED' ? '✓ PDF quote verified'
+    : paper.extraction_state === 'ABSTRACT_EXTRACTED' ? 'Abstract extraction'
+    : paper.access_state === 'FULLTEXT_EXTRACTED' ? '✓ Indra OCR · quote checked'
+    : 'Metadata only';
   for (const label of [status, `${paper.observed_fields} reported fields`, `${paper.quoted_facts} quoted facts`, paper.citation_count === null ? '' : `${paper.citation_count} citations`]) {
     if (!label) continue;
     const badge = document.createElement('span'); badge.textContent = label; badges.append(badge);
@@ -60,22 +63,23 @@ function paperCard(paper, index) {
 function renderTopic(data) {
   topicEl('topic-title').textContent = data.topic;
   topicEl('topic-breadcrumb').textContent = data.topic;
-  topicEl('topic-status').textContent = `${data.paper_count} active papers from the local ingestion pipeline. Select a paper for its full evidence-aware OKF.`;
+  const extraction = data.extraction_states || {};
+  topicEl('topic-status').textContent = `${data.paper_count} active papers saved from hosted provider intake. ${extraction.ABSTRACT_EXTRACTED || 0} carry abstract-backed methods, datasets and results. Select a paper for its full evidence-aware OKF.`;
   // The graph resolves topic IDs from its own index; link to the full atlas.
   topicEl('topic-actions').append(topicLink('Explore full graph ↗', '/research/topics', 'topic-action'), topicLink('Search another topic', '/research', 'topic-action secondary'));
   const states = data.access_states;
   topicEl('topic-stats').append(
     topicStat('Saved papers', data.paper_count, '▤'),
-    topicStat('Indra read + verified', states.FULLTEXT_EXTRACTED || 0, '✦'),
-    topicStat('Indra read, no verified PDF field', states.FULLTEXT_NO_VERIFIED_FIELDS || 0, '◌'),
-    topicStat('Metadata only', states.METADATA_ONLY || 0, '▣')
+    topicStat('PDF quote verified', (extraction.QUOTE_VERIFIED || 0) + (states.FULLTEXT_EXTRACTED || 0), '✦'),
+    topicStat('Abstract extraction', extraction.ABSTRACT_EXTRACTED || 0, '◌'),
+    topicStat('Metadata only', extraction.METADATA_ONLY || 0, '▣')
   );
   topicBars(topicEl('topic-coverage'), Object.entries(data.section_coverage).sort((a, b) => b[1] - a[1]));
   topicBars(topicEl('topic-years'), Object.entries(data.publication_years));
   topicBars(topicEl('topic-providers'), Object.entries(data.providers).sort((a, b) => b[1] - a[1]));
   topicEl('topic-paper-count').textContent = `${data.paper_count} papers`;
   const list = topicEl('topic-paper-list');
-  if (!data.paper_count) { const empty = document.createElement('p'); empty.className = 'topic-empty'; empty.textContent = 'No completed local ingestion has saved papers for this topic yet.'; list.append(empty); }
+  if (!data.paper_count) { const empty = document.createElement('p'); empty.className = 'topic-empty'; empty.textContent = 'No papers are saved for this topic yet. Search the topic on the Research page to fetch source-linked records.'; list.append(empty); }
   data.papers.forEach((paper, index) => list.append(paperCard(paper, index)));
 }
 
@@ -156,7 +160,7 @@ window.addEventListener('load', async () => {
     renderTopic(await response.json());
   } catch (error) {
     const status = topicEl('topic-status');
-    if (status) status.textContent = 'No local ingestion is saved for this topic yet.';
+    if (status) status.textContent = `Saved papers for this topic could not be loaded (${error.message}). Retry after refreshing the page.`;
   }
   await loadTopicBibliometrics(topic);
 });

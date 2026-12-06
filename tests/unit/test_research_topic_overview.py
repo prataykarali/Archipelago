@@ -1,4 +1,4 @@
-"""Topic dossier includes only active local papers and reported values."""
+"""Topic dossier includes every active saved paper and reported values."""
 
 from __future__ import annotations
 
@@ -32,17 +32,23 @@ def _paper(key: str, *, pipeline: str = "local_indra_v3", active: bool = True) -
     }
 
 
-def test_topic_overview_excludes_old_and_retired_papers() -> None:
+def test_topic_overview_includes_hosted_papers_and_excludes_retired() -> None:
     overview = build_topic_overview(
         "Pedestrian Detection",
         [_paper("a"), _paper("b", pipeline="legacy"), _paper("c", active=False)],
     )
-    assert overview["paper_count"] == 1
-    assert [paper["key"] for paper in overview["papers"]] == ["a" * 64]
+    # The pipeline tag records provenance. Hosted intake papers stay visible;
+    # only an explicitly retired record is hidden.
+    assert overview["paper_count"] == 2
+    assert [paper["key"] for paper in overview["papers"]] == ["a" * 64, "b" * 64]
     assert overview["papers"][0]["citation_count"] == 0
-    assert overview["section_coverage"]["identity"] == 1
-    assert overview["access_states"] == {"METADATA_ONLY": 1}
-    assert overview["publication_years"] == {"2024": 1}
+    assert overview["section_coverage"]["identity"] == 2
+    assert overview["access_states"] == {"METADATA_ONLY": 2}
+    assert overview["publication_years"] == {"2024": 2}
+    assert overview["pipelines"] == {"local_indra_v3": 1, "legacy": 1}
+    # This fixture's abstract carries no method, dataset or result cue, so the
+    # record is reported as metadata only rather than invented as extracted.
+    assert overview["extraction_states"] == {"METADATA_ONLY": 2}
 
 
 def test_topic_quote_count_excludes_unmatched_claims() -> None:

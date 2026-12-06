@@ -16,8 +16,13 @@ from ..context import AppContext
 from ..research_access import audit_action
 from ..research_campus_sources import discover_campus_pages, discover_serpapi_pages
 from ..research_campus_sync import sync_public_campus_pages
-from ..research_intake import discover_papers
-from ..research_intake_store import save_records
+from ..research_intake import (
+    RELEVANCE_MIN_TERM_HITS,
+    discover_papers,
+    relevance_terms,
+    topic_relevance,
+)
+from ..research_intake_store import list_records, retire_record, save_records
 
 TOPICS = (
     "optical character recognition",
@@ -41,6 +46,33 @@ COLLEGE_PAGES = (
     "https://iem.edu.in/nirf/",
 )
 TOPICS_PER_RUN = 2
+MAX_RETIRE_PER_TOPIC = 40
+
+
+def _retire_off_topic(topic: str, checked_at: str) -> int:
+    """Retire saved records whose own text does not support the topic label.
+
+    Providers rank loosely related neighbours for a keyword query, so earlier
+    scheduled runs saved papers about other subjects under this topic. A record
+    is retired only when its title and abstract both lack the topic's
+    distinctive words. Retirement is reversible metadata, not a deletion.
+    """
+    terms = relevance_terms(topic)
+    required = min(RELEVANCE_MIN_TERM_HITS, len(terms)) if terms else 0
+    if not required:
+        return 0
+    retired = 0
+    for row in list_records("paper", topic):
+        if retired >= MAX_RETIRE_PER_TOPIC:
+            break
+        _score, matched = topic_relevance(
+            terms, str(row.get("title") or ""), str(row.get("content") or "")
+        )
+        if len(matched) >= required:
+            continue
+        retire_record(row, checked_at)
+        retired += 1
+    return retired
 
 
 def register(app: Flask, _ctx: AppContext) -> None:
@@ -77,14 +109,20 @@ def register(app: Flask, _ctx: AppContext) -> None:
             except (requests.RequestException, RuntimeError, ValueError):
                 app.logger.exception("Scheduled paper persistence failed")
                 saved = 0
+            try:
+                retired = _retire_off_topic(topic, datetime.now(UTC).isoformat())
+            except (requests.RequestException, RuntimeError, ValueError):
+                app.logger.warning("Topic relevance sweep failed for %s", topic)
+                retired = 0
             topic_reports.append(
                 {
                     "topic": topic,
                     "fetched": len(records),
                     "saved": saved,
+                    "retired_off_topic": retired,
                     "providers": providers,
                     "scholar_review_url": f"https://scholar.google.com/scholar?q={quote(topic)}",
-                    "ingestion_status": "not_started",
+                    "ingestion_status": "metadata_and_abstract_saved",
                 }
             )
             audit_action(

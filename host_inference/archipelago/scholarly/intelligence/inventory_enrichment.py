@@ -129,19 +129,28 @@ def _fetch_page(kind: str, entity_id: str, cursor: str, page: int, session: requ
 
 
 def advance_inventory(
-    run: dict[str, Any], session: requests.Session | None = None, max_pages: int = 2
+    run: dict[str, Any],
+    session: requests.Session | None = None,
+    max_pages: int = 2,
+    kinds: set[str] | None = None,
 ) -> dict[str, Any]:
-    """Advance one inventory, preserving the cursor and all deduplicated works."""
+    """Advance one inventory, preserving the cursor and all deduplicated works.
+
+    ``kinds`` lets the durable queue run author and venue inventories as
+    separate jobs without either job claiming the other's work.
+    """
     client = session or requests.Session()
     states = load_states(run, client)
-    targets = _targets(run)
+    targets = [item for item in _targets(run) if kinds is None or item[0] in kinds]
     pending = [(kind, eid, count) for kind, eid, count in targets
                if (states.get((kind, eid)) or {}).get("status") not in {"COMPLETE", "BULK_REQUIRED", "PARTIAL"}]
+    scoped_states = {(kind, eid): states.get((kind, eid))
+                     for kind, eid, _count in targets}
     if not pending:
         return {"status": "complete",
-                "completed": sum(s.get("status") == "COMPLETE" for s in states.values()),
-                "bulk_required": sum(s.get("status") == "BULK_REQUIRED" for s in states.values()),
-                "partial": sum(s.get("status") == "PARTIAL" for s in states.values()),
+                "completed": sum(s.get("status") == "COMPLETE" for s in scoped_states.values()),
+                "bulk_required": sum(s.get("status") == "BULK_REQUIRED" for s in scoped_states.values()),
+                "partial": sum(s.get("status") == "PARTIAL" for s in scoped_states.values()),
                 "total": len(targets)}
     # Small inventories give useful exact indices first, without altering paper order.
     kind, entity_id, expected = min(pending, key=lambda item: (item[2] is None, item[2] or 0))
@@ -200,7 +209,8 @@ def advance_inventory(
         state["retrieved_at"] = datetime.now(UTC).isoformat()
         _save_state(kind, entity_id, state, client)
     states[(kind, entity_id)] = state
-    completed = sum(s.get("status") == "COMPLETE" for s in states.values())
+    scoped_states[(kind, entity_id)] = state
+    completed = sum(s.get("status") == "COMPLETE" for s in scoped_states.values())
     return {"status": state["status"], "kind": kind, "entity_id": entity_id,
             "works_fetched": len(state.get("works") or []), "expected_count": state.get("expected_count"),
             "pages": state.get("pages"), "completed": int(completed), "total": len(targets)}
@@ -238,6 +248,26 @@ def hydrate_run(run: dict[str, Any], session: requests.Session | None = None) ->
         venue_metrics = load_openalex_venue_metrics(prepared, session)
     except (RuntimeError, requests.RequestException, ValueError):
         venue_metrics = {}
+    try:
+        from .venue_metric_registry import load_registry_venue_metrics, normalize_issn
+        registry_metrics = load_registry_venue_metrics(prepared, session)
+    except (RuntimeError, requests.RequestException, ValueError):
+        registry_metrics = {}
+        normalize_issn = None  # type: ignore[assignment]
+    if registry_metrics and normalize_issn is not None:
+        for paper in prepared.get("papers") or []:
+            venue = paper.get("venue_details") or {}
+            for key in ("issn_l", "issn"):
+                raw = venue.get(key)
+                candidates = raw if isinstance(raw, list) else [raw]
+                matched = next(
+                    (registry_metrics[issn] for issn in map(normalize_issn, candidates)
+                     if issn in registry_metrics),
+                    None,
+                )
+                if matched:
+                    venue["registry_metrics"] = matched
+                    break
     for paper in prepared.get("papers") or []:
         venue = paper.get("venue_details") or {}
         sid = str(venue.get("id") or "").rsplit("/", 1)[-1]

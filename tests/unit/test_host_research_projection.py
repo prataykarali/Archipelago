@@ -93,6 +93,13 @@ def test_paper_graph_route_excludes_institutional_and_academic_nodes(monkeypatch
                     "topic": "biology",
                     "metadata": {"ingestion_pipeline": "local_indra_v3"},
                 },
+                {
+                    "record_key": "hosted-1",
+                    "kind": "paper",
+                    "title": "Hosted record",
+                    "topic": "biology",
+                    "metadata": {"ingestion_pipeline": "hosted_metadata_v1"},
+                },
                 {"record_key": "old-1", "kind": "paper", "title": "Legacy", "topic": "biology"},
                 {"record_key": "campus-1", "kind": "institutional_page", "title": "Campus"},
             ],
@@ -105,8 +112,10 @@ def test_paper_graph_route_excludes_institutional_and_academic_nodes(monkeypatch
     ids = {node["data"]["id"] for node in response.json["nodes"]}
     assert response.status_code == 200
     assert "record:paper-1" in ids
+    assert "record:hosted-1" in ids
     assert "record:campus-1" not in ids
-    assert "record:old-1" not in ids
+    # A saved paper without a pipeline tag is still part of the atlas.
+    assert "record:old-1" in ids
     assert all(not node_id.startswith("concept:") for node_id in ids)
 
 

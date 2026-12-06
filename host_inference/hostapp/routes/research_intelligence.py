@@ -9,6 +9,7 @@ import importlib.util
 import logging
 import os
 import re
+import time
 from typing import Any, cast
 import uuid
 
@@ -32,6 +33,10 @@ PUBLIC_RESEARCH_PATHS = frozenset(
 XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 MAX_IMPORT_CONTENT_CHARS = 500_000
 MAX_CELL_CHARS = 32000
+MAX_INVENTORY_STEPS = 24
+INVENTORY_STEP_BUDGET_SECONDS = 24.0
+EXPORT_INVENTORY_BUDGET_SECONDS = 12.0
+EXPORT_INVENTORY_MAX = 4
 _FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9_.\-]")
 
@@ -82,6 +87,30 @@ def _sanitize_export_value(value: Any) -> Any:
     if isinstance(value, dict):
         return {k: _sanitize_export_value(v) for k, v in value.items()}
     return value
+
+
+def _advance_before_export(run: dict[str, Any]) -> int:
+    """Checkpoint a bounded number of inventories before building the workbook.
+
+    The export still reads persisted state only: every iteration resumes from a
+    saved provider cursor and writes the next checkpoint. A full author history
+    is never held inside one request.
+    """
+    try:
+        from archipelago.scholarly.intelligence.inventory_enrichment import advance_inventory
+    except Exception:
+        return 0
+    deadline = time.monotonic() + EXPORT_INVENTORY_BUDGET_SECONDS
+    advanced = 0
+    while advanced < EXPORT_INVENTORY_MAX and time.monotonic() < deadline:
+        try:
+            result = advance_inventory(run, max_pages=1)
+        except (OSError, RuntimeError, ValueError):
+            break
+        advanced += 1
+        if result.get("status") in {"complete", "BULK_REQUIRED", "PROVIDER_UNAVAILABLE"}:
+            break
+    return advanced
 
 
 def _prepare_run_for_workbook(run: dict[str, Any]) -> dict[str, Any]:
@@ -307,6 +336,7 @@ def register(app: Flask, _ctx: AppContext) -> None:
         slug = re.sub(r"[^a-z0-9]+", "-", topic.casefold()).strip("-")[:48] or "research"
         date_str = _SAFE_FILENAME_RE.sub("_", str(run.get("retrieved_at") or "")[:10] or "export")
         safe_name = _SAFE_FILENAME_RE.sub("_", f"archipelago-{slug}-{date_str}-{mode}.xlsx")
+        advanced = _advance_before_export(run)
         stream = workbook.build_workbook(_prepare_run_for_workbook(hydrate_run(run)), mode=mode)
         response = send_file(
             stream,
@@ -316,6 +346,7 @@ def register(app: Flask, _ctx: AppContext) -> None:
         )
         if mode == "standard":
             response.headers["X-Archipelago-Export-Schema"] = CURRENT_EXPORT_FORMAT
+        response.headers["X-Archipelago-Inventories-Advanced"] = str(advanced)
         response.headers["Cache-Control"] = "private, no-store, no-cache, must-revalidate"
         response.headers["Pragma"] = "no-cache"
         response.headers["Vary"] = "Authorization, Cookie"
@@ -342,18 +373,29 @@ def register(app: Flask, _ctx: AppContext) -> None:
         """Advance a cached author or venue inventory without holding a search open."""
         from archipelago.scholarly.intelligence.inventory_enrichment import advance_inventory
 
+        requested = request.args.get("steps", type=int)
+        steps = requested if requested is not None and 1 <= requested <= MAX_INVENTORY_STEPS else 1
+        deadline = time.monotonic() + INVENTORY_STEP_BUDGET_SECONDS
+        result: dict[str, Any] = {"status": "idle"}
+        processed = 0
         try:
             run = _run(run_id)
             if not run:
                 return jsonify({"error": "not_found"}), 404
-            result = advance_inventory(run)
+            for _ in range(steps):
+                result = advance_inventory(run)
+                processed += 1
+                if result.get("status") in {"complete", "BULK_REQUIRED", "PROVIDER_UNAVAILABLE"}:
+                    break
+                if time.monotonic() >= deadline:
+                    break
         except (OSError, RuntimeError):
             LOGGER.exception("Research inventory cache unavailable")
             return jsonify({"error": "inventory_cache_unavailable"}), 503
         except Exception:
             LOGGER.exception("Research inventory step failed")
             return jsonify({"error": "inventory_step_failed"}), 503
-        return jsonify(result)
+        return jsonify({**result, "inventories_advanced": processed})
 
     @app.get("/api/research/intelligence/runs/<uuid:run_id>/dossier")  # type: ignore[misc]
     def intelligence_dossier(run_id: uuid.UUID) -> ResponseReturnValue:

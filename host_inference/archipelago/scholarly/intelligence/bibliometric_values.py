@@ -181,6 +181,15 @@ def publication_metrics(details: dict[str, Any]) -> dict[str, Any]:
             )
             h5 = indexed.get("h5-index")
             values["h5-median"] = median(recent_counts[:h5]) if h5 else None
+    # Authorized dataset imports (SCImago, CWTS, JCR, Scopus) land in the
+    # Supabase venue registry. Only a numeric, rights-tagged observation is
+    # copied into the sheet; absent imports keep their labelled status.
+    for metric_name, observation in (details.get("registry_metrics") or {}).items():
+        if metric_name not in PUBLICATION_METRICS or not isinstance(observation, dict):
+            continue
+        number = observed(observation.get("metric_value"))
+        if number is not None and values.get(metric_name) is None:
+            values[metric_name] = number
     return values
 
 
