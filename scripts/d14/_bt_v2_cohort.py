@@ -413,9 +413,8 @@ def write_big_test_v2_markdown(
             "## HF Push Readiness Checklist (`Prataykarali/graphier` & `Prataykarali/Library_books`)",
             "",
             f"- [{'x' if engineering_pass else ' '}] Gate 4 engineering & safety checks {result['verdicts']['ENGINEERING_AND_SAFETY_VERDICT']} (`{bt05['total_leakage_events']}` leakage, `kuzu_zero_mutation={bt01['r06_kuzu_zero_mutation_sha256_parity']}`, `reproducible={bt11['bit_exact_reproducible']}`, `dense_available={bt06['dense_encoder_available']}`)",
-            "- [ ] **BLOCKER 1 (Auth):** Local `hf auth whoami` returns `401 Invalid user token` — owner must run `hf auth login`.",
-            "- [ ] **BLOCKER 2 (Rights / Gate 1):** `FIX01H` `production_allowlist=0` (`9,848` passages quarantined; `30` sources on targeted review; root software `LICENSE` pending) — cannot push to production `main` until cleared; isolated **private candidate branch** only after auth + owner sign-off.",
-            "- [ ] **BLOCKER 3 (Scientific Claims):** `human_gold_qualified=False`, `accepted_semantic_edges=0` — any candidate HF snapshot must clearly carry `production_approved=false` and `accepted_semantic_edges=0` metadata.",
+            "- [ ] **BLOCKER 1 (Rights / Gate 1 for Production `main`):** `FIX01H` `production_allowlist=0` (`9,848` passages quarantined; `30` sources on targeted review; root software `LICENSE` pending) — production `main` remains untouched; verified snapshots push only to an isolated **private candidate branch** excluding all quarantined/private texts.",
+            "- [ ] **BLOCKER 2 (Scientific Claims):** `human_gold_qualified=False`, `accepted_semantic_edges=0` — every candidate HF snapshot must clearly stamp `production_approved=false`, `human_gold_qualified=false`, and `accepted_semantic_edges=0`.",
         ]
     )
     report_out = out_dir / report_filename
