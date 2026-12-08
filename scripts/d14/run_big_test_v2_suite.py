@@ -91,6 +91,7 @@ def run_big_test_v2(
     cohort_dir: Path,
     freeze_manifest_path: Path,
     out_dir: Path,
+    output_prefix: str = "BIG_TEST_V2_ONE_SHOT",
 ) -> dict[str, Any]:
     """Execute one-shot frozen BIG TEST V2 (BT-00..BT-12) and emit raw JSON + MD."""
     verify_pre_test_freeze_manifest(
@@ -234,14 +235,16 @@ def run_big_test_v2(
     cohort_recall_at10: dict[str, int] = dict.fromkeys(ALL_FIVE_ARMS, 0)
     cohort_probes = cohort_audit["self_retrieval_probes"]
     for probe in cohort_probes:
-        target_pid = probe["target_passage_id"]
+        target_set = set(
+            str(probe.get("target_passage_ids") or probe["target_passage_id"]).split(",")
+        )
         for arm in ALL_FIVE_ARMS:
             res = runner.run_arm(arm, probe["query"], top_k=TOP_K_EVAL, anchor_concept_id="paging")
             hit_ids = [str(h.passage.get("passage_id") or "") for h in res.hits]
             arm_leakage[arm] += len(_hit_keys(res.hits) & forbidden_ids)
-            if hit_ids and hit_ids[0] == target_pid:
+            if hit_ids and hit_ids[0] in target_set:
                 cohort_recall_at1[arm] += 1
-            if target_pid in hit_ids:
+            if any(hid in target_set for hid in hit_ids):
                 cohort_recall_at10[arm] += 1
 
     adv_leakage = 0
@@ -396,7 +399,7 @@ def run_big_test_v2(
     }
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    raw_out = out_dir / "BIG_TEST_V2_ONE_SHOT_RESULTS_RAW.json"
+    raw_out = out_dir / f"{output_prefix}_RESULTS_RAW.json"
     raw_bytes = json.dumps(result, indent=2).encode("utf-8")
     raw_out.write_bytes(raw_bytes)
     raw_sha = hashlib.sha256(raw_bytes).hexdigest()
@@ -405,6 +408,7 @@ def run_big_test_v2(
         raw_sha=raw_sha,
         engineering_pass=engineering_pass,
         out_dir=out_dir,
+        report_filename=f"{output_prefix}_REPORT.md",
     )
     return result
 
@@ -423,15 +427,22 @@ def main() -> int:
         type=Path,
         default=Path.home() / "archipelago_phase1_phase2_audit_20261207",
     )
+    parser.add_argument("--output-prefix", type=str, default="BIG_TEST_V2_ONE_SHOT")
+    parser.add_argument(
+        "--freeze-filename",
+        type=str,
+        default="BIG_TEST_V2_PRE_TEST_FREEZE_MANIFEST.json",
+    )
     parser.add_argument("--freeze-only", action="store_true")
     args = parser.parse_args()
 
-    freeze_path = args.out_dir / "BIG_TEST_V2_PRE_TEST_FREEZE_MANIFEST.json"
+    freeze_path = args.out_dir / args.freeze_filename
     if args.freeze_only or not freeze_path.is_file():
         freeze_path = build_pre_test_freeze_manifest(
             stage_dir=args.stage_dir,
             fix01h_source_manifest=args.fix01h_sources,
             out_dir=args.out_dir,
+            freeze_filename=args.freeze_filename,
         )
         print(f"FROZEN PRE-TEST MANIFEST: {freeze_path} sha256={sha256_file(freeze_path)}")
         if args.freeze_only:
@@ -446,6 +457,7 @@ def main() -> int:
         cohort_dir=args.cohort_dir,
         freeze_manifest_path=freeze_path,
         out_dir=args.out_dir,
+        output_prefix=args.output_prefix,
     )
     print(json.dumps(res["verdicts"], indent=2))
     return 0 if res["verdicts"]["ENGINEERING_AND_SAFETY_VERDICT"] == "PASS" else 1

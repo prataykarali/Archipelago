@@ -98,10 +98,11 @@ def build_pre_test_freeze_manifest(
     stage_dir: Path,
     fix01h_source_manifest: Path,
     out_dir: Path,
+    freeze_filename: str = "BIG_TEST_V2_PRE_TEST_FREEZE_MANIFEST.json",
 ) -> Path:
     """Create immutable BT-00 pre-test freeze manifest BEFORE opening recovery_02d03d."""
     out_dir.mkdir(parents=True, exist_ok=True)
-    freeze_path = out_dir / "BIG_TEST_V2_PRE_TEST_FREEZE_MANIFEST.json"
+    freeze_path = out_dir / freeze_filename
     if freeze_path.exists():
         raise FileExistsError(
             f"Refusing to overwrite immutable BT-00 freeze manifest: {freeze_path}"
@@ -196,10 +197,23 @@ def inspect_recovery_02d03d_cohort(
     fix02b_excluded: frozenset[str],
     r05_suppressed: frozenset[str] = frozenset(),
 ) -> dict[str, Any]:
-    """Audit every passage/record inside the unlocked 96-passage recovery_02d03d cohort."""
+    """Audit every record inside the unlocked recovery_02d03d cohort (96 final + 24 calibration)."""
     files_manifest: list[dict[str, Any]] = []
-    cohort_passages: list[dict[str, Any]] = []
-    id_keys = ("passage_id", "pilot_passage_key", "passage_key")
+    final_records: dict[str, dict[str, Any]] = {}
+    calib_records: dict[str, dict[str, Any]] = {}
+    id_keys = ("annotation_id", "passage_id", "pilot_passage_key", "passage_key")
+
+    known_doc_shas = {
+        str(p.get("document_sha256") or "").strip()
+        for p in passages_by_key.values()
+        if p.get("document_sha256")
+    }
+    passages_by_source_page: dict[tuple[str, int], list[dict[str, Any]]] = {}
+    for p in passages_by_key.values():
+        sid = str(p.get("source_id") or "").strip()
+        pg = p.get("page")
+        if sid and isinstance(pg, int):
+            passages_by_source_page.setdefault((sid, pg), []).append(p)
 
     for fpath in sorted(cohort_dir.rglob("*")):
         if not fpath.is_file():
@@ -207,94 +221,104 @@ def inspect_recovery_02d03d_cohort(
         files_manifest.append(
             {"name": fpath.name, "bytes": fpath.stat().st_size, "sha256": sha256_file(fpath)}
         )
-        if fpath.suffix == ".jsonl":
-            for line in fpath.read_text(encoding="utf-8", errors="replace").splitlines():
-                if not line.strip():
-                    continue
-                try:
-                    obj = json.loads(line)
-                    if isinstance(obj, dict) and (any(k in obj for k in id_keys) or "text" in obj):
-                        cohort_passages.append(obj)
-                except ValueError:
-                    continue
-        elif fpath.suffix == ".json":
-            try:
-                obj = json.loads(fpath.read_text(encoding="utf-8", errors="replace"))
-            except ValueError:
+        if fpath.suffix != ".json":
+            continue
+        try:
+            obj = json.loads(fpath.read_text(encoding="utf-8", errors="replace"))
+        except ValueError:
+            continue
+        if not isinstance(obj, dict) or not isinstance(obj.get("records"), list):
+            continue
+        for rec in obj["records"]:
+            if not isinstance(rec, dict) or not any(k in rec for k in id_keys):
                 continue
-            if isinstance(obj, list) and obj and isinstance(obj[0], dict):
-                if any(k in obj[0] for k in id_keys):
-                    cohort_passages.extend(obj)
-            elif isinstance(obj, dict):
-                for list_key in ("passages", "records", "items", "units", "cohort", "samples"):
-                    val = obj.get(list_key)
-                    if (
-                        isinstance(val, list)
-                        and val
-                        and isinstance(val[0], dict)
-                        and any(k in val[0] for k in id_keys)
-                    ):
-                        cohort_passages.extend(val)
-                        break
+            aid = str(
+                rec.get("annotation_id")
+                or rec.get("passage_id")
+                or rec.get("pilot_passage_key")
+                or rec.get("passage_key")
+                or ""
+            ).strip()
+            if not aid:
+                continue
+            cohort_tag = str(rec.get("cohort") or "").upper()
+            if cohort_tag == "FINAL_EVALUATION":
+                final_records[aid] = rec
+            elif cohort_tag == "CALIBRATION" or ("calibration_crosswalk" in fpath.name):
+                calib_records[aid] = rec
 
-    unique: dict[str, dict[str, Any]] = {}
-    for rec in cohort_passages:
-        pid = str(
-            rec.get("passage_id") or rec.get("pilot_passage_key") or rec.get("passage_key") or ""
-        ).strip()
-        if pid and pid not in unique:
-            unique[pid] = rec
-
-    matched_in_v5 = 0
+    all_records = {**final_records, **calib_records}
+    matched_doc_sha_in_v5 = 0
     rights_dev_allowed = 0
     rights_dev_blocked = 0
     fix02b_overlap = 0
     text_sha_verified = 0
     control_char_passages = 0
     span_valid_count = 0
+    unannotated_count = 0
     sample_queries: list[dict[str, str]] = []
 
-    for idx, (pid, rec) in enumerate(unique.items(), start=1):
-        v5_rec = passages_by_key.get(pid)
-        effective = v5_rec or rec
-        canonical_pid = str(effective.get("passage_id") or pid).strip()
-        if v5_rec is not None:
-            matched_in_v5 += 1
-        dec = rights_gate.check_passage(effective)
+    for idx, (aid, rec) in enumerate(all_records.items(), start=1):
+        source_id = str(rec.get("source_id") or "").strip()
+        doc_sha = str(rec.get("document_sha256") or "").strip()
+        phys_page = rec.get("physical_page") or rec.get("page")
+        if doc_sha and doc_sha in known_doc_shas:
+            matched_doc_sha_in_v5 += 1
+        if str(rec.get("annotation_status") or "").upper() == "UNANNOTATED":
+            unannotated_count += 1
+        probe_passage = {
+            "source_id": source_id,
+            "passage_id": aid,
+            "page": phys_page,
+        }
+        dec = rights_gate.check_passage(probe_passage)
         if dec.allowed:
             rights_dev_allowed += 1
         else:
             rights_dev_blocked += 1
-        is_excluded = canonical_pid in fix02b_excluded or pid in fix02b_excluded
-        is_suppressed = canonical_pid in r05_suppressed or pid in r05_suppressed
-        if is_excluded:
+        if aid in fix02b_excluded:
             fix02b_overlap += 1
-        text = str(effective.get("text") or "")
+        text = str(rec.get("text") or "")
         if text:
             san = sanitize_pdf_control_chars(text)
             if san != text:
                 control_char_passages += 1
             if validate_char_span(san, 0, len(san)).valid:
                 span_valid_count += 1
-            expected_sha = str(effective.get("text_sha256") or "")
+            expected_sha = str(rec.get("text_sha256") or "")
             if expected_sha and hashlib.sha256(text.encode("utf-8")).hexdigest() == expected_sha:
                 text_sha_verified += 1
-            if dec.allowed and not is_excluded and not is_suppressed and len(sample_queries) < 24:
-                words = [w for w in text.split() if len(w) > 3][:12]
-                if len(words) >= 5:
+            if dec.allowed and isinstance(phys_page, int) and len(sample_queries) < 24:
+                # Find any real V5 passage from the same (source_id, physical_page)
+                same_page = passages_by_source_page.get((source_id, phys_page), [])
+                valid_targets = [
+                    str(p.get("passage_id") or "")
+                    for p in same_page
+                    if str(p.get("passage_id") or "") not in fix02b_excluded
+                    and str(p.get("passage_id") or "") not in r05_suppressed
+                    and rights_gate.check_passage(p).allowed
+                ]
+                words = [w for w in san.split() if len(w) > 3][:12]
+                if valid_targets and len(words) >= 5:
                     sample_queries.append(
                         {
-                            "query_id": f"BT-COHORT-{idx:02d}",
-                            "target_passage_id": canonical_pid,
-                            "domain": str(effective.get("domain") or ""),
+                            "query_id": f"BT-CAL-{idx:02d}",
+                            "annotation_id": aid,
+                            "source_id": source_id,
+                            "target_passage_id": valid_targets[0],
+                            "target_passage_ids": ",".join(sorted(set(valid_targets))),
+                            "domain": str(rec.get("domain") or ""),
                             "query": " ".join(words),
                         }
                     )
 
     return {
         "cohort_files": files_manifest,
-        "unique_cohort_passages_found": len(unique),
-        "matched_in_frozen_23352_v5_corpus": matched_in_v5,
+        "final_evaluation_commitments_count": len(final_records),
+        "calibration_exported_windows_count": len(calib_records),
+        "unique_cohort_passages_found": len(all_records),
+        "unannotated_records_count": unannotated_count,
+        "matched_in_frozen_23352_v5_corpus": matched_doc_sha_in_v5,
         "rights_dev_allowed": rights_dev_allowed,
         "rights_dev_blocked_quarantined": rights_dev_blocked,
         "fix02b_excluded_overlap": fix02b_overlap,
@@ -311,6 +335,7 @@ def write_big_test_v2_markdown(
     raw_sha: str,
     engineering_pass: bool,
     out_dir: Path,
+    report_filename: str = "BIG_TEST_V2_ONE_SHOT_REPORT.md",
 ) -> Path:
     """Render the BIG TEST V2 one-shot Markdown summary dynamically from raw results."""
     bt01 = result["BT_01_integrity_census"]
@@ -387,6 +412,6 @@ def write_big_test_v2_markdown(
             "- [ ] **BLOCKER 3 (Scientific Claims):** `human_gold_qualified=False`, `accepted_semantic_edges=0` — any candidate HF snapshot must clearly carry `production_approved=false` and `accepted_semantic_edges=0` metadata.",
         ]
     )
-    report_out = out_dir / "BIG_TEST_V2_ONE_SHOT_REPORT.md"
+    report_out = out_dir / report_filename
     report_out.write_text("\n".join(md) + "\n", encoding="utf-8")
     return report_out
