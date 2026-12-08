@@ -49,6 +49,7 @@ ENV_DENSE_REVISION = "ARCHIPELAGO_DENSE_REVISION"
 
 DEFAULT_RRF_K = 60
 DEFAULT_CANDIDATE_MULTIPLIER = 4
+TOP_DENSE_REFERENCE_K = 3
 MIN_DENSE_COSINE = 0.05
 NORM_EPSILON = 1e-12
 SCORE_ROUND_DECIMALS = 6
@@ -80,6 +81,7 @@ class RetrievalResult:
     dense_model: str | None
     corpus_version: str
     dense_revision: str | None = None
+    top_dense_hits: tuple[ScoredPassage, ...] = ()
 
 
 class DensePassageEncoder:
@@ -409,6 +411,16 @@ class HybridPassageRetriever:
             )
             for idx, final_score in scored_indices[:top_k]
         ]
+        top_dense_hits = tuple(
+            ScoredPassage(
+                passage=self.passages[idx],
+                score=round(raw_sc, SCORE_ROUND_DECIMALS),
+                bm25_score=round(bm25_map.get(idx, 0.0), SCORE_ROUND_DECIMALS),
+                dense_score=round(raw_sc, SCORE_ROUND_DECIMALS),
+                method=METHOD_DENSE_NEURAL,
+            )
+            for idx, raw_sc in dense_ranked[:TOP_DENSE_REFERENCE_K]
+        )
         return RetrievalResult(
             hits=hits,
             method=method,
@@ -416,6 +428,7 @@ class HybridPassageRetriever:
             dense_model=active_model if use_dense else None,
             corpus_version=self.corpus_version,
             dense_revision=active_rev if use_dense else None,
+            top_dense_hits=top_dense_hits,
         )
 
 

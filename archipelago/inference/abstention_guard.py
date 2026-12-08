@@ -18,6 +18,7 @@ from typing import Any
 from archipelago.inference.dense_retriever import ScoredPassage
 
 MIN_CONTENT_TOKEN_LEN = 3
+MIN_SINGULARIZE_LEN = 5
 MIN_CONTENT_TOKENS_FOR_OOC = 3
 TOP_GROUNDING_HITS = 3
 MIN_GROUNDED_DENSE_SCORE = 0.42
@@ -96,10 +97,17 @@ class AbstentionDecision:
     max_dense_score: float | None = None
 
 
+def _norm_token(tok: str) -> str:
+    """Light singularization so plural inflections (e.g. compilers/compiler) align."""
+    if len(tok) >= MIN_SINGULARIZE_LEN and tok.endswith("s") and not tok.endswith("ss"):
+        return tok[:-1]
+    return tok
+
+
 def extract_content_tokens(text: str) -> frozenset[str]:
     """Extract normalized non-stopword query/passage content tokens."""
     return frozenset(
-        tok
+        _norm_token(tok)
         for tok in _TOKEN_RE.findall(text.lower())
         if len(tok) >= MIN_CONTENT_TOKEN_LEN and tok not in _STOPWORDS
     )
@@ -144,7 +152,7 @@ def evaluate_retrieval_grounding(
     ref_hits = list(dense_reference_hits or hits)[:TOP_GROUNDING_HITS]
     ref_tokens: set[str] = set()
     for hit in ref_hits:
-        ref_tokens.update(_TOKEN_RE.findall(_passage_text(hit).lower()))
+        ref_tokens.update(_norm_token(t) for t in _TOKEN_RE.findall(_passage_text(hit).lower()))
 
     matched = len(q_tokens & ref_tokens)
     dense_scores = [

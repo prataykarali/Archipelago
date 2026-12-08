@@ -256,14 +256,7 @@ class FiveArmRetrievalRunner:
                 abstention_reason = "NO_MATCHING_SAFE_PASSAGES"
         elif self.enable_abstention_guard:
             use_dense_grounding = arm != ARM_BM25_ONLY and ret.dense_available
-            dense_ref = (
-                sorted(
-                    (h for h in final_hits if h.dense_score is not None),
-                    key=lambda h: -(h.dense_score or 0.0),
-                )
-                if use_dense_grounding
-                else None
-            )
+            dense_ref = ret.top_dense_hits if use_dense_grounding else None
             grounding = evaluate_retrieval_grounding(
                 query,
                 final_hits,
