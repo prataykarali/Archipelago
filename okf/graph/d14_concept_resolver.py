@@ -74,34 +74,57 @@ def _normalize_text(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", lowered).strip()
 
 
+def _normalize_preserve_case(text: str) -> str:
+    """Normalize punctuation while preserving exact letter case for held concepts (FIX04)."""
+    replaced = text.replace("B+", "B plus").replace("b+", "b plus")
+    return re.sub(r"[^A-Za-z0-9]+", " ", replaced).strip()
+
+
 class ConceptResolver:
     """Deterministic concept resolver over ``graph_v2_d14`` (or any compatible graph dict)."""
 
-    def __init__(self, graph_data: dict[str, Any]) -> None:
+    def __init__(
+        self,
+        graph_data: dict[str, Any],
+        *,
+        case_sensitive_cids: frozenset[str] = frozenset(),
+    ) -> None:
         self.nodes: dict[str, dict[str, Any]] = {
             str(n["id"]): n for n in (graph_data.get("nodes") or []) if n.get("id")
         }
         self.edges: list[dict[str, Any]] = list(graph_data.get("edges") or [])
+        held_from_nodes = {
+            cid for cid, node in self.nodes.items() if bool(node.get("lexical_identity_hold"))
+        }
+        self.case_sensitive_cids: frozenset[str] = frozenset(case_sensitive_cids) | held_from_nodes
         self._alias_to_cids: dict[str, list[str]] = {}
         self._label_to_cids: dict[str, list[str]] = {}
+        self._cs_alias_to_cids: dict[str, list[str]] = {}
+        self._cs_label_to_cids: dict[str, list[str]] = {}
         self._parents: dict[str, set[str]] = {}
         self._adj: dict[str, list[dict[str, str]]] = {}
 
         for cid, node in self.nodes.items():
+            is_held = cid in self.case_sensitive_cids
+            alias_map = self._cs_alias_to_cids if is_held else self._alias_to_cids
+            label_map = self._cs_label_to_cids if is_held else self._label_to_cids
+            norm_fn = _normalize_preserve_case if is_held else _normalize_text
+
             for alias in node.get("aliases") or []:
-                norm = _normalize_text(str(alias))
+                norm = norm_fn(str(alias))
                 if norm:
-                    self._alias_to_cids.setdefault(norm, []).append(cid)
+                    alias_map.setdefault(norm, []).append(cid)
             label = str(node.get("label") or cid)
-            norm_lbl = _normalize_text(label)
+            norm_lbl = norm_fn(label)
             if norm_lbl:
-                self._label_to_cids.setdefault(norm_lbl, []).append(cid)
-            no_paren = _normalize_text(re.sub(r"\([^)]*\)", " ", label))
+                label_map.setdefault(norm_lbl, []).append(cid)
+            no_paren = norm_fn(re.sub(r"\([^)]*\)", " ", label))
             if no_paren and no_paren != norm_lbl:
-                self._label_to_cids.setdefault(no_paren, []).append(cid)
-            norm_id = _normalize_text(cid.replace("_", " "))
-            if norm_id:
-                self._label_to_cids.setdefault(norm_id, []).append(cid)
+                label_map.setdefault(no_paren, []).append(cid)
+            if not is_held:
+                norm_id = _normalize_text(cid.replace("_", " "))
+                if norm_id:
+                    label_map.setdefault(norm_id, []).append(cid)
 
         for edge in self.edges:
             src = str(edge.get("from_id") or "")
@@ -143,9 +166,24 @@ class ConceptResolver:
         if not norm_q:
             return MultiConceptResolution(query=query, primary=None)
         padded_q = f" {norm_q} "
+        padded_cs_q = f" {_normalize_preserve_case(query)} "
 
-        # 1. Collect candidate matches from aliases (exact abbreviations/phrases) and labels.
+        # 1. Collect candidate matches: exact-case held concepts first (FIX04), then aliases/labels.
         raw_hits: dict[str, tuple[str, str]] = {}
+        for phrase in sorted(self._cs_alias_to_cids, key=len, reverse=True):
+            if f" {phrase} " in padded_cs_q:
+                for cid in self._cs_alias_to_cids[phrase]:
+                    if cid not in raw_hits:
+                        raw_hits[cid] = (phrase, "alias")
+
+        for phrase in sorted(self._cs_label_to_cids, key=len, reverse=True):
+            if len(phrase) < MIN_LABEL_PHRASE_LEN:
+                continue
+            if f" {phrase} " in padded_cs_q:
+                for cid in self._cs_label_to_cids[phrase]:
+                    if cid not in raw_hits:
+                        raw_hits[cid] = (phrase, "label")
+
         for phrase in sorted(self._alias_to_cids, key=len, reverse=True):
             if f" {phrase} " in padded_q:
                 for cid in self._alias_to_cids[phrase]:

@@ -16,10 +16,17 @@ def render_citation_from_payload(payload: dict[str, Any]) -> str:
 
     from archipelago.inference.synthesis import prettify_doc_title
 
-    eid = payload.get("evidence_id", "S1")
-    topic = payload.get("topic", "Source")
-    doc_id = payload.get("doc_id", "")
+    eid = str(payload.get("evidence_id") or "S1")
+    topic = str(payload.get("topic") or "Source")
+    doc_id = str(payload.get("doc_id") or "").strip()
     page = payload.get("page_number", 1)
+
+    if (
+        not doc_id
+        or payload.get("citation_verified") is False
+        or payload.get("reader_resolvable") is False
+    ):
+        return f"[{eid}: {topic} | Citation unavailable]"
 
     encoded_doc = quote(doc_id, safe="")
     encoded_topic = quote(topic, safe="")

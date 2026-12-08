@@ -66,6 +66,28 @@ def page_view():  # type: ignore[return]
     except Exception:
         doc_id = doc_id_raw
 
+    import os as _os
+
+    from archipelago.corpus.passage_rights_gate import ENV_FIX01H_MANIFEST, PassageRightsGate
+    from archipelago.inference import state as _st
+
+    rights_gate = getattr(_st, "passage_rights_gate", None)
+    if rights_gate is None and _os.environ.get(ENV_FIX01H_MANIFEST):
+        rights_gate = PassageRightsGate.from_manifest_file()
+    if rights_gate is not None:
+        decision = rights_gate.check_passage({"source_id": doc_id, "page": page})
+        if not decision.allowed:
+            return jsonify(
+                {
+                    "error": "blocked_by_rights_gate",
+                    "reason": decision.reason,
+                    "doc_id": doc_id,
+                    "page": page,
+                    "passage": "",
+                    "available": False,
+                }
+            ), 403
+
     passage = ""
     title = ""
     authors = ""
