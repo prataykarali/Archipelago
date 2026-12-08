@@ -1,0 +1,243 @@
+"""Unified 5-arm retrieval harness with safety-chain enforcement (FIX09 / C3).
+
+Executes all five controlled evaluation arms over a single pinned dense encoder
+identity and the mandatory unified safety filter chain:
+
+    PassageRightsGate (FIX01H) -> SuppressionGuard (FIX07/R05) -> CitationExclusion (FIX02B)
+
+Arms:
+    1. ``bm25_only``               — pure BM25 lexical baseline
+    2. ``dense_only``              — honest neural dense retrieval (pinned ModelIdentity)
+    3. ``hybrid_rrf``              — BM25 + Dense RRF fusion (k=60)
+    4. ``graph_assisted``          — Hybrid RRF + read-only V5 graph expansion
+    5. ``graph_disabled_ablation`` — identical config with graph_enabled=False
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Any
+
+from archipelago.inference.dense_encoder import ModelIdentity
+from archipelago.inference.dense_retriever import (
+    DEFAULT_RRF_K,
+    DEFAULT_TOP_K,
+    DensePassageEncoder,
+    HybridPassageRetriever,
+    ScoredPassage,
+    get_profile_identity,
+)
+from archipelago.inference.suppression_guard import (
+    STATUS_ABSTAINED,
+    UnifiedSafetyFilterChain,
+)
+from okf.graph.v5_readonly_adapter import V5ReadOnlyGraphAdapter
+
+ARM_BM25_ONLY = "bm25_only"
+ARM_DENSE_ONLY = "dense_only"
+ARM_HYBRID_RRF = "hybrid_rrf"
+ARM_GRAPH_ASSISTED = "graph_assisted"
+ARM_GRAPH_DISABLED = "graph_disabled_ablation"
+
+ALL_FIVE_ARMS: tuple[str, ...] = (
+    ARM_BM25_ONLY,
+    ARM_DENSE_ONLY,
+    ARM_HYBRID_RRF,
+    ARM_GRAPH_ASSISTED,
+    ARM_GRAPH_DISABLED,
+)
+
+
+@dataclass(frozen=True)
+class ArmRunResult:
+    """Output and honesty telemetry for one retrieval arm on one query."""
+
+    arm: str
+    query: str
+    status: str
+    abstained: bool
+    abstention_reason: str | None
+    hits: tuple[ScoredPassage, ...]
+    method: str
+    dense_available: bool
+    dense_model: str | None
+    dense_revision: str | None
+    graph_enabled: bool
+    graph_used: bool
+    graph_expansion_operations: int
+    accepted_semantic_edges: int
+    human_gold_qualified: bool
+    blocked_by_rights: int
+    blocked_by_suppression: int
+    blocked_by_citation_exclusion: int
+    blocked_semantic_edges: int
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialize arm output for reproducible evaluation logs."""
+        return {
+            "arm": self.arm,
+            "query": self.query,
+            "status": self.status,
+            "abstained": self.abstained,
+            "abstention_reason": self.abstention_reason,
+            "method": self.method,
+            "dense_available": self.dense_available,
+            "dense_model": self.dense_model,
+            "dense_revision": self.dense_revision,
+            "graph_enabled": self.graph_enabled,
+            "graph_used": self.graph_used,
+            "graph_expansion_operations": self.graph_expansion_operations,
+            "accepted_semantic_edges": self.accepted_semantic_edges,
+            "human_gold_qualified": self.human_gold_qualified,
+            "blocked_by_rights": self.blocked_by_rights,
+            "blocked_by_suppression": self.blocked_by_suppression,
+            "blocked_by_citation_exclusion": self.blocked_by_citation_exclusion,
+            "blocked_semantic_edges": self.blocked_semantic_edges,
+            "hit_passage_ids": [
+                str(h.passage.get("passage_id") or h.passage.get("chunk_id") or "")
+                for h in self.hits
+            ],
+            "hit_scores": [h.score for h in self.hits],
+        }
+
+
+class FiveArmRetrievalRunner:
+    """Runs all five controlled retrieval arms with unified safety & encoder pinning."""
+
+    def __init__(
+        self,
+        passages: Sequence[dict[str, Any]],
+        *,
+        safety_chain: UnifiedSafetyFilterChain,
+        corpus_version: str = "460654496f423d88",  # pragma: allowlist secret
+        encoder_identity: ModelIdentity | None = None,
+        dense_encoder: DensePassageEncoder | None = None,
+        graph_adapter: V5ReadOnlyGraphAdapter | None = None,
+        rrf_k: int = DEFAULT_RRF_K,
+    ) -> None:
+        self.raw_passages = list(passages)
+        self.safety_chain = safety_chain
+        self.corpus_version = corpus_version
+        self.encoder_identity = encoder_identity or get_profile_identity("experimental_baseline")
+        self.graph_adapter = graph_adapter
+        self.rrf_k = rrf_k
+
+        # Filter corpus BEFORE indexing so blocked/quarantined/excluded passages
+        # cannot influence BM25 IDF, dense cosine similarity, or top-k rankings.
+        self._corpus_filter = self.safety_chain.apply(self.raw_passages, graph_requested=False)
+        self.safe_passages = list(self._corpus_filter.passages)
+        self.dense_encoder = dense_encoder or DensePassageEncoder.from_identity(
+            self.encoder_identity,
+            local_files_only=True,
+        )
+        self.retriever = HybridPassageRetriever(
+            self.safe_passages,
+            corpus_version=self.corpus_version,
+            dense_encoder=self.dense_encoder,
+            rrf_k=self.rrf_k,
+        )
+
+    def run_arm(
+        self,
+        arm: str,
+        query: str,
+        *,
+        top_k: int = DEFAULT_TOP_K,
+        anchor_concept_id: str | None = None,
+    ) -> ArmRunResult:
+        """Execute a single named arm on ``query`` and return full audit telemetry."""
+        if arm not in ALL_FIVE_ARMS:
+            raise ValueError(f"Unsupported retrieval arm: {arm!r}")
+
+        if not self.safe_passages:
+            return ArmRunResult(
+                arm=arm,
+                query=query,
+                status=STATUS_ABSTAINED,
+                abstained=True,
+                abstention_reason=self._corpus_filter.abstention_reason or "EMPTY_SAFE_CORPUS",
+                hits=(),
+                method="none",
+                dense_available=self.retriever.dense_available,
+                dense_model=self.encoder_identity.model_id,
+                dense_revision=self.encoder_identity.revision,
+                graph_enabled=(arm == ARM_GRAPH_ASSISTED),
+                graph_used=False,
+                graph_expansion_operations=0,
+                accepted_semantic_edges=0,
+                human_gold_qualified=self.safety_chain.suppression.human_gold_qualified,
+                blocked_by_rights=self._corpus_filter.blocked_by_rights,
+                blocked_by_suppression=self._corpus_filter.blocked_by_suppression,
+                blocked_by_citation_exclusion=self._corpus_filter.blocked_by_citation_exclusion,
+                blocked_semantic_edges=self._corpus_filter.blocked_semantic_edges,
+            )
+
+        mode_map = {
+            ARM_BM25_ONLY: "bm25",
+            ARM_DENSE_ONLY: "dense",
+            ARM_HYBRID_RRF: "hybrid",
+            ARM_GRAPH_ASSISTED: "hybrid",
+            ARM_GRAPH_DISABLED: "hybrid",
+        }
+        effective_query = query
+        graph_enabled = arm == ARM_GRAPH_ASSISTED
+        graph_used = False
+        expansion_ops = 0
+        accepted_edges = 0
+        blocked_edges = self._corpus_filter.blocked_semantic_edges
+
+        if graph_enabled and self.graph_adapter is not None and anchor_concept_id:
+            expansion = self.graph_adapter.query_qualified_neighbors(anchor_concept_id)
+            graph_used = expansion.graph_used
+            expansion_ops = expansion.expansion_operations
+            accepted_edges = expansion.accepted_semantic_edges
+            if expansion.neighbors:
+                extra_terms = " ".join(
+                    n.target_concept_id.replace("_", " ") for n in expansion.neighbors
+                )
+                effective_query = f"{query} {extra_terms}".strip()
+
+        ret = self.retriever.retrieve(effective_query, top_k=top_k, mode=mode_map[arm])
+        abstained = len(ret.hits) == 0
+        abstention_reason = None
+        if abstained:
+            if arm == ARM_DENSE_ONLY and not self.retriever.dense_available:
+                abstention_reason = "DENSE_ENCODER_UNAVAILABLE_LOCAL_ONLY"
+            else:
+                abstention_reason = "NO_MATCHING_SAFE_PASSAGES"
+
+        return ArmRunResult(
+            arm=arm,
+            query=query,
+            status=STATUS_ABSTAINED if abstained else self._corpus_filter.status,
+            abstained=abstained,
+            abstention_reason=abstention_reason,
+            hits=tuple(ret.hits),
+            method=ret.method,
+            dense_available=ret.dense_available,
+            dense_model=ret.dense_model or self.encoder_identity.model_id,
+            dense_revision=ret.dense_revision or self.encoder_identity.revision,
+            graph_enabled=graph_enabled,
+            graph_used=graph_used,
+            graph_expansion_operations=expansion_ops,
+            accepted_semantic_edges=accepted_edges,
+            human_gold_qualified=self.safety_chain.suppression.human_gold_qualified,
+            blocked_by_rights=self._corpus_filter.blocked_by_rights,
+            blocked_by_suppression=self._corpus_filter.blocked_by_suppression,
+            blocked_by_citation_exclusion=self._corpus_filter.blocked_by_citation_exclusion,
+            blocked_semantic_edges=blocked_edges,
+        )
+
+    def run_all_arms(
+        self,
+        query: str,
+        *,
+        top_k: int = DEFAULT_TOP_K,
+        anchor_concept_id: str | None = None,
+    ) -> dict[str, ArmRunResult]:
+        """Run all five controlled arms on ``query`` and return keyed results."""
+        return {
+            arm: self.run_arm(arm, query, top_k=top_k, anchor_concept_id=anchor_concept_id)
+            for arm in ALL_FIVE_ARMS
+        }
