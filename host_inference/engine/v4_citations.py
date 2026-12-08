@@ -69,9 +69,9 @@ def build_v4_catalog_citation(
         )
     source_url = str(entry.get("source_url") or "")
     parsed = urlparse(source_url)
+    has_https_url = parsed.scheme == "https" and bool(parsed.netloc)
     if (
-        parsed.scheme != "https"
-        or not parsed.netloc
+        (is_v4 and not has_https_url)
         or not entry.get("corpus_checksum_verified")
         or not entry.get("license")
         or not entry.get("attribution_notice")
@@ -87,6 +87,9 @@ def build_v4_catalog_citation(
     text = str(entry.get("text") or "")[:passage_char_limit]
     if not title or not doc_id or not passage_id or not text:
         return _unavailable_v4_citation(entry, index)
+    resolved_url = (
+        source_url if has_https_url else f"/api/page-view?doc_id={doc_id}&page={page or 1}"
+    )
     locator = f", p. {page}" if page else f", {section}"
     citation: dict[str, Any] = {
         "label": f"[S{index}: {title}{locator}]",
@@ -115,10 +118,10 @@ def build_v4_catalog_citation(
         "page_number": page,
         "printed_page": entry.get("printed_page"),
         "section": section or None,
-        "url": source_url,
-        "reader_url": source_url,
-        "external_url": source_url,
-        "source_url": source_url,
+        "url": resolved_url,
+        "reader_url": resolved_url,
+        "external_url": source_url if has_https_url else "",
+        "source_url": source_url if has_https_url else "",
         "source_version": str(entry.get("source_version") or ""),
         "license": str(entry.get("license") or ""),
         "license_url": str(entry.get("license_url") or ""),
