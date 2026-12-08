@@ -1,0 +1,293 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://archipelago.ai/schemas/ingestion/v5/extraction_schema.json",
+  "title": "Archipelago V5 Ingestion Extraction Record",
+  "description": "Structured output for academic knowledge extraction. Distinguishes source-extracted statements from inferred pedagogical relationships. All graph relationships remain PENDING_REVIEW until independently validated. Missing evidence is represented explicitly (null / absent), never fabricated.",
+  "type": "object",
+  "required": [
+    "record_id",
+    "schema_version",
+    "corpus_snapshot_id",
+    "source_id",
+    "passage_id",
+    "domain_hint",
+    "extraction_utc",
+    "concepts",
+    "relationships",
+    "review"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "record_id": {
+      "type": "string",
+      "description": "Deterministic extraction-record identifier assigned by the pipeline, not by the model."
+    },
+    "schema_version": {
+      "type": "string",
+      "const": "v5"
+    },
+    "corpus_snapshot_id": {
+      "type": "string",
+      "description": "Identity of the corpus snapshot this extraction belongs to."
+    },
+    "source_id": {
+      "type": "string",
+      "description": "Source document identifier assigned by the deterministic ingestion pipeline."
+    },
+    "passage_id": {
+      "type": "string",
+      "description": "Passage identifier assigned by the deterministic ingestion pipeline. The model may reference this but must never generate arbitrary provenance identifiers."
+    },
+    "domain_hint": {
+      "type": "string",
+      "description": "Optional domain hint supplied to the model (e.g. Operating Systems, Database Systems). Not a ground-truth label."
+    },
+    "extraction_utc": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC timestamp of extraction, assigned by the pipeline."
+    },
+    "concepts": {
+      "type": "array",
+      "description": "Canonical concepts extracted from the passage. Each concept is source-supported.",
+      "items": {
+        "type": "object",
+        "required": [
+          "concept_id",
+          "concept_name",
+          "definition",
+          "definition_provenance",
+          "definition_evidence_candidates",
+          "concept_type",
+          "difficulty",
+          "source_extracted",
+          "review_status"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "concept_id": {
+            "type": "string",
+            "description": "Canonical concept identity. Stable across documents; assigned/merged by the deterministic pipeline."
+          },
+          "concept_name": {
+            "type": "string",
+            "maxLength": 50,
+            "description": "Reusable noun phrase, Title Case, no underscores."
+          },
+          "aliases": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Alias and abbreviation extraction from the passage only."
+          },
+          "definition": {
+            "type": "string",
+            "description": "Definition of what the concept IS, supported by the passage. Must not invent unsupported definitions."
+          },
+          "definition_provenance": {
+            "type": "string",
+            "enum": ["source_extracted", "inferred", "missing"],
+            "description": "Whether the definition is directly supported by the source passage, pedagogically inferred, or explicitly absent."
+          },
+          "definition_evidence_candidates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["evidence_text", "evidence_span"],
+              "additionalProperties": false,
+              "properties": {
+                "evidence_text": {
+                  "type": "string",
+                  "description": "Verbatim passage text supporting the definition."
+                },
+                "evidence_span": {
+                  "type": "string",
+                  "description": "Character span [start:end] within the passage, assigned by the pipeline."
+                },
+                "confidence": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "Automated candidate confidence. Separate from independent human verification."
+                }
+              }
+            },
+            "description": "Definition evidence candidates. Empty array means missing evidence is explicitly representable."
+          },
+          "concept_type": {
+            "type": "string",
+            "enum": ["method", "metric", "technique", "theory", "tool", "dataset", "result", "definition"],
+            "description": "Domain and subdomain classification of the concept."
+          },
+          "difficulty": {
+            "type": "string",
+            "enum": ["foundational", "intermediate", "advanced", "expert"],
+            "description": "Difficulty classification where evidence permits; 'missing' if not supported."
+          },
+          "difficulty_evidence": {
+            "type": "string",
+            "description": "Passage evidence supporting the difficulty rating, or null if not supported."
+          },
+          "domain": {
+            "type": "string",
+            "description": "Domain classification (e.g. Operating Systems, Database Systems)."
+          },
+          "subdomain": {
+            "type": "string",
+            "description": "Subdomain classification where evidence permits."
+          },
+          "terminology": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Source-supported technical terminology."
+          },
+          "tags": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Lowercase-hyphenated keyword tags."
+          },
+          "source_extracted": {
+            "type": "boolean",
+            "description": "true if the concept is directly explained in the source passage; false if inferred."
+          },
+          "review_status": {
+            "type": "string",
+            "const": "PENDING_REVIEW",
+            "description": "All extracted concepts remain PENDING_REVIEW until independently validated."
+          }
+        }
+      }
+    },
+    "relationships": {
+      "type": "array",
+      "description": "Candidate prerequisite, downstream, and related-concept associations. All remain PENDING_REVIEW.",
+      "items": {
+        "type": "object",
+        "required": [
+          "relationship_id",
+          "source_concept_id",
+          "target_concept_id",
+          "relationship_type",
+          "direction",
+          "extraction_method",
+          "is_inferred",
+          "evidence_candidates",
+          "source_extracted",
+          "review_status"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "relationship_id": {
+            "type": "string",
+            "description": "Typed relationship identity assigned by the pipeline."
+          },
+          "source_concept_id": {
+            "type": "string",
+            "description": "Canonical concept identity of the relationship source."
+          },
+          "target_concept_id": {
+            "type": "string",
+            "description": "Canonical concept identity of the relationship target."
+          },
+          "relationship_type": {
+            "type": "string",
+            "enum": ["prerequisite", "downstream", "contrasts_with", "uses", "extends", "evaluated_by", "variant_of", "part_of", "related_to"],
+            "description": "Typed relationship identity."
+          },
+          "direction": {
+            "type": "string",
+            "enum": ["source_to_target", "target_to_source", "undirected"],
+            "description": "Explicit relationship direction."
+          },
+          "extraction_method": {
+            "type": "string",
+            "enum": ["source_extracted", "llm_inferred", "rule_based", "heuristic"],
+            "description": "Relationship extraction or inference method."
+          },
+          "is_inferred": {
+            "type": "boolean",
+            "description": "true for pedagogically inferred relationships. An inferred prerequisite must not be represented as a directly supported source statement unless appropriate evidence exists."
+          },
+          "evidence_candidates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["evidence_text", "evidence_span"],
+              "additionalProperties": false,
+              "properties": {
+                "evidence_text": {
+                  "type": "string",
+                  "description": "Verbatim passage text supporting the relationship."
+                },
+                "evidence_span": {
+                  "type": "string",
+                  "description": "Character span [start:end] within the passage, assigned by the pipeline."
+                },
+                "confidence": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "Automated candidate confidence. Separate from independent human verification."
+                }
+              }
+            },
+            "description": "Relationship-specific evidence candidates. Empty array means missing evidence is explicitly representable. Do not force a minimum relationship count per concept."
+          },
+          "source_extracted": {
+            "type": "boolean",
+            "description": "true if the relationship is directly stated in the source passage; false if inferred."
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Automated candidate confidence, separate from human verification."
+          },
+          "review_status": {
+            "type": "string",
+            "const": "PENDING_REVIEW",
+            "description": "All extracted graph relationships remain PENDING_REVIEW until independently validated."
+          }
+        }
+      }
+    },
+    "review": {
+      "type": "object",
+      "required": ["status", "reviewer_id", "reviewed_at_utc"],
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "type": "string",
+          "const": "PENDING_REVIEW",
+          "description": "Record-level review status."
+        },
+        "reviewer_id": {
+          "type": "string",
+          "description": "Independent human verifier identifier."
+        },
+        "reviewed_at_utc": {
+          "type": "string",
+          "format": "date-time",
+          "description": "UTC timestamp of independent review."
+        },
+        "verification_notes": {
+          "type": "string",
+          "description": "Human verification notes, separate from automated confidence."
+        }
+      }
+    },
+    "fabricated_metadata_check": {
+      "type": "object",
+      "required": ["no_invented_sources", "no_invented_authors", "no_invented_doi", "no_invented_page_numbers", "no_invented_passage_ids", "no_invented_urls"],
+      "additionalProperties": false,
+      "properties": {
+        "no_invented_sources": { "type": "boolean" },
+        "no_invented_authors": { "type": "boolean" },
+        "no_invented_doi": { "type": "boolean" },
+        "no_invented_page_numbers": { "type": "boolean" },
+        "no_invented_passage_ids": { "type": "boolean" },
+        "no_invented_urls": { "type": "boolean" }
+      },
+      "description": "Automated assertion that the model did not invent academic sources, authors, DOIs, page numbers, passage IDs, or source URLs. Document parsing, source hashes, page numbers, passage IDs and citation provenance must be assigned by the deterministic ingestion pipeline."
+    }
+  }
+}

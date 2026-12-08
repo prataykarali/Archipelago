@@ -4,9 +4,9 @@
 # Starts/stops the three Flask services with the CUDA venv python, logging to
 # logs/<service>.log and tracking PIDs in logs/<service>.pid:
 #
-#   inference  — python -m archipelago.apps.inference_app  (port 5051, chat API)
-#   graph      — graph_server.py                           (port 5050, graph API + graph UI)
-#   chat       — chat_server.py                            (port 5052, chat UI)
+#   inference  — python -m archipelago.apps.inference_app  (ARCHIPELAGO_INFERENCE_PORT, default 5151; AGENTS local alt 5051)
+#   graph      — frontend/graph_server.py                  (ARCHIPELAGO_GRAPH_PORT, default 5150; AGENTS local alt 5050)
+#   chat       — frontend/chat_server.py                   (PORT, default 5152; AGENTS local alt 5052)
 #
 # Usage: serve.sh start|stop|status|restart
 #

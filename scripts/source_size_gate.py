@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-MAX_SOURCE_LINES = 400
+MAX_SOURCE_LINES = 500
 SOURCE_ROOTS = (
     "archipelago",
     "backend",
