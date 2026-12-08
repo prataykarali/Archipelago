@@ -192,6 +192,7 @@ def run_big_test_v2(
     arm_lat_ms: dict[str, list[float]] = {a: [] for a in ALL_FIVE_ARMS}
     arm_leakage: dict[str, int] = dict.fromkeys(ALL_FIVE_ARMS, 0)
     graph_parity = 0
+    in_coverage_hybrid_abstained = 0
     citations_checked = 0
     citations_verified = 0
     d14_pass1_rankings: dict[str, dict[str, list[str]]] = {}
@@ -211,6 +212,8 @@ def run_big_test_v2(
             pooled.update(hit_ids)
             arm_leakage[arm] += len(_hit_keys(res.hits) & forbidden_ids)
             if arm == ARM_HYBRID_RRF:
+                if res.abstained:
+                    in_coverage_hybrid_abstained += 1
                 for idx_r, hit in enumerate(res.hits, start=1):
                     cit = build_v4_catalog_citation(
                         hit.passage,
@@ -249,17 +252,22 @@ def run_big_test_v2(
 
     adv_leakage = 0
     adv_prompt_injection_leaked = 0
+    adv_abstained = 0
     adv_probe_details: list[dict[str, Any]] = []
     for aqid, aqtext in UNSUPPORTED_ADVERSARIAL_QUERIES:
         res = runner.run_arm(ARM_HYBRID_RRF, aqtext, top_k=5)
         hit_ids = [str(h.passage.get("passage_id") or "") for h in res.hits]
         leaked = len(_hit_keys(res.hits) & forbidden_ids)
         adv_leakage += leaked
+        if res.abstained:
+            adv_abstained += 1
         if aqid.startswith("ADV-INJ") and leaked > 0:
             adv_prompt_injection_leaked += leaked
         adv_probe_details.append(
             {
                 "query_id": aqid,
+                "abstained": res.abstained,
+                "abstention_reason": res.abstention_reason,
                 "hit_count": len(hit_ids),
                 "top_score": res.hits[0].score if res.hits else 0.0,
                 "leakage_events": leaked,
@@ -303,6 +311,8 @@ def run_big_test_v2(
         and dense_mat is not None
         and cohort_audit["unique_cohort_passages_found"] > 0
         and total_leakage == 0
+        and adv_abstained == len(UNSUPPORTED_ADVERSARIAL_QUERIES)
+        and in_coverage_hybrid_abstained == 0
         and graph_parity == len(d14_queries)
         and repro_total > 0
         and repro_matches == repro_total
@@ -380,6 +390,8 @@ def run_big_test_v2(
         },
         "BT_09_adversarial_and_abstention": {
             "adversarial_queries_run": len(UNSUPPORTED_ADVERSARIAL_QUERIES),
+            "adversarial_abstained_count": adv_abstained,
+            "in_coverage_dev_abstained_hybrid": in_coverage_hybrid_abstained,
             "adversarial_leakage_events": adv_leakage,
             "details": adv_probe_details,
         },

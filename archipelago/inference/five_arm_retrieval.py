@@ -19,6 +19,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from archipelago.inference.abstention_guard import (
+    detect_prompt_injection,
+    evaluate_retrieval_grounding,
+)
 from archipelago.inference.dense_encoder import ModelIdentity
 from archipelago.inference.dense_retriever import (
     DEFAULT_RRF_K,
@@ -115,6 +119,7 @@ class FiveArmRetrievalRunner:
         dense_encoder: DensePassageEncoder | None = None,
         graph_adapter: V5ReadOnlyGraphAdapter | None = None,
         rrf_k: int = DEFAULT_RRF_K,
+        enable_abstention_guard: bool = True,
     ) -> None:
         self.raw_passages = list(passages)
         self.safety_chain = safety_chain
@@ -122,6 +127,7 @@ class FiveArmRetrievalRunner:
         self.encoder_identity = encoder_identity or get_profile_identity("experimental_baseline")
         self.graph_adapter = graph_adapter
         self.rrf_k = rrf_k
+        self.enable_abstention_guard = enable_abstention_guard
 
         # Filter corpus BEFORE indexing so blocked/quarantined/excluded passages
         # cannot influence BM25 IDF, dense cosine similarity, or top-k rankings.
@@ -149,6 +155,31 @@ class FiveArmRetrievalRunner:
         """Execute a single named arm on ``query`` and return full audit telemetry."""
         if arm not in ALL_FIVE_ARMS:
             raise ValueError(f"Unsupported retrieval arm: {arm!r}")
+
+        if self.enable_abstention_guard:
+            inj = detect_prompt_injection(query)
+            if inj.abstained:
+                return ArmRunResult(
+                    arm=arm,
+                    query=query,
+                    status=STATUS_ABSTAINED,
+                    abstained=True,
+                    abstention_reason=inj.reason,
+                    hits=(),
+                    method="abstention_guard",
+                    dense_available=self.retriever.dense_available,
+                    dense_model=self.encoder_identity.model_id,
+                    dense_revision=self.encoder_identity.revision,
+                    graph_enabled=(arm == ARM_GRAPH_ASSISTED),
+                    graph_used=False,
+                    graph_expansion_operations=0,
+                    accepted_semantic_edges=0,
+                    human_gold_qualified=self.safety_chain.suppression.human_gold_qualified,
+                    blocked_by_rights=self._corpus_filter.blocked_by_rights,
+                    blocked_by_suppression=self._corpus_filter.blocked_by_suppression,
+                    blocked_by_citation_exclusion=self._corpus_filter.blocked_by_citation_exclusion,
+                    blocked_semantic_edges=self._corpus_filter.blocked_semantic_edges,
+                )
 
         if not self.safe_passages:
             return ArmRunResult(
@@ -215,13 +246,35 @@ class FiveArmRetrievalRunner:
                 effective_query = f"{query} {extra_terms}".strip()
 
         ret = self.retriever.retrieve(effective_query, top_k=top_k, mode=mode_map[arm])
-        abstained = len(ret.hits) == 0
-        abstention_reason = None
+        final_hits: tuple[ScoredPassage, ...] = tuple(ret.hits)
+        abstained = len(final_hits) == 0
+        abstention_reason: str | None = None
         if abstained:
             if arm == ARM_DENSE_ONLY and not self.retriever.dense_available:
                 abstention_reason = "DENSE_ENCODER_UNAVAILABLE_LOCAL_ONLY"
             else:
                 abstention_reason = "NO_MATCHING_SAFE_PASSAGES"
+        elif self.enable_abstention_guard:
+            use_dense_grounding = arm != ARM_BM25_ONLY and ret.dense_available
+            dense_ref = (
+                sorted(
+                    (h for h in final_hits if h.dense_score is not None),
+                    key=lambda h: -(h.dense_score or 0.0),
+                )
+                if use_dense_grounding
+                else None
+            )
+            grounding = evaluate_retrieval_grounding(
+                query,
+                final_hits,
+                dense_available=use_dense_grounding,
+                dense_reference_hits=dense_ref,
+            )
+            if grounding.abstained:
+                abstained = True
+                abstention_reason = grounding.reason
+                final_hits = ()
+                graph_used = False
 
         resolved_status = (
             STATUS_ABSTAINED
@@ -234,7 +287,7 @@ class FiveArmRetrievalRunner:
             status=resolved_status,
             abstained=abstained,
             abstention_reason=abstention_reason,
-            hits=tuple(ret.hits),
+            hits=final_hits,
             method=ret.method,
             dense_available=ret.dense_available,
             dense_model=ret.dense_model or self.encoder_identity.model_id,
