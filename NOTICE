@@ -1,0 +1,48 @@
+# Archipelago — Third-Party Software & Data Attribution NOTICE
+
+## 1. Code vs Corpus Data License Separation (Gate 1 / M3)
+
+This repository's **source code** is licensed separately from any **ingested academic
+corpus texts, derived passages, embeddings, or graph artifacts**.
+
+- **Corpus Data:** Academic books and papers ingested into V5 release
+  `460654496f423d88` carry their own source-specific Creative Commons licenses
+  (`CC-BY-4.0`, `CC-BY-3.0`, `CC-BY-SA-4.0`, `CC-BY-SA-3.0`, `CC-BY-2.5-CA`) and
+  per-source attribution and ShareAlike obligations tracked in
+  `fix01h_source_processing_review_manifest.json`.
+- **No Copyrighted PDFs Committed:** Raw corpus PDFs are never committed to Git.
+- **ShareAlike Boundary:** Any redistribution of adapted material derived from
+  `CC-BY-SA` sources must preserve the applicable ShareAlike license independently
+  of the repository's software license (owner software license selection pending
+  Gate 1 / `DEC-01`).
+
+## 2. Core Python & Runtime Third-Party Dependencies
+
+- **Flask** (BSD-3-Clause) — HTTP API and UI service framework
+- **Kùzu** (`kuzu`, MIT) — Embedded read-only graph database engine (`0.11.3`)
+- **NumPy / SciPy / scikit-learn** (BSD-3-Clause) — Numerical and IR evaluation math
+- **PyTorch** (BSD-3-Clause) & **Hugging Face Transformers / Sentence-Transformers** (Apache-2.0)
+- **Pydantic** (MIT) — Schema validation
+- **pytest / hypothesis / ruff / mypy / bandit** — Automated testing, linting, typing, security
+
+## 3. Dense Embedding & Language Models (Weights Not Bundled in Git)
+
+- `BAAI/bge-small-en-v1.5` (MIT)
+- `Snowflake/snowflake-arctic-embed-m` & `Snowflake/snowflake-arctic-embed-m-v1.5` (Apache-2.0)
+- `Qwen/Qwen3.5-0.8B` / Ollama `qwen3.5:0.8b` (Apache-2.0)
+
+## 4. UI / Browser Third-Party Libraries (Loaded in `ui/`)
+
+Third-party frontend libraries referenced across `ui/` templates/assets (verify
+exact SRI pins and local vendoring before production release):
+
+1. `Cytoscape.js` (MIT) — interactive concept graph rendering
+2. `Dagre` / `cytoscape-dagre` (MIT) — hierarchical DAG layout
+3. `Marked` (MIT) — Markdown rendering
+4. `DOMPurify` (Apache-2.0 / MPL-2.0) — HTML sanitization
+5. `KaTeX` (MIT) — client-side LaTeX math rendering
+6. `PDF.js` (Apache-2.0) — in-browser PDF page rendering
+7. `Highlight.js` (BSD-3-Clause) — syntax highlighting
+8. `Lucide` / icon assets (ISC) — UI iconography
+9. `Inter` / `JetBrains Mono` fonts (SIL OFL 1.1) — UI typography
+10. `Tailwind CSS` / utility stylesheets (MIT) — layout styling
