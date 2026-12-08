@@ -120,11 +120,24 @@ def test_fix01_dev_mode_quarantine_and_levin_partial_split(tmp_path: Path) -> No
     assert not dec_levin_unresolved.allowed
     assert dec_levin_unresolved.reason == REASON_PARTIAL_QUARANTINE_UNRESOLVED
 
-    # With explicit per-passage quarantine set, LEVIN allows non-quarantined & blocks quarantined
+    # Passing only 1 ID when quarantined_passages==3 MUST still fail closed (C3)
+    gate_incomplete = PassageRightsGate.from_manifest_file(
+        manifest,
+        production_mode=False,
+        quarantined_passages_by_source={"LEVIN-DMOI3-2021": {"lev_q1"}},
+    )
+    assert (
+        gate_incomplete.check_passage(
+            {"source_id": "LEVIN-DMOI3-2021", "passage_id": "lev_ok", "page": 5}
+        ).reason
+        == REASON_PARTIAL_QUARANTINE_UNRESOLVED
+    )
+
+    # With complete per-source quarantine set (>=3), LEVIN allows non-quarantined & blocks quarantined
     gate_with_list = PassageRightsGate.from_manifest_file(
         manifest,
         production_mode=False,
-        quarantined_passage_ids={"lev_q1", "lev_q2", "lev_q3"},
+        quarantined_passages_by_source={"LEVIN-DMOI3-2021": {"lev_q1", "lev_q2", "lev_q3"}},
     )
     assert gate_with_list.check_passage(
         {"source_id": "LEVIN-DMOI3-2021", "passage_id": "lev_ok", "page": 5}
@@ -134,6 +147,13 @@ def test_fix01_dev_mode_quarantine_and_levin_partial_split(tmp_path: Path) -> No
     )
     assert not dec_lev_blocked.allowed
     assert dec_lev_blocked.reason == REASON_PASSAGE_QUARANTINED
+    # Stringified excluded page blocked; bool page ignored safely
+    assert not gate_with_list.check_passage(
+        {"source_id": "ACL-BERT-2019", "passage_id": "p_str", "page": "99"}
+    ).allowed
+    assert gate_with_list.check_passage(
+        {"source_id": "ACL-BERT-2019", "passage_id": "p_bool", "page": True}
+    ).allowed
 
 
 def test_fix07_project_corpus_contract() -> None:
@@ -206,6 +226,7 @@ def test_unified_safety_chain_precedence_and_abstention(tmp_path: Path) -> None:
     abstained = chain.apply(candidates[:3], graph_requested=True)
     assert abstained.status == STATUS_ABSTAINED
     assert abstained.abstained is True
+    assert abstained.abstention_reason == "ALL_CANDIDATES_BLOCKED_BY_MULTIPLE_SAFETY_GATES"
     assert abstained.passages == ()
 
 
@@ -267,10 +288,17 @@ def test_fix02_v5_citation_and_renderer_fail_closed() -> None:
     assert broken["citation_verified"] is False
     assert broken["reader_resolvable"] is False
 
-    # Renderer fails closed on unverified citation
+    # Both renderers fail closed on unverified citation (C1 / H2)
+    from archipelago.inference.citations.part03_render import (
+        render_citation_from_payload as live_render_citation,
+    )
+
     rendered = render_citation_from_payload(broken)
     assert "Citation unavailable" in rendered
     assert "/api/page-view" not in rendered
+    live_rendered = live_render_citation(broken)
+    assert "Citation unavailable" in live_rendered
+    assert "/api/page-view" not in live_rendered
 
 
 def test_fix04_concept_resolver_preserves_held_case_variants() -> None:
@@ -334,6 +362,11 @@ def test_academic02d_tokenizer_alignment_audit() -> None:
     exact_rep = audit_fast_slow_offsets("alpha beta", [(0, 5), (6, 10)], [(0, 5), (6, 10)])
     assert exact_rep.aligned and exact_rep.canonical_safe
     assert exact_rep.mismatch_kind == MISMATCH_NONE
+
+    # Whitespace-only vs empty span must NOT falsely pass canonical_safe (H3)
+    empty_rep = audit_fast_slow_offsets(" alpha", [(0, 1)], [(1, 1)])
+    assert not empty_rep.canonical_safe
+    assert empty_rep.mismatch_kind == MISMATCH_OFFSET_DRIFT
 
 
 @given(st.text(min_size=0, max_size=200))

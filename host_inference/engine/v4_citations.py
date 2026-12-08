@@ -13,7 +13,7 @@ from .provenance import (
 
 V4_CORPUS_PREFIX = "corpus_v4_"
 V5_CORPUS_PREFIX = "corpus_v5_"
-V5_RELEASE_ID = "460654496f423d88"
+V5_RELEASE_ID = "460654496f423d88"  # pragma: allowlist secret
 
 
 def _is_v5_corpus(corpus_version: str) -> bool:

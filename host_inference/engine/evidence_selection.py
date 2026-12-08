@@ -797,6 +797,7 @@ def _build_catalog_citation(
     *,
     retrieval_method: str = "bm25_lexical",
     retrieval_score: float | None = None,
+    excluded_passage_ids: frozenset[str] | set[str] | None = None,
 ) -> dict[str, Any]:
     v4_citation = build_v4_catalog_citation(
         entry,
@@ -805,6 +806,7 @@ def _build_catalog_citation(
         retrieval_method=retrieval_method,
         retrieval_score=retrieval_score,
         passage_char_limit=CATALOG_PASSAGE_CHAR_LIMIT,
+        excluded_passage_ids=excluded_passage_ids,
     )
     if v4_citation is not None:
         return v4_citation
@@ -954,6 +956,9 @@ def select_catalog_passages(
     max_citations: int = MAX_ANCHOR_CITATIONS,
     open_access_only: bool | None = None,
     chunk_index: dict[tuple[str, str], dict[str, Any]] | None = None,
+    *,
+    safety_chain: Any = None,
+    excluded_passage_ids: frozenset[str] | set[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Rank indexed ``catalog.passages`` with domain-aware lexical + hybrid gating.
 
@@ -964,6 +969,26 @@ def select_catalog_passages(
     passages = list(getattr(catalog, "passages", None) or [])
     if not passages or max_citations <= 0:
         return []
+
+    active_chain = safety_chain or getattr(catalog, "safety_chain", None)
+    if active_chain is None:
+        import os as _os
+
+        if _os.environ.get("ARCHIPELAGO_FIX01H_MANIFEST"):
+            from archipelago.corpus.passage_rights_gate import PassageRightsGate
+            from archipelago.inference.suppression_guard import UnifiedSafetyFilterChain
+
+            active_chain = UnifiedSafetyFilterChain(
+                rights_gate=PassageRightsGate.from_manifest_file(),
+                excluded_citation_passage_ids=excluded_passage_ids or frozenset(),
+            )
+    if active_chain is not None:
+        filtered = active_chain.apply(passages, graph_requested=False)
+        passages = list(filtered.passages)
+        if not passages:
+            return []
+        if excluded_passage_ids is None:
+            excluded_passage_ids = active_chain.excluded_citation_passage_ids
 
     dq_toks = _distinctive_tokens(query)
     dc_toks = _distinctive_tokens(f"{anchor_cid.replace('_', ' ')} {concept_label}")
@@ -1110,6 +1135,7 @@ def select_catalog_passages(
             chunk_index,
             retrieval_method=retrieval_method,
             retrieval_score=round(final_score, 4),
+            excluded_passage_ids=excluded_passage_ids,
         )
         dkey = _dedup_key(rec)
         tfp = _text_fingerprint(rec)

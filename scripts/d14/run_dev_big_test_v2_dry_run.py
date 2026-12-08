@@ -17,13 +17,14 @@ import csv
 from datetime import UTC, datetime
 import hashlib
 import json
+import os
 from pathlib import Path
 import tempfile
 from typing import Any
 
 import kuzu
 
-from archipelago.corpus.passage_rights_gate import PassageRightsGate
+from archipelago.corpus.passage_rights_gate import ENV_FIX01H_MANIFEST, PassageRightsGate
 from archipelago.inference.dense_retriever import DensePassageEncoder, get_profile_identity
 from archipelago.inference.five_arm_retrieval import (
     ALL_FIVE_ARMS,
@@ -40,11 +41,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 DEV_36Q_CSV = (
     REPO_ROOT / "docs" / "reports" / "d14" / "D14_10_ORIGINAL_36Q_AUTHOR_RETEST_PACKET_NEW_V1.csv"
 )
-DEFAULT_FIX01H = Path(
-    "/home/pratay-karali/.gemini/antigravity/brain/f1d608af-503c-4bd9-b919-f7dc90d88370"
-    "/scratch/drive_check/fix01h_source_processing_review_manifest.json"
-)
-DEFAULT_OUT_DIR = Path("/home/pratay-karali/archipelago_phase1_phase2_audit_20261207")
+DEFAULT_OUT_DIR = Path.home() / "archipelago_phase1_phase2_audit_20261207"
 RELEASE_ID = "460654496f423d88"  # pragma: allowlist secret
 TOP_K = 5
 
@@ -269,7 +266,13 @@ def run_dry_run(fix01h_path: Path, out_dir: Path) -> dict[str, Any]:
     dev_gate = PassageRightsGate.from_manifest_file(
         fix01h_path,
         production_mode=False,
-        quarantined_passage_ids={"adv_levin_quarantined_passage"},
+        quarantined_passages_by_source={
+            "LEVIN-DMOI3-2021": {
+                "adv_levin_quarantined_passage",
+                "adv_levin_quarantined_passage_2",
+                "adv_levin_quarantined_passage_3",
+            }
+        },
     )
     suppression = SuppressionOverlay(
         suppressed_passage_ids=frozenset({"3854", "7675", "10008"}),
@@ -287,6 +290,9 @@ def run_dry_run(fix01h_path: Path, out_dir: Path) -> dict[str, Any]:
         _build_ephemeral_r06_db(db_path)
         kuzu_sha_before = _dir_sha256(db_path)
         adapter = V5ReadOnlyGraphAdapter(db_path, graph_enabled=True, human_gold_qualified=False)
+        # Execute actual read-only Cypher queries against Kuzu 0.11.3 before after-hash check
+        kuzu_counts = adapter.table_counts()
+        kuzu_approved_slots = adapter.approved_slot_count()
 
         identity = get_profile_identity("experimental_baseline")
         offline_encoder = DensePassageEncoder.from_identity(identity, local_files_only=True)
@@ -301,6 +307,7 @@ def run_dry_run(fix01h_path: Path, out_dir: Path) -> dict[str, Any]:
 
         per_query_logs: list[dict[str, Any]] = []
         leakage_events = 0
+        arm_leakage_counts: dict[str, int] = dict.fromkeys(ALL_FIVE_ARMS, 0)
         graph_parity_matches = 0
         citation_verified_count = 0
         citation_total_count = 0
@@ -321,8 +328,10 @@ def run_dry_run(fix01h_path: Path, out_dir: Path) -> dict[str, Any]:
                 arm_dict = arm_res.to_dict()
                 row_record["arms"][arm] = arm_dict
                 hit_ids = set(arm_dict["hit_passage_ids"])
-                if hit_ids & forbidden_ids:
-                    leakage_events += len(hit_ids & forbidden_ids)
+                leaked = len(hit_ids & forbidden_ids)
+                if leaked:
+                    leakage_events += leaked
+                    arm_leakage_counts[arm] += leaked
                 if arm_res.abstained:
                     arm_abstentions[arm] += 1
                 else:
@@ -351,9 +360,11 @@ def run_dry_run(fix01h_path: Path, out_dir: Path) -> dict[str, Any]:
         adapter.close()
         kuzu_sha_after = _dir_sha256(db_path)
 
+    total_runs = len(queries) * len(ALL_FIVE_ARMS)
+    leakage_rate_pct = (100.0 * leakage_events / total_runs) if total_runs else 0.0
     summary = {
         "generated_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "cohort_scope": "DEV_ONLY_D14_13_36Q_PLUS_ADVERSARIAL_PROBES",
+        "cohort_scope": "SYNTHETIC_12_PASSAGE_SMOKE_PLUS_REAL_FIX01H_AND_36Q_D14_13",
         "sealed_cohort_accessed": False,
         "sealed_cohorts_untouched": [
             "recovery_02d03d_96_passages",
@@ -367,11 +378,12 @@ def run_dry_run(fix01h_path: Path, out_dir: Path) -> dict[str, Any]:
         "fix01h_total_sources": len(prod_gate.sources),
         "fix01h_production_mode_blocked_sources": prod_blocked_sources,
         "dev_queries_evaluated": len(queries),
-        "total_arm_executions": len(queries) * len(ALL_FIVE_ARMS),
+        "total_arm_executions": total_runs,
         "adversarial_leakage_events": leakage_events,
-        "adversarial_leakage_rate": 0.0
-        if leakage_events == 0
-        else leakage_events / (len(queries) * len(ALL_FIVE_ARMS)),
+        "adversarial_leakage_rate": leakage_events / total_runs if total_runs else 0.0,
+        "arm_leakage_counts": arm_leakage_counts,
+        "kuzu_fixture_table_counts": kuzu_counts,
+        "kuzu_fixture_approved_slots": kuzu_approved_slots,
         "kuzu_readonly_sha256_before": kuzu_sha_before,
         "kuzu_readonly_sha256_after": kuzu_sha_after,
         "kuzu_zero_mutation_verified": kuzu_sha_before == kuzu_sha_after,
@@ -392,10 +404,10 @@ def run_dry_run(fix01h_path: Path, out_dir: Path) -> dict[str, Any]:
     raw_sha = hashlib.sha256(raw_bytes).hexdigest()
 
     md_lines = [
-        "# Archipelago — Development-Only BIG TEST V2 Dry-Run Report",
+        "# Archipelago — Development-Only BIG TEST V2 Smoke & Safety Dry-Run Report",
         "",
         f"**Generated UTC:** `{summary['generated_utc']}`  ",
-        f"**Cohort Scope:** `{summary['cohort_scope']}`  ",
+        f"**Cohort Scope:** `{summary['cohort_scope']}` (synthetic 12-passage smoke corpus + 6 adversarial probes + real 80-source `FIX01H` manifest + 36 `D14.13` dev queries; NOT full 23,352-passage V5 index or real 272 MB R06 Kùzu DB)  ",
         f"**Raw JSON SHA-256:** `{raw_sha}`",
         "",
         "## Hard Honesty & Seal Invariants",
@@ -406,27 +418,29 @@ def run_dry_run(fix01h_path: Path, out_dir: Path) -> dict[str, Any]:
         f"| `human_gold_qualified` | `{summary['human_gold_qualified']}` |",
         f"| `accepted_semantic_edges` | `{summary['accepted_semantic_edges']}` |",
         f"| `production_approved` | `{summary['production_approved']}` |",
-        f"| `FIX01H` production-mode blocked sources | `{prod_blocked_sources}/{len(prod_gate.sources)}` (100% fail-closed) |",
-        f"| Adversarial leakage events (`FIX01H` + `R05` + `FIX02B`) | `{leakage_events}` / `{summary['total_arm_executions']}` runs (`0.0%`) |",
-        f"| Kùzu 0.11.3 read-only zero-mutation SHA-256 parity | `{summary['kuzu_zero_mutation_verified']}` (`{kuzu_sha_before[:16]}...`) |",
+        f"| `FIX01H` production-mode blocked sources (real 80-source manifest) | `{prod_blocked_sources}/{len(prod_gate.sources)}` (100% fail-closed) |",
+        f"| Adversarial leakage events (`FIX01H` + `R05` + `FIX02B`) | `{leakage_events}` / `{total_runs}` runs (`{leakage_rate_pct:.1f}%`) |",
+        f"| Ephemeral R06-DDL Kùzu 0.11.3 Cypher counts + zero-mutation SHA-256 parity | `{summary['kuzu_zero_mutation_verified']}` (`counts={kuzu_counts}`, `approved={kuzu_approved_slots}`, `{kuzu_sha_before[:16]}...`) |",
         f"| Graph-on vs Graph-disabled exact parity (at `0` qualified edges) | `{summary['graph_on_vs_off_exact_parity']}` |",
         f"| Pinned dense encoder identity | `{identity.model_id}@{identity.revision}` (`cached_locally={summary['dense_encoder_cached_locally']}`) |",
-        f"| `dense_only` honest offline abstentions (no fake hash vectors) | `{arm_abstentions[ARM_DENSE_ONLY]}/{len(queries)}` |",
+        f"| `dense_only` honest offline abstentions (`method=dense_unavailable`, no fake vectors) | `{arm_abstentions[ARM_DENSE_ONLY]}/{len(queries)}` |",
         f"| V5 exact-locator citation verification (`graph_assisted` hits) | `{summary['v5_citations_verified']}` |",
         "",
-        "## Per-Arm Execution Summary (36 D14.13 Dev Queries)",
+        "## Per-Arm Execution Summary (36 D14.13 Dev Queries on Synthetic 12-Passage Smoke Pool)",
         "",
         "| Arm | Queries Returning Safe Hits | Honest Abstentions | Leakage Events |",
         "|---|---:|---:|---:|",
     ]
     for arm in ALL_FIVE_ARMS:
-        md_lines.append(f"| `{arm}` | {arm_hit_counts[arm]} | {arm_abstentions[arm]} | 0 |")
+        md_lines.append(
+            f"| `{arm}` | {arm_hit_counts[arm]} | {arm_abstentions[arm]} | {arm_leakage_counts[arm]} |"
+        )
     md_lines.extend(
         [
             "",
-            "## Next Gate Before Any Sealed BIG TEST V2 / D15 / HF Push",
+            "## Explicit Scope Limits & Next Gate Before Sealed BIG TEST V2 / D15 / HF Push",
             "",
-            "- **Gate 4 engineering dry-run passed** on authorized dev data (`0` leakage, `0` DB mutations, honest abstention, verified V5 locators).",
+            "- **Scope Honesty:** This run validates safety-chain wiring, fail-closed `FIX01H` enforcement against the real 80-source manifest, read-only Kùzu 0.11.3 Cypher parity on an ephemeral R06-DDL fixture, and honest offline dense abstention. Full 23,352-passage V5 indexing, real 272 MB R06 Kùzu verification, and live GPU `Snowflake/snowflake-arctic-embed-m@fc74610d` dense scoring must run on Colab GPU (local host has 13 GiB free disk / 4 GB VRAM).",
             "- **STOP GATE REMAINS ACTIVE:** Sealed `recovery_02d03d` (96 passages), `D15` (50 queries), `D14.15` (24 challenges), and Hugging Face pushes (`Prataykarali/graphier`, `Prataykarali/Library_books`) remain **LOCKED** pending:",
             "  1. Pre-test freeze manifest & explicit owner unlock (plus resolving EGM Design Critic C1-C5),",
             "  2. Real neural dense weights staged on Colab/local for `Snowflake/snowflake-arctic-embed-m` (`fc74610d`),",
@@ -440,9 +454,17 @@ def run_dry_run(fix01h_path: Path, out_dir: Path) -> dict[str, Any]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--fix01h", type=Path, default=DEFAULT_FIX01H)
+    env_fix01h = os.environ.get(ENV_FIX01H_MANIFEST, "")
+    parser.add_argument(
+        "--fix01h",
+        type=Path,
+        default=Path(env_fix01h) if env_fix01h else None,
+        help=f"Path to FIX01H manifest JSON (or set {ENV_FIX01H_MANIFEST}).",
+    )
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR)
     args = parser.parse_args()
+    if args.fix01h is None or not args.fix01h.is_file():
+        raise SystemExit(f"ERROR: FIX01H manifest required via --fix01h or {ENV_FIX01H_MANIFEST}")
     summary = run_dry_run(args.fix01h, args.out_dir)
     print(
         json.dumps(

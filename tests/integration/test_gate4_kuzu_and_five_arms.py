@@ -260,7 +260,45 @@ def test_fix09_five_arm_retrieval_zero_leakage_and_ablation_parity(tmp_path: Pat
     dense_res = offline_runner.run_arm(ARM_DENSE_ONLY, "attention softmax")
     assert dense_res.abstained is True
     assert dense_res.dense_available is False
+    assert dense_res.method == "dense_unavailable"
     assert dense_res.abstention_reason == "DENSE_ENCODER_UNAVAILABLE_LOCAL_ONLY"
+
+    # C3: FiveArmRetrievalRunner filters graph neighbors via suppression_guard when qualified
+    qual_adapter = V5ReadOnlyGraphAdapter(db_path, graph_enabled=True, human_gold_qualified=True)
+    qual_chain = UnifiedSafetyFilterChain(
+        rights_gate=rights,
+        suppression=SuppressionOverlay(
+            quarantined_slot_ids=frozenset({"s_approved_test"}),
+            human_gold_qualified=True,
+        ),
+    )
+    qual_runner = FiveArmRetrievalRunner(
+        passages,
+        safety_chain=qual_chain,
+        encoder_identity=identity,
+        dense_encoder=encoder,
+        graph_adapter=qual_adapter,
+    )
+    blocked_graph_res = qual_runner.run_arm(
+        ARM_GRAPH_ASSISTED, "attention softmax", anchor_concept_id="transformer"
+    )
+    assert blocked_graph_res.graph_used is False
+    assert blocked_graph_res.blocked_semantic_edges >= 1
+
+    # Live evidence_selection.select_catalog_passages honors safety_chain (C1)
+    from types import SimpleNamespace
+
+    from host_inference.engine.evidence_selection import select_catalog_passages
+
+    fake_catalog = SimpleNamespace(passages=passages)
+    selected = select_catalog_passages(
+        fake_catalog,
+        "scaled dot product attention softmax",
+        safety_chain=chain,
+    )
+    selected_ids = {str(r.get("chunk_id") or "") for r in selected}
+    assert selected_ids.isdisjoint(forbidden)
+    qual_adapter.close()
 
 
 def test_auth_boundary_and_page_view_rights_gate(

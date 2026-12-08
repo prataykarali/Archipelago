@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+import json
 import logging
 import os
 from pathlib import Path
@@ -47,12 +48,15 @@ ENV_DENSE_ENABLED = "ARCHIPELAGO_DENSE_RETRIEVAL"
 ENV_DENSE_MODEL = "ARCHIPELAGO_DENSE_MODEL"
 ENV_DENSE_REVISION = "ARCHIPELAGO_DENSE_REVISION"
 
+BGE_SMALL_DIMENSIONS = 384
+ARCTIC_EMBED_DIMENSIONS = 768
+
 # Explicit separation between runtime default and experimental evaluation baselines (C3).
 DENSE_MODEL_PROFILES: dict[str, dict[str, Any]] = {
     "runtime_default": {
         "model_id": "BAAI/bge-small-en-v1.5",
         "revision": "main",
-        "dimensions": 384,
+        "dimensions": BGE_SMALL_DIMENSIONS,
         "pooling": "cls",
         "normalize_l2": True,
         "query_prefix": "Represent this sentence for searching relevant passages: ",
@@ -62,7 +66,7 @@ DENSE_MODEL_PROFILES: dict[str, dict[str, Any]] = {
         "model_id": "Snowflake/snowflake-arctic-embed-m",
         "revision": "fc74610d",
         "full_revision": "fc74610d18462d218e312aa986ec5c8a75a98152",  # pragma: allowlist secret
-        "dimensions": 768,
+        "dimensions": ARCTIC_EMBED_DIMENSIONS,
         "pooling": "cls",
         "normalize_l2": True,
         "query_prefix": QUERY_PREFIX,
@@ -71,7 +75,7 @@ DENSE_MODEL_PROFILES: dict[str, dict[str, Any]] = {
     "manifest_recommended": {
         "model_id": EXPECTED_MODEL_ID,
         "revision": EXPECTED_REVISION,
-        "dimensions": 768,
+        "dimensions": ARCTIC_EMBED_DIMENSIONS,
         "pooling": "cls",
         "normalize_l2": True,
         "query_prefix": QUERY_PREFIX,
@@ -87,6 +91,7 @@ SCORE_ROUND_DECIMALS = 6
 
 METHOD_HYBRID_BM25_DENSE = "hybrid_bm25_dense_rrf"
 METHOD_DENSE_NEURAL = "dense_neural"
+METHOD_DENSE_UNAVAILABLE = "dense_unavailable"
 METHOD_BM25_LEXICAL = "bm25_lexical"
 
 
@@ -232,13 +237,22 @@ class DensePassageEncoder:
         if self._matrix is not None and self._matrix.shape[0] == len(passages):
             return self._matrix
         if self._cache_path and self._cache_path.is_file():
+            meta_path = self._cache_path.with_suffix(".meta.json")
             try:
+                meta = (
+                    json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.is_file() else {}
+                )
                 loaded = np.load(self._cache_path)
-                if loaded.ndim == 2 and loaded.shape[0] == len(passages):
+                meta_ok = (
+                    meta.get("model_name") == self.model_name
+                    and meta.get("revision") == self.revision
+                    and meta.get("num_passages") == len(passages)
+                )
+                if meta_ok and loaded.ndim == 2 and loaded.shape[0] == len(passages):
                     self._matrix = loaded.astype(np.float32, copy=False)
                     return self._matrix
             except (OSError, ValueError):
-                LOGGER.warning("Ignoring corrupt dense cache at %s", self._cache_path)
+                LOGGER.warning("Ignoring corrupt or mismatched dense cache at %s", self._cache_path)
         texts = [str(p.get("text") or p.get("text_passage") or "") for p in passages]
         mat = self.encode(texts, is_query=False)
         if mat is not None:
@@ -247,6 +261,18 @@ class DensePassageEncoder:
                 try:
                     self._cache_path.parent.mkdir(parents=True, exist_ok=True)
                     np.save(self._cache_path, mat)
+                    meta_path = self._cache_path.with_suffix(".meta.json")
+                    meta_path.write_text(
+                        json.dumps(
+                            {
+                                "model_name": self.model_name,
+                                "revision": self.revision,
+                                "num_passages": len(passages),
+                                "embedding_dim": int(mat.shape[1]),
+                            }
+                        ),
+                        encoding="utf-8",
+                    )
                 except OSError:
                     LOGGER.warning("Could not persist dense cache to %s", self._cache_path)
         return mat
@@ -320,9 +346,18 @@ class HybridPassageRetriever:
         cand_limit = max(top_k * DEFAULT_CANDIDATE_MULTIPLIER, top_k)
         bigrams = query_bigrams(query)
         use_dense = mode in {"hybrid", "dense"} and self.dense_available
+        if mode == "dense" and not use_dense:
+            return RetrievalResult(
+                hits=[],
+                method=METHOD_DENSE_UNAVAILABLE,
+                dense_available=False,
+                dense_model=None,
+                corpus_version=self.corpus_version,
+                dense_revision=None,
+            )
         bm25_ranked = (
             self.bm25.score_candidates(query, allowed_indices=allowed_indices, top_k=cand_limit)
-            if mode in {"hybrid", "bm25"} or not use_dense
+            if mode in {"hybrid", "bm25"}
             else []
         )
         bm25_map = dict(bm25_ranked)

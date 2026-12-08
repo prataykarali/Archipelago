@@ -249,10 +249,12 @@ class UnifiedSafetyFilterChain:
             reason = "NO_SAFE_VERIFIED_PASSAGES"
             if blocked_rights > 0 and blocked_suppression == 0 and blocked_citation == 0:
                 reason = "ALL_CANDIDATES_BLOCKED_BY_RIGHTS_GATE"
-            elif blocked_suppression > 0 and blocked_rights == 0:
+            elif blocked_suppression > 0 and blocked_rights == 0 and blocked_citation == 0:
                 reason = "ALL_CANDIDATES_SUPPRESSED"
-            elif blocked_citation > 0:
+            elif blocked_citation > 0 and blocked_rights == 0 and blocked_suppression == 0:
                 reason = "ALL_CANDIDATES_EXCLUDED_BY_LOCATOR_GATE"
+            elif blocked_rights + blocked_suppression + blocked_citation > 0:
+                reason = "ALL_CANDIDATES_BLOCKED_BY_MULTIPLE_SAFETY_GATES"
             return FilterChainResult(
                 status=STATUS_ABSTAINED,
                 mode=MODE_CORPUS_ONLY,

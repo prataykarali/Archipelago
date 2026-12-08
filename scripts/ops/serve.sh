@@ -41,7 +41,7 @@ SERVICES=(inference graph chat)
 # launches production-equivalent frontend stack.
 svc_port()    { case "$1" in inference) echo "${ARCHIPELAGO_INFERENCE_PORT:-5151}";;
                               graph)     echo "${ARCHIPELAGO_GRAPH_PORT:-5150}";;
-                              chat)      echo "${PORT:-5152}";; esac; }
+                              chat)      echo "${ARCHIPELAGO_CHAT_PORT:-${PORT:-5152}}";; esac; }
 svc_cmd()     { case "$1" in
                   inference) echo "-m archipelago.apps.inference_app";;
                   graph)     echo "frontend/graph_server.py";;
@@ -89,7 +89,7 @@ start_one() {
   case "$name" in
     inference) export ARCHIPELAGO_INFERENCE_PORT="$port" ;;
     graph)     export ARCHIPELAGO_GRAPH_PORT="$port" ;;
-    chat)      export PORT="$port" ;;
+    chat)      export ARCHIPELAGO_CHAT_PORT="$port"; export PORT="$port" ;;
   esac
   nohup "$PY" $cmd >> "${LOGS}/${name}.log" 2>&1 &
   echo $! > "${LOGS}/${name}.pid"

@@ -16,13 +16,22 @@ read-write and runs ``_create_schema`` / ``_migrate_schema`` on an incompatible
 from __future__ import annotations
 
 from dataclasses import dataclass
+import logging
 import os
 from pathlib import Path
 from typing import Any
 
+LOGGER = logging.getLogger(__name__)
+
 ENV_V5_GRAPH_ENABLED = "ARCHIPELAGO_V5_GRAPH_ENABLED"
 DEFAULT_MAX_NEIGHBORS = 10
 TRUTHY_VALUES: frozenset[str] = frozenset({"1", "true", "yes", "on"})
+
+# Explicitly exclude RELATED_TO from post-abstention navigation (egm-design H2)
+# so Arm 4 never collapses into Arm 3 (CourseMapper related-concept retry).
+NAVIGATION_ALLOWED_RELATIONS: frozenset[str] = frozenset(
+    {"REQUIRES", "ENABLES", "USES", "PART_OF", "CONTRASTS_WITH"}
+)
 
 RECOVERY06_NODE_TABLES: tuple[str, ...] = (
     "CandidateConcept",
@@ -99,6 +108,7 @@ class V5ReadOnlyGraphAdapter:
             self._db = kuzu.Database(str(path), read_only=True)
             self._conn = kuzu.Connection(self._db)
         except Exception as exc:
+            LOGGER.exception("Failed to open Kuzu database read-only at %s", path)
             self._db = None
             self._conn = None
             self._open_error = f"KUZU_READONLY_OPEN_FAILED:{type(exc).__name__}"
@@ -139,6 +149,7 @@ class V5ReadOnlyGraphAdapter:
                 row = result.get_next()
                 return int(row[0])
         except Exception:
+            LOGGER.exception("Read-only Kuzu scalar count query failed: %s", cypher)
             return 0
         return 0
 
@@ -155,6 +166,7 @@ class V5ReadOnlyGraphAdapter:
         concept_id: str,
         *,
         limit: int = DEFAULT_MAX_NEIGHBORS,
+        allowed_relations: frozenset[str] = NAVIGATION_ALLOWED_RELATIONS,
     ) -> GraphExpansionResult:
         """Return approved semantic neighbors only when graph & human gold are active."""
         if not self.graph_enabled:
@@ -200,18 +212,20 @@ class V5ReadOnlyGraphAdapter:
             result = self._conn.execute(cypher, {"cid": concept_id})
             while result.has_next():
                 row = result.get_next()
-                if not bool(row[4]):
+                rel_type = str(row[2]).upper()
+                if not bool(row[4]) or rel_type not in allowed_relations:
                     continue
                 neighbors.append(
                     GraphNeighbor(
                         source_concept_id=str(row[0]),
                         target_concept_id=str(row[1]),
-                        relation_type=str(row[2]),
+                        relation_type=rel_type,
                         slot_id=str(row[3]),
                         approved=True,
                     )
                 )
         except Exception as exc:
+            LOGGER.exception("Read-only Kuzu neighbor query failed for concept %s", concept_id)
             return GraphExpansionResult(
                 graph_enabled=True,
                 graph_used=False,

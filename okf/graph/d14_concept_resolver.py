@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass, field
+import json
+from pathlib import Path
 import re
 from typing import Any
 
@@ -78,6 +80,24 @@ def _normalize_preserve_case(text: str) -> str:
     """Normalize punctuation while preserving exact letter case for held concepts (FIX04)."""
     replaced = text.replace("B+", "B plus").replace("b+", "b plus")
     return re.sub(r"[^A-Za-z0-9]+", " ", replaced).strip()
+
+
+def load_held_lexical_cids(manifest_path: str | Path) -> frozenset[str]:
+    """Load case-sensitive held concept IDs from a FIX04/Phase-1 JSON hold-list."""
+    path = Path(manifest_path)
+    if not path.is_file():
+        return frozenset()
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return frozenset()
+    if isinstance(payload, list):
+        return frozenset(str(x).strip() for x in payload if str(x).strip())
+    if isinstance(payload, dict):
+        items = payload.get("held_concept_ids") or payload.get("case_sensitive_cids") or []
+        if isinstance(items, list):
+            return frozenset(str(x).strip() for x in items if str(x).strip())
+    return frozenset()
 
 
 class ConceptResolver:

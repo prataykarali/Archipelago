@@ -195,7 +195,7 @@ def gate_magic_numbers(root: Path) -> GateResult:
 
 def gate_file_size(root: Path) -> GateResult:
     """Check all application, UI, script, and test sources against the roadmap."""
-    result = GateResult(name="Pass 4a: File size (≤400 lines)")
+    result = GateResult(name=f"Pass 4a: File size (≤{MAX_SOURCE_LINES} lines)")
     violations = oversized_sources(root)
 
     if violations:

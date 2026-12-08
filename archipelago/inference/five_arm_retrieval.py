@@ -189,12 +189,28 @@ class FiveArmRetrievalRunner:
 
         if graph_enabled and self.graph_adapter is not None and anchor_concept_id:
             expansion = self.graph_adapter.query_qualified_neighbors(anchor_concept_id)
-            graph_used = expansion.graph_used
-            expansion_ops = expansion.expansion_operations
-            accepted_edges = expansion.accepted_semantic_edges
-            if expansion.neighbors:
+            candidate_edge_dicts = [
+                {
+                    "slot_id": n.slot_id,
+                    "pair_key": f"{n.source_concept_id}::{n.target_concept_id}",
+                    "source_concept_id": n.source_concept_id,
+                    "target_concept_id": n.target_concept_id,
+                    "relation_type": n.relation_type,
+                    "human_approved": n.approved,
+                    "quarantined": False,
+                }
+                for n in expansion.neighbors
+            ]
+            allowed_edges, newly_blocked = self.safety_chain.suppression.filter_semantic_edges(
+                candidate_edge_dicts
+            )
+            blocked_edges += newly_blocked
+            accepted_edges = len(allowed_edges)
+            expansion_ops = len(allowed_edges)
+            graph_used = bool(allowed_edges)
+            if allowed_edges:
                 extra_terms = " ".join(
-                    n.target_concept_id.replace("_", " ") for n in expansion.neighbors
+                    str(e["target_concept_id"]).replace("_", " ") for e in allowed_edges
                 )
                 effective_query = f"{query} {extra_terms}".strip()
 
@@ -207,10 +223,15 @@ class FiveArmRetrievalRunner:
             else:
                 abstention_reason = "NO_MATCHING_SAFE_PASSAGES"
 
+        resolved_status = (
+            STATUS_ABSTAINED
+            if abstained
+            else ("GRAPH_ASSISTED_VERIFIED" if graph_used else self._corpus_filter.status)
+        )
         return ArmRunResult(
             arm=arm,
             query=query,
-            status=STATUS_ABSTAINED if abstained else self._corpus_filter.status,
+            status=resolved_status,
             abstained=abstained,
             abstention_reason=abstention_reason,
             hits=tuple(ret.hits),

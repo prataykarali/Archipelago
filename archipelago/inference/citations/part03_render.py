@@ -113,6 +113,10 @@ def render_citation_from_payload(payload):
     record = evidence_record(payload)
     eid = record.get("evidence_id") or "S?"
     title = record.get("title") or record.get("doc_id") or "Source"
+    if isinstance(payload, dict) and (
+        payload.get("citation_verified") is False or payload.get("reader_resolvable") is False
+    ):
+        return f"[{eid}: {title} | Citation unavailable]"
     printed = record.get("printed_page")
     page_number = record.get("page_number")
     if printed is not None:

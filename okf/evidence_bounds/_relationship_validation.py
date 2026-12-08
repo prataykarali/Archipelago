@@ -18,6 +18,10 @@ from okf.evidence_bounds.schema import (
     validate_edge,
 )
 from okf.evidence_bounds.states import EvidenceSpan, HumanReviewStatus, ProvenanceKind
+from okf.evidence_bounds.tokenizer_alignment import (
+    sanitize_pdf_control_chars,
+    validate_char_span,
+)
 
 
 @dataclass(frozen=True)
@@ -64,7 +68,8 @@ def validate_relationships_batch(
             )
         )
 
-    normalized_passage = " ".join(passage_text.split()).casefold()
+    sanitized_passage = sanitize_pdf_control_chars(passage_text)
+    normalized_passage = " ".join(sanitized_passage.split()).casefold()
 
     for relationship in relationships:
         mapping = adapt_legacy_edge(
@@ -119,13 +124,28 @@ def validate_relationships_batch(
             )
             continue
 
+        def _is_span_verified(candidate: Mapping[str, Any]) -> bool:
+            span_text = str(candidate["evidence_span"])
+            start_c = candidate.get("start_char")
+            end_c = candidate.get("end_char")
+            if isinstance(start_c, int) and isinstance(end_c, int):
+                return validate_char_span(
+                    sanitized_passage,
+                    start_c,
+                    end_c,
+                    expected_surface=sanitize_pdf_control_chars(span_text),
+                ).valid
+            return (
+                " ".join(sanitize_pdf_control_chars(span_text).split()).casefold()
+                in normalized_passage
+            )
+
         spans = tuple(
             EvidenceSpan(
                 passage_id=passage_id,
                 source_id=source_id,
                 span_text=candidate["evidence_span"],
-                quote_verified=" ".join(candidate["evidence_span"].split()).casefold()
-                in normalized_passage,
+                quote_verified=_is_span_verified(candidate),
             )
             for candidate in relationship["evidence_candidates"]
         )

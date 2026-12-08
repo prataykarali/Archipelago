@@ -183,7 +183,11 @@ def audit_fast_slow_offsets(
 
         f_trim = trim_span_whitespace(text, f_start, f_end)
         s_trim = trim_span_whitespace(text, s_start, s_end)
-        if f_trim == s_trim and text[f_trim[0] : f_trim[1]] == text[s_trim[0] : s_trim[1]]:
+        if (
+            f_trim[0] < f_trim[1]
+            and f_trim == s_trim
+            and text[f_trim[0] : f_trim[1]] == text[s_trim[0] : s_trim[1]]
+        ):
             ws_drifts += 1
             mismatches.append(OffsetMismatch(idx, f_span, s_span, MISMATCH_WHITESPACE_ONLY))
             canonical.append(f_trim)

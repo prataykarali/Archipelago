@@ -4,7 +4,9 @@ Enforces ``fix01h_source_processing_review_manifest.json`` at serving time.
 Unlike ingestion-time ``license_gate.py`` (which only checks license strings),
 this module fails closed on missing manifests, unknown sources, unapproved
 production exposure, quarantined sources, excluded physical pages, and partial
-source quarantines (e.g. ``LEVIN-DMOI3-2021``: 3 quarantined / 769 conditional).
+source quarantines (e.g. ``LEVIN-DMOI3-2021``: 3 quarantined / 769 conditional),
+requiring the complete per-source quarantined passage set before allowing any
+conditional passage from a partial-quarantine source.
 """
 
 from __future__ import annotations
@@ -29,6 +31,20 @@ REASON_PASSAGE_QUARANTINED = "PASSAGE_QUARANTINED_IN_FIX01H"
 REASON_PAGE_EXCLUDED = "PHYSICAL_PAGE_EXCLUDED_IN_FIX01H"
 REASON_ALLOWED_CONDITIONAL_DEV = "CONDITIONAL_DEV_ONLY_ALLOWED"
 REASON_ALLOWED_PRODUCTION = "PRODUCTION_AUTHORIZED"
+
+
+def _parse_page_number(raw: Any) -> int | None:
+    """Parse a positive physical page number, rejecting booleans."""
+    if isinstance(raw, bool) or raw is None:
+        return None
+    if isinstance(raw, int):
+        return raw if raw > 0 else None
+    if isinstance(raw, str):
+        stripped = raw.strip()
+        if stripped.isdigit():
+            val = int(stripped)
+            return val if val > 0 else None
+    return None
 
 
 @dataclass(frozen=True)
@@ -62,6 +78,7 @@ class PassageRightsGate:
     manifest_sha256: str | None = None
     production_mode: bool = True
     quarantined_passage_ids: frozenset[str] = field(default_factory=frozenset)
+    quarantined_passages_by_source: dict[str, frozenset[str]] = field(default_factory=dict)
     manifest_loaded: bool = True
 
     @classmethod
@@ -82,6 +99,7 @@ class PassageRightsGate:
         *,
         production_mode: bool = True,
         quarantined_passage_ids: Sequence[str] | frozenset[str] = (),
+        quarantined_passages_by_source: Mapping[str, Sequence[str] | frozenset[str]] | None = None,
         expected_release: str | None = None,
     ) -> PassageRightsGate:
         """Load a FIX01H JSON manifest; fail closed if absent or invalid."""
@@ -101,12 +119,22 @@ class PassageRightsGate:
         release = str(payload.get("release") or "")
         if expected_release and release != expected_release:
             return cls.fail_closed(production_mode=production_mode)
+
+        by_source: dict[str, frozenset[str]] = {}
+        if quarantined_passages_by_source:
+            for sid, pids in quarantined_passages_by_source.items():
+                by_source[str(sid)] = frozenset(str(pid) for pid in pids)
+        flat_ids = frozenset(str(pid) for pid in quarantined_passage_ids)
+        for pids in by_source.values():
+            flat_ids = flat_ids | pids
+
         return cls(
             sources=payload["sources"],
             release_id=release,
             manifest_sha256=hashlib.sha256(raw_bytes).hexdigest(),
             production_mode=production_mode,
-            quarantined_passage_ids=frozenset(str(pid) for pid in quarantined_passage_ids),
+            quarantined_passage_ids=flat_ids,
+            quarantined_passages_by_source=by_source,
             manifest_loaded=True,
         )
 
@@ -141,7 +169,10 @@ class PassageRightsGate:
                 production_mode=self.production_mode,
             )
 
-        if passage_id and passage_id in self.quarantined_passage_ids:
+        source_quarantined_ids = self.quarantined_passages_by_source.get(source_id, frozenset())
+        if passage_id and (
+            passage_id in self.quarantined_passage_ids or passage_id in source_quarantined_ids
+        ):
             return RightsDecision(
                 allowed=False,
                 reason=REASON_PASSAGE_QUARANTINED,
@@ -151,10 +182,16 @@ class PassageRightsGate:
             )
 
         excluded_pages = {
-            int(p) for p in (record.get("excluded_physical_pages") or []) if isinstance(p, int)
+            p
+            for p in (
+                _parse_page_number(raw_p) for raw_p in (record.get("excluded_physical_pages") or [])
+            )
+            if p is not None
         }
-        page_num = passage.get("page") or passage.get("page_number")
-        if isinstance(page_num, int) and page_num in excluded_pages:
+        page_num = _parse_page_number(passage.get("page"))
+        if page_num is None:
+            page_num = _parse_page_number(passage.get("page_number"))
+        if page_num is not None and page_num in excluded_pages:
             return RightsDecision(
                 allowed=False,
                 reason=REASON_PAGE_EXCLUDED,
@@ -193,9 +230,9 @@ class PassageRightsGate:
                     production_mode=self.production_mode,
                 )
             # Partial-quarantine source (e.g. LEVIN-DMOI3-2021: 3 quarantined / 769 conditional):
-            # fail closed unless an explicit per-passage quarantine set is loaded and passage_id
-            # is present so quarantined passages cannot leak.
-            if not self.quarantined_passage_ids or not passage_id:
+            # fail closed unless the complete per-source quarantine set (>= quarantined_count)
+            # is loaded and passage_id is present so no quarantined passage can bypass.
+            if not passage_id or len(source_quarantined_ids) < quarantined_count:
                 return RightsDecision(
                     allowed=False,
                     reason=REASON_PARTIAL_QUARANTINE_UNRESOLVED,

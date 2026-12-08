@@ -40,12 +40,14 @@ def page_view():  # type: ignore[return]
     if request.method == "POST":
         data = request.get_json(silent=True) or {}
         doc_id_raw = (data.get("doc_id") or data.get("doc") or data.get("id") or "").strip()
+        passage_id_raw = str(data.get("passage_id") or "").strip()
         page_raw = str(data.get("page", "1"))
         highlight = (data.get("highlight") or "").strip()
     else:
         doc_id_raw = (
             request.args.get("doc_id") or request.args.get("doc") or request.args.get("id") or ""
         ).strip()
+        passage_id_raw = request.args.get("passage_id", "").strip()
         page_raw = request.args.get("page", "1")
         highlight = request.args.get("highlight", "").strip()
 
@@ -72,21 +74,30 @@ def page_view():  # type: ignore[return]
     from archipelago.inference import state as _st
 
     rights_gate = getattr(_st, "passage_rights_gate", None)
-    if rights_gate is None and _os.environ.get(ENV_FIX01H_MANIFEST):
+    require_gate = _os.environ.get("ARCHIPELAGO_REQUIRE_RIGHTS_GATE", "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+    }
+    if rights_gate is None and (_os.environ.get(ENV_FIX01H_MANIFEST) or require_gate):
         rights_gate = PassageRightsGate.from_manifest_file()
     if rights_gate is not None:
-        decision = rights_gate.check_passage({"source_id": doc_id, "page": page})
-        if not decision.allowed:
-            return jsonify(
-                {
-                    "error": "blocked_by_rights_gate",
-                    "reason": decision.reason,
-                    "doc_id": doc_id,
-                    "page": page,
-                    "passage": "",
-                    "available": False,
-                }
-            ), 403
+        check_candidates = [doc_id_raw] if doc_id_raw == doc_id else [doc_id_raw, doc_id]
+        for cand_source in check_candidates:
+            decision = rights_gate.check_passage(
+                {"source_id": cand_source, "passage_id": passage_id_raw, "page": page}
+            )
+            if not decision.allowed:
+                return jsonify(
+                    {
+                        "error": "blocked_by_rights_gate",
+                        "reason": decision.reason,
+                        "doc_id": doc_id,
+                        "page": page,
+                        "passage": "",
+                        "available": False,
+                    }
+                ), 403
 
     passage = ""
     title = ""
