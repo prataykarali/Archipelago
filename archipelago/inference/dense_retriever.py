@@ -184,6 +184,21 @@ class DensePassageEncoder:
             self._try_load_model()
         return self._available
 
+    def _resolve_local_snapshot_path(self) -> Path | None:
+        """Resolve an already-cached local HF snapshot matching model_name + revision prefix."""
+        hub_root = Path.home() / ".cache" / "huggingface" / "hub"
+        snaps_dir = hub_root / f"models--{self.model_name.replace('/', '--')}" / "snapshots"
+        if not snaps_dir.is_dir():
+            return None
+        candidates = sorted(p for p in snaps_dir.iterdir() if p.is_dir())
+        if not candidates:
+            return None
+        if self.revision:
+            for cand in candidates:
+                if cand.name == self.revision or cand.name.startswith(self.revision):
+                    return cand
+        return candidates[0] if not self.revision else None
+
     def _try_load_model(self) -> None:
         self._init_attempted = True
         env_flag = os.environ.get(ENV_DENSE_ENABLED, "auto").strip().lower()
@@ -194,6 +209,11 @@ class DensePassageEncoder:
             from sentence_transformers import SentenceTransformer
 
             allow_download = env_flag in {"1", "true", "force"}
+            local_snap = self._resolve_local_snapshot_path()
+            if local_snap is not None and not allow_download:
+                self._model = SentenceTransformer(str(local_snap), local_files_only=True)
+                self._available = True
+                return
             kwargs: dict[str, Any] = {
                 "local_files_only": self._local_files_only and not allow_download,
             }

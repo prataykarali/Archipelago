@@ -1,11 +1,11 @@
-"""Read-only Kuzu adapter for RECOVERY-06 / V5 structural candidate graphs (FIX08 / C1).
+"""Read-only Kuzu adapter for V5 structural candidate graphs (FIX08 / C1).
 
 Unlike legacy ``okf/graph/evidence/part02_evidence_return.py`` (which opens Kuzu
 read-write and runs ``_create_schema`` / ``_migrate_schema`` on an incompatible
 ``Document/Chunk/Concept`` schema), this adapter:
 
 1. Always opens Kuzu with ``read_only=True`` and never issues DDL or writes.
-2. Reads the exact RECOVERY-06 6-table schema:
+2. Reads the exact V5 candidate graph six-table schema:
    ``CandidateConcept``, ``EvidencePassage``, ``CandidatePair``,
    ``MENTIONED_IN``, ``PAIR_CONTEXT``, ``CANDIDATE_SLOT``.
 3. Enforces an explicit ``graph_enabled`` toggle (default ``False``, fail-closed)
@@ -153,13 +153,39 @@ class V5ReadOnlyGraphAdapter:
             return 0
         return 0
 
+    def _slot_columns(self) -> set[str]:
+        """Inspect actual CANDIDATE_SLOT columns via read-only CALL table_info."""
+        if self._conn is None:
+            return set()
+        cols: set[str] = set()
+        try:
+            res = self._conn.execute("CALL table_info('CANDIDATE_SLOT') RETURN *")
+            while res.has_next():
+                row = res.get_next()
+                if len(row) > 1 and isinstance(row[1], str):
+                    cols.add(row[1])
+        except Exception:
+            LOGGER.exception("Failed to inspect CANDIDATE_SLOT schema read-only")
+        return cols
+
     def approved_slot_count(self) -> int:
-        """Count CANDIDATE_SLOT rows marked approved=true."""
+        """Count CANDIDATE_SLOT rows approved for graph promotion and expansion."""
         if self._conn is None:
             return 0
-        return self._scalar_count(
-            "MATCH ()-[r:CANDIDATE_SLOT]->() WHERE r.approved = true RETURN COUNT(r)"
-        )
+        cols = self._slot_columns()
+        if {"graph_promotion_approved", "graph_expansion_allowed", "semantic_verified"} <= cols:
+            return self._scalar_count(
+                "MATCH ()-[r:CANDIDATE_SLOT]->() "
+                "WHERE r.graph_promotion_approved = true "
+                "AND r.graph_expansion_allowed = true "
+                "AND r.semantic_verified = true "
+                "RETURN COUNT(r)"
+            )
+        if "approved" in cols:
+            return self._scalar_count(
+                "MATCH ()-[r:CANDIDATE_SLOT]->() WHERE r.approved = true RETURN COUNT(r)"
+            )
+        return 0
 
     def query_qualified_neighbors(
         self,
@@ -201,12 +227,25 @@ class V5ReadOnlyGraphAdapter:
             )
 
         safe_limit = max(1, int(limit))
-        cypher = (
-            "MATCH (src:CandidateConcept)-[r:CANDIDATE_SLOT]->(dst:CandidateConcept) "
-            "WHERE src.concept_id = $cid AND r.approved = true "
-            "RETURN src.concept_id, dst.concept_id, r.relation_type, r.slot_id, r.approved "
-            f"LIMIT {safe_limit}"
-        )
+        cols = self._slot_columns()
+        if {"graph_promotion_approved", "graph_expansion_allowed", "semantic_verified"} <= cols:
+            cypher = (
+                "MATCH (src:CandidateConcept)-[r:CANDIDATE_SLOT]->(dst:CandidateConcept) "
+                "WHERE src.concept_id = $cid "
+                "AND r.graph_promotion_approved = true "
+                "AND r.graph_expansion_allowed = true "
+                "AND r.semantic_verified = true "
+                "RETURN src.concept_id, dst.concept_id, r.relation_type, "
+                "r.slot_key, r.graph_promotion_approved "
+                f"LIMIT {safe_limit}"
+            )
+        else:
+            cypher = (
+                "MATCH (src:CandidateConcept)-[r:CANDIDATE_SLOT]->(dst:CandidateConcept) "
+                "WHERE src.concept_id = $cid AND r.approved = true "
+                "RETURN src.concept_id, dst.concept_id, r.relation_type, r.slot_id, r.approved "
+                f"LIMIT {safe_limit}"
+            )
         neighbors: list[GraphNeighbor] = []
         try:
             result = self._conn.execute(cypher, {"cid": concept_id})

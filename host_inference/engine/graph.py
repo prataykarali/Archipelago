@@ -8,19 +8,31 @@ dependency path, best supporting source, citation record).
 from __future__ import annotations
 
 from collections import deque
-import csv
 from hashlib import sha256
 import json
-import os
 from pathlib import Path
 import re
 
 import numpy as np
 
+from ._graph_citations import build_graph_cite_record
+from ._graph_config import (
+    _BROAD_UMBRELLA_CONCEPTS,
+    _INTERDISCIPLINARY_EDGE_BRIDGES,
+    _NOISE_UNIGRAM_CIDS,
+    BROAD_UMBRELLA_PENALTY,
+    CHILD_PREREQ_SPECIFICITY_BONUS,
+    MIN_CONFIDENT_COSINE,
+    MIN_REGISTER_ALIAS_LEN,
+    NOISE_UNIGRAM_PENALTY,
+    PHRASE_FORCE_SCORE,
+    _norm_alias_phrase,
+    load_d14_alias_register,
+    resolve_runtime_graph_path,
+)
+from ._graph_matching import compute_phrase_hits
 from .academic_sources import ACADEMIC_SOURCES_BY_ID
-from .constants import ALIASES, FORMULAS
-from .corpus_titles import clean_bibliographic_title
-from .docmap import hf_doc_path
+from .constants import FORMULAS
 from .evidence_selection import (
     build_chunk_provenance_index,
     canonical_domain_to_tag,
@@ -28,15 +40,10 @@ from .evidence_selection import (
     infer_doc_domains,
     infer_text_domains,
     score_source_for_concept,
-    verify_chunk_provenance,
 )
 from .graph_semantics import (
     ASSOCIATIVE_KINDS,
-    ENV_GRAPH_PATH,
-    ENV_GRAPH_VERSION,
-    GRAPH_V1_FILENAME,
     GRAPH_V1_ID,
-    GRAPH_V2_FILENAME,
     PREREQ_IN_KINDS,
     PREREQ_OUT_KINDS,
     corrected_summary,
@@ -44,130 +51,8 @@ from .graph_semantics import (
     resolve_graph_path,
 )
 from .intent import extract_clean_concept_clause
-from .source_resolution import (
-    SOURCE_CAT_PEARSON,
-    SOURCE_CAT_TOC_INDEX,
-    resolve_source_target,
-)
 from .text import embed
-from .withdrawal import best_live_source, withdrawal_notice_for_doc, withdrawn_documents
-
-# How much of a source passage is retained on a citation record.
-PASSAGE_CHAR_LIMIT = 700
-# Reciprocal-rank bump given to a node whose alias/label literally appears.
-PHRASE_FORCE_SCORE = 0.93
-# Minimum label length before it is considered for a literal phrase match.
-MIN_PHRASE_LABEL_LEN = 4
-# A source only outranks another for a later page when it shares query tokens.
-SOURCE_OVERLAP_WEIGHT = 10
-SOURCE_LATER_PAGE_BONUS = 2
-# Specificity bonus for narrower child concepts over broader parent concepts (e.g. paging over virtual_memory).
-CHILD_PREREQ_SPECIFICITY_BONUS = 0.22
-# Penalty applied to non-concept adjective/noise unigram nodes during ranking.
-NOISE_UNIGRAM_PENALTY = 0.35
-# Minimum cosine similarity for uncertainty-based rejection of weak matches.
-MIN_CONFIDENT_COSINE = 0.75
-
-# Additional canonical phrase aliases for indexed graph nodes.
-EXTRA_ALIASES: dict[str, str] = {
-    "priority queue": "priority_queue_mechanics",
-    "priority queues": "priority_queue_mechanics",
-    "paging": "paging",
-    "virtual page": "paging",
-    "virtual page number": "paging",
-    "page frame": "paging",
-    "page frames": "paging",
-    "physical frame": "paging",
-    "optimal substructure": "dynamic_programming",
-    "overlapping subproblems": "dynamic_programming",
-}
-# Legitimate interdisciplinary graph edges exempt from cross-domain noise quarantine.
-_INTERDISCIPLINARY_EDGE_BRIDGES: frozenset[frozenset[str]] = frozenset(
-    {
-        frozenset({"paging", "paged_attention"}),
-        frozenset({"virtual_memory", "paged_attention"}),
-        frozenset({"priority_queue_mechanics", "heuristic_search"}),
-    }
-)
-# Non-concept adjective/extraction-artifact unigrams that must never match as standalone concepts.
-_NOISE_UNIGRAM_CIDS: frozenset[str] = frozenset({"fast", "memory_efficient"})
-# Broad umbrella concepts that must yield to narrower refinements when both appear.
-_BROAD_UMBRELLA_CONCEPTS: frozenset[str] = frozenset(
-    {
-        "linear_algebra",
-        "probability",
-        "probability_distribution",
-        "attention_mechanism",
-        "syntax_analysis",
-        "diffusion_model",
-        "diffusion_process",
-        "neural_network",
-        "machine_learning",
-        "deep_learning",
-        "software_engineering",
-        "cpu_architecture",
-        "virtual_memory",
-        "finite_automata",
-        "formal_languages",
-    }
-)
-BROAD_UMBRELLA_PENALTY = 0.28
-MIN_REGISTER_ALIAS_LEN = 2
-_V1_ROLLBACK_VERSIONS: frozenset[str] = frozenset({GRAPH_V1_ID, "v1", "okf610", "v1_okf610"})
-_ALIAS_REGISTER_REL = Path("docs") / "reports" / "d14" / "D14_CONCEPT_ALIAS_REGISTER.csv"
-_D14_ALIAS_CACHE: dict[str, str] | None = None
-
-
-def _norm_alias_phrase(text: str) -> str:
-    lowered = (text or "").lower().replace("b+", "b plus")
-    return re.sub(r"[^a-z0-9]+", " ", lowered).strip()
-
-
-def load_d14_alias_register() -> dict[str, str]:
-    """Load canonical D14 concept aliases from ``D14_CONCEPT_ALIAS_REGISTER.csv``."""
-    global _D14_ALIAS_CACHE
-    if _D14_ALIAS_CACHE is not None:
-        return dict(_D14_ALIAS_CACHE)
-    repo_root = Path(__file__).resolve().parents[2]
-    csv_path = repo_root / _ALIAS_REGISTER_REL
-    if not csv_path.is_file():
-        csv_path = (
-            Path(__file__).resolve().parents[1]
-            / "fixtures"
-            / "d14"
-            / "D14_CONCEPT_ALIAS_REGISTER.csv"
-        )
-    mapping: dict[str, str] = {}
-    if csv_path.is_file():
-        try:
-            with csv_path.open("r", encoding="utf-8", newline="") as handle:
-                for row in csv.DictReader(handle):
-                    cid = str(row.get("canonical_id") or "").strip()
-                    alias = _norm_alias_phrase(str(row.get("alias") or ""))
-                    if cid and len(alias) >= MIN_REGISTER_ALIAS_LEN and alias not in mapping:
-                        mapping[alias] = cid
-        except (OSError, csv.Error):
-            mapping = {}
-    _D14_ALIAS_CACHE = mapping
-    return dict(mapping)
-
-
-def resolve_runtime_graph_path(default_dir: Path | None = None) -> Path:
-    """Resolve the default runtime graph path (v2_d14 when available, v1 on rollback)."""
-    env_path = os.environ.get(ENV_GRAPH_PATH, "").strip()
-    if env_path:
-        return Path(env_path)
-    fixtures_dir = default_dir or (Path(__file__).resolve().parents[1] / "fixtures")
-    v1_path = fixtures_dir / GRAPH_V1_FILENAME
-    v2_path = fixtures_dir / GRAPH_V2_FILENAME
-    if os.environ.get("ARCHIPELAGO_CORPUS_VERSION", "").startswith("corpus_v4_3_"):
-        return fixtures_dir / "okf_graph_metadata_v4_3.json"
-    env_version = os.environ.get(ENV_GRAPH_VERSION, "").strip().lower()
-    if env_version in _V1_ROLLBACK_VERSIONS:
-        return v1_path
-    if v2_path.is_file():
-        return v2_path
-    return v1_path
+from .withdrawal import best_live_source, withdrawn_documents
 
 
 class LibraryGraph:
@@ -492,79 +377,7 @@ class LibraryGraph:
 
     def phrase_hits(self, query: str) -> list[str]:
         """Concept ids whose alias or label appears literally in ``query``, specificity-ordered."""
-        clean_query = extract_clean_concept_clause(query) or query
-        norm_query = _norm_alias_phrase(clean_query)
-        q = f" {norm_query} "
-        words = set(q.split())
-        singular = {
-            word[:-1]
-            for word in words
-            if len(word) >= 5 and word.endswith("s") and not word.endswith("ss")
-        }
-        q_with_singular = f" {q.strip()} {' '.join(sorted(singular))} "
-        direct_def_match = self._DIRECT_DEF_RE.match(clean_query)
-        direct_def_term = direct_def_match.group(1).lower() if direct_def_match else ""
-        is_multi_word_query = len(words) >= 2
-        query_domains = infer_text_domains(clean_query)
-
-        merged_aliases = dict(self._node_aliases)
-        merged_aliases.update(ALIASES)
-        merged_aliases.update(EXTRA_ALIASES)
-        if "page_table" not in self.nodes and "paging" in self.nodes:
-            merged_aliases.setdefault("page table", "paging")
-            merged_aliases.setdefault("page tables", "paging")
-
-        hits: list[str] = []
-        matched_phrases: dict[str, str] = {}
-        for phrase, cid in sorted(merged_aliases.items(), key=lambda item: -len(item[0])):
-            if cid not in self.nodes or cid in _NOISE_UNIGRAM_CIDS:
-                continue
-            if f" {phrase} " in q_with_singular and cid not in hits:
-                hits.append(cid)
-                matched_phrases[cid] = phrase
-        for label, cid in sorted(self._label_index, key=lambda item: -len(item[0])):
-            if len(label) < MIN_PHRASE_LABEL_LEN or cid in _NOISE_UNIGRAM_CIDS:
-                continue
-            if f" {label} " in q_with_singular and cid not in hits:
-                hits.append(cid)
-                matched_phrases[cid] = label
-
-        # 1. Suppress single-word hits subsumed by a longer multi-word matched phrase
-        #    (e.g. "data" inside "data link layer").
-        multi_phrases = [p for p in matched_phrases.values() if " " in p.strip()]
-        filtered_hits: list[str] = []
-        for cid in hits:
-            phrase = matched_phrases.get(cid, "").strip()
-            lbl_words = [w for w in _norm_alias_phrase(self.label(cid)).split() if len(w) >= 2]
-            if " " not in phrase and any(f" {phrase} " in f" {mp} " for mp in multi_phrases):
-                continue
-            # 2. Do not force-boost ultra-broad generic unigrams inside multi-word technical queries
-            #    unless the user is directly asking to define that unigram.
-            if (
-                is_multi_word_query
-                and len(lbl_words) == 1
-                and lbl_words[0] in self._GENERIC_BROAD_UNIGRAMS
-                and lbl_words[0] != direct_def_term
-            ):
-                continue
-            # 3. Reject cross-domain homonym/noise phrase hits when query domain is clear.
-            node_doms = self.node_domains(cid)
-            if query_domains and node_doms and not domains_compatible(query_domains, node_doms):
-                continue
-            filtered_hits.append(cid)
-
-        hits = filtered_hits
-        matched_set = set(hits)
-        q_words = words | singular
-        orig_order = {cid: idx for idx, cid in enumerate(hits)}
-        hits.sort(
-            key=lambda cid: (
-                self._specificity_bonus(cid, matched_set, q_words),
-                -orig_order[cid],
-            ),
-            reverse=True,
-        )
-        return hits
+        return compute_phrase_hits(self, query)
 
     def resolve_multi_concepts(self, query: str, max_anchors: int = 6) -> list[str]:
         """Resolve multiple domain-compatible concepts in ``query``, ordered by specificity."""
@@ -636,117 +449,8 @@ class LibraryGraph:
     def cite_record(
         self, cid: str, query: str = "", index: int = 1, source_override: dict | None = None
     ) -> dict:
-        """Build the structured citation record the chat payload carries.
-
-        When every passage behind this concept came from a withdrawn document,
-        the record is marked ``withdrawn`` and carries no URL — the chat UI can
-        then say the title is no longer in records instead of offering a link
-        that will 404.
-        """
-        retired = withdrawn_documents()
-        source, all_withdrawn = self.best_live_source(cid, query or getattr(self, "_query", ""))
-        if source_override is not None and source_override in (self.nodes.get(cid) or {}).get(
-            "sources", []
-        ):
-            override_raw_doc = str(source_override.get("doc_id") or "").strip()
-            override_canonical_doc = hf_doc_path(override_raw_doc)
-            if override_raw_doc not in retired and override_canonical_doc not in retired:
-                source, all_withdrawn = source_override, False
-        raw_page = (source or {}).get("page_number")
-        raw_page_int = int(raw_page) if raw_page and not all_withdrawn else None
-        chunk_id = (source or {}).get("chunk_id")
-        raw_doc_id = str((source or {}).get("doc_id") or "")
-        doc_id = hf_doc_path(raw_doc_id)
-        if not doc_id and not all_withdrawn and cid in FORMULAS:
-            _formula, filename, _formula_page = FORMULAS[cid]
-            doc_id = f"papers/{filename}"
-        raw_title = str((source or {}).get("title") or "").strip()
-        resolved = resolve_source_target(
-            raw_doc_id=raw_doc_id,
-            canonical_doc_id=doc_id,
-            page_number=raw_page_int if source else None,
-            title=raw_title,
-            all_withdrawn=bool(all_withdrawn),
-        )
-        source_category = str(resolved["source_category"])
-        source_type = str(resolved["source_type"])
-        reader_resolvable = bool(resolved["reader_resolvable"])
-        page = resolved["page_number"]
-        hf_url = str(resolved["url"] or "") if source else ""
-        name = resolved["resolved_title"] or (doc_id.split("/")[-1] if doc_id else "")
-
-        if not name or all_withdrawn:
-            label = ""
-        elif source_category == SOURCE_CAT_PEARSON and hf_url:
-            label = f"[S{index}: {name} (Pearson catalogue-only — institutional login)]"
-        elif source_category == SOURCE_CAT_TOC_INDEX:
-            label = f"[S{index}: {name} (TOC/index metadata only)]"
-        elif hf_url:
-            label = f"[S{index}: {name}{f', #page={page}' if page else ''}]"
-        else:
-            label = f"[S{index}: {name} (source unavailable — metadata only)]"
-
-        doc_title = resolved["resolved_title"] or raw_title
-        if not resolved["is_pearson"] and (doc_id or doc_title):
-            doc_title = clean_bibliographic_title(doc_id, doc_title)
-        authors = (source or {}).get("authors") or ""
-        if "FlashAttention" in doc_id or "upload_cb7badb2" in raw_doc_id:
-            if not doc_title:
-                doc_title = (
-                    "FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness"
-                )
-            if not authors:
-                authors = "Tri Dao, Daniel Y. Fu, Stefano Ermon, Atri Rudra, Christopher Ré"
-        passage_text = ((source or {}).get("text_passage") or "")[:PASSAGE_CHAR_LIMIT]
-        provenance = verify_chunk_provenance(
-            raw_doc_id=raw_doc_id,
-            canonical_doc_id=doc_id,
-            chunk_id=chunk_id,
-            page_number=page,
-            hf_url=hf_url,
-            text_passage=passage_text,
-            all_withdrawn=bool(all_withdrawn),
-            chunk_index=self._chunk_provenance_index,
-            source_category=source_category,
-            reader_resolvable=reader_resolvable,
-        )
-        return {
-            "label": label,
-            "evidence_id": f"S{index}",
-            "source_type": source_type,
-            "source_category": source_category,
-            "reader_resolvable": reader_resolvable,
-            "page_verified": bool(resolved["page_verified"]),
-            "is_pearson": bool(resolved["is_pearson"]),
-            "book_id": str(resolved["book_id"] or ""),
-            "book_type": str(resolved["book_type"] or ""),
-            "hf_path": str(resolved["hf_path"] or ""),
-            "concept_id": cid,
-            "doc_id": doc_id,
-            "chunk_id": chunk_id,
-            "canonical_passage_id": provenance["canonical_passage_id"],
-            "provenance_status": provenance["provenance_status"],
-            "chunk_provenance_match": provenance["chunk_provenance_match"],
-            "claim_support_status": provenance["claim_support_status"],
-            "doc_title": doc_title,
-            "authors": authors,
-            "page_number": page,
-            "printed_page": (source or {}).get("printed_page"),
-            "pdf_url": hf_url,
-            "url": hf_url,
-            "withdrawn": bool(all_withdrawn),
-            "notice": withdrawal_notice_for_doc(doc_id) if all_withdrawn else "",
-            "text_passage": passage_text,
-            "passage": passage_text,
-            "section": (source or {}).get("section") or (source or {}).get("section_title"),
-            "doi": (source or {}).get("doi"),
-            "publication_year": (source or {}).get("publication_year"),
-            "source_provider": (source or {}).get("source_provider"),
-            "retrieved_at": (source or {}).get("retrieved_at"),
-            "verification_status": provenance["verification_status"],
-            "status_level": provenance["status_level"],
-            "access_status": str(resolved["access_status"]),
-        }
+        """Build the structured citation record the chat payload carries."""
+        return build_graph_cite_record(self, cid, query, index, source_override)
 
     def citation(self, cid: str, index: int = 1) -> str:
         """Short ``[S#: file, #page=N]`` label for inline prose."""

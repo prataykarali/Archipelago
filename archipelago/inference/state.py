@@ -74,6 +74,40 @@ def get_db(*, read_only: bool | None = None) -> kuzu.Database:
 # Public alias used throughout the codebase: st.db
 db = _LazyDB()
 
+_v5_graph_adapter: Any = None
+_safety_chain: Any = None
+
+
+def get_v5_graph_adapter() -> Any:
+    """Return the read-only V5 Kuzu adapter when ARCHIPELAGO_V5_KUZU_PATH is configured."""
+    global _v5_graph_adapter
+    if _v5_graph_adapter is not None:
+        return _v5_graph_adapter
+    v5_path = os.environ.get("ARCHIPELAGO_V5_KUZU_PATH", "").strip()
+    if not v5_path:
+        return None
+    from okf.graph.v5_readonly_adapter import V5ReadOnlyGraphAdapter
+
+    _v5_graph_adapter = V5ReadOnlyGraphAdapter(v5_path, human_gold_qualified=False)
+    return _v5_graph_adapter
+
+
+def get_safety_chain() -> Any:
+    """Return the unified FIX01H->FIX07->FIX02B safety chain when configured."""
+    global _safety_chain
+    if _safety_chain is not None:
+        return _safety_chain
+    from archipelago.corpus.passage_rights_gate import ENV_FIX01H_MANIFEST, PassageRightsGate
+    from archipelago.inference.suppression_guard import UnifiedSafetyFilterChain
+
+    manifest_path = os.environ.get(ENV_FIX01H_MANIFEST, "").strip()
+    if not manifest_path:
+        return None
+    _safety_chain = UnifiedSafetyFilterChain(
+        rights_gate=PassageRightsGate.from_manifest_file(manifest_path),
+    )
+    return _safety_chain
+
 
 def reload_db() -> None:
     """Re-open the database after a write swap and refresh concept cache."""

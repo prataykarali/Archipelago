@@ -117,7 +117,21 @@ def handle_graph_path(query, history, routing, wants_synthesis):
                 re.I,
             )
         )
-        prereqs, unlocks, _legacy_cites = get_graph_neighborhood(anchor_id, k=2)
+        v5_adapter = st.get_v5_graph_adapter()
+        if v5_adapter is not None:
+            v5_exp = v5_adapter.query_qualified_neighbors(anchor_id)
+            prereqs = [
+                {"id": n.target_concept_id, "name": n.target_concept_id}
+                for n in v5_exp.neighbors
+                if n.relation_type == "REQUIRES"
+            ]
+            unlocks = [
+                {"id": n.target_concept_id, "name": n.target_concept_id}
+                for n in v5_exp.neighbors
+                if n.relation_type == "ENABLES"
+            ]
+        else:
+            prereqs, unlocks, _legacy_cites = get_graph_neighborhood(anchor_id, k=2)
         # Soft multi-anchor: pull light neighborhoods for top related peers
         related_nodes = []
         for r in related[: st.TOP_K_RELATED]:
@@ -141,6 +155,16 @@ def handle_graph_path(query, history, routing, wants_synthesis):
             target_concept, visible_prereqs, visible_unlocks, citation_map
         )
         citation_payloads = merge_demo_citations(query, citation_payloads)[:MAX_SOURCE_LINKS]
+        safety_chain = st.get_safety_chain()
+        if safety_chain is not None:
+            chain_res = safety_chain.apply(
+                citation_payloads,
+                graph_requested=bool(visible_prereqs or visible_unlocks),
+            )
+            citation_payloads = list(chain_res.passages)
+            if not chain_res.graph_used:
+                visible_prereqs = []
+                visible_unlocks = []
         evidence_ids = {
             payload["evidence_id"] for payload in citation_payloads if payload["evidence_id"]
         }
