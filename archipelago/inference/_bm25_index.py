@@ -11,6 +11,7 @@ from typing import Any
 DEFAULT_BM25_K1 = 1.5
 DEFAULT_BM25_B = 0.75
 DEFAULT_TOP_K = 10
+BM25_IDF_SMOOTHING = 0.5
 MIN_TOKEN_LEN = 2
 MIN_BM25_SCORE = 0.0
 PHRASE_MATCH_BOOST = 0.25
@@ -181,7 +182,21 @@ class BM25PassageIndex:
         self.avgdl = (total_len / self.num_docs) if self.num_docs > 0 else 1.0
         for term, plist in self._postings.items():
             df = len(plist)
-            self._idf[term] = math.log(1.0 + (self.num_docs - df + 0.5) / (df + 0.5))
+            self._idf[term] = math.log(
+                1.0 + (self.num_docs - df + BM25_IDF_SMOOTHING) / (df + BM25_IDF_SMOOTHING)
+            )
+
+    @property
+    def idf_weights(self) -> dict[str, float]:
+        """Return shallow copy of corpus BM25 inverse-document-frequency weights."""
+        return dict(self._idf)
+
+    @property
+    def unseen_term_idf(self) -> float:
+        """Return IDF weight for out-of-vocabulary query tokens (df = 0)."""
+        if self.num_docs <= 0:
+            return 1.0
+        return math.log(1.0 + (self.num_docs + BM25_IDF_SMOOTHING) / BM25_IDF_SMOOTHING)
 
     def score_candidates(
         self,

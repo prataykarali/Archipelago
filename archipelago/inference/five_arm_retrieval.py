@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from archipelago.inference.abstention_guard import (
+    TOP_GROUNDING_HITS,
     detect_prompt_injection,
     evaluate_retrieval_grounding,
 )
@@ -76,6 +77,9 @@ class ArmRunResult:
     blocked_by_suppression: int
     blocked_by_citation_exclusion: int
     blocked_semantic_edges: int
+    coverage_class: str = "SUFFICIENT"
+    corpus_covered: bool = True
+    evidence_sufficient: bool = True
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize arm output for reproducible evaluation logs."""
@@ -85,6 +89,9 @@ class ArmRunResult:
             "status": self.status,
             "abstained": self.abstained,
             "abstention_reason": self.abstention_reason,
+            "coverage_class": self.coverage_class,
+            "corpus_covered": self.corpus_covered,
+            "evidence_sufficient": self.evidence_sufficient,
             "method": self.method,
             "dense_available": self.dense_available,
             "dense_model": self.dense_model,
@@ -179,6 +186,9 @@ class FiveArmRetrievalRunner:
                     blocked_by_suppression=self._corpus_filter.blocked_by_suppression,
                     blocked_by_citation_exclusion=self._corpus_filter.blocked_by_citation_exclusion,
                     blocked_semantic_edges=self._corpus_filter.blocked_semantic_edges,
+                    coverage_class=inj.coverage_class,
+                    corpus_covered=False,
+                    evidence_sufficient=False,
                 )
 
         if not self.safe_passages:
@@ -202,6 +212,9 @@ class FiveArmRetrievalRunner:
                 blocked_by_suppression=self._corpus_filter.blocked_by_suppression,
                 blocked_by_citation_exclusion=self._corpus_filter.blocked_by_citation_exclusion,
                 blocked_semantic_edges=self._corpus_filter.blocked_semantic_edges,
+                coverage_class="EMPTY_CORPUS",
+                corpus_covered=False,
+                evidence_sufficient=False,
             )
 
         mode_map = {
@@ -249,20 +262,37 @@ class FiveArmRetrievalRunner:
         final_hits: tuple[ScoredPassage, ...] = tuple(ret.hits)
         abstained = len(final_hits) == 0
         abstention_reason: str | None = None
+        coverage_class = "SUFFICIENT"
+        corpus_covered = True
+        evidence_sufficient = True
         if abstained:
             if arm == ARM_DENSE_ONLY and not self.retriever.dense_available:
                 abstention_reason = "DENSE_ENCODER_UNAVAILABLE_LOCAL_ONLY"
             else:
                 abstention_reason = "NO_MATCHING_SAFE_PASSAGES"
+            coverage_class = "EMPTY_CORPUS"
+            corpus_covered = False
+            evidence_sufficient = False
         elif self.enable_abstention_guard:
             use_dense_grounding = arm != ARM_BM25_ONLY and ret.dense_available
             dense_ref = ret.top_dense_hits if use_dense_grounding else None
+            post_dense_scores = (
+                self._post_retrieval_dense_scores(query, final_hits)
+                if not use_dense_grounding
+                else None
+            )
             grounding = evaluate_retrieval_grounding(
                 query,
                 final_hits,
                 dense_available=use_dense_grounding,
                 dense_reference_hits=dense_ref,
+                term_idf=self.retriever.bm25.idf_weights,
+                default_unseen_idf=self.retriever.bm25.unseen_term_idf,
+                post_retrieval_dense_scores=post_dense_scores,
             )
+            coverage_class = grounding.coverage_class
+            corpus_covered = grounding.corpus_covered
+            evidence_sufficient = grounding.evidence_sufficient
             if grounding.abstained:
                 abstained = True
                 abstention_reason = grounding.reason
@@ -294,7 +324,27 @@ class FiveArmRetrievalRunner:
             blocked_by_suppression=self._corpus_filter.blocked_by_suppression,
             blocked_by_citation_exclusion=self._corpus_filter.blocked_by_citation_exclusion,
             blocked_semantic_edges=blocked_edges,
+            coverage_class=coverage_class,
+            corpus_covered=corpus_covered,
+            evidence_sufficient=evidence_sufficient,
         )
+
+    def _post_retrieval_dense_scores(
+        self, query: str, hits: Sequence[ScoredPassage]
+    ) -> tuple[float, ...] | None:
+        """Score already-retrieved hits for coverage gating without altering arm ranking."""
+        if not hits or not self.dense_encoder.is_available:
+            return None
+        top_texts = [
+            str(h.passage.get("text") or h.passage.get("text_passage") or "")
+            for h in hits[:TOP_GROUNDING_HITS]
+        ]
+        q_vec = self.dense_encoder.encode([query], is_query=True)
+        p_vecs = self.dense_encoder.encode(top_texts, is_query=False)
+        if q_vec is None or p_vecs is None or len(p_vecs) == 0:
+            return None
+        sims = p_vecs @ q_vec[0]
+        return tuple(float(s) for s in sims)
 
     def run_all_arms(
         self,
