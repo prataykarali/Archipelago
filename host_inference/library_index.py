@@ -166,7 +166,9 @@ def _fetch_hf_repo_pdfs(repo: str, token: str) -> list[str]:
         return [
             str(item["path"])
             for item in items
-            if isinstance(item, dict) and str(item.get("path", "")).lower().endswith(".pdf")
+            if isinstance(item, dict)
+            and str(item.get("path", "")).lower().endswith(".pdf")
+            and not str(item.get("path", "")).startswith("archive/")
         ]
     except Exception:
         return []
@@ -260,6 +262,8 @@ def resolve_hf_source(value: str) -> tuple[str, str]:
 
     base = raw.rsplit("/", 1)[-1]
     candidates = (
+        f"sigir2027_verified_v5/documents/papers/{base}",
+        f"sigir2027_verified_v5/documents/books/{base}",
         raw.removeprefix("papers/"),
         f"papers/{base}",
         f"books/papers/{base}",

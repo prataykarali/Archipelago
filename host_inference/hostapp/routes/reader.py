@@ -61,7 +61,13 @@ PDF_MAGIC_HEADER = b"%PDF-"
 BOOK_ID_PATTERN = re.compile(r"^[a-zA-Z0-9_\-\. ]+$")
 SAFE_DOC_PATH_PATTERN = re.compile(r"^[a-zA-Z0-9_\-\./ ()&,+'\[\]]+$")
 SAFE_FILENAME_PATTERN = re.compile(r"[^a-zA-Z0-9_.\-]")
-DATASET_PREFIXES = ("papers/", "textbooks/", "archipelago-books-cs/")
+DATASET_PREFIXES = (
+    "sigir2027_verified_v5/documents/papers/",
+    "sigir2027_verified_v5/documents/books/",
+    "papers/",
+    "textbooks/",
+    "archipelago-books-cs/",
+)
 JSON_MIME = "application/json"
 PDF_MIME = "application/pdf"
 _NON_PDF_MIMES = ("text/html", "application/json", "text/plain", "application/xml")
@@ -486,7 +492,14 @@ def register(app: Flask, ctx: AppContext) -> None:
                 candidates.append(f"{prefix}{clean_path}")
         base_name = clean_path.split("/")[-1]
         if base_name != clean_path:
-            candidates.extend([f"papers/{base_name}", f"textbooks/{base_name}"])
+            candidates.extend(
+                [
+                    f"sigir2027_verified_v5/documents/papers/{base_name}",
+                    f"sigir2027_verified_v5/documents/books/{base_name}",
+                    f"papers/{base_name}",
+                    f"textbooks/{base_name}",
+                ]
+            )
 
         upstream, first_chunk, resolved_revision = None, None, ""
         seen_verified: set[tuple[str, str]] = set()

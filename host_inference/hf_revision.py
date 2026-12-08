@@ -6,8 +6,8 @@ import os
 
 GRAPH_REPO = "Prataykarali/graphier"
 LIBRARY_REPO = "Prataykarali/Library_books"
-GRAPH_REVISION = "86e29828c38dbf0f8cea5d50ed6a341ccde3a8f3"
-LIBRARY_REVISION = "b0561c76a4c5a7a8cb1fe3bd91b389280d504cbd"
+GRAPH_REVISION = "3aa89d8875c9ad673ee86c39b76fb15b57399efe"
+LIBRARY_REVISION = "0bd19a9b115ddf76cb9d0a918243e5bf3a2603c7"
 
 
 def dataset_revision(repo: str) -> str:

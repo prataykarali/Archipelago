@@ -195,6 +195,26 @@ def register(app: Flask, ctx: AppContext) -> None:
                 "Chapter 2: Core Concepts & Practice",
                 "Chapter 3: Advanced Topics",
             }
+            has_v5_layout = any(
+                isinstance(item, dict)
+                and not item.get("isPearson")
+                and str(item.get("id") or "").startswith("sigir2027_verified_v5/documents/")
+                for item in manifest["ebook_shelf"]
+            )
+            if has_v5_layout:
+                manifest["ebook_shelf"] = [
+                    item
+                    for item in manifest["ebook_shelf"]
+                    if not isinstance(item, dict)
+                    or item.get("isPearson")
+                    or str(item.get("id") or "").startswith("sigir2027_verified_v5/documents/")
+                ]
+                if isinstance(manifest.get("hf_paths"), list):
+                    manifest["hf_paths"] = [
+                        p
+                        for p in manifest["hf_paths"]
+                        if str(p).startswith("sigir2027_verified_v5/documents/")
+                    ]
             if open_only:
                 manifest["ebook_shelf"] = [
                     item for item in manifest["ebook_shelf"] if not is_institutional_card(item)
