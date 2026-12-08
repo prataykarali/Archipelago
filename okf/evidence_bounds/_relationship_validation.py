@@ -13,13 +13,11 @@ from okf.evidence_bounds.legacy_mapping import (
 )
 from okf.evidence_bounds.schema import (
     EvidenceQualifiedEdge,
-    EvidenceSpan,
-    ProvenanceKind,
     RelationshipType,
     RoleDirection,
     validate_edge,
 )
-from okf.evidence_bounds.states import HumanReviewStatus
+from okf.evidence_bounds.states import EvidenceSpan, HumanReviewStatus, ProvenanceKind
 
 
 @dataclass(frozen=True)
@@ -78,7 +76,7 @@ def validate_relationships_batch(
             legacy_metadata={"raw_type": relationship["relationship_type"]},
         )
         adapted.append(mapping)
-        if mapping.quarantined:
+        if mapping.quarantined or mapping.canonical is None:
             reason = f"{mapping.mapping_status} ({mapping.legacy_value})"
             reasons.append(f"relationship {mapping.legacy_edge_id}: {reason}")
             _record(
