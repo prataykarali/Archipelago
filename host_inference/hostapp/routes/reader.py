@@ -347,6 +347,8 @@ def register(app: Flask, ctx: AppContext) -> None:
             return None
         passage = next((row for row in passages if row["doc_id"] == doc_id), None)
         if passage is None:
+            if resolve_hf_path(doc_id):
+                return None
             return _unavailable_response(
                 doc_id, "This document is outside the active bounded corpus."
             )
@@ -407,7 +409,12 @@ def register(app: Flask, ctx: AppContext) -> None:
             candidate = candidate_reader(request.args.get("doc", ""))
             if isinstance(candidate, tuple):
                 return candidate
-            return redirect(candidate["url"])
+            if isinstance(candidate, dict) and candidate.get("url"):
+                target_url = str(candidate["url"])
+                raw_page = request.args.get("page")
+                if raw_page and target_url.lower().endswith(".pdf") and "#page=" not in target_url.lower():
+                    target_url = f"{target_url}#page={raw_page}"
+                return redirect(target_url)
         return send_from_directory(UI, READER_PAGE_FILE)
 
     @app.get("/api/reader/info")
@@ -445,10 +452,6 @@ def register(app: Flask, ctx: AppContext) -> None:
     @app.get("/pdfs/<path:doc_path>")
     def hosted_paper(doc_path: str):
         """Stream one validated dataset PDF. The browser opens #page=N on this response."""
-        if active_passages(getattr(ctx.engine, "catalog", None)) is not None:
-            return _unavailable_response(
-                doc_path, "PDF streaming is outside the active bounded corpus."
-            )
         doc_path = unquote(doc_path).lstrip("/")
         if not doc_path or ".." in doc_path or "\\" in doc_path or "\x00" in doc_path:
             return jsonify({"error": "bad_path", "detail": "Invalid document path."}), 400
