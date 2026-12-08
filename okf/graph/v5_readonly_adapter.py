@@ -125,6 +125,12 @@ class V5ReadOnlyGraphAdapter:
 
     def close(self) -> None:
         """Release Kuzu connection and database handles cleanly."""
+        for handle in (self._conn, self._db):
+            if handle is not None and hasattr(handle, "close"):
+                try:
+                    handle.close()
+                except Exception:
+                    LOGGER.exception("Error closing Kuzu handle")
         self._conn = None
         self._db = None
 
@@ -168,13 +174,13 @@ class V5ReadOnlyGraphAdapter:
             LOGGER.exception("Failed to inspect CANDIDATE_SLOT schema read-only")
         return cols
 
-    def approved_slot_count(self) -> int:
-        """Count CANDIDATE_SLOT rows approved for graph promotion and expansion."""
+    def approved_slot_count(self) -> int | None:
+        """Count approved CANDIDATE_SLOT rows; return None if schema/query fails."""
         if self._conn is None:
-            return 0
+            return None
         cols = self._slot_columns()
         if {"graph_promotion_approved", "graph_expansion_allowed", "semantic_verified"} <= cols:
-            return self._scalar_count(
+            return self._scalar_count_strict(
                 "MATCH ()-[r:CANDIDATE_SLOT]->() "
                 "WHERE r.graph_promotion_approved = true "
                 "AND r.graph_expansion_allowed = true "
@@ -182,10 +188,24 @@ class V5ReadOnlyGraphAdapter:
                 "RETURN COUNT(r)"
             )
         if "approved" in cols:
-            return self._scalar_count(
+            return self._scalar_count_strict(
                 "MATCH ()-[r:CANDIDATE_SLOT]->() WHERE r.approved = true RETURN COUNT(r)"
             )
-        return 0
+        return None
+
+    def _scalar_count_strict(self, cypher: str) -> int | None:
+        """Execute a read-only COUNT query, returning None on error."""
+        if self._conn is None:
+            return None
+        try:
+            result = self._conn.execute(cypher)
+            if result.has_next():
+                row = result.get_next()
+                return int(row[0])
+        except Exception:
+            LOGGER.exception("Read-only Kuzu strict count query failed: %s", cypher)
+            return None
+        return None
 
     def query_qualified_neighbors(
         self,
@@ -228,27 +248,48 @@ class V5ReadOnlyGraphAdapter:
 
         safe_limit = max(1, int(limit))
         cols = self._slot_columns()
-        if {"graph_promotion_approved", "graph_expansion_allowed", "semantic_verified"} <= cols:
+        rel_list = sorted(allowed_relations)
+        if {
+            "graph_promotion_approved",
+            "graph_expansion_allowed",
+            "semantic_verified",
+            "slot_key",
+            "relation_type",
+        } <= cols:
             cypher = (
                 "MATCH (src:CandidateConcept)-[r:CANDIDATE_SLOT]->(dst:CandidateConcept) "
                 "WHERE src.concept_id = $cid "
                 "AND r.graph_promotion_approved = true "
                 "AND r.graph_expansion_allowed = true "
                 "AND r.semantic_verified = true "
+                "AND r.relation_type IN $rels "
                 "RETURN src.concept_id, dst.concept_id, r.relation_type, "
                 "r.slot_key, r.graph_promotion_approved "
+                "ORDER BY r.slot_key "
                 f"LIMIT {safe_limit}"
             )
-        else:
+        elif {"approved", "slot_id", "relation_type"} <= cols:
             cypher = (
                 "MATCH (src:CandidateConcept)-[r:CANDIDATE_SLOT]->(dst:CandidateConcept) "
                 "WHERE src.concept_id = $cid AND r.approved = true "
+                "AND r.relation_type IN $rels "
                 "RETURN src.concept_id, dst.concept_id, r.relation_type, r.slot_id, r.approved "
+                "ORDER BY r.slot_id "
                 f"LIMIT {safe_limit}"
+            )
+        else:
+            return GraphExpansionResult(
+                graph_enabled=True,
+                graph_used=False,
+                human_gold_qualified=True,
+                expansion_operations=0,
+                accepted_semantic_edges=0,
+                neighbors=(),
+                reason="UNSUPPORTED_CANDIDATE_SLOT_SCHEMA",
             )
         neighbors: list[GraphNeighbor] = []
         try:
-            result = self._conn.execute(cypher, {"cid": concept_id})
+            result = self._conn.execute(cypher, {"cid": concept_id, "rels": rel_list})
             while result.has_next():
                 row = result.get_next()
                 rel_type = str(row[2]).upper()

@@ -34,54 +34,18 @@ from archipelago.inference._bm25_index import (
     query_bigrams,
     tokenize_retrieval,
 )
-from archipelago.inference.dense_encoder import (
-    EXPECTED_MODEL_ID,
-    EXPECTED_REVISION,
-    QUERY_PREFIX,
-    ModelIdentity,
+from archipelago.inference._dense_profiles import (
+    DEFAULT_DENSE_MODEL,
+    DENSE_MODEL_PROFILES,
+    get_profile_identity,
 )
+from archipelago.inference.dense_encoder import ModelIdentity
 
 LOGGER = logging.getLogger(__name__)
 
-DEFAULT_DENSE_MODEL = "BAAI/bge-small-en-v1.5"
 ENV_DENSE_ENABLED = "ARCHIPELAGO_DENSE_RETRIEVAL"
 ENV_DENSE_MODEL = "ARCHIPELAGO_DENSE_MODEL"
 ENV_DENSE_REVISION = "ARCHIPELAGO_DENSE_REVISION"
-
-BGE_SMALL_DIMENSIONS = 384
-ARCTIC_EMBED_DIMENSIONS = 768
-
-# Explicit separation between runtime default and experimental evaluation baselines (C3).
-DENSE_MODEL_PROFILES: dict[str, dict[str, Any]] = {
-    "runtime_default": {
-        "model_id": "BAAI/bge-small-en-v1.5",
-        "revision": "main",
-        "dimensions": BGE_SMALL_DIMENSIONS,
-        "pooling": "cls",
-        "normalize_l2": True,
-        "query_prefix": "Represent this sentence for searching relevant passages: ",
-        "role": "Fast CPU runtime dense encoder when local weights are cached",
-    },
-    "experimental_baseline": {
-        "model_id": "Snowflake/snowflake-arctic-embed-m",
-        "revision": "fc74610d",
-        "full_revision": "fc74610d18462d218e312aa986ec5c8a75a98152",  # pragma: allowlist secret
-        "dimensions": ARCTIC_EMBED_DIMENSIONS,
-        "pooling": "cls",
-        "normalize_l2": True,
-        "query_prefix": QUERY_PREFIX,
-        "role": "Pinned D15 controlled benchmark dense baseline (eval_protocol_v2_1)",
-    },
-    "manifest_recommended": {
-        "model_id": EXPECTED_MODEL_ID,
-        "revision": EXPECTED_REVISION,
-        "dimensions": ARCTIC_EMBED_DIMENSIONS,
-        "pooling": "cls",
-        "normalize_l2": True,
-        "query_prefix": QUERY_PREFIX,
-        "role": "Corpus manifest recommendation (Matryoshka-capable successor to v1)",
-    },
-}
 
 DEFAULT_RRF_K = 60
 DEFAULT_CANDIDATE_MULTIPLIER = 4
@@ -93,20 +57,6 @@ METHOD_HYBRID_BM25_DENSE = "hybrid_bm25_dense_rrf"
 METHOD_DENSE_NEURAL = "dense_neural"
 METHOD_DENSE_UNAVAILABLE = "dense_unavailable"
 METHOD_BM25_LEXICAL = "bm25_lexical"
-
-
-def get_profile_identity(profile_name: str = "experimental_baseline") -> ModelIdentity:
-    """Return a canonical frozen ModelIdentity for a named dense encoder profile."""
-    if profile_name not in DENSE_MODEL_PROFILES:
-        raise ValueError(f"Unknown dense encoder profile: {profile_name!r}")
-    profile = DENSE_MODEL_PROFILES[profile_name]
-    return ModelIdentity(
-        model_id=str(profile["model_id"]),
-        revision=str(profile["revision"]),
-        embedding_dim=int(profile["dimensions"]),
-        pooling=str(profile["pooling"]),
-        query_prefix=str(profile["query_prefix"]),
-    )
 
 
 @dataclass(frozen=True)
@@ -186,7 +136,13 @@ class DensePassageEncoder:
 
     def _resolve_local_snapshot_path(self) -> Path | None:
         """Resolve an already-cached local HF snapshot matching model_name + revision prefix."""
-        hub_root = Path.home() / ".cache" / "huggingface" / "hub"
+        env_hub = os.environ.get("HF_HUB_CACHE", "").strip()
+        env_home = os.environ.get("HF_HOME", "").strip()
+        hub_root = (
+            Path(env_hub)
+            if env_hub
+            else (Path(env_home) / "hub" if env_home else Path.home() / ".cache/huggingface/hub")
+        )
         snaps_dir = hub_root / f"models--{self.model_name.replace('/', '--')}" / "snapshots"
         if not snaps_dir.is_dir():
             return None
@@ -456,10 +412,10 @@ class HybridPassageRetriever:
         return RetrievalResult(
             hits=hits,
             method=method,
-            dense_available=bool(dense_ranked),
-            dense_model=active_model if dense_ranked else None,
+            dense_available=use_dense,
+            dense_model=active_model if use_dense else None,
             corpus_version=self.corpus_version,
-            dense_revision=active_rev if dense_ranked else None,
+            dense_revision=active_rev if use_dense else None,
         )
 
 

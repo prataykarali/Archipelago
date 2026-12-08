@@ -35,7 +35,14 @@ def build_graph_cite_record(
         if override_raw_doc not in retired and override_canonical_doc not in retired:
             source, all_withdrawn = source_override, False
     raw_page = (source or {}).get("page_number")
-    raw_page_int = int(raw_page) if raw_page and not all_withdrawn else None
+    raw_page_int: int | None = None
+    if raw_page and not all_withdrawn and not isinstance(raw_page, bool):
+        try:
+            parsed_page = int(raw_page)
+            if parsed_page > 0:
+                raw_page_int = parsed_page
+        except (TypeError, ValueError):
+            raw_page_int = None
     chunk_id = (source or {}).get("chunk_id")
     raw_doc_id = str((source or {}).get("doc_id") or "")
     doc_id = hf_doc_path(raw_doc_id)

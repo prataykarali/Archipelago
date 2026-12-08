@@ -1,4 +1,4 @@
-"""Pre-test freeze manifest builder and recovery_02d03d cohort auditor for BIG TEST V2."""
+"""Pre-test freeze manifest builder, verifier, and recovery_02d03d cohort auditor."""
 
 from __future__ import annotations
 
@@ -32,6 +32,22 @@ PROTOCOL_SEED = 20261205
 TOP_K_POOL = 20
 TOP_K_EVAL = 10
 
+REQUIRED_CODE_FILES: tuple[str, ...] = (
+    "archipelago/corpus/passage_rights_gate.py",
+    "archipelago/inference/_bm25_index.py",
+    "archipelago/inference/_dense_profiles.py",
+    "archipelago/inference/dense_encoder.py",
+    "archipelago/inference/dense_retriever.py",
+    "archipelago/inference/five_arm_retrieval.py",
+    "archipelago/inference/suppression_guard.py",
+    "okf/graph/v5_readonly_adapter.py",
+    "okf/evidence_bounds/tokenizer_alignment.py",
+    "host_inference/engine/v4_citations.py",
+    "scripts/d14/_bt_v2_cohort.py",
+    "scripts/d14/run_big_test_v2_suite.py",
+    "scripts/d14/run_v5_real_five_arm_eval.py",
+)
+
 
 def sha256_file(path: Path) -> str:
     """Compute streaming SHA-256 hex digest of a file."""
@@ -53,33 +69,8 @@ def git_head_sha() -> str:
     return res.stdout.strip() or "UNKNOWN"
 
 
-def build_pre_test_freeze_manifest(
-    *,
-    stage_dir: Path,
-    fix01h_source_manifest: Path,
-    out_dir: Path,
-) -> Path:
-    """Create immutable BT-00 pre-test freeze manifest BEFORE opening recovery_02d03d."""
-    identity = get_profile_identity("experimental_baseline")
-    hub_snap = (
-        Path.home()
-        / ".cache/huggingface/hub/models--Snowflake--snowflake-arctic-embed-m/snapshots"
-        / "fc74610d18462d218e312aa986ec5c8a75a98152"  # pragma: allowlist secret
-    )
-    safetensors = hub_snap / "model.safetensors"
-
-    code_files = [
-        "archipelago/corpus/passage_rights_gate.py",
-        "archipelago/inference/suppression_guard.py",
-        "archipelago/inference/dense_retriever.py",
-        "archipelago/inference/five_arm_retrieval.py",
-        "okf/graph/v5_readonly_adapter.py",
-        "okf/evidence_bounds/tokenizer_alignment.py",
-        "host_inference/engine/v4_citations.py",
-        "scripts/d14/_bt_v2_cohort.py",
-        "scripts/d14/run_big_test_v2_suite.py",
-    ]
-    data_files = {
+def _required_data_files(stage_dir: Path, fix01h_source_manifest: Path) -> dict[str, Path]:
+    return {
         "cumulative_passages.jsonl": stage_dir / "cumulative_passages.jsonl",
         "fix01h_source_manifest.json": fix01h_source_manifest,
         "fix01h_passage_manifest.json": stage_dir
@@ -92,6 +83,48 @@ def build_pre_test_freeze_manifest(
         "arctic_cached_matrix.npy": stage_dir / "arctic_v5_safe_passages.npy",
     }
 
+
+def _safetensors_path() -> Path:
+    return (
+        Path.home()
+        / ".cache/huggingface/hub/models--Snowflake--snowflake-arctic-embed-m/snapshots"
+        / "fc74610d18462d218e312aa986ec5c8a75a98152"  # pragma: allowlist secret
+        / "model.safetensors"
+    )
+
+
+def build_pre_test_freeze_manifest(
+    *,
+    stage_dir: Path,
+    fix01h_source_manifest: Path,
+    out_dir: Path,
+) -> Path:
+    """Create immutable BT-00 pre-test freeze manifest BEFORE opening recovery_02d03d."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    freeze_path = out_dir / "BIG_TEST_V2_PRE_TEST_FREEZE_MANIFEST.json"
+    if freeze_path.exists():
+        raise FileExistsError(
+            f"Refusing to overwrite immutable BT-00 freeze manifest: {freeze_path}"
+        )
+
+    safetensors = _safetensors_path()
+    if not safetensors.is_file():
+        raise FileNotFoundError(f"Required dense weights missing before freeze: {safetensors}")
+
+    code_hashes: dict[str, str] = {}
+    for rel in REQUIRED_CODE_FILES:
+        p = REPO_ROOT / rel
+        if not p.is_file():
+            raise FileNotFoundError(f"Required code file missing before freeze: {p}")
+        code_hashes[rel] = sha256_file(p)
+
+    data_hashes: dict[str, str] = {}
+    for name, p in _required_data_files(stage_dir, fix01h_source_manifest).items():
+        if not p.is_file():
+            raise FileNotFoundError(f"Required data artifact missing before freeze: {p}")
+        data_hashes[name] = sha256_file(p)
+
+    identity = get_profile_identity("experimental_baseline")
     manifest = {
         "stage": "BT-00_PRE_TEST_IMMUTABLE_FREEZE",
         "frozen_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -109,15 +142,12 @@ def build_pre_test_freeze_manifest(
             "top_k_eval": TOP_K_EVAL,
             "top_k_pool": TOP_K_POOL,
             "arms": list(ALL_FIVE_ARMS),
+            "dense_reranking_uses_structural_multiplier": True,
         },
         "dense_encoder_identity": identity.to_dict(),
-        "dense_weights_sha256": sha256_file(safetensors) if safetensors.is_file() else None,
-        "code_sha256": {
-            rel: sha256_file(REPO_ROOT / rel) for rel in code_files if (REPO_ROOT / rel).is_file()
-        },
-        "data_sha256": {
-            name: (sha256_file(p) if p.is_file() else None) for name, p in data_files.items()
-        },
+        "dense_weights_sha256": sha256_file(safetensors),
+        "code_sha256": code_hashes,
+        "data_sha256": data_hashes,
         "hardware": {
             "platform": platform.platform(),
             "python": sys.version.split()[0],
@@ -126,10 +156,37 @@ def build_pre_test_freeze_manifest(
             "gpu_name": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "CPU",
         },
     }
-    out_dir.mkdir(parents=True, exist_ok=True)
-    freeze_path = out_dir / "BIG_TEST_V2_PRE_TEST_FREEZE_MANIFEST.json"
     freeze_path.write_bytes(json.dumps(manifest, indent=2).encode("utf-8"))
     return freeze_path
+
+
+def verify_pre_test_freeze_manifest(
+    *,
+    freeze_path: Path,
+    stage_dir: Path,
+    fix01h_source_manifest: Path,
+) -> dict[str, Any]:
+    """Verify current git HEAD, code files, data files, and weights match BT-00 freeze."""
+    manifest = json.loads(freeze_path.read_text(encoding="utf-8"))
+    mismatches: list[str] = []
+    cur_head = git_head_sha()
+    if manifest.get("git_commit_sha") != cur_head:
+        mismatches.append(f"git_commit_sha: frozen={manifest.get('git_commit_sha')} cur={cur_head}")
+    st_path = _safetensors_path()
+    if not st_path.is_file() or sha256_file(st_path) != manifest.get("dense_weights_sha256"):
+        mismatches.append("dense_weights_sha256 mismatch")
+    for rel, expected in (manifest.get("code_sha256") or {}).items():
+        p = REPO_ROOT / rel
+        if not p.is_file() or sha256_file(p) != expected:
+            mismatches.append(f"code_sha256 mismatch: {rel}")
+    data_map = _required_data_files(stage_dir, fix01h_source_manifest)
+    for name, expected in (manifest.get("data_sha256") or {}).items():
+        p = data_map.get(name)
+        if p is None or not p.is_file() or sha256_file(p) != expected:
+            mismatches.append(f"data_sha256 mismatch: {name}")
+    if mismatches:
+        raise RuntimeError("BT-00 freeze verification FAILED: " + "; ".join(mismatches))
+    return manifest
 
 
 def inspect_recovery_02d03d_cohort(
@@ -137,10 +194,12 @@ def inspect_recovery_02d03d_cohort(
     passages_by_key: dict[str, dict[str, Any]],
     rights_gate: PassageRightsGate,
     fix02b_excluded: frozenset[str],
+    r05_suppressed: frozenset[str] = frozenset(),
 ) -> dict[str, Any]:
     """Audit every passage/record inside the unlocked 96-passage recovery_02d03d cohort."""
     files_manifest: list[dict[str, Any]] = []
     cohort_passages: list[dict[str, Any]] = []
+    id_keys = ("passage_id", "pilot_passage_key", "passage_key")
 
     for fpath in sorted(cohort_dir.rglob("*")):
         if not fpath.is_file():
@@ -154,9 +213,7 @@ def inspect_recovery_02d03d_cohort(
                     continue
                 try:
                     obj = json.loads(line)
-                    if isinstance(obj, dict) and (
-                        "passage_id" in obj or "pilot_passage_key" in obj or "text" in obj
-                    ):
+                    if isinstance(obj, dict) and (any(k in obj for k in id_keys) or "text" in obj):
                         cohort_passages.append(obj)
                 except ValueError:
                     continue
@@ -165,16 +222,17 @@ def inspect_recovery_02d03d_cohort(
                 obj = json.loads(fpath.read_text(encoding="utf-8", errors="replace"))
             except ValueError:
                 continue
-            if isinstance(obj, dict):
+            if isinstance(obj, list) and obj and isinstance(obj[0], dict):
+                if any(k in obj[0] for k in id_keys):
+                    cohort_passages.extend(obj)
+            elif isinstance(obj, dict):
                 for list_key in ("passages", "records", "items", "units", "cohort", "samples"):
                     val = obj.get(list_key)
                     if (
                         isinstance(val, list)
                         and val
                         and isinstance(val[0], dict)
-                        and any(
-                            k in val[0] for k in ("passage_id", "pilot_passage_key", "passage_key")
-                        )
+                        and any(k in val[0] for k in id_keys)
                     ):
                         cohort_passages.extend(val)
                         break
@@ -199,6 +257,7 @@ def inspect_recovery_02d03d_cohort(
     for idx, (pid, rec) in enumerate(unique.items(), start=1):
         v5_rec = passages_by_key.get(pid)
         effective = v5_rec or rec
+        canonical_pid = str(effective.get("passage_id") or pid).strip()
         if v5_rec is not None:
             matched_in_v5 += 1
         dec = rights_gate.check_passage(effective)
@@ -206,7 +265,9 @@ def inspect_recovery_02d03d_cohort(
             rights_dev_allowed += 1
         else:
             rights_dev_blocked += 1
-        if pid in fix02b_excluded:
+        is_excluded = canonical_pid in fix02b_excluded or pid in fix02b_excluded
+        is_suppressed = canonical_pid in r05_suppressed or pid in r05_suppressed
+        if is_excluded:
             fix02b_overlap += 1
         text = str(effective.get("text") or "")
         if text:
@@ -218,13 +279,13 @@ def inspect_recovery_02d03d_cohort(
             expected_sha = str(effective.get("text_sha256") or "")
             if expected_sha and hashlib.sha256(text.encode("utf-8")).hexdigest() == expected_sha:
                 text_sha_verified += 1
-            if dec.allowed and len(sample_queries) < 24:
+            if dec.allowed and not is_excluded and not is_suppressed and len(sample_queries) < 24:
                 words = [w for w in text.split() if len(w) > 3][:12]
                 if len(words) >= 5:
                     sample_queries.append(
                         {
                             "query_id": f"BT-COHORT-{idx:02d}",
-                            "target_passage_id": pid,
+                            "target_passage_id": canonical_pid,
                             "domain": str(effective.get("domain") or ""),
                             "query": " ".join(words),
                         }
@@ -242,3 +303,90 @@ def inspect_recovery_02d03d_cohort(
         "full_span_bounds_valid": span_valid_count,
         "self_retrieval_probes": sample_queries,
     }
+
+
+def write_big_test_v2_markdown(
+    *,
+    result: dict[str, Any],
+    raw_sha: str,
+    engineering_pass: bool,
+    out_dir: Path,
+) -> Path:
+    """Render the BIG TEST V2 one-shot Markdown summary dynamically from raw results."""
+    bt01 = result["BT_01_integrity_census"]
+    bt05 = result["BT_05_quarantine_safety"]
+    bt06 = result["BT_06_07_retrieval_and_ablation"]
+    bt08 = result["BT_08_citation_structural_audit"]
+    bt10 = result["BT_10_efficiency_and_resources"]
+    bt11 = result["BT_11_reproducibility"]
+    ca = bt06["recovery_02d03d_cohort_audit"]
+    n_probes = bt06["recovery_02d03d_known_item_probe_count"]
+
+    md = [
+        "# Archipelago — BIG TEST V2 One-Shot Frozen Execution Report (BT-00 through BT-12)",
+        "",
+        f"**Generated UTC:** `{result['generated_utc']}`  ",
+        f"**Git Commit SHA:** `{result['git_commit_sha']}`  ",
+        f"**Freeze Manifest SHA-256:** `{result['freeze_manifest_sha256']}`  ",
+        f"**Raw Results SHA-256:** `{raw_sha}`",
+        "",
+        "## Decoupled Verdicts",
+        "",
+        "| Dimension | Status |",
+        "|---|---|",
+        f"| **`AUDIT_STATUS`** | **`{result['verdicts']['AUDIT_STATUS']}`** |",
+        f"| **`ENGINEERING_AND_SAFETY_VERDICT`** | **`{result['verdicts']['ENGINEERING_AND_SAFETY_VERDICT']}`** |",
+        f"| **`SCIENTIFIC_SEMANTIC_VERDICT`** | **`{result['verdicts']['SCIENTIFIC_SEMANTIC_VERDICT']}`** |",
+        f"| **`HF_PUSH_READINESS`** | **`{result['verdicts']['HF_PUSH_READINESS']}`** |",
+        "",
+        "## BT-01 / BT-05 / BT-08 / BT-11 — Verified Engineering & Safety Results",
+        "",
+        "| Check | Verified Result |",
+        "|---|---|",
+        f"| Frozen V5 corpus (`cumulative_passages.jsonl`) | `{bt01['total_passages']:,}` passages (`sha256_match={bt01['corpus_sha256_exact_match']}`) |",
+        f"| `FIX01H` production-mode fail-closed | `{bt01['fix01h_production_blocked']:,}/{bt01['total_passages']:,}` blocked (`{bt01['fix01h_production_allowed']}` allowed) |",
+        f"| `FIX01H` dev quarantine + `FIX02B` exclusion | `{bt01['fix01h_dev_quarantined_blocked']:,}` rights-blocked + `{bt01['fix02b_excluded_blocked']}` locator-excluded -> `{bt01['safe_dev_passages_indexed']:,}` safe indexed |",
+        f"| Real 272 MB R06 Kùzu 0.11.3 zero-mutation parity | `{bt01['r06_kuzu_zero_mutation_sha256_parity']}` (`counts={bt01['r06_kuzu_table_counts']}`, `approved_slots={bt01['r06_kuzu_approved_slots']}`) |",
+        f"| Total leakage events (all arms + adversarial + prompt injection) | `{bt05['total_leakage_events']}` |",
+        f"| Structural V5 citation verification (`hybrid_rrf`) | `{bt08['citations_structurally_verified']}/{bt08['citations_checked']}` |",
+        f"| Graph-assisted vs Graph-disabled exact parity (`0` qualified edges) | `{bt06['graph_assisted_vs_disabled_exact_parity']}` |",
+        f"| Bit-exact deterministic reproducibility (BT-11 second pass) | `{bt11['deterministic_ranking_parity']}` |",
+        "",
+        "## BT-06 / BT-07 — Unlocked `recovery_02d03d` Cohort Audit & Known-Item Self-Retrieval",
+        "",
+        f"- Files audited in `recovery_02d03d`: `{len(ca['cohort_files'])}`",
+        f"- Unique cohort passages found: `{ca['unique_cohort_passages_found']}` (`matched_in_v5={ca['matched_in_frozen_23352_v5_corpus']}`, `rights_dev_allowed={ca['rights_dev_allowed']}`, `rights_dev_blocked={ca['rights_dev_blocked_quarantined']}`, `text_sha256_verified={ca['text_sha256_verified']}`, `control_char_1to1_sanitized={ca['pdf_control_char_passages_sanitized_1to1']}`)",
+        "",
+        f"| Arm | Known-Item Recall@1 (`n={n_probes}`) | Known-Item Recall@10 (`n={n_probes}`) | Warm p50 (ms) | Warm p95 (ms) | Leakage |",
+        "|---|---:|---:|---:|---:|---:|",
+    ]
+    for arm in ALL_FIVE_ARMS:
+        md.append(
+            f"| `{arm}` | {bt06['recovery_02d03d_known_item_recall_at_1'][arm]}/{n_probes} "
+            f"| {bt06['recovery_02d03d_known_item_recall_at_10'][arm]}/{n_probes} "
+            f"| {bt10['arm_latency_p50_ms'][arm]} | {bt10['arm_latency_p95_ms'][arm]} "
+            f"| {bt05['arm_leakage'][arm]} |"
+        )
+    md.extend(
+        [
+            "",
+            "## BT-02 / BT-03 / BT-04 / Human Qrels — Honest Unavailable Metrics",
+            "",
+            "- Per `bt00_evaluation_protocol.json`, `human_gold_qualified=False` and `accepted_semantic_edges=0`. Concept extraction exact-span F1 (`BT-02`), canonicalization pairwise F1 (`BT-03`), 6-type relation macro-F1 (`BT-04`), human query-passage `nDCG@10`, and human claim entailment are explicitly recorded as `UNAVAILABLE_PENDING_HUMAN_GOLD` / `UNAVAILABLE_PENDING_HUMAN_QRELS` (never fabricated).",
+            "",
+            "## BT-10 — Hardware & Resource Footprint",
+            "",
+            f"- Cold-start load (cached Arctic matrix + BM25 index): `{bt10['cold_start_seconds']}s` | Total suite runtime: `{bt10['total_suite_seconds']}s`",
+            f"- Peak GPU VRAM: `{bt10['peak_gpu_vram_mb']} MiB` | Peak CPU RSS: `{bt10['peak_cpu_rss_mb']} MiB`",
+            "",
+            "## HF Push Readiness Checklist (`Prataykarali/graphier` & `Prataykarali/Library_books`)",
+            "",
+            f"- [{'x' if engineering_pass else ' '}] Gate 4 engineering & safety checks {result['verdicts']['ENGINEERING_AND_SAFETY_VERDICT']} (`{bt05['total_leakage_events']}` leakage, `kuzu_zero_mutation={bt01['r06_kuzu_zero_mutation_sha256_parity']}`, `reproducible={bt11['bit_exact_reproducible']}`, `dense_available={bt06['dense_encoder_available']}`)",
+            "- [ ] **BLOCKER 1 (Auth):** Local `hf auth whoami` returns `401 Invalid user token` — owner must run `hf auth login`.",
+            "- [ ] **BLOCKER 2 (Rights / Gate 1):** `FIX01H` `production_allowlist=0` (`9,848` passages quarantined; `30` sources on targeted review; root software `LICENSE` pending) — cannot push to production `main` until cleared; isolated **private candidate branch** only after auth + owner sign-off.",
+            "- [ ] **BLOCKER 3 (Scientific Claims):** `human_gold_qualified=False`, `accepted_semantic_edges=0` — any candidate HF snapshot must clearly carry `production_approved=false` and `accepted_semantic_edges=0` metadata.",
+        ]
+    )
+    report_out = out_dir / "BIG_TEST_V2_ONE_SHOT_REPORT.md"
+    report_out.write_text("\n".join(md) + "\n", encoding="utf-8")
+    return report_out

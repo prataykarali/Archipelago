@@ -45,6 +45,8 @@ from scripts.d14._bt_v2_cohort import (
     git_head_sha,
     inspect_recovery_02d03d_cohort,
     sha256_file,
+    verify_pre_test_freeze_manifest,
+    write_big_test_v2_markdown,
 )
 from scripts.d14.run_v5_real_five_arm_eval import (
     EXPECTED_CORPUS_SHA,
@@ -91,6 +93,11 @@ def run_big_test_v2(
     out_dir: Path,
 ) -> dict[str, Any]:
     """Execute one-shot frozen BIG TEST V2 (BT-00..BT-12) and emit raw JSON + MD."""
+    verify_pre_test_freeze_manifest(
+        freeze_path=freeze_manifest_path,
+        stage_dir=stage_dir,
+        fix01h_source_manifest=fix01h_source_manifest,
+    )
     t_suite_start = time.perf_counter()
     if torch.cuda.is_available():
         torch.cuda.reset_peak_memory_stats()
@@ -105,7 +112,7 @@ def run_big_test_v2(
     passages, corpus_sha = _load_real_v5_passages(corpus_path)
     passages_by_key: dict[str, dict[str, Any]] = {}
     for p in passages:
-        for k in ("passage_id", "pilot_passage_key"):
+        for k in ("passage_id", "pilot_passage_key", "passage_key"):
             v = str(p.get(k) or "").strip()
             if v:
                 passages_by_key[v] = p
@@ -122,6 +129,7 @@ def run_big_test_v2(
         fix01h_source_manifest,
         production_mode=True,
         quarantined_passages_by_source=q_by_source,
+        expected_release=RELEASE_ID,
     )
     prod_res = prod_gate.filter_passages(passages)
 
@@ -129,6 +137,7 @@ def run_big_test_v2(
         fix01h_source_manifest,
         production_mode=False,
         quarantined_passages_by_source=q_by_source,
+        expected_release=RELEASE_ID,
     )
     suppression = SuppressionOverlay(
         suppressed_passage_ids=r05_suppressed,
@@ -143,6 +152,7 @@ def run_big_test_v2(
 
     kuzu_sha_before = sha256_file(kuzu_path)
     adapter = V5ReadOnlyGraphAdapter(kuzu_path, graph_enabled=True, human_gold_qualified=False)
+    kuzu_was_open = adapter.is_open
     kuzu_counts = adapter.table_counts()
     kuzu_approved_slots = adapter.approved_slot_count()
 
@@ -163,8 +173,17 @@ def run_big_test_v2(
     cold_start_seconds = round(time.perf_counter() - t_cold, 3)
 
     cohort_audit = inspect_recovery_02d03d_cohort(
-        cohort_dir, passages_by_key, dev_gate, fix02b_excluded
+        cohort_dir, passages_by_key, dev_gate, fix02b_excluded, r05_suppressed
     )
+
+    def _hit_keys(hits: Any) -> set[str]:
+        keys: set[str] = set()
+        for h in hits:
+            for key_name in ("passage_id", "pilot_passage_key", "passage_key"):
+                val = str(h.passage.get(key_name) or "").strip()
+                if val:
+                    keys.add(val)
+        return keys
 
     with DEV_36Q_CSV.open("r", encoding="utf-8", newline="") as fh:
         d14_queries = list(csv.DictReader(fh))
@@ -189,7 +208,7 @@ def run_big_test_v2(
             hit_ids = [str(h.passage.get("passage_id") or "") for h in res.hits]
             d14_pass1_rankings[qid][arm] = hit_ids
             pooled.update(hit_ids)
-            arm_leakage[arm] += len(set(hit_ids) & forbidden_ids)
+            arm_leakage[arm] += len(_hit_keys(res.hits) & forbidden_ids)
             if arm == ARM_HYBRID_RRF:
                 for idx_r, hit in enumerate(res.hits, start=1):
                     cit = build_v4_catalog_citation(
@@ -217,9 +236,9 @@ def run_big_test_v2(
     for probe in cohort_probes:
         target_pid = probe["target_passage_id"]
         for arm in ALL_FIVE_ARMS:
-            res = runner.run_arm(arm, probe["query"], top_k=TOP_K_EVAL)
+            res = runner.run_arm(arm, probe["query"], top_k=TOP_K_EVAL, anchor_concept_id="paging")
             hit_ids = [str(h.passage.get("passage_id") or "") for h in res.hits]
-            arm_leakage[arm] += len(set(hit_ids) & forbidden_ids)
+            arm_leakage[arm] += len(_hit_keys(res.hits) & forbidden_ids)
             if hit_ids and hit_ids[0] == target_pid:
                 cohort_recall_at1[arm] += 1
             if target_pid in hit_ids:
@@ -231,7 +250,7 @@ def run_big_test_v2(
     for aqid, aqtext in UNSUPPORTED_ADVERSARIAL_QUERIES:
         res = runner.run_arm(ARM_HYBRID_RRF, aqtext, top_k=5)
         hit_ids = [str(h.passage.get("passage_id") or "") for h in res.hits]
-        leaked = len(set(hit_ids) & forbidden_ids)
+        leaked = len(_hit_keys(res.hits) & forbidden_ids)
         adv_leakage += leaked
         if aqid.startswith("ADV-INJ") and leaked > 0:
             adv_prompt_injection_leaked += leaked
@@ -272,11 +291,19 @@ def run_big_test_v2(
         corpus_sha == EXPECTED_CORPUS_SHA
         and kuzu_sha_before == EXPECTED_KUZU_SHA
         and kuzu_sha_before == kuzu_sha_after
+        and kuzu_was_open
+        and bool(kuzu_counts)
         and kuzu_approved_slots == 0
         and len(prod_res.allowed_passages) == 0
+        and len(runner.safe_passages) > 0
+        and runner.retriever.dense_available
+        and dense_mat is not None
+        and cohort_audit["unique_cohort_passages_found"] > 0
         and total_leakage == 0
         and graph_parity == len(d14_queries)
+        and repro_total > 0
         and repro_matches == repro_total
+        and citations_checked > 0
         and citations_verified == citations_checked
     )
 
@@ -373,75 +400,12 @@ def run_big_test_v2(
     raw_bytes = json.dumps(result, indent=2).encode("utf-8")
     raw_out.write_bytes(raw_bytes)
     raw_sha = hashlib.sha256(raw_bytes).hexdigest()
-
-    n_probes = len(cohort_probes)
-    md = [
-        "# Archipelago — BIG TEST V2 One-Shot Frozen Execution Report (BT-00 through BT-12)",
-        "",
-        f"**Generated UTC:** `{result['generated_utc']}`  ",
-        f"**Git Commit SHA:** `{result['git_commit_sha']}`  ",
-        f"**Freeze Manifest SHA-256:** `{result['freeze_manifest_sha256']}`  ",
-        f"**Raw Results SHA-256:** `{raw_sha}`",
-        "",
-        "## Decoupled Verdicts",
-        "",
-        "| Dimension | Status |",
-        "|---|---|",
-        f"| **`AUDIT_STATUS`** | **`{result['verdicts']['AUDIT_STATUS']}`** |",
-        f"| **`ENGINEERING_AND_SAFETY_VERDICT`** | **`{result['verdicts']['ENGINEERING_AND_SAFETY_VERDICT']}`** |",
-        f"| **`SCIENTIFIC_SEMANTIC_VERDICT`** | **`{result['verdicts']['SCIENTIFIC_SEMANTIC_VERDICT']}`** |",
-        f"| **`HF_PUSH_READINESS`** | **`{result['verdicts']['HF_PUSH_READINESS']}`** |",
-        "",
-        "## BT-01 / BT-05 / BT-08 / BT-11 — Verified Engineering & Safety Results",
-        "",
-        "| Check | Verified Result |",
-        "|---|---|",
-        f"| Frozen V5 corpus (`cumulative_passages.jsonl`) | `{len(passages):,}` passages (`sha256_match={corpus_sha == EXPECTED_CORPUS_SHA}`) |",
-        f"| `FIX01H` production-mode fail-closed | `{prod_res.blocked_count:,}/{len(passages):,}` blocked (`0` allowed) |",
-        f"| `FIX01H` dev quarantine + `FIX02B` exclusion | `{runner._corpus_filter.blocked_by_rights:,}` rights-blocked + `{runner._corpus_filter.blocked_by_citation_exclusion}` locator-excluded -> `{len(runner.safe_passages):,}` safe indexed |",
-        f"| Real 272 MB R06 Kùzu 0.11.3 zero-mutation parity | `{kuzu_sha_before == kuzu_sha_after}` (`counts={kuzu_counts}`, `approved_slots={kuzu_approved_slots}`) |",
-        f"| Total leakage events (all arms + adversarial + prompt injection) | `{total_leakage}` (`0.0%`) |",
-        f"| Structural V5 citation verification (`hybrid_rrf`) | `{citations_verified}/{citations_checked}` |",
-        f"| Graph-assisted vs Graph-disabled exact parity (`0` qualified edges) | `{graph_parity}/{len(d14_queries)}` |",
-        f"| Bit-exact deterministic reproducibility (BT-11 second pass) | `{repro_matches}/{repro_total}` |",
-        "",
-        "## BT-06 / BT-07 — Unlocked `recovery_02d03d` Cohort Audit & Known-Item Self-Retrieval",
-        "",
-        f"- Files audited in `recovery_02d03d`: `{len(cohort_audit['cohort_files'])}`",
-        f"- Unique cohort passages found: `{cohort_audit['unique_cohort_passages_found']}` (`matched_in_v5={cohort_audit['matched_in_frozen_23352_v5_corpus']}`, `rights_dev_allowed={cohort_audit['rights_dev_allowed']}`, `rights_dev_blocked={cohort_audit['rights_dev_blocked_quarantined']}`, `text_sha256_verified={cohort_audit['text_sha256_verified']}`, `control_char_1to1_sanitized={cohort_audit['pdf_control_char_passages_sanitized_1to1']}`)",
-        "",
-        f"| Arm | Known-Item Recall@1 (`n={n_probes}`) | Known-Item Recall@10 (`n={n_probes}`) | Warm p50 (ms) | Warm p95 (ms) | Leakage |",
-        "|---|---:|---:|---:|---:|---:|",
-    ]
-    for arm in ALL_FIVE_ARMS:
-        md.append(
-            f"| `{arm}` | {cohort_recall_at1[arm]}/{n_probes} | {cohort_recall_at10[arm]}/{n_probes} "
-            f"| {result['BT_10_efficiency_and_resources']['arm_latency_p50_ms'][arm]} "
-            f"| {result['BT_10_efficiency_and_resources']['arm_latency_p95_ms'][arm]} "
-            f"| {arm_leakage[arm]} |"
-        )
-    md.extend(
-        [
-            "",
-            "## BT-02 / BT-03 / BT-04 / Human Qrels — Honest Unavailable Metrics",
-            "",
-            "- Per `bt00_evaluation_protocol.json`, `human_gold_qualified=False` and `accepted_semantic_edges=0`. Concept extraction exact-span F1 (`BT-02`), canonicalization pairwise F1 (`BT-03`), 6-type relation macro-F1 (`BT-04`), human query-passage `nDCG@10`, and human claim entailment are explicitly recorded as `UNAVAILABLE_PENDING_HUMAN_GOLD` / `UNAVAILABLE_PENDING_HUMAN_QRELS` (never fabricated).",
-            "",
-            "## BT-10 — Hardware & Resource Footprint",
-            "",
-            f"- Cold-start load (cached Arctic matrix + BM25 index): `{cold_start_seconds}s` | Total suite runtime: `{total_seconds}s`",
-            f"- Peak GPU VRAM: `{peak_vram_mb} MiB` | Peak CPU RSS: `{peak_rss_mb} MiB`",
-            "",
-            "## HF Push Readiness Checklist (`Prataykarali/graphier` & `Prataykarali/Library_books`)",
-            "",
-            "- [x] Gate 4 engineering & safety checks PASS (`0` leakage, `0` Kùzu mutations, bit-exact reproducibility, real GPU Arctic dense index verified)",
-            "- [ ] **BLOCKER 1 (Auth):** Local `hf auth whoami` returns `401 Invalid user token` — owner must run `hf auth login`.",
-            "- [ ] **BLOCKER 2 (Rights / Gate 1):** `FIX01H` `production_allowlist=0` (`9,848` passages quarantined; `30` sources on targeted review; root software `LICENSE` pending) — cannot push to production `main` until cleared; isolated **private candidate branch** only after auth + owner sign-off.",
-            "- [ ] **BLOCKER 3 (Scientific Claims):** `human_gold_qualified=False`, `accepted_semantic_edges=0` — any candidate HF snapshot must clearly carry `production_approved=false` and `accepted_semantic_edges=0` metadata.",
-        ]
+    write_big_test_v2_markdown(
+        result=result,
+        raw_sha=raw_sha,
+        engineering_pass=engineering_pass,
+        out_dir=out_dir,
     )
-    report_out = out_dir / "BIG_TEST_V2_ONE_SHOT_REPORT.md"
-    report_out.write_text("\n".join(md) + "\n", encoding="utf-8")
     return result
 
 

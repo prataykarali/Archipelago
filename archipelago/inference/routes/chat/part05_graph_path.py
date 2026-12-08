@@ -162,9 +162,17 @@ def handle_graph_path(query, history, routing, wants_synthesis):
                 graph_requested=bool(visible_prereqs or visible_unlocks),
             )
             citation_payloads = list(chain_res.passages)
+            allowed_eids = {str(p.get("evidence_id") or "") for p in citation_payloads}
+            citation_map = {
+                cid: ev
+                for cid, ev in citation_map.items()
+                if str(ev.get("evidence_id") or "") in allowed_eids
+            }
             if not chain_res.graph_used:
                 visible_prereqs = []
                 visible_unlocks = []
+                prereqs = []
+                unlocks = []
         evidence_ids = {
             payload["evidence_id"] for payload in citation_payloads if payload["evidence_id"]
         }

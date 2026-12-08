@@ -93,18 +93,37 @@ def get_v5_graph_adapter() -> Any:
 
 
 def get_safety_chain() -> Any:
-    """Return the unified FIX01H->FIX07->FIX02B safety chain when configured."""
+    """Return the unified FIX01H->FIX07->FIX02B safety chain when configured or required."""
     global _safety_chain
     if _safety_chain is not None:
         return _safety_chain
     from archipelago.corpus.passage_rights_gate import ENV_FIX01H_MANIFEST, PassageRightsGate
-    from archipelago.inference.suppression_guard import UnifiedSafetyFilterChain
+    from archipelago.inference.suppression_guard import SuppressionOverlay, UnifiedSafetyFilterChain
 
     manifest_path = os.environ.get(ENV_FIX01H_MANIFEST, "").strip()
-    if not manifest_path:
+    require_gate = os.environ.get("ARCHIPELAGO_REQUIRE_RIGHTS_GATE", "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+    }
+    if not manifest_path and not require_gate:
         return None
+    prod_mode = os.environ.get("ARCHIPELAGO_FIX01H_PRODUCTION_MODE", "1").strip().lower() not in {
+        "0",
+        "false",
+        "no",
+    }
+    gate = (
+        PassageRightsGate.from_manifest_file(manifest_path, production_mode=prod_mode)
+        if manifest_path
+        else PassageRightsGate.fail_closed(production_mode=prod_mode)
+    )
     _safety_chain = UnifiedSafetyFilterChain(
-        rights_gate=PassageRightsGate.from_manifest_file(manifest_path),
+        rights_gate=gate,
+        suppression=SuppressionOverlay(
+            suppressed_passage_ids=frozenset({"3854", "7675", "10008"}),
+            human_gold_qualified=False,
+        ),
     )
     return _safety_chain
 
