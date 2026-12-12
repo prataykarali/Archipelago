@@ -48,7 +48,7 @@ def _served_catalog() -> dict:
         "status": catalog.status_code,
         "corpus_version": payload.get("corpus_version"),
         "total": payload.get("total"),
-        "documents": [d.get("id") for d in (payload.get("documents") or [])],
+        "documents": payload.get("documents") or [],
         "domains": [d.get("label") for d in (payload.get("domains") or [])],
         "candidate_passages": ready.get("candidate_passages"),
     }
@@ -107,12 +107,31 @@ def main() -> int:
 
     print(f"  dataset PDFs : {len(dataset)}")
 
-    served_ids = {str(doc) for doc in served["documents"] if doc}
+    # Pearson catalogue records are dataset-backed by ISBN, not by a PDF path, so they are
+    # verified against catalogs/pearson_bookshelf.json rather than the PDF inventory (§3/§5).
+    from library_registry import is_dataset_pdf, load_dataset_inventory, pearson_eligibility
+
+    inventory = load_dataset_inventory()
+    documents = [d for d in (served.get("documents") or []) if isinstance(d, dict)]
     dataset_names = {Path(p).name for p in dataset}
-    served_names = {Path(d).name for d in served_ids}
+    served_names = {Path(str(d.get("id"))).name for d in documents}
+
+    backed_extra: list[str] = []
+    unbacked_extra: list[str] = []
+    for doc in documents:
+        name = Path(str(doc.get("id"))).name
+        if name in dataset_names:
+            continue
+        if doc.get("is_pearson"):
+            eligible, _reason = pearson_eligibility(doc, inventory)
+            (backed_extra if eligible else unbacked_extra).append(name)
+        elif is_dataset_pdf(doc.get("id"), inventory):
+            backed_extra.append(name)
+        else:
+            unbacked_extra.append(name)
 
     missing = sorted(dataset_names - served_names)
-    extra = sorted(served_names - dataset_names)
+    extra = sorted(unbacked_extra)
 
     print("")
     print(f"  represented  : {len(dataset_names & served_names)}/{len(dataset_names)}")
@@ -122,30 +141,35 @@ def main() -> int:
     report = {
         "dataset_repo": LIBRARY_REPO,
         "dataset_revision": LIBRARY_REVISION,
-        "served": served,
+        "served_total": served.get("total"),
+        "served_domains": served.get("domains"),
         "dataset_pdf_count": len(dataset),
         "represented": len(dataset_names & served_names),
         "missing_count": len(missing),
         "missing_sample": missing[:20],
+        "catalog_backed_by_isbn": len(backed_extra),
+        "closed_world_ok": not extra,
         "served_not_in_dataset": extra,
     }
     out = REPO_ROOT / "docs/reports/cleansing/corpus_coverage_audit.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, indent=2) + "\n")
 
-    if missing or extra:
+    if extra:
         print("")
-        print("GAP — corpus integration is NOT complete (exit 2).")
-        if extra:
-            print(
-                f"  {len(extra)} served document(s) do not exist in the dataset, which violates"
-                " the strict closed-world rule (§3)."
-            )
-        if missing:
-            print(
-                f"  {len(missing)} dataset document(s) are not served. Activating V5 requires the"
-                " FIX01H rights gate: production_allowlist = 0 blocks all of them today."
-            )
+        print(f"CLOSED-WORLD VIOLATION — {len(extra)} served document(s) are not backed by the dataset (§3).")
+        print(f"  evidence: {out.relative_to(REPO_ROOT)}")
+        return 2
+
+    print("")
+    print(f"CLOSED WORLD OK — every served document is dataset-backed ({len(backed_extra)} via ISBN catalogue records).")
+
+    if missing:
+        print(f"COVERAGE INCOMPLETE (exit 2) — {len(missing)} dataset document(s) are not served.")
+        print(
+            "  Activating V5 requires the FIX01H rights gate: production_allowlist = 0 blocks"
+            " all of them today, so this gap is an owner/rights decision, not a code defect."
+        )
         print(f"  evidence: {out.relative_to(REPO_ROOT)}")
         return 2
 

@@ -30,6 +30,7 @@ from engine.provenance import (
 from flask import Flask, current_app, jsonify, request
 from library_index import hf_title, load_hf_paths, paper_url
 from library_inventory import inventory_stats, load_inventory
+from library_registry import is_dataset_pdf, load_dataset_inventory, pearson_eligibility
 from remote_cache import load_books, load_library_manifest, public_book
 import requests
 
@@ -258,6 +259,21 @@ def register(app: Flask, ctx: AppContext) -> None:
                 }
             )
             ebooks.append(item)
+        # Same closed-world rule as /api/catalog/all (§3, §4): the Library page must show the
+        # identical dataset-backed collection, not a second, unfiltered one.
+        if not open_only:
+            inventory = load_dataset_inventory()
+            ebooks = [
+                item
+                for item in ebooks
+                if (
+                    pearson_eligibility(
+                        {"isbn": item.get("isbn"), "id": item.get("id")}, inventory
+                    )[0]
+                    if item.get("isbn")
+                    else is_dataset_pdf(item.get("id"), inventory)
+                )
+            ]
         return jsonify(
             {
                 "access_profile": active_access_profile(),
@@ -495,6 +511,26 @@ def register(app: Flask, ctx: AppContext) -> None:
                         "topics": [entry["domain"] or "Metadata-Only Reference"],
                     }
                 )
+        # Closed-world enforcement (§3): keep only documents the dataset actually backs.
+        # Pearson entries are admitted only under the OD-2 Option C rule (ISBN-matched
+        # dataset record + edition identity). Everything else is dropped with a reason.
+        # The open-access profile is left untouched in this increment (see OPEN-3).
+        excluded: dict[str, int] = {"not_in_dataset": 0, "pearson_unverified": 0}
+        if not open_only:
+            inventory = load_dataset_inventory()
+            kept = []
+            for d in docs:
+                if d.get("is_pearson"):
+                    eligible, _reason = pearson_eligibility(d, inventory)
+                    if not eligible:
+                        excluded["pearson_unverified"] += 1
+                        continue
+                elif not is_dataset_pdf(d.get("id"), inventory):
+                    excluded["not_in_dataset"] += 1
+                    continue
+                kept.append(d)
+            docs = kept
+
         domain_counts = {key: 0 for key, _ in CANONICAL_DOMAINS}
         for d in docs:
             dk = d.get("dom") or "ai"
@@ -511,5 +547,6 @@ def register(app: Flask, ctx: AppContext) -> None:
                 "documents": docs,
                 "total": len(docs),
                 "domains": domains_summary,
+                "excluded": excluded,
             }
         )
