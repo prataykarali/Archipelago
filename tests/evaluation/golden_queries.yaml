@@ -1,0 +1,228 @@
+# Day 6 §10 golden set — 36 queries, three per response mode.
+#
+# `expected_mode` is the §10 mode the priority table must select for a turn whose evidence
+# profile matches `evidence`. `evidence` is the profile the query is expected to produce
+# once retrieval has run; the offline gate replays it through decide() and the live gate
+# runs the real question through /api/chat and reads `response_mode` off the response.
+#
+# Keeping the evidence here (rather than deriving it in the test) means the expectation is
+# reviewable by a human: if a query's evidence profile looks wrong, the mode is wrong even
+# when the policy faithfully returns it.
+#
+# Modes 7 and 12 deliberately map to no numbered template (see response_templates_v2).
+
+- question: "What does the attention mechanism compute?"
+  expected_mode: 1
+  intent: CONCEPT_LEARNING
+  evidence: {verified_citations: 1}
+  note: one verified claim, factual ask
+
+- question: "Who introduced the Transformer architecture?"
+  expected_mode: 1
+  intent: PAPER_LOOKUP
+  evidence: {verified_citations: 1}
+  note: single attributable fact
+
+- question: "What is the asymptotic search cost of a B+ tree?"
+  expected_mode: 1
+  intent: CONCEPT_LEARNING
+  evidence: {verified_citations: 1}
+  note: one complexity claim
+
+- question: "How does multi-head attention work?"
+  expected_mode: 2
+  intent: CONCEPT_LEARNING
+  evidence: {verified_citations: 1, asks_mechanism: true}
+  note: mechanism for one concept
+
+- question: "How does LoRA reduce the number of trainable parameters?"
+  expected_mode: 2
+  intent: CONCEPT_LEARNING
+  evidence: {verified_citations: 1, asks_mechanism: true}
+  note: mechanism, low-rank decomposition
+
+- question: "Explain how a page table translates a virtual address."
+  expected_mode: 2
+  intent: CONCEPT_LEARNING
+  evidence: {verified_citations: 1, asks_mechanism: true}
+  note: mechanism from the OS textbook
+
+- question: "Trace how attention leads to the need for positional encoding."
+  expected_mode: 3
+  intent: CONCEPT_LEARNING
+  evidence: {verified_citations: 2, verified_hops: 2}
+  note: two evidence-bound hops
+
+- question: "How does softmax connect to the training objective in a transformer?"
+  expected_mode: 3
+  intent: CONCEPT_LEARNING
+  evidence: {verified_citations: 3, verified_hops: 3}
+  note: three-hop chain
+
+- question: "Trace the path from document retrieval to grounded generation."
+  expected_mode: 3
+  intent: CONCEPT_LEARNING
+  evidence: {verified_citations: 2, verified_hops: 2}
+  note: retrieval then generation
+
+- question: "Compare BERT and GPT by pretraining objective."
+  expected_mode: 4
+  intent: CONCEPT_LEARNING
+  evidence: {verified_citations: 2, entity_count: 2, asks_comparison: true}
+  note: two entities, one dimension
+
+- question: "Compare BM25 and dense retrieval for ranking effectiveness."
+  expected_mode: 4
+  intent: CONCEPT_LEARNING
+  evidence: {verified_citations: 2, entity_count: 2, asks_comparison: true}
+  note: sparse vs dense comparison
+
+- question: "Compare LoRA and QLoRA on memory cost."
+  expected_mode: 4
+  intent: CONCEPT_LEARNING
+  evidence: {verified_citations: 2, entity_count: 2, asks_comparison: true}
+  note: parameter-efficient methods
+
+- question: "How do the survey and the original paper each describe retrieval-augmented generation?"
+  expected_mode: 5
+  intent: CONCEPT_LEARNING
+  evidence: {verified_citations: 3, document_count: 2, per_paper_claims: true}
+  note: per-source claims on one question
+
+- question: "What do the papers report about attention efficiency improvements?"
+  expected_mode: 5
+  intent: CONCEPT_LEARNING
+  evidence: {verified_citations: 3, document_count: 3, per_paper_claims: true}
+  note: several papers, one question
+
+- question: "Synthesise the reported results on graph-based retrieval across the corpus."
+  expected_mode: 5
+  intent: RESEARCH_TOPIC
+  evidence: {verified_citations: 4, document_count: 3, per_paper_claims: true}
+  note: cross-document synthesis
+
+- question: "What does retrieval-augmented generation require from the retriever?"
+  expected_mode: 6
+  intent: CONCEPT_LEARNING
+  evidence: {verified_citations: 1, verified_hops: 1, asks_relationship: true}
+  note: one verified edge, direction matters
+
+- question: "How is quantization related to memory footprint?"
+  expected_mode: 6
+  intent: CONCEPT_LEARNING
+  evidence: {verified_citations: 1, verified_hops: 1, asks_relationship: true}
+  note: relationship between two concepts
+
+- question: "What is the relationship between paging and address translation?"
+  expected_mode: 6
+  intent: CONCEPT_LEARNING
+  evidence: {verified_citations: 1, verified_hops: 1, asks_relationship: true}
+  note: textbook relationship
+
+- question: "What should I learn before studying transformers?"
+  expected_mode: 7
+  intent: PERSONALIZED_LEARNING
+  evidence: {verified_citations: 2, verified_hops: 2, asks_prerequisite: true}
+  note: prerequisite chain, no numbered template
+
+- question: "What background is needed before attempting QLoRA?"
+  expected_mode: 7
+  intent: PERSONALIZED_LEARNING
+  evidence: {verified_citations: 2, verified_hops: 3, asks_prerequisite: true}
+  note: ordered prerequisites
+
+- question: "Which concepts come before concurrency control in the database textbook?"
+  expected_mode: 7
+  intent: CONCEPT_LEARNING
+  evidence: {verified_citations: 2, verified_hops: 2, asks_prerequisite: true}
+  note: prerequisite ordering
+
+- question: "Explain the Spanner TrueTime API in detail."
+  expected_mode: 8
+  intent: CONCEPT_LEARNING
+  evidence: {verified_citations: 0, adjacent_verified: 2}
+  note: not held; a verified neighbour exists, so explore rather than abstain
+
+- question: "Describe Kafka log compaction internals."
+  expected_mode: 8
+  intent: CONCEPT_LEARNING
+  evidence: {verified_citations: 0, adjacent_verified: 1}
+  note: adjacent storage concept is evidenced
+
+- question: "What are the internals of the Paxos protocol?"
+  expected_mode: 8
+  intent: CONCEPT_LEARNING
+  evidence: {verified_citations: 0, adjacent_verified: 1}
+  note: neighbour is consensus material
+
+- question: "How does attention scale to very long sequences, and where does that break down?"
+  expected_mode: 9
+  intent: CONCEPT_LEARNING
+  evidence: {verified_citations: 2, supported_subclaims: 1, unsupported_subclaims: 1}
+  note: mechanism cited, limits not
+
+- question: "What evidence exists for QLoRA memory savings at 70B scale?"
+  expected_mode: 9
+  intent: CONCEPT_LEARNING
+  evidence: {verified_citations: 2, supported_subclaims: 2, unsupported_subclaims: 1}
+  note: partially evidenced scale claim
+
+- question: "How well does BM25 perform on specialised academic corpora?"
+  expected_mode: 9
+  intent: CONCEPT_LEARNING
+  evidence: {verified_citations: 1, supported_subclaims: 1, unsupported_subclaims: 1}
+  note: general behaviour cited, corpus-specific numbers are not
+
+- question: "Do the sources agree on the speedup reported for FlashAttention?"
+  expected_mode: 10
+  intent: CONCEPT_LEARNING
+  evidence: {verified_citations: 2, has_conflict: true}
+  note: verified sources disagree
+
+- question: "Is LoRA reported to match full fine-tuning accuracy?"
+  expected_mode: 10
+  intent: CONCEPT_LEARNING
+  evidence: {verified_citations: 3, has_conflict: true}
+  note: conflicting reported results
+
+- question: "What do the papers disagree about on dense retrieval performance?"
+  expected_mode: 10
+  intent: RESEARCH_TOPIC
+  evidence: {verified_citations: 2, has_conflict: true}
+  note: explicit disagreement
+
+- question: "Who won the 2026 SIGIR best paper award?"
+  expected_mode: 11
+  intent: UNSUPPORTED
+  evidence: {verified_citations: 0, adjacent_verified: 0}
+  note: outside the held corpus
+
+- question: "What was the library's total acquisitions budget in 1998?"
+  expected_mode: 11
+  intent: ACADEMIC_INFO
+  evidence: {verified_citations: 0, adjacent_verified: 0}
+  note: institutional record not in the corpus
+
+- question: "What is the tensile strength of the library's archive paper stock?"
+  expected_mode: 11
+  intent: UNSUPPORTED
+  evidence: {verified_citations: 0, adjacent_verified: 0}
+  note: not a corpus question at all
+
+- question: "Explain the tree."
+  expected_mode: 12
+  intent: CONCEPT_LEARNING
+  evidence: {ambiguity_readings: 3, verified_citations: 0}
+  note: B-tree, B+ tree, parse tree, decision tree all plausible
+
+- question: "Compare the two of them."
+  expected_mode: 12
+  intent: CONCEPT_LEARNING
+  evidence: {ambiguity_readings: 2, verified_citations: 0}
+  note: no referents
+
+- question: "What does it cost?"
+  expected_mode: 12
+  intent: CONCEPT_LEARNING
+  evidence: {ambiguity_readings: 2, verified_citations: 0}
+  note: cost of what — fine-tuning, storage, licence
