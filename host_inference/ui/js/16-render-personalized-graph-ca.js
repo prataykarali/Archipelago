@@ -8,6 +8,8 @@ import { drawPersonalizedSVG } from './17-draw-personalized-svg.js';
 
         // ── Personalized Knowledge Graph Card Rendering ──
         function renderPersonalizedGraphCard(msgId, evalData, metadata) {
+            // §8: graph visualisation stays off in the chat surface.
+            if (window.showGraphCards !== true) return;
             const zone = getOrCreateQuizZone(msgId);
             if (!zone) return;
 

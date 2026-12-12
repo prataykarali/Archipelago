@@ -95,7 +95,7 @@
                     <span class="w-2 h-2 rounded-full bg-yellow-500 animate-pulse" id="status-dot"></span>
                     <span class="text-gray-200 font-medium hidden sm:inline" id="status-text">Checking...</span>
                 </div>
-                <button type="button" id="toggle-graph-card-btn" onclick="toggleGraphCardsSetting()" class="w-10 h-10 flex items-center justify-center transition-all duration-200 hover:scale-105 cursor-pointer relative" title="Toggle concept graph cards in chat on or off" aria-label="Toggle Graph Cards">
+                <button type="button" id="toggle-graph-card-btn" onclick="toggleGraphCardsSetting()" class="hidden w-10 h-10 flex items-center justify-center transition-all duration-200 hover:scale-105 cursor-pointer relative" title="Toggle concept graph cards in chat on or off" aria-label="Toggle Graph Cards">
                     <img id="header-graph-btn-img" src="/ui/assets/graph_btn.png" class="w-full h-full object-contain transition-all duration-200" alt="Graph toggle">
                     <span id="graph-toggle-label" class="sr-only">Graph: ON</span>
                 </button>
@@ -124,7 +124,7 @@
 
 <section class="glass-neon-card p-3 flex flex-col gap-2.5" aria-labelledby="corpus-heading">
 <!-- Concept Graph ON/OFF Card above New Chat button -->
-<div class="flex items-center justify-between p-2 rounded-xl bg-white/5 border border-white/10 shadow-inner">
+<div class="hidden flex items-center justify-between p-2 rounded-xl bg-white/5 border border-white/10 shadow-inner">
     <span class="text-xs font-extrabold text-gray-200 flex items-center gap-2">
         <img src="/ui/assets/graph_btn.png" class="w-5 h-5 object-contain" alt="Graph">
         <span>Concept Graph</span>

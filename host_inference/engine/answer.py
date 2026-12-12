@@ -655,7 +655,7 @@ class Engine:
         )
         if bounded_without_passages:
             grounded_text = (
-                "No passage in the active bounded corpus supports a source-grounded answer "
+                "No record in the active bounded corpus supports a source-grounded answer "
                 "to this question. The graph may show related concepts, but its edges are "
                 "pending human review. Try a question in an evidenced domain or consult "
                 "an original source."
@@ -1059,7 +1059,7 @@ class Engine:
             markers_str = ", ".join(claim_report["unsupported_markers"])
             yield (
                 "\n\n> **Claim support notice:** inline citation marker(s) "
-                f"`{markers_str}` could not be verified against retrieved full-text passages."
+                f"`{markers_str}` could not be verified against retrieved full-text corpus records."
             )
         source_lines = list(
             dict.fromkeys(

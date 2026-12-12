@@ -91,12 +91,39 @@ def test_librarian_clip_is_not_paused_on_hide() -> None:
     assert "_guardAvatarPlayback" in origin, "the paused-clip guard was removed"
 
 
+def test_graph_toggles_are_not_visible() -> None:
+    html = (SERVED / "index.html").read_text()
+    assert 'id="toggle-graph-card-btn"' in html, "header toggle markup vanished (should be hidden)"
+    assert 'id="toggle-graph-card-btn" onclick="toggleGraphCardsSetting()" class="hidden' in html, (
+        "the header graph toggle is visible again (§8)"
+    )
+    assert 'class="hidden flex items-center justify-between p-2 rounded-xl' in html, (
+        "the sidebar Concept Graph card is visible again (§8)"
+    )
+
+
+def test_personalized_graph_card_respects_the_flag() -> None:
+    card = (SERVED / "js/16-render-personalized-graph-ca.js").read_text()
+    assert "if (window.showGraphCards !== true) return;" in card, (
+        "the post-quiz personalized graph card renders unconditionally again (§8)"
+    )
+
+
+def test_export_heading_has_no_passage_wording() -> None:
+    export = (SERVED / "js/23-followups-export.js").read_text()
+    assert "## Passage IDs" not in export, "the evidence export reintroduced a passage heading"
+    assert "## Source IDs" in export
+
+
 @pytest.mark.parametrize(
     "relative",
     [
         "js/02--kw-highlights.js",
         "js/15-inspector.js",
         "js/00-current-origin.js",
+        "js/16-render-personalized-graph-ca.js",
+        "js/23-followups-export.js",
+        "index.html",
         "fragments/chat-operations.html",
     ],
 )

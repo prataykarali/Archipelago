@@ -34,6 +34,8 @@ from .intent import (
     is_operation_fragment,
 )
 from .multi_hop import extract_concept_mentions, multi_hop_reasoning
+from .multi_hop import required_hops_for_query as required_hops_for_query
+from .multi_hop import verify_path_evidence as verify_path_evidence
 from .patterns import (
     AUTH_RE,
     CODE_TRAP,
@@ -298,7 +300,7 @@ def _format_graph_independent_reply(query: str, cites: list[dict[str, Any]]) -> 
             snippets.append(f"{excerpt} {label}".strip())
     lead = (
         f"**{query.strip(' ?.')}** is not indexed as a standalone concept node in the graph, "
-        "but relevant source passages were retrieved directly from the corpus:"
+        "but relevant source records were retrieved directly from the corpus:"
     )
     return "\n\n".join([lead, *snippets]) if snippets else lead
 
@@ -695,11 +697,19 @@ def route(self, query: str) -> tuple[str, str, str | None, dict]:
                     "indexed": [c.cid for c in reasoning["indexed_concepts"]],
                     "missing": [c.raw_text for c in reasoning["missing_concepts"]],
                     "is_partial": reasoning["is_partial"],
+                    "required_hops": required_hops_for_query(clean_query),
                     "paths": [
                         {
                             "source": source,
                             "target": target,
-                            "hops": [hop.__dict__ for hop in path.hops],
+                            "hops": [
+                                {**hop.__dict__, **evidence}
+                                for hop, evidence in zip(
+                                    path.hops,
+                                    verify_path_evidence(graph, path.hops),
+                                    strict=False,
+                                )
+                            ],
                             "inferred_documents": path.shared_documents,
                         }
                         for (source, target), path in reasoning["paths"].items()

@@ -11,7 +11,11 @@ epistemic rules directly:
 
 from __future__ import annotations
 
-from engine.multi_hop import find_directed_and_undirected_path, verify_path_evidence
+from engine.multi_hop import (
+    find_directed_and_undirected_path,
+    required_hops_for_query,
+    verify_path_evidence,
+)
 
 
 class FakeGraph:
@@ -107,8 +111,12 @@ def test_edge_without_corpus_evidence_is_unverified() -> None:
     assert hops[0]["doc_ids"] == []
 
 
-def test_mixed_chain_marks_only_the_unsupported_hop() -> None:
-    """Evidence must be bound per hop, not smeared across the answer."""
+def test_per_endpoint_rule_verifies_a_hop_from_either_endpoint() -> None:
+    """Documented RULE: a hop is verified when EITHER endpoint carries sources.
+
+    This is weaker than edge-level verification: b's documents do not prove the
+    b->c relation. The status name reflects that, and edge-level proof is an open item.
+    """
     graph = FakeGraph()
     graph.add_node("a", ["p1.pdf"])
     graph.add_node("b", ["p1.pdf"])
@@ -122,5 +130,37 @@ def test_mixed_chain_marks_only_the_unsupported_hop() -> None:
     assert len(hops) == 2
     assert hops[0]["edge_verified"] is True
     assert hops[1]["edge_verified"] is True, (
-        "hop b->c is supported by b's source records; verification is per-edge endpoints"
+        "hop b->c is supported by b's source records; verification is per-endpoint"
     )
+
+
+# ── question-derived hop depth (§9 critical distinction) ────────────────────
+
+def test_definition_question_needs_one_hop() -> None:
+    assert required_hops_for_query("What is LoRA?") == 1
+    assert required_hops_for_query("Define a B+ tree") == 1
+
+
+def test_relationship_question_needs_two_hops() -> None:
+    assert required_hops_for_query("How are knowledge graphs related to RAG?") == 2
+    assert required_hops_for_query("How does attention contribute to long-range modelling?") == 2
+
+
+def test_comparison_question_needs_two_hops() -> None:
+    assert required_hops_for_query("Compare RNNs, LSTMs and Transformers") == 2
+    assert required_hops_for_query("What should I understand before learning diffusion models?") == 2
+
+
+def test_hop_depth_is_independent_of_retrieval_volume() -> None:
+    """The number of documents/citations must never change the required hop count."""
+    graph = FakeGraph()
+    for node in ("a", "b"):
+        graph.add_node(node, ["p1.pdf", "p2.pdf", "p3.pdf", "p4.pdf", "p5.pdf"])
+    graph.add_edge("a", "b", "RELATED")
+
+    path = find_directed_and_undirected_path(graph, "a", "b", max_hops=3)
+    hops = verify_path_evidence(graph, path.hops)
+
+    assert required_hops_for_query("What is a B+ tree?") == 1
+    assert len(path.hops) == 1
+    assert len(hops[0]["doc_ids"]) == 5, "five sources still support exactly one hop"

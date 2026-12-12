@@ -13,9 +13,9 @@
 <body>
   <nav><a href="/chat">Back to chat</a></nav>
   <h1>Bounded research corpus</h1>
-  <p>{{ catalog.total }} sources, {{ catalog.domains|length }} evidenced domains. Graph concepts outside these sources may have no passage support.</p>
+  <p>{{ catalog.total }} sources, {{ catalog.domains|length }} evidenced domains. Graph concepts outside these sources may have no corpus support.</p>
   <p><small>Corpus {{ catalog.corpus_version }} · SHA-256 {{ catalog.corpus_sha256 }}</small></p>
-  {% for domain in catalog.domains %}<p>{{ domain.label }}: {{ domain.passage_count }} passages</p>{% endfor %}
+  {% for domain in catalog.domains %}<p>{{ domain.label }}: {{ domain.passage_count }} records</p>{% endfor %}
   {% for doc in catalog.documents %}
   <article>
     <h2>{{ doc.title }}</h2>

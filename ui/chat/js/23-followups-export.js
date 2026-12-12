@@ -242,7 +242,7 @@ function formatEvidenceMarkdown(bundle) {
         });
     }
 
-    lines.push('', '## Passage IDs', '');
+    lines.push('', '## Source IDs', '');
     const pids = Array.isArray(safe.passage_ids) ? safe.passage_ids : [];
     lines.push(pids.length ? pids.map((id) => `- \`${id}\``).join('\n') : '_None recorded._');
 

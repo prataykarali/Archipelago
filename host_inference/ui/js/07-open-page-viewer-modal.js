@@ -70,7 +70,7 @@ async function openPageViewerModal(docId, page = 1, highlight = '') {
             <div class="space-y-4 passage-transition">
                 <div class="passage-meta-card p-4 rounded-xl bg-accentPurple/10 border border-accentPurple/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div class="min-w-0">
-                        <span class="passage-label text-xs font-mono text-accentPurple font-bold uppercase tracking-wider">Indexed passage</span>
+                        <span class="passage-label text-xs font-mono text-accentPurple font-bold uppercase tracking-wider">Indexed text</span>
                         <h4 class="passage-title text-base font-bold text-white truncate">${escapeHTML(prettyTitle)}</h4>
                         <p class="passage-meta text-sm text-gray-300 mt-0.5">
                             ${escapeHTML(prettyAuthors)} · Page ${escapeHTML(String(startPage))}${endPage !== startPage ? '–' + escapeHTML(String(endPage)) : ''}

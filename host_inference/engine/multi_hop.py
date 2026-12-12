@@ -21,6 +21,29 @@ from .multi_hop_concepts import (
 from .source_conflicts import opposing_papers
 
 
+
+_MULTI_RELATION = re.compile(
+    r"\b(relate[sd]?\s+to|relationship\s+between|how\s+does\s+.+\s+(contribute|lead|affect|enable)|"
+    r"compare|versus|differ\s+between|prerequisite|before\s+learning|chain|through|why\s+does)\b",
+    re.IGNORECASE,
+)
+_TWO_ENTITIES = re.compile(r"\b(between|versus|vs\.?)\b", re.IGNORECASE)
+
+
+def required_hops_for_query(query: str) -> int:
+    """How many reasoning steps the QUESTION needs (§9).
+
+    This is deliberately about the question, not about retrieval: five citations can
+    support a one-hop answer, and one paper can carry a multi-hop chain. A question that
+    names a relationship or two entities needs at least two steps; a plain definition
+    needs one. The traversal cap (DEFAULT_MAX_HOPS) still bounds the walk.
+    """
+    text = str(query or "")
+    if _MULTI_RELATION.search(text) or _TWO_ENTITIES.search(text):
+        return 2
+    return 1
+
+
 def verify_path_evidence(graph, path: list[RelationshipEdge]) -> list[dict[str, Any]]:
     """Bind independent evidence to every hop (§9, §12).
 
