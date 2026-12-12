@@ -1,7 +1,7 @@
 # Day 6 — 36 golden queries, live
 
-**Run:** 2026-12-13 00:47 · **Route:** `POST /api/chat` (real engine, live providers)
-**Result:** 18/36 matched, 18 mismatched, 0 without a mode, 0 transport errors
+**Run:** 2026-12-13 00:52 · **Route:** `POST /api/chat` (real engine, live providers)
+**Result:** 20/36 matched, 16 mismatched, 0 without a mode, 0 transport errors
 
 Mode is read from `response_mode` on the payload the browser receives, so this table also
 proves the field is really shipped and not only set in a unit test.
@@ -42,8 +42,8 @@ proves the field is really shipped and not only set in a unit test.
 | 32 | What was the library's total acquisitions budget in 1998? | 11 | 11 | T10 | 3 | match |
 | 33 | What is the tensile strength of the library's archive paper stock? | 11 | 11 | T10 | 3 | match |
 | 34 | Explain the tree. | 12 | 1 | T1 | 12 | mismatch |
-| 35 | Compare the two of them. | 12 | 11 | T10 | 3 | mismatch |
-| 36 | What does it cost? | 12 | 11 | T10 | 3 | mismatch |
+| 35 | Compare the two of them. | 12 | 12 | — | 1 | match |
+| 36 | What does it cost? | 12 | 12 | — | 1 | match |
 
 ## Deviations
 
@@ -63,5 +63,3 @@ proves the field is really shipped and not only set in a unit test.
 - **Is LoRA reported to match full fine-tuning accuracy?** — expected 10, observed 3; evidence-bound hop chain
 - **What do the papers disagree about on dense retrieval performance?** — expected 10, observed 11; no verified evidence and no verified neighbour
 - **Explain the tree.** — expected 12, observed 1; one verified claim
-- **Compare the two of them.** — expected 12, observed 11; no verified evidence and no verified neighbour
-- **What does it cost?** — expected 12, observed 11; no verified evidence and no verified neighbour

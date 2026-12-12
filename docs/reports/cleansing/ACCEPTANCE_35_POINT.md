@@ -4,9 +4,9 @@
 **Rule applied:** unevidenced = FAIL. Nothing below is marked PASS on the strength of a unit test
 alone, and no point is marked PASS because a module exists.
 
-**Headline:** 15 PASS · 11 FAIL · 9 PARTIAL. The Day 6 mode system moved from **7/36 to 18/36** on
-the frozen golden set. Points 22, 23, 29, 30, 32 and 33 remain **FAIL**: eight of twelve modes are
-demonstrated on live traffic, four are not.
+**Headline:** 15 PASS · 10 FAIL · 10 PARTIAL. The Day 6 mode system moved from **7/36 to 20/36** on
+the frozen golden set. Points 22, 23, 29, 30 and 33 remain **FAIL**: nine of twelve modes are
+demonstrated on live traffic, three are not.
 
 ## Day 7 gate battery
 
@@ -36,10 +36,11 @@ reasons is in `day6_golden_queries.md` / `.json`; the signal-level diagnosis is 
 | Batch 1 signals only | 7/36 | +0 (detectors starved of input) |
 | + real passage rows, ask-flags, adjacency | 16/36 | **+9** |
 | + mechanism cue corrected (noun vs interrogative) | 17/36 | +1 |
-| + `connect` removed from the relationship cue | **18/36** | +1 |
+| + `connect` removed from the relationship cue | 18/36 | +1 |
+| + pronoun-only reference enumerates candidate readings (mode 12) | **20/36** | +2 |
 
-**Modes demonstrated on live queries:** 1, 2, 3, 4, 6, 7, 8, 11 (eight).
-**Not demonstrated:** 5 (partial), 9 (partial/uncertain), 10 (conflict), 12 (ambiguity).
+**Modes demonstrated on live queries:** 1, 2, 3, 4, 6, 7, 8, 11, 12 (nine).
+**Not demonstrated:** 5 (partial), 9 (partial/uncertain), 10 (conflict).
 
 ## The 35 points
 
@@ -66,7 +67,7 @@ reasons is in `day6_golden_queries.md` / `.json`; the signal-level diagnosis is 
 | 19 | Messages reach inference | **PASS** | provider logs show requests arriving |
 | 20 | Responses appear in chat | **PASS** | browser E2E, text rendered post-JS |
 | 21 | Chat never stuck | **PARTIAL** | 16/16 browser checks and 36/36 gate turns terminated; **M11 intermittent stall still unreported-for-cause** and not reproduced in nine later turns |
-| 22 | 12 modes | **FAIL** | **8 of 12** demonstrated live; 5, 9, 10, 12 never selected |
+| 22 | 12 modes | **FAIL** | **9 of 12** demonstrated live; 5, 9, 10 never selected |
 | 23 | 10 templates | **FAIL** | T1–T10 closure proven structurally (19 tests) and `response_template_id` ships on every payload, but templates are not injected into the synthesis prompt and not every one is observed live |
 | 24 | Single-hop works | **PASS** | Day 5 tests + live turns |
 | 25 | Multi-hop works | **PASS** | Day 5 `verify_path_evidence` + live turns (mode 3) |
@@ -76,8 +77,8 @@ reasons is in `day6_golden_queries.md` / `.json`; the signal-level diagnosis is 
 | 29 | Comparative + synthesis work | **FAIL** | comparative **3/3 live PASS**; cross-document synthesis **0/3** (single-document citations) |
 | 30 | Partial + conflicting work | **FAIL** | **0/6**: no partial splits produced by `verify_claim_support`, no validated conflict found in the corpus |
 | 31 | Evidence-qualified exploration works | **PARTIAL** | mode 8 observed on live traffic (Q3), so the mode is reachable; exploration for genuinely out-of-corpus topics still abstains |
-| 32 | Abstention + ambiguity work | **FAIL** | abstention **3/3 PASS**; ambiguity **0/3** — an under-specified reference is only resolvable when citations exist, and then row 1 cannot fire |
-| 33 | Policy selects correct mode | **FAIL** | **18/36** live, expectations frozen |
+| 32 | Abstention + ambiguity work | **PARTIAL** | abstention **3/3 PASS**; ambiguity **2/3** — pronoun-only references now enumerate candidate readings and reach mode 12; "Explain the tree." still lands on mode 1 because cited evidence lets row 2 fire first |
+| 33 | Policy selects correct mode | **FAIL** | **20/36** live, expectations frozen |
 | 34 | Video never unintentionally interrupted | **PASS** | `paused === false`, `readyState === 4` at 7 samples incl. error and blur/refocus |
 | 35 | Nothing unrelated changed | **PARTIAL** | blue untouched, 2 branches, 1 worktree; hunk-level frozen-path audit **not re-run today** |
 
@@ -88,14 +89,18 @@ reasons is in `day6_golden_queries.md` / `.json`; the signal-level diagnosis is 
 | 5 partial | `supported_subclaims > 0 and unsupported_subclaims > 0` | `verify_claim_support` returns no unsupported list on these answers, so nothing is ever "partly" supported |
 | 9 partial/uncertain | same predicate | as above |
 | 10 conflict | validated conflict | `opposing_papers` finds no opposite directions on a shared metric under the same named condition in this corpus |
-| 12 ambiguity | `ambiguity_readings >= 2 and verified_citations == 0` | the reference can only be resolved against a candidate space; with zero citations there is no candidate space to enumerate |
+| 12 ambiguity | `ambiguity_readings >= 2 and verified_citations == 0` | **reached** for pronoun-only references by enumerating corpus concepts as readings. Still unreachable for "Explain the tree.", where citations exist and row 2 fires first |
 
 Fabricating any of these to light up the modes was explicitly ruled out and not done.
 
 ## Honest summary
 
-Day 6 is **materially further but not closed**: eight of twelve modes fire on real traffic, the
-golden set is 18/36 against frozen expectations, and every one of the 18 misses is explained.
+Day 6 is **materially further but not closed**: nine of twelve modes fire on real traffic, the
+golden set is 20/36 against frozen expectations, and every one of the 16 misses is explained.
+The three still-absent modes need work that was deliberately not rushed: partial support needs
+real per-sub-claim decomposition (a hasty sentence-level proxy would make row 5 outrank six rows
+and destabilise twelve currently-correct queries), and conflict needs the corpus to actually
+contain a comparable disagreement.
 Day 7's battery is **executed and recorded**: unit suite green where it was green before (proven
 by stashed-delta), static gates red only for pre-existing reasons, integration suite not run.
 Points 22/23/29/30/32/33 stay FAIL until the modes actually fire.

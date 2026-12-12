@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-13T00:47:07",
+  "generated": "2026-12-13T00:52:42",
   "rows": [
     {
       "n": 1,
@@ -10,7 +10,7 @@
       "policy_priority": 12,
       "rationale": "one verified claim",
       "outcome": "match",
-      "elapsed_s": 18468.8
+      "elapsed_s": 7890.0
     },
     {
       "n": 2,
@@ -21,7 +21,7 @@
       "policy_priority": 12,
       "rationale": "one verified claim",
       "outcome": "match",
-      "elapsed_s": 482.1
+      "elapsed_s": 471.1
     },
     {
       "n": 3,
@@ -32,7 +32,7 @@
       "policy_priority": 4,
       "rationale": "no evidence for the ask; verified adjacent concept",
       "outcome": "mismatch",
-      "elapsed_s": 6301.9
+      "elapsed_s": 8774.6
     },
     {
       "n": 4,
@@ -43,7 +43,7 @@
       "policy_priority": 10,
       "rationale": "one concept, mechanism asked",
       "outcome": "match",
-      "elapsed_s": 9887.6
+      "elapsed_s": 11280.1
     },
     {
       "n": 5,
@@ -54,7 +54,7 @@
       "policy_priority": 10,
       "rationale": "one concept, mechanism asked",
       "outcome": "match",
-      "elapsed_s": 6288.7
+      "elapsed_s": 7617.7
     },
     {
       "n": 6,
@@ -65,7 +65,7 @@
       "policy_priority": 10,
       "rationale": "one concept, mechanism asked",
       "outcome": "match",
-      "elapsed_s": 10680.2
+      "elapsed_s": 20895.6
     },
     {
       "n": 7,
@@ -76,7 +76,7 @@
       "policy_priority": 12,
       "rationale": "one verified claim",
       "outcome": "mismatch",
-      "elapsed_s": 7.5
+      "elapsed_s": 7.2
     },
     {
       "n": 8,
@@ -87,7 +87,7 @@
       "policy_priority": 11,
       "rationale": "evidence-bound hop chain",
       "outcome": "match",
-      "elapsed_s": 6098.6
+      "elapsed_s": 16721.1
     },
     {
       "n": 9,
@@ -98,7 +98,7 @@
       "policy_priority": 11,
       "rationale": "evidence-bound hop chain",
       "outcome": "match",
-      "elapsed_s": 14036.5
+      "elapsed_s": 12106.1
     },
     {
       "n": 10,
@@ -109,7 +109,7 @@
       "policy_priority": 9,
       "rationale": "several entities compared",
       "outcome": "match",
-      "elapsed_s": 7074.7
+      "elapsed_s": 12606.0
     },
     {
       "n": 11,
@@ -120,7 +120,7 @@
       "policy_priority": 9,
       "rationale": "several entities compared",
       "outcome": "match",
-      "elapsed_s": 6797.9
+      "elapsed_s": 7797.9
     },
     {
       "n": 12,
@@ -131,7 +131,7 @@
       "policy_priority": 9,
       "rationale": "several entities compared",
       "outcome": "match",
-      "elapsed_s": 7677.7
+      "elapsed_s": 23224.6
     },
     {
       "n": 13,
@@ -142,7 +142,7 @@
       "policy_priority": 10,
       "rationale": "one concept, mechanism asked",
       "outcome": "mismatch",
-      "elapsed_s": 12556.3
+      "elapsed_s": 11592.2
     },
     {
       "n": 14,
@@ -153,7 +153,7 @@
       "policy_priority": 3,
       "rationale": "no verified evidence and no verified neighbour",
       "outcome": "mismatch",
-      "elapsed_s": 2150.3
+      "elapsed_s": 2038.1
     },
     {
       "n": 15,
@@ -164,7 +164,7 @@
       "policy_priority": 11,
       "rationale": "evidence-bound hop chain",
       "outcome": "mismatch",
-      "elapsed_s": 8856.9
+      "elapsed_s": 9151.4
     },
     {
       "n": 16,
@@ -175,7 +175,7 @@
       "policy_priority": 6,
       "rationale": "relationship intent with a verified edge",
       "outcome": "match",
-      "elapsed_s": 3960.2
+      "elapsed_s": 8256.9
     },
     {
       "n": 17,
@@ -186,7 +186,7 @@
       "policy_priority": 6,
       "rationale": "relationship intent with a verified edge",
       "outcome": "match",
-      "elapsed_s": 7894.2
+      "elapsed_s": 8056.6
     },
     {
       "n": 18,
@@ -197,7 +197,7 @@
       "policy_priority": 6,
       "rationale": "relationship intent with a verified edge",
       "outcome": "match",
-      "elapsed_s": 13757.0
+      "elapsed_s": 8774.2
     },
     {
       "n": 19,
@@ -208,7 +208,7 @@
       "policy_priority": 7,
       "rationale": "prerequisite intent with chain evidence",
       "outcome": "match",
-      "elapsed_s": 7298.5
+      "elapsed_s": 6164.7
     },
     {
       "n": 20,
@@ -219,7 +219,7 @@
       "policy_priority": 7,
       "rationale": "prerequisite intent with chain evidence",
       "outcome": "match",
-      "elapsed_s": 10832.4
+      "elapsed_s": 10589.3
     },
     {
       "n": 21,
@@ -230,7 +230,7 @@
       "policy_priority": 12,
       "rationale": "one verified claim",
       "outcome": "mismatch",
-      "elapsed_s": 8.4
+      "elapsed_s": 12.3
     },
     {
       "n": 22,
@@ -241,7 +241,7 @@
       "policy_priority": 3,
       "rationale": "no verified evidence and no verified neighbour",
       "outcome": "mismatch",
-      "elapsed_s": 2014.7
+      "elapsed_s": 2123.5
     },
     {
       "n": 23,
@@ -252,7 +252,7 @@
       "policy_priority": 3,
       "rationale": "no verified evidence and no verified neighbour",
       "outcome": "mismatch",
-      "elapsed_s": 5.7
+      "elapsed_s": 7.0
     },
     {
       "n": 24,
@@ -263,7 +263,7 @@
       "policy_priority": 3,
       "rationale": "no verified evidence and no verified neighbour",
       "outcome": "mismatch",
-      "elapsed_s": 1798.0
+      "elapsed_s": 1793.4
     },
     {
       "n": 25,
@@ -274,7 +274,7 @@
       "policy_priority": 10,
       "rationale": "one concept, mechanism asked",
       "outcome": "mismatch",
-      "elapsed_s": 9871.4
+      "elapsed_s": 9581.5
     },
     {
       "n": 26,
@@ -285,7 +285,7 @@
       "policy_priority": 11,
       "rationale": "evidence-bound hop chain",
       "outcome": "mismatch",
-      "elapsed_s": 10515.7
+      "elapsed_s": 8307.1
     },
     {
       "n": 27,
@@ -296,7 +296,7 @@
       "policy_priority": 10,
       "rationale": "one concept, mechanism asked",
       "outcome": "mismatch",
-      "elapsed_s": 7266.4
+      "elapsed_s": 9103.7
     },
     {
       "n": 28,
@@ -307,7 +307,7 @@
       "policy_priority": 11,
       "rationale": "evidence-bound hop chain",
       "outcome": "mismatch",
-      "elapsed_s": 7176.5
+      "elapsed_s": 6035.4
     },
     {
       "n": 29,
@@ -318,7 +318,7 @@
       "policy_priority": 11,
       "rationale": "evidence-bound hop chain",
       "outcome": "mismatch",
-      "elapsed_s": 8336.1
+      "elapsed_s": 11838.4
     },
     {
       "n": 30,
@@ -329,7 +329,7 @@
       "policy_priority": 3,
       "rationale": "no verified evidence and no verified neighbour",
       "outcome": "mismatch",
-      "elapsed_s": 2961.5
+      "elapsed_s": 2432.2
     },
     {
       "n": 31,
@@ -340,7 +340,7 @@
       "policy_priority": 3,
       "rationale": "no verified evidence and no verified neighbour",
       "outcome": "match",
-      "elapsed_s": 999.2
+      "elapsed_s": 1101.4
     },
     {
       "n": 32,
@@ -351,7 +351,7 @@
       "policy_priority": 3,
       "rationale": "no verified evidence and no verified neighbour",
       "outcome": "match",
-      "elapsed_s": 2000.1
+      "elapsed_s": 1093.4
     },
     {
       "n": 33,
@@ -362,7 +362,7 @@
       "policy_priority": 3,
       "rationale": "no verified evidence and no verified neighbour",
       "outcome": "match",
-      "elapsed_s": 2060.5
+      "elapsed_s": 1185.6
     },
     {
       "n": 34,
@@ -373,29 +373,29 @@
       "policy_priority": 12,
       "rationale": "one verified claim",
       "outcome": "mismatch",
-      "elapsed_s": 8175.7
+      "elapsed_s": 10079.9
     },
     {
       "n": 35,
       "question": "Compare the two of them.",
       "expected_mode": 12,
-      "observed_mode": 11,
-      "template": "T10",
-      "policy_priority": 3,
-      "rationale": "no verified evidence and no verified neighbour",
-      "outcome": "mismatch",
-      "elapsed_s": 1017.7
+      "observed_mode": 12,
+      "template": "",
+      "policy_priority": 1,
+      "rationale": "ambiguous readings with nothing verified",
+      "outcome": "match",
+      "elapsed_s": 1167.9
     },
     {
       "n": 36,
       "question": "What does it cost?",
       "expected_mode": 12,
-      "observed_mode": 11,
-      "template": "T10",
-      "policy_priority": 3,
-      "rationale": "no verified evidence and no verified neighbour",
-      "outcome": "mismatch",
-      "elapsed_s": 1046.9
+      "observed_mode": 12,
+      "template": "",
+      "policy_priority": 1,
+      "rationale": "ambiguous readings with nothing verified",
+      "outcome": "match",
+      "elapsed_s": 1107.2
     }
   ]
 }

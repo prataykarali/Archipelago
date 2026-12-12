@@ -11,7 +11,7 @@ from __future__ import annotations
 from engine.intent_modes import profile_from_payload
 from engine.response_policy import decide
 from engine.signal_contract import EvidenceSignals, SignalStatus, unknown
-from engine.signal_producers import derive_ask_signals, detect_adjacency
+from engine.signal_producers import derive_ask_signals, detect_adjacency, detect_ambiguity
 
 
 def _payload(signals: EvidenceSignals, citations: int = 0) -> dict[str, object]:
@@ -113,3 +113,17 @@ def test_chain_question_still_lands_on_multi_hop() -> None:
     profile = _profile("Trace how attention leads to positional encodings.", citations=2, hops=2)
     assert profile.asks_mechanism is False
     assert decide(profile).mode == 3
+
+
+def test_pronoun_only_question_enumerates_candidate_readings() -> None:
+    """No topic is named, so the readings are the candidates. Asking which one is the answer."""
+    signal = detect_ambiguity("What does it cost?", ["paging", "quantization", "sharding"])
+    assert signal.is_actionable()
+    assert isinstance(signal.value, dict)
+    assert len(signal.value["readings"]) >= 2
+
+
+def test_pronoun_with_no_candidates_stays_insufficient() -> None:
+    signal = detect_ambiguity("What does it cost?", [])
+    assert signal.status is SignalStatus.INSUFFICIENT
+    assert signal.is_actionable() is False

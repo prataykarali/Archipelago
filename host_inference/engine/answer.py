@@ -636,6 +636,14 @@ class Engine:
         candidate_labels = tuple(
             str(c.get("title") or c.get("doc_title") or c.get("doc_id") or "") for c in cited
         )
+        # Ambiguity is only decidable against a candidate space. With no citations that space
+        # is empty, so fall back to the concepts the graph knows: a pronoun-only question then
+        # has enumerable readings instead of looking unresolvable.
+        if not candidate_labels:
+            try:
+                candidate_labels = tuple(str(graph.label(node)) for node in list(graph.nodes)[:400])
+            except (AttributeError, TypeError, KeyError):
+                candidate_labels = ()
         signals = EvidenceSignals(
             ambiguity=detect_ambiguity(query, candidate_labels),
             conflict=detect_conflict(passage_rows or cited),
@@ -645,7 +653,9 @@ class Engine:
         payload["signals"] = signals.to_payload()
         # Kept for the pre-existing readers of these keys; it is set from the validated
         # signal only, so an unvalidated pair cannot promote itself through the legacy path.
-        payload["source_conflicts"] = [signals.conflict.value] if signals.conflict.is_actionable() else []
+        payload["source_conflicts"] = (
+            [signals.conflict.value] if signals.conflict.is_actionable() else []
+        )
 
         profile = profile_from_payload(
             payload, hops=hops, intent=str(extra.get("intent_category") or route)
@@ -877,7 +887,9 @@ class Engine:
         selected = first_token = stream = None
         # Restored: the salvage deleted this but line 939 uses it (NameError on every request).
         wait_started = time.perf_counter()
-        candidates = [c for c in ((config, fallback_config(config)) if config else ()) if c is not None]
+        candidates = [
+            c for c in ((config, fallback_config(config)) if config else ()) if c is not None
+        ]
         for idx, candidate in enumerate(candidates):
             now = time.perf_counter()
             rem_total = max(0.0, deadline - now)

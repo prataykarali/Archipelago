@@ -40,6 +40,10 @@ _UNDERSPECIFIED = re.compile(
 # conditions" verdict into "cannot tell".
 _WORD = re.compile(r"[a-z0-9][a-z0-9+-]+", re.I)
 _HEAD_STOP = frozenset({"explain", "compare", "describe", "what", "which", "does", "cost"})
+# A reference made only of these names nothing: the readings have to come from the candidates.
+_PRONOUNS = frozenset(
+    {"it", "them", "they", "this", "that", "these", "those", "two", "former", "latter"}
+)
 
 # Named conditions. Two papers may only be called contradictory when they were measured
 # under a condition that can be shown to be the same one.
@@ -127,6 +131,33 @@ def detect_ambiguity(
 
     reference = match.group(0)
     head = next((w for w in reversed(_words(reference)) if w not in _HEAD_STOP), "")
+
+    # A pronoun names nothing at all. Where the question supplies no topic, the readings are
+    # the candidate concepts themselves — that is an enumeration, not a guess: "What does it
+    # cost?" could be about any of them, and asking which is the only honest answer.
+    if head in _PRONOUNS or not head:
+        pool = sorted({label for label in candidate_labels if label.strip()})
+        if len(pool) >= 2:
+            return present(
+                "ambiguity",
+                ORIGIN_AMBIGUITY,
+                f"{reference!r} names no topic and {len(pool)} candidate concept(s) exist",
+                basis=SignalBasis.INTENT,
+                value={"reference": reference, "readings": pool[:4]},
+                refs=tuple(pool[:4]),
+            )
+        return Signal(
+            name="ambiguity",
+            status=SignalStatus.INSUFFICIENT,
+            basis=SignalBasis.INTENT,
+            origin=ORIGIN_AMBIGUITY,
+            validation=SignalValidation.UNVALIDATED,
+            rationale=(
+                f"{reference!r} names no topic and only {len(pool)} candidate concept(s) "
+                "exist, so no second reading can be shown"
+            ),
+            value={"reference": reference, "readings": pool},
+        )
     bound = {b.casefold() for b in disambiguating}
     readings = sorted(
         {
