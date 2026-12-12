@@ -21,6 +21,49 @@ from .multi_hop_concepts import (
 from .source_conflicts import opposing_papers
 
 
+def verify_path_evidence(graph, path: list[RelationshipEdge]) -> list[dict[str, Any]]:
+    """Bind independent evidence to every hop (§9, §12).
+
+    A stored graph edge is a *claim about structure*, never proof that a relationship is
+    scientifically established. A hop counts as verified only when at least one of its
+    endpoints carries source records with a ``doc_id``; otherwise it is reported as
+    ``graph_edge_unverified`` and must not be presented as established fact.
+
+    ``required_hops`` is deliberately absent here: how many hops a question needs is
+    decided in Stage 1 from the question's structure, never from how much was retrieved.
+    Five citations can support a one-hop answer; one paper can carry a multi-hop chain.
+    """
+    verified: list[dict[str, Any]] = []
+
+    def _doc_ids(concept_id: str) -> list[str]:
+        node = (getattr(graph, "nodes", {}) or {}).get(concept_id) or {}
+        return sorted(
+            {
+                str(source.get("doc_id"))
+                for source in (node.get("sources") or [])
+                if isinstance(source, dict) and source.get("doc_id")
+            }
+        )
+
+    for edge in path:
+        from_docs = _doc_ids(edge.from_id)
+        to_docs = _doc_ids(edge.to_id)
+        supporting = sorted(set(from_docs) | set(to_docs))
+        verified.append(
+            {
+                "from_id": edge.from_id,
+                "to_id": edge.to_id,
+                "relation": edge.relation,
+                "is_reverse": getattr(edge, "is_reverse", False),
+                "edge_verified": bool(supporting),
+                "evidence_status": "graph_edge_verified" if supporting else "graph_edge_unverified",
+                "doc_ids": supporting,
+            }
+        )
+
+    return verified
+
+
 def find_directed_and_undirected_path(
     graph, start_cid: str, target_cid: str, max_hops: int = DEFAULT_MAX_HOPS
 ) -> PairwisePath:
