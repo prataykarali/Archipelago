@@ -147,7 +147,11 @@ def public_library_manifest() -> bytes:
             seen_ids.add(item_id)
 
     for path in hf_paths:
-        if path in seen_ids:
+        # §4: dedupe by basename as well. The dataset holds 51 paths but only 43
+        # unique filenames; without this the Library page lists 8 files that Stack
+        # of Books (which dedupes by basename) does not.
+        _base = path.rsplit('/', 1)[-1].lower()
+        if path in seen_ids or _base in seen_ids:
             continue
         book = by_id.get(path, {})
         is_textbook = path.startswith(("textbooks/", "books/textbooks/", "archipelago-books-cs/"))
@@ -173,6 +177,7 @@ def public_library_manifest() -> bytes:
             }
         )
         seen_ids.add(path)
+        seen_ids.add(_base)
     payload = {
         "ebook_shelf": shelf,
         "hf_paths": hf_paths,

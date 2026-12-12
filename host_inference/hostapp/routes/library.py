@@ -239,7 +239,14 @@ def register(app: Flask, ctx: AppContext) -> None:
             return jsonify(manifest)
 
         ebooks = [] if open_only else [public_book(book) for book in load_books()]
+        # §4: the shelf must match the catalog's dedupe, otherwise the same file
+        # appears in one surface and not the other (basename collisions).
+        seen_hf_shelf: set[str] = set()
         for path in load_hf_paths():
+            _shelf_base = path.rsplit("/", 1)[-1].lower()
+            if _shelf_base in seen_hf_shelf:
+                continue
+            seen_hf_shelf.add(_shelf_base)
             item = dict(DATASET_BOOK)
             ostep = ostep_chapter_info(path) or {}
             page_prov = resolve_page_provenance(path, 1)

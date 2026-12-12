@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+
 import pytest
 
 from archipelago import supabase_auth
@@ -106,8 +108,16 @@ def test_reader_gateway_pearson_book_opens_new_tab(client):
     assert "0fcd531f-3ba1-495e-9c9e-b43b034b88d9" in html
     # The gateway points to the exact book/page without exposing shared credentials.
     assert "page/10" in html
-    assert "library.uemk@uem.edu.in" not in html
-    assert "Central-Library@#1" not in html
+    # SEC-1: compare against the CONFIGURED credential rather than embedding the
+    # real one in a tracked file. Skips cleanly when the env is not configured.
+    _user = os.environ.get("PEARSON_ACCOUNT_USERNAME") or os.environ.get("PEARSON_USERNAME") or ""
+    _password = (
+        os.environ.get("PEARSON_ACCOUNT_PASSWORD") or os.environ.get("PEARSON_PASSWORD") or ""
+    )
+    if _user:
+        assert _user not in html
+    if _password:
+        assert _password not in html
 
 
 def test_reader_ui_pearson_redirects_to_open_gateway(client):
