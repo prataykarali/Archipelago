@@ -1,7 +1,7 @@
 // Auto-split from ui/chat/index.html — 05-display-books.js
 // Feature module 6 of 22.
 import { state } from './00-state.js';
-import { CATALOG_55, DOM_SECTIONS, getCategory, getDocCollection, setActiveDomainFilter } from './04-start-new-chat.js';
+import { DOM_SECTIONS, getCategory, getDocCollection, setActiveDomainFilter } from './04-start-new-chat.js';
 import { openBookOrUnavailable } from './06-open-book-or-unavailable.js';
 import { escapeHTML } from './01--hide-welcome-with-transitio.js';
 import { API_HOST } from './00-current-origin.js';
@@ -221,23 +221,6 @@ function displayBooks() {
 }
 
 async function renderBookStack() {
-    // Seed initial fallback from CATALOG_55 only until /api/catalog/all responds.
-    CATALOG_55.forEach(doc => {
-        const mappedDom = getCategory(doc.id, doc.title);
-        state.GLOBAL_DOC_MAP[doc.id] = {
-            id: doc.id,
-            title: doc.title,
-            authors: doc.authors,
-            year: doc.year,
-            cat: doc.cat,
-            dom: mappedDom,
-            pdf: doc.pdf,
-            open_url: doc.pdf && /\.pdf$/i.test(doc.pdf) ? `/read?doc=${encodeURIComponent(doc.pdf)}` : '',
-            topics: doc.topics,
-            pages: []
-        };
-    });
-
     displayBooks();
 
     try {

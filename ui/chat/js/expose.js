@@ -4,7 +4,7 @@ import { API_CONTRACT, API_HOST, AVATAR_HI_SRC, AVATAR_STORY, AVATAR_THINK_KEY, 
 import { _glowWrap, _hideWelcomeWithTransition, _isGenDesc, _updateGlowState, escapeHTML, renderMarkdownSafely, sanitizeMarkdown } from './01--hide-welcome-with-transitio.js';
 import { HF_CANONICAL_DOCS, HF_DATASET_BASE, _KW_HIGHLIGHTS, _enrichAssistantMarkup, appendEvidenceRail, citationPageUrl, copyPearsonCreds, getPearsonBookEntry, getResponseCitations, showPearsonCredentialToast } from './02--kw-highlights.js';
 import { checkConnection, closeAllSidePanels, isPanelOpen, renderCurriculumPaths, setChatAvailability, setPanelOpen, syncPanelToggleUI, textarea, toggleLeftSidebar, togglePipeline, wrapLibraryInventorySection } from './03-wrap-library-inventory-secti.js';
-import { CATALOG_55, DOM_SECTIONS, getCategory, getDocCollection, setupFilterButtons, startNewChat } from './04-start-new-chat.js';
+import { DOM_SECTIONS, getCategory, getDocCollection, setupFilterButtons, startNewChat } from './04-start-new-chat.js';
 import { displayBooks, renderBookStack, resolveLibraryReaderLink } from './05-display-books.js';
 import { buildPagePdfUrl, closeReadingMode, highlightPassageText, openBookOrUnavailable, openReadingMode } from './06-open-book-or-unavailable.js';
 import { autoPrompt, copyBibtex, handleKey, handleSendBtnClick, openPageViewerModal, promptFromConcept, setMode, setReadingView, setSendButtonState, stopGeneration } from './07-open-page-viewer-modal.js';
@@ -32,7 +32,6 @@ const api = {
   AVATAR_STORY,
   AVATAR_THINK_KEY,
   AVATAR_THINK_SRC,
-  CATALOG_55,
   CHAT_RESPONSE_TIMEOUT_MS,
   CURRENT_ORIGIN,
   DEFAULT_FEATURED_GRAPH,

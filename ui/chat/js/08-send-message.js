@@ -18,6 +18,11 @@ import { resetChatUi } from './08-stream-cleanup.js';
 import { applyCorpusProfileUi } from './22-welcome-suggestions.js';
 import { renderEvidenceExportBar, renderFollowUpChips } from './23-followups-export.js';
 
+// Upper bound on the pre-send session check. Without it a slow auth round-trip
+// leaves the composer in the 'Checking session...' state with an armed abort
+// controller and nothing to recover it.
+const PRE_SEND_AUTH_TIMEOUT_MS = 8000;
+
         // Main Send Function
         async function sendMessage() {
             if (state.isGenerating || window.archipelagoChatAuthChecking) return;
@@ -48,7 +53,17 @@ import { renderEvidenceExportBar, renderFollowUpChips } from './23-followups-exp
                 sendIconCheck.className = 'fa-solid fa-spinner fa-spin text-sm';
             }
             try {
-                const session = await window.archipelagoVerifyChatSession({ signal: preSendController.signal });
+                const session = await Promise.race([
+                    window.archipelagoVerifyChatSession({ signal: preSendController.signal }),
+                    new Promise((_resolve, reject) => {
+                        const timer = setTimeout(() => {
+                            const err = new Error('AUTH_VERIFY_TIMEOUT');
+                            err.reason = 'auth_timeout';
+                            reject(err);
+                        }, PRE_SEND_AUTH_TIMEOUT_MS);
+                        preSendController.signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
+                    }),
+                ]);
                 if (thisQuerySequence !== state.currentQuerySequence || preSendController.signal.aborted) {
                     return;
                 }

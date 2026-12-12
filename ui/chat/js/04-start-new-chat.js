@@ -192,77 +192,6 @@ const DOM_SECTIONS = [
     { key: 'coa', label: 'Computer Architecture', btn: '/ui/assets/note_btn2.png', color: 'text-yellow-300 border-yellow-400/30 bg-yellow-400/10' }
 ];
 
-const CATALOG_55 = [
-    // 🗄️ DBMS & Data Systems
-    { id: 'database_system_concepts_silberschatz', title: 'Database System Concepts', authors: 'Silberschatz, Korth, Sudarshan', year: 2020, cat: 'textbook', dom: 'dbms', topics: ['DBMS', 'Relational Algebra', 'ACID'] },
-    { id: 'database_management_systems_ramakrishnan', title: 'Database Management Systems', authors: 'Ramakrishnan, Gehrke', year: 2003, cat: 'textbook', dom: 'dbms', topics: ['BCNF', '3NF', 'Buffer Pool'] },
-    { id: 'papers/Edge2024_GraphRAG.pdf', title: 'From Local to Global: A Graph RAG Approach to Summarization', authors: 'Edge et al.', year: 2024, cat: 'paper', dom: 'peft', pdf: 'papers/Edge2024_GraphRAG.pdf', topics: ['GraphRAG', 'Leiden Summaries'] },
-
-    // ⚙️ Operating Systems (OSTEP & Silberschatz)
-    { id: 'operating_system_concepts_silberschatz', title: 'Operating System Concepts (Dinosaur Book)', authors: 'Silberschatz, Galvin, Gagne', year: 2018, cat: 'textbook', dom: 'os', topics: ['OS Concepts', 'Virtual Memory'] },
-    { id: 'ostep_three_easy_pieces/00_Dialogue.pdf', title: 'OSTEP: Dialogue', authors: 'Arpaci-Dusseau', year: 2018, cat: 'textbook', dom: 'os', pdf: 'ostep_three_easy_pieces/00_Dialogue.pdf', topics: ['OS Intro'] },
-    { id: 'ostep_three_easy_pieces/01_Introduction.pdf', title: 'OSTEP: Introduction to Operating Systems', authors: 'Arpaci-Dusseau', year: 2018, cat: 'textbook', dom: 'os', pdf: 'ostep_three_easy_pieces/01_Introduction.pdf', topics: ['Virtualization', 'Concurrency'] },
-    { id: 'ostep_three_easy_pieces/02_CPU_Virtualization.pdf', title: 'OSTEP: CPU Virtualization', authors: 'Arpaci-Dusseau', year: 2018, cat: 'textbook', dom: 'os', pdf: 'ostep_three_easy_pieces/02_CPU_Virtualization.pdf', topics: ['CPU Virtualization', 'Processes'] },
-    { id: 'ostep_three_easy_pieces/03_Process_API.pdf', title: 'OSTEP: Process API (fork/exec/wait)', authors: 'Arpaci-Dusseau', year: 2018, cat: 'textbook', dom: 'os', pdf: 'ostep_three_easy_pieces/03_Process_API.pdf', topics: ['Process API', 'System Calls'] },
-    { id: 'ostep_three_easy_pieces/04_Limited_Direct_Execution.pdf', title: 'OSTEP: Limited Direct Execution', authors: 'Arpaci-Dusseau', year: 2018, cat: 'textbook', dom: 'os', pdf: 'ostep_three_easy_pieces/04_Limited_Direct_Execution.pdf', topics: ['LDE', 'Traps', 'Context Switch'] },
-    { id: 'ostep_three_easy_pieces/05_CPU_Scheduling.pdf', title: 'OSTEP: CPU Scheduling Policies', authors: 'Arpaci-Dusseau', year: 2018, cat: 'textbook', dom: 'os', pdf: 'ostep_three_easy_pieces/05_CPU_Scheduling.pdf', topics: ['MLFQ', 'SJF', 'RR'] },
-    { id: 'ostep_three_easy_pieces/06_Address_Spaces.pdf', title: 'OSTEP: Address Spaces', authors: 'Arpaci-Dusseau', year: 2018, cat: 'textbook', dom: 'os', pdf: 'ostep_three_easy_pieces/06_Address_Spaces.pdf', topics: ['Address Space', 'Stack/Heap'] },
-    { id: 'ostep_three_easy_pieces/07_Address_Translation.pdf', title: 'OSTEP: Address Translation', authors: 'Arpaci-Dusseau', year: 2018, cat: 'textbook', dom: 'os', pdf: 'ostep_three_easy_pieces/07_Address_Translation.pdf', topics: ['Address Translation', 'Base/Bounds'] },
-    { id: 'ostep_three_easy_pieces/08_Paging.pdf', title: 'OSTEP: Paging & Virtual Memory', authors: 'Arpaci-Dusseau', year: 2018, cat: 'textbook', dom: 'os', pdf: 'ostep_three_easy_pieces/08_Paging.pdf', topics: ['Paging', 'Page Tables'] },
-    { id: 'ostep_three_easy_pieces/09_TLBs.pdf', title: 'OSTEP: Translation Lookaside Buffers (TLB)', authors: 'Arpaci-Dusseau', year: 2018, cat: 'textbook', dom: 'os', pdf: 'ostep_three_easy_pieces/09_TLBs.pdf', topics: ['TLB', 'Page Translation'] },
-    { id: 'ostep_three_easy_pieces/10_Concurrency_Intro.pdf', title: 'OSTEP: Concurrency & Threads Intro', authors: 'Arpaci-Dusseau', year: 2018, cat: 'textbook', dom: 'os', pdf: 'ostep_three_easy_pieces/10_Concurrency_Intro.pdf', topics: ['Threads', 'Race Conditions'] },
-    { id: 'ostep_three_easy_pieces/11_Locks.pdf', title: 'OSTEP: Locks & Synchronization', authors: 'Arpaci-Dusseau', year: 2018, cat: 'textbook', dom: 'os', pdf: 'ostep_three_easy_pieces/11_Locks.pdf', topics: ['Locks', 'Mutex', 'Spinlocks'] },
-    { id: 'ostep_three_easy_pieces/12_Semaphores.pdf', title: 'OSTEP: Semaphores & Condition Vars', authors: 'Arpaci-Dusseau', year: 2018, cat: 'textbook', dom: 'os', pdf: 'ostep_three_easy_pieces/12_Semaphores.pdf', topics: ['Semaphores', 'Producer-Consumer'] },
-    { id: 'ostep_three_easy_pieces/13_Common_Bugs.pdf', title: 'OSTEP: Common Concurrency Bugs', authors: 'Arpaci-Dusseau', year: 2018, cat: 'textbook', dom: 'os', pdf: 'ostep_three_easy_pieces/13_Common_Bugs.pdf', topics: ['Deadlock', 'Atomicity Bugs'] },
-    { id: 'ostep_three_easy_pieces/14_IO_Devices.pdf', title: 'OSTEP: Hard Disks & I/O Devices', authors: 'Arpaci-Dusseau', year: 2018, cat: 'textbook', dom: 'os', pdf: 'ostep_three_easy_pieces/14_IO_Devices.pdf', topics: ['I/O Devices', 'DMA', 'Disks'] },
-    { id: 'ostep_three_easy_pieces/15_RAID.pdf', title: 'OSTEP: RAID Systems', authors: 'Arpaci-Dusseau', year: 2018, cat: 'textbook', dom: 'os', pdf: 'ostep_three_easy_pieces/15_RAID.pdf', topics: ['RAID 0/1/5', 'Disk Redundancy'] },
-    { id: 'ostep_three_easy_pieces/16_Log_Structured_FS.pdf', title: 'OSTEP: Log-Structured File System', authors: 'Arpaci-Dusseau', year: 2018, cat: 'textbook', dom: 'os', pdf: 'ostep_three_easy_pieces/16_Log_Structured_FS.pdf', topics: ['LFS', 'File Systems'] },
-
-    // 🤖 Deep Learning & Transformers
-    { id: 'papers/Vaswani2017_Attention_Is_All_You_Need.pdf', title: 'Attention Is All You Need', authors: 'Vaswani et al.', year: 2017, cat: 'paper', dom: 'dl', pdf: 'papers/Vaswani2017_Attention_Is_All_You_Need.pdf', topics: ['Transformer', 'Self-Attention'] },
-    { id: 'papers/Devlin2018_BERT.pdf', title: 'BERT: Pre-training of Deep Bidirectional Transformers', authors: 'Devlin et al.', year: 2018, cat: 'paper', dom: 'dl', pdf: 'papers/Devlin2018_BERT.pdf', topics: ['BERT', 'Bidirectional', 'MLM'] },
-    { id: 'papers/Brown2020_GPT3.pdf', title: 'Language Models are Few-Shot Learners', authors: 'Brown et al.', year: 2020, cat: 'paper', dom: 'dl', pdf: 'papers/Brown2020_GPT3.pdf', topics: ['GPT-3', 'Few-Shot'] },
-    { id: 'papers/Rumelhart1986_Backpropagation.pdf', title: 'Learning Representations by Back-Propagating Errors', authors: 'Rumelhart, Hinton, Williams', year: 1986, cat: 'paper', dom: 'dl', pdf: 'papers/Rumelhart1986_Backpropagation.pdf', topics: ['Backpropagation', 'MLP'] },
-    { id: 'papers/LeCun1998_ConvNets.pdf', title: 'Gradient-Based Learning Applied to Document Recognition', authors: 'LeCun et al.', year: 1998, cat: 'paper', dom: 'dl', pdf: 'papers/LeCun1998_ConvNets.pdf', topics: ['ConvNets', 'LeNet'] },
-    { id: 'papers/Hochreiter1997_LSTM.pdf', title: 'Long Short-Term Memory', authors: 'Hochreiter, Schmidhuber', year: 1997, cat: 'paper', dom: 'dl', pdf: 'papers/Hochreiter1997_LSTM.pdf', topics: ['LSTM', 'RNN'] },
-    { id: 'papers/Krizhevsky2012_AlexNet.pdf', title: 'ImageNet Classification with Deep Convolutional Neural Networks', authors: 'Krizhevsky et al.', year: 2012, cat: 'paper', dom: 'dl', pdf: 'papers/Krizhevsky2012_AlexNet.pdf', topics: ['AlexNet', 'CNN'] },
-    { id: 'papers/Bahdanau2014_Attention.pdf', title: 'Neural Machine Translation by Jointly Learning to Align and Translate', authors: 'Bahdanau et al.', year: 2014, cat: 'paper', dom: 'dl', pdf: 'papers/Bahdanau2014_Attention.pdf', topics: ['Attention', 'Seq2Seq'] },
-
-    // 🧮 Mathematics & Algorithms
-    { id: 'textbooks/Deisenroth_Math_For_ML.pdf', title: 'Mathematics for Machine Learning', authors: 'Deisenroth, Faisal, Ong', year: 2020, cat: 'textbook', dom: 'math', pdf: 'textbooks/Deisenroth_Math_For_ML.pdf', topics: ['Linear Algebra', 'Calculus', 'Optim'] },
-    { id: 'introduction_to_algorithms_clrs', title: 'Introduction to Algorithms (CLRS)', authors: 'Cormen, Leiserson, Rivest, Stein', year: 2022, cat: 'textbook', dom: 'math', topics: ['Algorithms', 'Dynamic Prog', 'Graphs'] },
-    { id: 'data_structures_algorithm_analysis_weiss', title: 'Data Structures and Algorithm Analysis', authors: 'Mark Allen Weiss', year: 2014, cat: 'textbook', dom: 'math', topics: ['Data Structures', 'Heaps', 'Trees'] },
-    { id: 'pattern_recognition_2009', title: 'Pattern Recognition & Machine Learning', authors: 'Bishop et al.', year: 2009, cat: 'textbook', dom: 'math', pdf: 'archipelago-books-cs/pattern_recognition_2009/Chapter-1---Introduction_2009_Pattern-Recognition.pdf', topics: ['Pattern Rec', 'Bayesian ML'] },
-    { id: 'predictive_analytics_and_data_mining_2015', title: 'Predictive Analytics & Data Mining', authors: 'Kuhn et al.', year: 2015, cat: 'textbook', dom: 'math', pdf: 'archipelago-books-cs/predictive_analytics_and_data_mining_2015/Chapter-1---Introduction_2015_Predictive-Analytics-and-Data-Mining.pdf', topics: ['Data Mining', 'Classification'] },
-    { id: 'data_science_2019', title: 'Data Science & Analytics Principles', authors: 'Kelleher et al.', year: 2019, cat: 'textbook', dom: 'math', pdf: 'archipelago-books-cs/data_science_2019/Chapter-1---Introduction_2019_Data-Science.pdf', topics: ['Data Science', 'Clustering'] },
-
-    // ⚡ Fine-Tuning, RAG & Agents
-    { id: 'papers/Hu2021_LoRA.pdf', title: 'LoRA: Low-Rank Adaptation of Large Language Models', authors: 'Hu et al.', year: 2021, cat: 'paper', dom: 'peft', pdf: 'papers/Hu2021_LoRA.pdf', topics: ['LoRA', 'PEFT'] },
-    { id: 'papers/Dettmers2023_QLoRA.pdf', title: 'QLoRA: Efficient Finetuning of Quantized LLMs', authors: 'Dettmers et al.', year: 2023, cat: 'paper', dom: 'peft', pdf: 'papers/Dettmers2023_QLoRA.pdf', topics: ['QLoRA', 'NF4 Quantization'] },
-    { id: 'papers/Lewis2020_RAG.pdf', title: 'Retrieval-Augmented Generation for Knowledge-Intensive Tasks', authors: 'Lewis et al.', year: 2020, cat: 'paper', dom: 'peft', pdf: 'papers/Lewis2020_RAG.pdf', topics: ['RAG', 'Dense Retrieval'] },
-    { id: 'papers/Karpukhin2020_DPR.pdf', title: 'Dense Passage Retrieval for Open-Domain Question Answering', authors: 'Karpukhin et al.', year: 2020, cat: 'paper', dom: 'peft', pdf: 'papers/Karpukhin2020_DPR.pdf', topics: ['DPR', 'Bi-Encoder'] },
-    { id: 'papers/Wei2022_ChainOfThought.pdf', title: 'Chain-of-Thought Prompting Elicits Reasoning in LLMs', authors: 'Wei et al.', year: 2022, cat: 'paper', dom: 'peft', pdf: 'papers/Wei2022_ChainOfThought.pdf', topics: ['Chain-of-Thought', 'Reasoning'] },
-    { id: 'papers/Yao2022_ReAct.pdf', title: 'ReAct: Synergizing Reasoning and Acting in Language Models', authors: 'Yao et al.', year: 2022, cat: 'paper', dom: 'peft', pdf: 'papers/Yao2022_ReAct.pdf', topics: ['ReAct', 'Agents'] },
-    { id: 'papers/Willard2023_Outlines.pdf', title: 'Efficient Guided Generation for Large Language Models', authors: 'Willard, Louf', year: 2023, cat: 'paper', dom: 'peft', pdf: 'papers/Willard2023_Outlines.pdf', topics: ['Guided Generation', 'FSM'] },
-    { id: 'papers/Kwon2023_vLLM.pdf', title: 'Efficient Memory Management for LLM Serving with PagedAttention', authors: 'Kwon et al.', year: 2023, cat: 'paper', dom: 'peft', pdf: 'papers/Kwon2023_vLLM.pdf', topics: ['vLLM', 'PagedAttention'] },
-    { id: 'papers/Ouyang2022_InstructGPT.pdf', title: 'Training Language Models to Follow Instructions with Human Feedback', authors: 'Ouyang et al.', year: 2022, cat: 'paper', dom: 'peft', pdf: 'papers/Ouyang2022_InstructGPT.pdf', topics: ['InstructGPT', 'RLHF'] },
-    { id: 'papers/Rafailov2023_DPO.pdf', title: 'Direct Preference Optimization', authors: 'Rafailov et al.', year: 2023, cat: 'paper', dom: 'peft', pdf: 'papers/Rafailov2023_DPO.pdf', topics: ['DPO', 'Direct Fine-Tuning'] },
-    { id: 'papers/Bai2022_ConstitutionalAI.pdf', title: 'Constitutional AI: Harmlessness from AI Feedback', authors: 'Bai et al.', year: 2022, cat: 'paper', dom: 'peft', pdf: 'papers/Bai2022_ConstitutionalAI.pdf', topics: ['Constitutional AI', 'RLAIF'] },
-
-    // 🕸️ Graph Neural Nets & Generative Models
-    { id: 'papers/Kipf2016_GCN.pdf', title: 'Semi-Supervised Classification with Graph Convolutional Networks', authors: 'Kipf, Welling', year: 2016, cat: 'paper', dom: 'gnn', pdf: 'papers/Kipf2016_GCN.pdf', topics: ['GCN', 'Graph Neural Nets'] },
-    { id: 'papers/Velickovic2017_GAT.pdf', title: 'Graph Attention Networks', authors: 'Veličković et al.', year: 2017, cat: 'paper', dom: 'gnn', pdf: 'papers/Velickovic2017_GAT.pdf', topics: ['GAT', 'Graph Attention'] },
-    { id: 'papers/Goodfellow2014_GAN.pdf', title: 'Generative Adversarial Nets', authors: 'Goodfellow et al.', year: 2014, cat: 'paper', dom: 'gnn', pdf: 'papers/Goodfellow2014_GAN.pdf', topics: ['GAN', 'Minimax'] },
-    { id: 'papers/Kingma2013_VAE.pdf', title: 'Auto-Encoding Variational Bayes', authors: 'Kingma, Welling', year: 2013, cat: 'paper', dom: 'gnn', pdf: 'papers/Kingma2013_VAE.pdf', topics: ['VAE', 'Reparameterization'] },
-    { id: 'papers/Ho2020_DDPM.pdf', title: 'Denoising Diffusion Probabilistic Models', authors: 'Ho, Jain, Abbeel', year: 2020, cat: 'paper', dom: 'gnn', pdf: 'papers/Ho2020_DDPM.pdf', topics: ['Diffusion', 'DDPM'] },
-    { id: 'knowledge_representation_and_reasoning_2004', title: 'Knowledge Representation and Reasoning', authors: 'Brachman, Levesque', year: 2004, cat: 'textbook', dom: 'gnn', pdf: 'archipelago-books-cs/knowledge_representation_and_reasoning_2004/Chapter-1---Introduction_2004_Knowledge-Representation-and-Reasoning.pdf', topics: ['Knowledge Graphs', 'Ontologies'] },
-
-    // 📋 Syllabi & Course Notes
-    { id: 'AI_ML_Archipelago_Corpus_Seed.md', title: 'AI/ML Archipelago Corpus Seed Syllabus', authors: 'Archipelago Team', year: 2025, cat: 'syllabus', dom: 'syllabi', pdf: 'web_syllabi/AI_ML_Archipelago_Corpus_Seed.md', topics: ['Syllabus', 'Curriculum'] },
-    { id: 'synthetic_concept_x_lora.pdf', title: 'Synthetic Concept X & LoRA Lab Notes', authors: 'Archipelago Lab', year: 2026, cat: 'syllabus', dom: 'syllabi', pdf: 'synthetic_concept_x_lora.pdf', topics: ['LoRA Lab', 'Notes'] },
-    { id: 'artificial_intelligence_a_new_synthesis_1998', title: 'Artificial Intelligence: A New Synthesis', authors: 'Nils J. Nilsson', year: 1998, cat: 'textbook', dom: 'syllabi', pdf: 'archipelago-books-cs/artificial_intelligence_a_new_synthesis_1998/1---Introduction_1998_Artificial-Intelligence--A-New-Synthesis.pdf', topics: ['AI Search', 'Planning', 'Logic'] }
-];
-
 function getDocCollection(doc) {
     if (!doc) return 'open_source';
     if (doc.collection === 'library_pearson' || doc.tier === 'pearson' || doc.source_tier === 'pearson') return 'library_pearson';
@@ -393,4 +322,4 @@ function setupFilterButtons() {
     }
 }
 
-export { CATALOG_55, DOM_SECTIONS, getCategory, getDocCollection, setActiveDomainFilter, setupFilterButtons, startNewChat };
+export { DOM_SECTIONS, getCategory, getDocCollection, setActiveDomainFilter, setupFilterButtons, startNewChat };

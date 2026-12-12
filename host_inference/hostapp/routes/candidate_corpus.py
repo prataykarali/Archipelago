@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from typing import Any
 
@@ -13,6 +14,19 @@ DOMAIN_KEYS = {
     "Operating Systems": "os",
     "Software Engineering": "se",
 }
+def _domain_key(domain: str) -> str:
+    """Map a dataset domain label to a stable key.
+
+    DOMAIN_KEYS only covers domains that existed in the bounded V4.3 corpus. Hard-indexing
+    it (or defaulting to 'ai') either raised KeyError or silently filed unknown domains
+    under AI, so any label outside that map now gets a deterministic slug.
+    """
+    known = DOMAIN_KEYS.get(domain)
+    if known:
+        return known
+    return re.sub(r"[^a-z0-9]+", "_", domain.lower()).strip("_") or "other"
+
+
 QUESTIONS = (
     "How does multi-head attention work?",
     "How does PostgreSQL transaction isolation work?",
@@ -48,7 +62,7 @@ def catalog_payload(passages: list[dict[str, Any]], version: str, sha256: str) -
                 "id": doc_id,
                 "title": passage["source_title"],
                 "authors": passage["authors"],
-                "dom": DOMAIN_KEYS.get(domain, "ai"),
+                "dom": _domain_key(domain),
                 "dom_label": domain,
                 "collection": version,
                 "book_type": "reference",
@@ -70,7 +84,7 @@ def catalog_payload(passages: list[dict[str, Any]], version: str, sha256: str) -
         "total": len(documents),
         "domains": [
             {
-                "key": DOMAIN_KEYS[domain],
+                "key": _domain_key(domain),
                 "label": domain,
                 "count": sum(d["dom_label"] == domain for d in documents),
                 "passage_count": count,
@@ -95,12 +109,15 @@ def suggestions_payload(
         "total_open_docs": len({p["doc_id"] for p in passages}),
         "knowledge_areas": [
             {
-                "label": f"{domain} — {count} passages",
+                "label": f"{domain} — {count} records",
                 "passage_count": count,
                 "coverage_tier": "bounded_full_text",
             }
             for domain, count in sorted(counts.items())
         ],
         "suggested_questions": list(QUESTIONS),
-        "evidence_scope": "5 domains with bounded passages; graph concepts outside this scope remain unsupported",
+        "evidence_scope": (
+            f"{len(counts)} domains with verified corpus records; "
+            "graph concepts outside this scope remain unsupported"
+        ),
     }

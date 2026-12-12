@@ -5,15 +5,6 @@
 const VISIBLE_SUGGESTION_COUNT = 5;
 const MIN_SUGGESTION_COUNT = 4;
 
-const DEFAULT_KNOWLEDGE_AREAS = [
-    'Operating Systems & Virtual Memory',
-    'Databases & Storage Engines',
-    'Algorithms & Data Structures',
-    'Computer Networks & Congestion Control',
-    'Machine Learning & Retrieval-Augmented Generation',
-    'Computer Architecture & Compilers',
-];
-
 const FALLBACK_SUGGESTED_QUESTIONS = [
     'Explain virtual memory paging vs segmentation in OSTEP.',
     'Compare B-Trees and LSM-Trees in database storage engines.',
@@ -28,7 +19,7 @@ const FALLBACK_SUGGESTED_QUESTIONS = [
 ];
 
 const _welcomeState = {
-    areas: DEFAULT_KNOWLEDGE_AREAS.slice(),
+    areas: [],
     pool: FALLBACK_SUGGESTED_QUESTIONS.slice(),
     shown: [],
     shuffleCount: 0,
@@ -157,7 +148,7 @@ function normalizeSuggestionsPayload(payload) {
     }
 
     return {
-        areas: areas.length ? areas : DEFAULT_KNOWLEDGE_AREAS.slice(),
+        areas,
         questions: questions.length ? questions : FALLBACK_SUGGESTED_QUESTIONS.slice(),
         openAccess,
     };
@@ -190,7 +181,7 @@ function renderWelcomeSuggestionsCard(areas, questions) {
     const host = document.getElementById('welcome-suggestions-card');
     if (!host) return null;
 
-    const visibleAreas = (areas && areas.length ? areas : DEFAULT_KNOWLEDGE_AREAS).slice(0, 12);
+    const visibleAreas = (areas || []).slice(0, 12);
     const visibleQuestions = (questions && questions.length ? questions : FALLBACK_SUGGESTED_QUESTIONS)
         .slice(0, VISIBLE_SUGGESTION_COUNT);
 
@@ -313,7 +304,6 @@ async function loadWelcomeSuggestions() {
 }
 
 export {
-    DEFAULT_KNOWLEDGE_AREAS,
     FALLBACK_SUGGESTED_QUESTIONS,
     VISIBLE_SUGGESTION_COUNT,
     applyCorpusProfileUi,
