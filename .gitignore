@@ -166,3 +166,6 @@ outputs/
 sigir2027_demo.tex
 sigir2027_demo.pdf
 references.bib
+
+# Browser gate runtime log (regenerated on every run)
+docs/reports/cleansing/browser_gate/server.log
