@@ -250,7 +250,8 @@ def wait_ready(proc: subprocess.Popen[bytes]) -> float:
 
 
 def sample_video(page: Any) -> list[dict[str, Any]]:
-    return page.evaluate(JS_VIDEO)
+    clips: list[dict[str, Any]] = page.evaluate(JS_VIDEO)
+    return clips
 
 
 def judge_playing(clips: list[dict[str, Any]]) -> tuple[bool, str]:

@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-12T22:52:59",
+  "generated": "2026-12-12T23:13:03",
   "verdict": "PASSED",
   "port": 5099,
   "checks_passed": 16,
@@ -23,28 +23,28 @@
       "point": "A34-idle",
       "name": "Visible clip playing at idle",
       "passed": true,
-      "detail": "welcome-avatar/hi playing t=3.769 rs=4",
+      "detail": "welcome-avatar/hi playing t=3.872 rs=4",
       "samples": []
     },
     {
       "point": "A34-after-send",
       "name": "Clip playing after send",
       "passed": true,
-      "detail": "sticky-avatar/think playing t=6.818 rs=4",
+      "detail": "sticky-avatar/hi playing t=0.642 rs=4",
       "samples": []
     },
     {
       "point": "A34-after-repeat",
       "name": "Clip playing after repeat",
       "passed": true,
-      "detail": "sticky-avatar/think playing t=6.719 rs=4",
+      "detail": "sticky-avatar/think playing t=7.324 rs=4",
       "samples": []
     },
     {
       "point": "A34-after-third",
       "name": "Clip playing after third",
       "passed": true,
-      "detail": "sticky-avatar/think playing t=4.731 rs=4",
+      "detail": "sticky-avatar/think playing t=7.653 rs=4",
       "samples": []
     },
     {
@@ -58,14 +58,14 @@
       "point": "A34-error",
       "name": "Clip playing after failed request",
       "passed": true,
-      "detail": "sticky-avatar/think playing t=6.123 rs=4",
+      "detail": "sticky-avatar/think playing t=9.082 rs=4",
       "samples": []
     },
     {
       "point": "A34-blur",
       "name": "Clip playing after blur/refocus",
       "passed": true,
-      "detail": "sticky-avatar/think playing t=9.14 rs=4",
+      "detail": "sticky-avatar/hi playing t=2.793 rs=4",
       "samples": []
     },
     {
@@ -93,14 +93,14 @@
       "point": "A20",
       "name": "Responses appear in chat",
       "passed": true,
-      "detail": "3/3 turns produced >=40 chars; send:3524ch/17.7s; repeat:3429ch/10.1s; third:4469ch/18.2s",
+      "detail": "3/3 turns produced >=40 chars; send:4294ch/11.8s; repeat:2409ch/7.6s; third:3764ch/10.5s",
       "samples": []
     },
     {
       "point": "A21",
       "name": "Chat never stuck (composer returns to idle every turn)",
       "passed": true,
-      "detail": "send idle=16.9s; repeat idle=9.3s; third idle=17.5s",
+      "detail": "send idle=10.6s; repeat idle=6.9s; third idle=9.6s",
       "samples": []
     },
     {
@@ -122,12 +122,8 @@
     {
       "id": "A1-prose",
       "note": "the word inside generated answers is Day 6 scrubber scope, not UI wording",
-      "count": 3,
-      "samples": [
-        "The generator (typically an LLM) then conditions its output on the retrieved passages alongside the original query",
-        ", using FAISS or ScaNN) to retrieve the top-k passages",
-        "Step 3: Concatenate the retrieved passages with the query prompt and feed the combined input to the LLM generator"
-      ]
+      "count": 0,
+      "samples": []
     }
   ],
   "turns": [
@@ -135,11 +131,11 @@
       "label": "send",
       "rows_before": 0,
       "rows_after": 1,
-      "first_text_s": 3.8,
-      "idle_return_s": 16.9,
-      "elapsed_s": 17.7,
-      "text_len": 3524,
-      "text_head": "Live Provider (XKIRO) \u00b7 3 cited records \u00b7 2 graph hops \u00b7 16256.7 ms\n\nCharacteristics of the Transformer Architecture:\n\nSelf-Attention Mechanism:\nThe Transformer",
+      "first_text_s": 4.4,
+      "idle_return_s": 10.6,
+      "elapsed_s": 11.8,
+      "text_len": 4294,
+      "text_head": "Live Provider (XKIRO) \u00b7 3 cited records \u00b7 2 graph hops \u00b7 9904.8 ms\n\nCharacteristics of the Transformer Architecture:\n\nSelf-Attention Mechanism:\nThe Transformer ",
       "stuck": false,
       "composer": {
         "icon": "fa-solid fa-arrow-up text-sm",
@@ -153,11 +149,11 @@
       "label": "repeat",
       "rows_before": 1,
       "rows_after": 2,
-      "first_text_s": 2.4,
-      "idle_return_s": 9.3,
-      "elapsed_s": 10.1,
-      "text_len": 3429,
-      "text_head": "Live Provider (XKIRO) \u00b7 3 cited records \u00b7 2 graph hops \u00b7 8667.5 ms\n\nCharacteristics of the Transformer Architecture:\n\nSelf-Attention Mechanism:\nThe Transformer ",
+      "first_text_s": 3.0,
+      "idle_return_s": 6.9,
+      "elapsed_s": 7.6,
+      "text_len": 2409,
+      "text_head": "Live Provider (XKIRO) \u00b7 3 cited records \u00b7 2 graph hops \u00b7 6311.3 ms\n\nCharacteristics of the Transformer Architecture:\n\nSelf-Attention Mechanism:\nThe Transformer ",
       "stuck": false,
       "composer": {
         "icon": "fa-solid fa-arrow-up text-sm",
@@ -171,11 +167,11 @@
       "label": "third",
       "rows_before": 2,
       "rows_after": 3,
-      "first_text_s": 7.7,
-      "idle_return_s": 17.5,
-      "elapsed_s": 18.2,
-      "text_len": 4469,
-      "text_head": "Live Provider (Fallback) \u00b7 3 cited records \u00b7 2 graph hops \u00b7 17177.4 ms\n\nQuestion: Trace the prerequisites for learning retrieval-augmented generation.\n\nDirect A",
+      "first_text_s": 4.5,
+      "idle_return_s": 9.6,
+      "elapsed_s": 10.5,
+      "text_len": 3764,
+      "text_head": "Live Provider (XKIRO) \u00b7 3 cited records \u00b7 2 graph hops \u00b7 9235.7 ms\n\nPrerequisites for Learning Retrieval-Augmented Generation (RAG):\n\nLarge Pre-trained Language",
       "stuck": false,
       "composer": {
         "icon": "fa-solid fa-arrow-up text-sm",
@@ -226,7 +222,7 @@
           "paused": false,
           "ended": false,
           "readyState": 4,
-          "currentTime": 3.769,
+          "currentTime": 3.872,
           "duration": 10.005,
           "isHiddenClass": false,
           "opacity": 1,
@@ -258,25 +254,10 @@
         {
           "root": "sticky-avatar",
           "clip": "hi",
-          "paused": true,
-          "ended": false,
-          "readyState": 4,
-          "currentTime": 0,
-          "duration": 10.005,
-          "isHiddenClass": true,
-          "opacity": 0,
-          "width": 140,
-          "height": 140,
-          "rootVisible": true,
-          "playingAndVisible": false
-        },
-        {
-          "root": "sticky-avatar",
-          "clip": "think",
           "paused": false,
           "ended": false,
           "readyState": 4,
-          "currentTime": 6.818,
+          "currentTime": 0.642,
           "duration": 10.005,
           "isHiddenClass": false,
           "opacity": 1,
@@ -284,6 +265,21 @@
           "height": 140,
           "rootVisible": true,
           "playingAndVisible": true
+        },
+        {
+          "root": "sticky-avatar",
+          "clip": "think",
+          "paused": true,
+          "ended": true,
+          "readyState": 4,
+          "currentTime": 10.005,
+          "duration": 10.005,
+          "isHiddenClass": true,
+          "opacity": 0,
+          "width": 140,
+          "height": 140,
+          "rootVisible": true,
+          "playingAndVisible": false
         }
       ]
     },
@@ -296,7 +292,7 @@
           "paused": true,
           "ended": false,
           "readyState": 4,
-          "currentTime": 0,
+          "currentTime": 0.891,
           "duration": 10.005,
           "isHiddenClass": true,
           "opacity": 0,
@@ -311,7 +307,7 @@
           "paused": false,
           "ended": false,
           "readyState": 4,
-          "currentTime": 6.719,
+          "currentTime": 7.324,
           "duration": 10.005,
           "isHiddenClass": false,
           "opacity": 1,
@@ -331,7 +327,7 @@
           "paused": true,
           "ended": false,
           "readyState": 4,
-          "currentTime": 0,
+          "currentTime": 0.891,
           "duration": 10.005,
           "isHiddenClass": true,
           "opacity": 0,
@@ -346,7 +342,7 @@
           "paused": false,
           "ended": false,
           "readyState": 4,
-          "currentTime": 4.731,
+          "currentTime": 7.653,
           "duration": 10.005,
           "isHiddenClass": false,
           "opacity": 1,
@@ -366,7 +362,7 @@
           "paused": true,
           "ended": false,
           "readyState": 4,
-          "currentTime": 0,
+          "currentTime": 0.891,
           "duration": 10.005,
           "isHiddenClass": true,
           "opacity": 0,
@@ -381,7 +377,7 @@
           "paused": false,
           "ended": false,
           "readyState": 4,
-          "currentTime": 6.123,
+          "currentTime": 9.082,
           "duration": 10.005,
           "isHiddenClass": false,
           "opacity": 1,
@@ -398,25 +394,10 @@
         {
           "root": "sticky-avatar",
           "clip": "hi",
-          "paused": true,
-          "ended": false,
-          "readyState": 4,
-          "currentTime": 0,
-          "duration": 10.005,
-          "isHiddenClass": true,
-          "opacity": 0,
-          "width": 140,
-          "height": 140,
-          "rootVisible": true,
-          "playingAndVisible": false
-        },
-        {
-          "root": "sticky-avatar",
-          "clip": "think",
           "paused": false,
           "ended": false,
           "readyState": 4,
-          "currentTime": 9.14,
+          "currentTime": 2.793,
           "duration": 10.005,
           "isHiddenClass": false,
           "opacity": 1,
@@ -424,6 +405,21 @@
           "height": 140,
           "rootVisible": true,
           "playingAndVisible": true
+        },
+        {
+          "root": "sticky-avatar",
+          "clip": "think",
+          "paused": true,
+          "ended": true,
+          "readyState": 4,
+          "currentTime": 10.005,
+          "duration": 10.005,
+          "isHiddenClass": true,
+          "opacity": 0,
+          "width": 140,
+          "height": 140,
+          "rootVisible": true,
+          "playingAndVisible": false
         }
       ]
     }

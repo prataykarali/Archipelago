@@ -1,0 +1,233 @@
+{
+  "generated": "2026-12-12T23:14:06",
+  "port": 5095,
+  "auth_required": true,
+  "accounts_attempted": [
+    "student",
+    "librarian",
+    "administrator"
+  ],
+  "accounts_blocked": [],
+  "roles_not_configured": [
+    "faculty"
+  ],
+  "anonymous_checks": [
+    {
+      "account": "anonymous",
+      "name": "Quota refuses an anonymous request (so the signed-in 200 means something)",
+      "passed": true,
+      "detail": "/api/chat/quota -> 401"
+    }
+  ],
+  "accounts": [
+    {
+      "role": "student",
+      "identity_masked": "12************",
+      "status": "passed",
+      "detail": "all checks passed",
+      "checks": [
+        {
+          "account": "student",
+          "name": "Sign-in reaches the chat app",
+          "passed": true,
+          "detail": "landed=True in 2.3s"
+        },
+        {
+          "account": "student",
+          "name": "/api/auth/me reports an authenticated principal",
+          "passed": true,
+          "detail": "status=200 authenticated=True role=student"
+        },
+        {
+          "account": "student",
+          "name": "Principal role matches the account type selected",
+          "passed": true,
+          "detail": "expected=student observed=student"
+        },
+        {
+          "account": "student",
+          "name": "Quota endpoint authorises a signed-in session (resolves the old exemption)",
+          "passed": true,
+          "detail": "/api/chat/quota -> 200"
+        },
+        {
+          "account": "student",
+          "name": "Authenticated chat answers and the composer releases",
+          "passed": true,
+          "detail": "text=3614ch first_text=6.9s idle=14.7s"
+        },
+        {
+          "account": "student",
+          "name": "Graph and separate sources panel stay hidden when signed in",
+          "passed": true,
+          "detail": "graph=[] controls=[] sources=[]"
+        },
+        {
+          "account": "student",
+          "name": "Librarian clip still playing when signed in",
+          "passed": true,
+          "detail": "sticky-avatar/think playing t=3.636 rs=4"
+        },
+        {
+          "account": "student",
+          "name": "Password never appears in the page or the console",
+          "passed": true,
+          "detail": "in_dom=False in_console=False"
+        }
+      ],
+      "screenshots": [
+        "signed-in-student.png"
+      ],
+      "failed_requests": [
+        {
+          "status": 401,
+          "url": "http://127.0.0.1:5095/api/auth/me"
+        }
+      ],
+      "console_errors": [
+        "Failed to load resource: the server responded with a status of 401 (UNAUTHORIZED)",
+        "Catalog init failed: Error: Sign in before accessing saved data.\n    at storageKey (http://127.0.0.1:5095/js/storage-key.js:4:24)\n    at renderChatHistory (http://127.0.0.1:5095/js/20--compact-history.js:124:62)\n    at http://127.0.0.1:5095/js/21-generate-roadmap.js:244:58"
+      ]
+    },
+    {
+      "role": "librarian",
+      "identity_masked": "li*******",
+      "status": "passed",
+      "detail": "all checks passed",
+      "checks": [
+        {
+          "account": "librarian",
+          "name": "Sign-in reaches the chat app",
+          "passed": true,
+          "detail": "landed=True in 2.8s"
+        },
+        {
+          "account": "librarian",
+          "name": "/api/auth/me reports an authenticated principal",
+          "passed": true,
+          "detail": "status=200 authenticated=True role=librarian"
+        },
+        {
+          "account": "librarian",
+          "name": "Principal role matches the account type selected",
+          "passed": true,
+          "detail": "expected=librarian observed=librarian"
+        },
+        {
+          "account": "librarian",
+          "name": "Quota endpoint authorises a signed-in session (resolves the old exemption)",
+          "passed": true,
+          "detail": "/api/chat/quota -> 200"
+        },
+        {
+          "account": "librarian",
+          "name": "Authenticated chat answers and the composer releases",
+          "passed": true,
+          "detail": "text=4183ch first_text=8.7s idle=17.3s"
+        },
+        {
+          "account": "librarian",
+          "name": "Graph and separate sources panel stay hidden when signed in",
+          "passed": true,
+          "detail": "graph=[] controls=[] sources=[]"
+        },
+        {
+          "account": "librarian",
+          "name": "Librarian clip still playing when signed in",
+          "passed": true,
+          "detail": "sticky-avatar/think playing t=6.262 rs=4"
+        },
+        {
+          "account": "librarian",
+          "name": "Password never appears in the page or the console",
+          "passed": true,
+          "detail": "in_dom=False in_console=False"
+        }
+      ],
+      "screenshots": [
+        "signed-in-librarian.png"
+      ],
+      "failed_requests": [
+        {
+          "status": 401,
+          "url": "http://127.0.0.1:5095/api/auth/me"
+        }
+      ],
+      "console_errors": [
+        "Failed to load resource: the server responded with a status of 401 (UNAUTHORIZED)",
+        "Catalog init failed: Error: Sign in before accessing saved data.\n    at storageKey (http://127.0.0.1:5095/js/storage-key.js:4:24)\n    at renderChatHistory (http://127.0.0.1:5095/js/20--compact-history.js:124:62)\n    at http://127.0.0.1:5095/js/21-generate-roadmap.js:244:58"
+      ]
+    },
+    {
+      "role": "administrator",
+      "identity_masked": "ad***********",
+      "status": "passed",
+      "detail": "all checks passed",
+      "checks": [
+        {
+          "account": "administrator",
+          "name": "Sign-in reaches the chat app",
+          "passed": true,
+          "detail": "landed=True in 3.8s"
+        },
+        {
+          "account": "administrator",
+          "name": "/api/auth/me reports an authenticated principal",
+          "passed": true,
+          "detail": "status=200 authenticated=True role=administrator"
+        },
+        {
+          "account": "administrator",
+          "name": "Principal role matches the account type selected",
+          "passed": true,
+          "detail": "expected=administrator observed=administrator"
+        },
+        {
+          "account": "administrator",
+          "name": "Quota endpoint authorises a signed-in session (resolves the old exemption)",
+          "passed": true,
+          "detail": "/api/chat/quota -> 200"
+        },
+        {
+          "account": "administrator",
+          "name": "Authenticated chat answers and the composer releases",
+          "passed": true,
+          "detail": "text=2692ch first_text=5.1s idle=9.8s"
+        },
+        {
+          "account": "administrator",
+          "name": "Graph and separate sources panel stay hidden when signed in",
+          "passed": true,
+          "detail": "graph=[] controls=[] sources=[]"
+        },
+        {
+          "account": "administrator",
+          "name": "Librarian clip still playing when signed in",
+          "passed": true,
+          "detail": "sticky-avatar/think playing t=9.022 rs=4"
+        },
+        {
+          "account": "administrator",
+          "name": "Password never appears in the page or the console",
+          "passed": true,
+          "detail": "in_dom=False in_console=False"
+        }
+      ],
+      "screenshots": [
+        "signed-in-administrator.png"
+      ],
+      "failed_requests": [
+        {
+          "status": 401,
+          "url": "http://127.0.0.1:5095/api/auth/me"
+        }
+      ],
+      "console_errors": [
+        "Failed to load resource: the server responded with a status of 401 (UNAUTHORIZED)",
+        "Catalog init failed: Error: Sign in before accessing saved data.\n    at storageKey (http://127.0.0.1:5095/js/storage-key.js:4:24)\n    at renderChatHistory (http://127.0.0.1:5095/js/20--compact-history.js:124:62)\n    at http://127.0.0.1:5095/js/21-generate-roadmap.js:244:58"
+      ]
+    }
+  ],
+  "checks_passed": 25,
+  "checks_total": 25
+}

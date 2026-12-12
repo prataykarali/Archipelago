@@ -169,3 +169,8 @@ references.bib
 
 # Browser gate runtime log (regenerated on every run)
 docs/reports/cleansing/browser_gate/server.log
+
+# Authenticated gate: signed-in screenshots and per-run logs show account identities,
+# so they stay on disk and out of version control. The JSON report carries masked ids only.
+docs/reports/cleansing/auth_gate/*.png
+docs/reports/cleansing/auth_gate/server*.log
