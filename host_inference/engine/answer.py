@@ -611,6 +611,25 @@ class Engine:
         from engine.response_scrubber import scrub
         from engine.response_templates_v2 import template_id_for
 
+        # Batch 1 signals. Produced here because this is the first point at which both the
+        # question and the evidence exist; carried on the payload so the same object the
+        # browser receives explains the mode choice it caused.
+        from engine.signal_contract import EvidenceSignals
+        from engine.signal_producers import detect_ambiguity, detect_conflict
+
+        cited = [c for c in payload["citations"] if isinstance(c, dict)]
+        candidate_labels = tuple(
+            str(c.get("title") or c.get("doc_title") or c.get("doc_id") or "") for c in cited
+        )
+        signals = EvidenceSignals(
+            ambiguity=detect_ambiguity(query, candidate_labels),
+            conflict=detect_conflict(cited),
+        )
+        payload["signals"] = signals.to_payload()
+        # Kept for the pre-existing readers of these keys; it is set from the validated
+        # signal only, so an unvalidated pair cannot promote itself through the legacy path.
+        payload["source_conflicts"] = [signals.conflict.value] if signals.conflict.is_actionable() else []
+
         profile = profile_from_payload(
             payload, hops=hops, intent=str(extra.get("intent_category") or route)
         )

@@ -145,9 +145,28 @@ def profile_from_payload(
     verified = counted if isinstance(counted, int) else len(citations)
     doc_ids = {str(c.get("doc_id")) for c in citations if c.get("doc_id")}
 
-    conflict = any(
-        bool(payload.get(key)) for key in ("source_conflicts", "conflicts", "conflict_detected")
-    )
+    from engine.signal_contract import EvidenceSignals
+
+    signals = EvidenceSignals.parse(payload)
+    # When a typed signal is present it is authoritative, including when it says no: a pair
+    # whose conditions differ, or cannot be shown to match, must not read as a conflict by
+    # falling through to the legacy boolean keys. With no signal at all, behave as before.
+    if isinstance(payload.get("signals"), dict):
+        conflict = signals.conflict.is_actionable()
+    else:
+        conflict = any(
+            bool(payload.get(key))
+            for key in ("source_conflicts", "conflicts", "conflict_detected")
+        )
+
+    ambiguity_readings = 0
+    if signals.ambiguity.is_actionable():
+        ambiguity_value = signals.ambiguity.value
+        readings = (
+            ambiguity_value.get("readings") if isinstance(ambiguity_value, dict) else None
+        )
+        # PRESENT is only ever produced with two or more readings, so the floor is 2.
+        ambiguity_readings = len(readings) if isinstance(readings, list) else 2
 
     try:
         category = IntentCategory(intent)
@@ -159,6 +178,7 @@ def profile_from_payload(
         verified_citations=verified,
         verified_hops=hops,
         has_conflict=conflict,
+        ambiguity_readings=ambiguity_readings,
         document_count=len(doc_ids),
     )
 

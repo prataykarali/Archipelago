@@ -1,6 +1,6 @@
 # Day 6 — 36 golden queries, live
 
-**Run:** 2026-12-12 23:53 · **Route:** `POST /api/chat` (real engine, live providers)
+**Run:** 2026-12-13 00:08 · **Route:** `POST /api/chat` (real engine, live providers)
 **Result:** 7/36 matched, 29 mismatched, 0 without a mode, 0 transport errors
 
 Mode is read from `response_mode` on the payload the browser receives, so this table also

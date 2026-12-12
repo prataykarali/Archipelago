@@ -1,0 +1,246 @@
+"""Producers for the Batch-1 signals: under-specified reference and evidence-bound conflict.
+
+Both are deliberately narrow. A detector that guesses produces a mode change nobody can
+defend, and the whole point of reopening this was to stop modes activating on signals that
+are not really there. So each detector has one job, one origin, and an explicit verdict for
+the case where it cannot tell.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+import re
+from typing import Any
+
+from .signal_contract import (
+    Signal,
+    SignalBasis,
+    SignalStatus,
+    SignalValidation,
+    absent,
+    unknown,
+)
+from .source_conflicts import opposing_papers
+
+ORIGIN_AMBIGUITY = "engine.signal_producers.detect_ambiguity"
+ORIGIN_CONFLICT = "engine.signal_producers.detect_conflict"
+
+# The shape of a reference that cannot resolve inside the question itself: a pronoun with no
+# antecedent, or a definite generic ("the tree", "the two of them"). This recognises the
+# shape, not every vague phrase — "What is a B+ tree?" is specific and must not match.
+_UNDERSPECIFIED = re.compile(
+    r"\b(?:it|them|they|this|that|these|those)\b"
+    r"|\b(?:the|these|those)\s+(?:two|three|former|latter)\b"
+    r"|\bthe\s+[a-z][a-z0-9+-]{1,24}\s*[.?!]*\s*$",
+    re.I,
+)
+# Hyphens are part of the token: "SST-2" and "cifar-10" are single condition names, and
+# splitting them at the hyphen silently empties the condition set and turns a "different
+# conditions" verdict into "cannot tell".
+_WORD = re.compile(r"[a-z0-9][a-z0-9+-]+", re.I)
+_HEAD_STOP = frozenset({"explain", "compare", "describe", "what", "which", "does", "cost"})
+
+# Named conditions. Two papers may only be called contradictory when they were measured
+# under a condition that can be shown to be the same one.
+CONDITION_TOKENS = frozenset(
+    {
+        "imagenet", "cifar", "cifar-10", "cifar-100", "sst-2", "sst2", "mnli", "qqp", "qnli",
+        "glue", "superglue", "squad", "squad2", "hotpotqa", "naturalquestions", "wikitext",
+        "mmlu", "hellaswag", "arc", "boolq", "coco", "msmarco", "ms-marco", "beir", "trec",
+        "bert", "roberta", "gpt-3", "gpt-4", "llama", "llama-2", "t5", "resnet", "vit",
+        "clip", "dpr", "bm25", "colbert",
+    }
+)
+
+
+def _words(text: str) -> list[str]:
+    return [w.casefold() for w in _WORD.findall(text or "")]
+
+
+def _passage(source: dict[str, Any]) -> str:
+    """The claim text, under whichever key the caller's stage happens to use."""
+    for key in ("text_passage", "snippet", "quote", "excerpt", "text"):
+        value = source.get(key)
+        if isinstance(value, str) and value.strip():
+            return value
+    return ""
+
+
+def detect_ambiguity(
+    query: str,
+    candidate_labels: Sequence[str] = (),
+    *,
+    disambiguating: Sequence[str] = (),
+) -> Signal:
+    """Decide whether the question has two or more live readings.
+
+    ``candidate_labels`` are the concepts retrieval can offer for the reference;
+    ``disambiguating`` are the labels evidence is actually bound to. Two readings plus bound
+    evidence is not ambiguity — the evidence answers the question — so that returns FALSE.
+    """
+    text = " ".join((query or "").split())
+    if not text:
+        return unknown("ambiguity", ORIGIN_AMBIGUITY, "empty question")
+
+    match = _UNDERSPECIFIED.search(text)
+    if not match:
+        return absent(
+            "ambiguity",
+            ORIGIN_AMBIGUITY,
+            "the question carries its own referent",
+            basis=SignalBasis.INTENT,
+        )
+
+    reference = match.group(0)
+    head = next((w for w in reversed(_words(reference)) if w not in _HEAD_STOP), "")
+    bound = {b.casefold() for b in disambiguating}
+    readings = sorted(
+        {
+            label
+            for label in candidate_labels
+            if label and head and head in {w.casefold() for w in _words(label)}
+        }
+    )
+
+    if len(readings) >= 2:
+        resolved = [r for r in readings if r.casefold() in bound]
+        if resolved:
+            return Signal(
+                name="ambiguity",
+                status=SignalStatus.FALSE,
+                basis=SignalBasis.INTENT,
+                origin=ORIGIN_AMBIGUITY,
+                validation=SignalValidation.VALIDATED,
+                rationale=(
+                    f"two readings exist for {reference!r} ({readings[0]!r}, {readings[1]!r}) "
+                    f"but evidence is bound to {resolved[0]!r}"
+                ),
+                value={"reference": reference, "readings": readings, "resolved_by": resolved[0]},
+                refs=tuple(readings),
+            )
+        return Signal(
+            name="ambiguity",
+            status=SignalStatus.PRESENT,
+            basis=SignalBasis.INTENT,
+            origin=ORIGIN_AMBIGUITY,
+            validation=SignalValidation.VALIDATED,
+            rationale=(
+                f"{reference!r} could mean {readings[0]!r} or {readings[1]!r}, and no evidence "
+                "in the turn resolves it"
+            ),
+            value={"reference": reference, "readings": readings},
+            refs=tuple(readings),
+        )
+
+    if len(readings) == 1:
+        return Signal(
+            name="ambiguity",
+            status=SignalStatus.FALSE,
+            basis=SignalBasis.INTENT,
+            origin=ORIGIN_AMBIGUITY,
+            validation=SignalValidation.VALIDATED,
+            rationale=f"only one concept matches {reference!r}: {readings[0]!r}",
+            value={"reference": reference, "readings": readings},
+            refs=tuple(readings),
+        )
+
+    return Signal(
+        name="ambiguity",
+        status=SignalStatus.INSUFFICIENT,
+        basis=SignalBasis.INTENT,
+        origin=ORIGIN_AMBIGUITY,
+        validation=SignalValidation.UNVALIDATED,
+        rationale=(
+            f"{reference!r} is under-specified, but no candidate concept matches {head!r}, so "
+            "the readings cannot be enumerated"
+        ),
+        value={"reference": reference, "head": head, "readings": []},
+    )
+
+
+def detect_conflict(sources: Sequence[dict[str, Any]] = ()) -> Signal:
+    """Decide whether two sources genuinely contradict each other.
+
+    ``source_conflicts.opposing_papers`` finds opposite directions on a shared metric. That
+    is necessary and not sufficient: the same metric under different named conditions is two
+    results, not a contradiction. So a pair is only actionable when the condition is the
+    same one, FALSE when the conditions are named and differ, and INSUFFICIENT when no
+    condition is named at all.
+    """
+    material = [s for s in sources if isinstance(s, dict)]
+    if not material:
+        return unknown("conflict", ORIGIN_CONFLICT, "no sources to compare")
+
+    pair = opposing_papers(material)
+    if pair is None:
+        return absent(
+            "conflict",
+            ORIGIN_CONFLICT,
+            f"{len(material)} source(s) screened, no opposing direction on a shared metric",
+            basis=SignalBasis.EVIDENCE,
+            refs=tuple(
+                str(s.get("doc_id")) for s in material if s.get("doc_id")
+            )[:8],
+        )
+
+    metric, first, second = pair
+    first_conditions = set(_words(_passage(first))) & CONDITION_TOKENS
+    second_conditions = set(_words(_passage(second))) & CONDITION_TOKENS
+    shared = first_conditions & second_conditions
+    doc_a, doc_b = str(first.get("doc_id") or ""), str(second.get("doc_id") or "")
+
+    if shared:
+        condition = sorted(shared)[0]
+        return Signal(
+            name="conflict",
+            status=SignalStatus.PRESENT,
+            basis=SignalBasis.EVIDENCE,
+            origin=ORIGIN_CONFLICT,
+            validation=SignalValidation.VALIDATED,
+            rationale=(
+                f"{doc_a} and {doc_b} report opposite directions for {metric} under the same "
+                f"condition ({condition})"
+            ),
+            value={
+                "metric": metric,
+                "doc_a": doc_a,
+                "doc_b": doc_b,
+                "condition": condition,
+            },
+            refs=(doc_a, doc_b),
+        )
+
+    if first_conditions and second_conditions:
+        return Signal(
+            name="conflict",
+            status=SignalStatus.FALSE,
+            basis=SignalBasis.EVIDENCE,
+            origin=ORIGIN_CONFLICT,
+            validation=SignalValidation.VALIDATED,
+            rationale=(
+                f"opposite directions for {metric}, but under different named conditions "
+                f"({sorted(first_conditions)[0]} vs {sorted(second_conditions)[0]}): two "
+                "results, not a contradiction"
+            ),
+            value={
+                "metric": metric,
+                "doc_a": doc_a,
+                "doc_b": doc_b,
+                "conditions": [sorted(first_conditions), sorted(second_conditions)],
+            },
+            refs=(doc_a, doc_b),
+        )
+
+    return Signal(
+        name="conflict",
+        status=SignalStatus.INSUFFICIENT,
+        basis=SignalBasis.EVIDENCE,
+        origin=ORIGIN_CONFLICT,
+        validation=SignalValidation.UNVALIDATED,
+        rationale=(
+            f"opposite directions for {metric} in {doc_a} and {doc_b}, but the condition is "
+            "not named in at least one passage, so comparability cannot be established"
+        ),
+        value={"metric": metric, "doc_a": doc_a, "doc_b": doc_b},
+        refs=(doc_a, doc_b),
+    )
