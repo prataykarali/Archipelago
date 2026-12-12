@@ -413,6 +413,27 @@ import { renderEvidenceExportBar, renderFollowUpChips } from './23-followups-exp
                     if (done) {
                         if (streamIdleTimeoutId) window.clearTimeout(streamIdleTimeoutId);
                         buffer += decoder.decode();
+                        if (!metadataParsed && buffer) {
+                            const idx = buffer.indexOf('[STREAM_START]');
+                            if (idx !== -1) {
+                                const metaStr = buffer.substring(0, idx).trim();
+                                buffer = buffer.substring(idx + '[STREAM_START]'.length).replace(/^\n+/, '');
+                                metadataParsed = true;
+                                parseAndApplyStreamMetadata(metaStr, {
+                                    applyCorpusProfileUi, populatePipeline, populateTopology, updateBookStackForQuery,
+                                });
+                            } else if (buffer.trim().startsWith('{')) {
+                                metadataParsed = true;
+                                try {
+                                    const errPayload = JSON.parse(buffer.trim());
+                                    buffer = errPayload.error || errPayload.message || 'Unable to complete response. Please retry.';
+                                } catch (_) {
+                                    buffer = 'Unable to complete response. Please retry.';
+                                }
+                            } else {
+                                metadataParsed = true;
+                            }
+                        }
                         if (buffer) {
                             const { ready } = splitSafeStreamChunk(buffer, { finalFlush: true });
                             if (ready) consumeTextChunk(ready);
