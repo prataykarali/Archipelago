@@ -131,7 +131,7 @@ function openBookOrUnavailable(book) {
                 <!-- Helpful prompt box -->
                 <div class="reader-ref-prompt w-full max-w-lg px-4 py-3 flex items-start gap-3">
                     <i class="fa-solid fa-comment-dots" style="margin-top:2px;font-size:0.95rem;color:#2563eb;"></i>
-                    <span>This textbook is indexed for search &amp; citation — the full PDF is on the reference shelf. Ask the chat a question about it (e.g. &ldquo;<em>${escapeHTML(topics[0] || title.split(' ')[0])}</em>&rdquo;) to retrieve page-linked passages.</span>
+                    <span>This textbook is indexed for search &amp; citation — the full PDF is on the reference shelf. Ask the chat a question about it (e.g. &ldquo;<em>${escapeHTML(topics[0] || title.split(' ')[0])}</em>&rdquo;) to retrieve research corpus records.</span>
                 </div>
 
                 <button type="button" onclick="closeReadingMode()" style="margin-top:4px;padding:9px 22px;border-radius:8px;border:1px solid #c7d2fe;background:#eef2ff;color:#3730a3;font-size:0.78rem;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:8px;" onmouseover="this.style.background='#e0e7ff'" onmouseout="this.style.background='#eef2ff'">
@@ -151,7 +151,7 @@ function openReadingMode(book) {
     if (!modal || !titleEl || !typeEl || !contentEl) return;
     state._readingBook = book;
 
-    const typeLabel = book.type === 'textbook' ? 'Textbook' : book.type === 'paper' ? 'Paper' : book.type === 'passage' ? 'Passage' : 'Syllabus';
+    const typeLabel = book.type === 'textbook' ? 'Textbook' : book.type === 'paper' ? 'Paper' : book.type === 'passage' ? 'Record' : 'Syllabus';
     const typeColor = book.type === 'textbook' ? 'bg-amber-400/15 text-amber-400 border-amber-400/20'
         : book.type === 'paper' || book.type === 'passage' ? 'bg-accentCyan/15 text-accentCyan border-accentCyan/20'
         : 'bg-accentPurple/15 text-accentPurple border-accentPurple/20';
@@ -228,7 +228,7 @@ function closeReadingMode(fromPopstate = false) {
 
 function highlightPassageText(text, highlight, citedSpans) {
     const raw = String(text || '');
-    if (!raw.trim()) return '<p class="text-gray-500 italic text-xs">No passage text available for this page.</p>';
+    if (!raw.trim()) return '<p class="text-gray-500 italic text-xs">No excerpt available for this page.</p>';
 
     // Prefer exact char spans from /api/page-view when present
     if (Array.isArray(citedSpans) && citedSpans.length && citedSpans.some(s => s && (s.start_char != null || s.start != null))) {

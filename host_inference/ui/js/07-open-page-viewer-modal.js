@@ -29,8 +29,8 @@ async function openPageViewerModal(docId, page = 1, highlight = '') {
         content: `
             <div class="flex flex-col items-center justify-center gap-3 py-16 text-gray-400">
                 <i class="fa-solid fa-spinner fa-spin text-2xl text-accentPurple"></i>
-                <span class="text-sm font-medium">Loading indexed passage…</span>
-                <span class="text-xs text-gray-500">PDF page is open — switch to Passage when text is ready.</span>
+                <span class="text-sm font-medium">Loading indexed text…</span>
+                <span class="text-xs text-gray-500">PDF page is open — switch to Text when ready.</span>
             </div>
         `
     });

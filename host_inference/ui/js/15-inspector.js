@@ -48,7 +48,7 @@ function _sourceCategory(cite) {
         return { label: 'Institutional Licensed', icon: 'fa-building-columns', color: 'text-amber-400', badgeCls: 'bg-amber-500/20 border-amber-500/35 text-amber-300', kind };
     }
     if (kind === 'verified_full_text_passage') {
-        return { label: 'Verified Full-Text Passage', icon: 'fa-circle-check', color: 'text-emerald-300', badgeCls: 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200', kind };
+        return { label: 'Verified Full-Text Record', icon: 'fa-circle-check', color: 'text-emerald-300', badgeCls: 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200', kind };
     }
     const cat = (cite.source_category || cite.category || cite.type || '').toLowerCase();
     const isPearson = Boolean(cite.is_pearson || cite.subscription_id || (cite.book_id && !isNaN(Number(cite.book_id))));
@@ -172,7 +172,7 @@ function populateTrace(trace) {
         return;
     }
     const latencyStr = trace.stage_timings_ms?.total_ms != null ? `${trace.stage_timings_ms.total_ms} ms` : 'Pending completion';
-    const passagesStr = `${trace.grounded_passages || 0} cited passage${(trace.grounded_passages || 0) === 1 ? '' : 's'}`;
+    const passagesStr = `${trace.grounded_passages || 0} cited corpus record${(trace.grounded_passages || 0) === 1 ? '' : 's'}`;
     const hopsStr = `${trace.graph_hops || 0} hop${(trace.graph_hops || 0) === 1 ? '' : 's'}`;
 
     const rows = [
@@ -188,13 +188,13 @@ function populateTrace(trace) {
         _traceRow('Response Cache', trace.cache_status || 'Unknown', 'fa-box-archive', 'text-sky-400'),
         _traceRow('Release / Graph', `${trace.release_sha || 'Unknown'} / ${trace.graph_revision || 'Unknown'}`, 'fa-code-commit', 'text-slate-300'),
         _traceRow('Source Documents', (trace.source_document_ids || []).join(', ') || 'None', 'fa-book', 'text-slate-300'),
-        _traceRow('Passage IDs', (trace.passage_ids || []).join(', ') || 'None', 'fa-paragraph', 'text-slate-300'),
+        _traceRow('Corpus Record IDs', (trace.passage_ids || []).join(', ') || 'None', 'fa-paragraph', 'text-slate-300'),
         _traceRow('Retrieval Time', trace.stage_timings_ms?.evidence_retrieval_ms != null ? `${trace.stage_timings_ms.evidence_retrieval_ms} ms` : 'Not reported', 'fa-magnifying-glass', 'text-slate-300'),
         _traceRow('Provider TTFT', trace.stage_timings_ms?.provider_ttft_ms != null ? `${trace.stage_timings_ms.provider_ttft_ms} ms` : 'Not reported', 'fa-stopwatch', 'text-slate-300'),
         _traceRow('Template', trace.template_id ? `${trace.template_id} (${trace.template_influenced ? 'used' : 'not used'})` : 'None', 'fa-file-lines', 'text-slate-300'),
         _traceRow('Evidence Coverage', passagesStr, 'fa-file-lines', 'text-sky-400'),
         _traceRow('Measured Latency', latencyStr, 'fa-stopwatch', 'text-amber-300'),
-        _traceRow('Passage Provenance', trace.provenance_status || 'Unknown', 'fa-shield-halved', 'text-emerald-400'),
+        _traceRow('Evidence Provenance', trace.provenance_status || 'Unknown', 'fa-shield-halved', 'text-emerald-400'),
         _traceRow('Claim Support', trace.claim_support_status || 'Not assessed', 'fa-circle-question', 'text-amber-300'),
         _traceRow('Reader Page', trace.reader_page_verified ? 'Automatically checked' : 'Not checked', 'fa-book-open', 'text-amber-300'),
     ];
@@ -256,15 +256,15 @@ function renderGroundingBadge(trace, metadata = null) {
     } else if (isConversational && !isEvidenceBacked) {
         parts.push('Conversational');
     } else if (isAbstention) {
-        parts.push(isEvidenceBacked ? 'Abstention' : 'Abstention · No Source Passages');
+        parts.push(isEvidenceBacked ? 'Abstention' : 'Abstention · Not in Research Corpus');
     } else if (!isEvidenceBacked) {
-        parts.push('General Explanation · No Source Passages');
+        parts.push('General Explanation · No Corpus Records');
     } else if (trace.synthesis_mode && modeLabels[trace.synthesis_mode]) {
         parts.push(modeLabels[trace.synthesis_mode]);
     } else {
         parts.push('Evidence-Backed');
     }
-    if (passages > 0 && isEvidenceBacked) parts.push(`${passages} cited passage${passages > 1 ? 's' : ''}`);
+    if (passages > 0 && isEvidenceBacked) parts.push(`${passages} cited record${passages > 1 ? 's' : ''}`);
     if (hops > 0) parts.push(`${hops} graph hop${hops > 1 ? 's' : ''}`);
     if (latency) parts.push(latency);
 
@@ -279,7 +279,7 @@ function renderGroundingBadge(trace, metadata = null) {
 function updateRetrievalModeIndicator(trace) {
     const el = document.getElementById('retrieval-mode-indicator');
     if (!el) return;
-    const mode = (trace && trace.retrieval_mode) ? trace.retrieval_mode : 'Graph-Assisted Traversal (OKF + Provenance-Checked Passages; Graph Edges Review Pending)';
+    const mode = (trace && trace.retrieval_mode) ? trace.retrieval_mode : 'Graph-Assisted Traversal (Research Corpus)';
     el.textContent = mode;
     el.classList.remove('hidden');
 }

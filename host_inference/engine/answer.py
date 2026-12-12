@@ -48,6 +48,7 @@ from .graph import LibraryGraph
 from .links import source_links
 from .llm import (
     PRE_FIRST_TOKEN_BUDGET_SECONDS,
+    STREAM_FIRST_TOKEN_TIMEOUT_SECONDS,
     STREAM_TOTAL_DEADLINE_SECONDS,
     fallback_config,
     last_provider_error,
@@ -792,15 +793,22 @@ class Engine:
         selected = None
         first_token = None
         stream = None
-        wait_started = time.perf_counter()
-        rem_total = max(0.05, deadline - wait_started)
-        ft_deadline = wait_started + min(PRE_FIRST_TOKEN_BUDGET_SECONDS, rem_total * 0.6)
-        candidates = (config, fallback_config(config)) if config else ()
-        for candidate in candidates:
-            if candidate is None:
-                continue
-            if time.perf_counter() >= ft_deadline:
+        candidates = [c for c in ((config, fallback_config(config)) if config else ()) if c is not None]
+        for idx, candidate in enumerate(candidates):
+            now = time.perf_counter()
+            rem_total = max(0.0, deadline - now)
+            if rem_total <= 0.5:
                 break
+            remaining_candidates = max(1, len(candidates) - idx)
+            per_candidate_ft = max(
+                1.5,
+                min(
+                    STREAM_FIRST_TOKEN_TIMEOUT_SECONDS,
+                    PRE_FIRST_TOKEN_BUDGET_SECONDS / remaining_candidates,
+                    rem_total * 0.65,
+                ),
+            )
+            ft_deadline = min(deadline - 0.5, now + per_candidate_ft)
             try:
                 if reply_detail == "expanded" or reply_template_id:
                     attempt = iter(

@@ -134,8 +134,8 @@ POLISH_ROUTES = frozenset(
 XKIRO_DEFAULT_BASE_URL = "https://api.xkiro.com/v1"
 XKIRO_DEFAULT_MODEL = "cohere/command-a"
 NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1"
-NVIDIA_DEFAULT_MODEL = "nvidia/nemotron-3-super-120b-a12b"
-NVIDIA_ACTIVE_FALLBACK_MODEL = "google/gemma-4-31b-it"
+NVIDIA_DEFAULT_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b"
+NVIDIA_ACTIVE_FALLBACK_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b"
 
 # Fallback chain: xkiro (primary, user constraint) -> nvidia
 PROVIDER_ORDER = ("xkiro", "nvidia")
@@ -217,6 +217,7 @@ def complete(config: ProviderConfig, text: str) -> str:
             "model": config["model"],
             "temperature": REPLY_TEMPERATURE,
             "max_tokens": REPLY_MAX_TOKENS,
+            **({"reasoning_effort": "none"} if config["provider"] == "nvidia" else {}),
             "messages": [
                 {"role": "system", "content": REPLY_SYSTEM_PROMPT},
                 {"role": "user", "content": json.dumps({"academic_evidence": text})},
@@ -225,7 +226,8 @@ def complete(config: ProviderConfig, text: str) -> str:
         timeout=COMPLETE_TIMEOUT_SECONDS,
     )
     response.raise_for_status()
-    return str(response.json()["choices"][0]["message"]["content"]).strip()
+    msg = response.json()["choices"][0]["message"]
+    return str(msg.get("content") or msg.get("reasoning_content") or "").strip()
 
 
 def _tighten_socket_timeout(resp: object, remaining_sec: float) -> None:
@@ -493,7 +495,7 @@ def stream_completion(
                     fr = choice.get("finish_reason")
                     if isinstance(fr, str) and fr.strip():
                         finish_reason = fr.strip().lower()
-                    delta = (choice.get("delta") or {}).get("content", "")
+                    delta = (choice.get("delta") or {}).get("content") or ""
                 else:
                     delta = ""
             except Exception:
