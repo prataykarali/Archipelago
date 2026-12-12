@@ -601,6 +601,54 @@ class Engine:
             claim_support["stripped_unsupported_markers"] = stripped_markers
         payload["claim_support"] = claim_support
         payload["trace"]["claim_support_status"] = claim_support["status"]
+
+        # --- Day 6 §10/§12: choose the answer mode, then sanitise the generated text -----
+        # Imported here rather than at module scope: the routing layer is only needed once a
+        # response actually exists, and a module-level import would pull engine.intent into
+        # the answer engine's import cycle for no benefit.
+        from engine.intent_modes import mode_title, profile_from_payload
+        from engine.response_policy import decide
+        from engine.response_scrubber import scrub
+        from engine.response_templates_v2 import template_id_for
+
+        profile = profile_from_payload(
+            payload, hops=hops, intent=str(extra.get("intent_category") or route)
+        )
+        decision = decide(profile)
+
+        # The registry that matters is the closed world: the documents the corpus holds. When
+        # the bounded corpus is not active we fall back to the cited ids, which makes the
+        # citation check a no-op rather than inventing a stricter rule than Day 3 defined.
+        known_ids: set[str] = set(bounded_doc_ids or ())
+        if not known_ids:
+            known_ids = {
+                str(cite.get("doc_id"))
+                for cite in payload["citations"]
+                if isinstance(cite, dict) and cite.get("doc_id")
+            }
+        # Protect the titles of the documents actually cited, so a published title containing
+        # the word is never rewritten into a paraphrase of itself.
+        protected = [
+            str(cite.get("title"))
+            for cite in payload["citations"]
+            if isinstance(cite, dict) and cite.get("title")
+        ]
+        scrubbed = scrub(text, payload["citations"], known_ids, protected_titles=protected)
+        text = scrubbed.text
+
+        payload["response_mode"] = int(decision.mode)
+        payload["response_mode_title"] = mode_title(decision.mode)
+        payload["response_template_id"] = template_id_for(decision.mode)
+        payload["policy_priority"] = decision.rule_priority
+        payload["policy_rationale"] = decision.rationale
+        payload["scrub"] = {
+            "outcome": str(scrubbed.outcome),
+            "removed": list(scrubbed.removed),
+            "reasons": list(scrubbed.reasons),
+        }
+        payload["trace"]["response_mode"] = int(decision.mode)
+        payload["trace"]["policy_priority"] = decision.rule_priority
+
         return {
             "route": route,
             "contract": contract,

@@ -128,6 +128,41 @@ class EvidenceProfile:
         }
 
 
+def profile_from_payload(
+    payload: dict[str, object], *, hops: int, intent: str
+) -> EvidenceProfile:
+    """Build a profile from an assembled response payload.
+
+    Deliberately conservative: it reads only signals the payload already carries, and leaves
+    every ask-flag at ``False`` rather than inferring intent from keywords a second time
+    (``engine/intent.py`` is the one place allowed to do that). The effect is that a turn
+    lands on abstention / single-fact / multi-hop today, and reaches the richer modes once
+    ask-flags are supplied by the Stage-1 category mapping.
+    """
+    raw_citations = payload.get("citations")
+    citations = [c for c in raw_citations if isinstance(c, dict)] if isinstance(raw_citations, list) else []
+    counted = payload.get("verified_citation_count")
+    verified = counted if isinstance(counted, int) else len(citations)
+    doc_ids = {str(c.get("doc_id")) for c in citations if c.get("doc_id")}
+
+    conflict = any(
+        bool(payload.get(key)) for key in ("source_conflicts", "conflicts", "conflict_detected")
+    )
+
+    try:
+        category = IntentCategory(intent)
+    except ValueError:
+        category = IntentCategory.CONCEPT_LEARNING
+
+    return EvidenceProfile(
+        intent=category,
+        verified_citations=verified,
+        verified_hops=hops,
+        has_conflict=conflict,
+        document_count=len(doc_ids),
+    )
+
+
 def mode_title(mode: ResponseMode | int) -> str:
     """Title for a mode, tolerant of an int arriving from a deserialised payload.
 
