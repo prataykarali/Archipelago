@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-12T22:28:59",
+  "generated": "2026-12-12T22:52:59",
   "verdict": "PASSED",
   "port": 5099,
   "checks_passed": 16,
@@ -23,49 +23,49 @@
       "point": "A34-idle",
       "name": "Visible clip playing at idle",
       "passed": true,
-      "detail": "welcome-avatar/hi playing t=3.434 rs=4",
+      "detail": "welcome-avatar/hi playing t=3.769 rs=4",
       "samples": []
     },
     {
       "point": "A34-after-send",
       "name": "Clip playing after send",
       "passed": true,
-      "detail": "sticky-avatar/think playing t=6.357 rs=4",
+      "detail": "sticky-avatar/think playing t=6.818 rs=4",
       "samples": []
     },
     {
       "point": "A34-after-repeat",
       "name": "Clip playing after repeat",
       "passed": true,
-      "detail": "sticky-avatar/think playing t=7.749 rs=4",
+      "detail": "sticky-avatar/think playing t=6.719 rs=4",
       "samples": []
     },
     {
       "point": "A34-after-third",
       "name": "Clip playing after third",
       "passed": true,
-      "detail": "sticky-avatar/think playing t=5.373 rs=4",
+      "detail": "sticky-avatar/think playing t=4.731 rs=4",
       "samples": []
     },
     {
       "point": "A21-error",
       "name": "Composer releases after a failed request",
       "passed": true,
-      "detail": "released in 0.5s (limit 25.0s)",
+      "detail": "released in 0.4s (limit 25.0s)",
       "samples": []
     },
     {
       "point": "A34-error",
       "name": "Clip playing after failed request",
       "passed": true,
-      "detail": "sticky-avatar/think playing t=6.844 rs=4",
+      "detail": "sticky-avatar/think playing t=6.123 rs=4",
       "samples": []
     },
     {
       "point": "A34-blur",
       "name": "Clip playing after blur/refocus",
       "passed": true,
-      "detail": "sticky-avatar/think playing t=9.9 rs=4",
+      "detail": "sticky-avatar/think playing t=9.14 rs=4",
       "samples": []
     },
     {
@@ -93,14 +93,14 @@
       "point": "A20",
       "name": "Responses appear in chat",
       "passed": true,
-      "detail": "3/3 turns produced >=40 chars; send:4861ch/17.1s; repeat:3630ch/21.7s; third:3263ch/28.0s",
+      "detail": "3/3 turns produced >=40 chars; send:3524ch/17.7s; repeat:3429ch/10.1s; third:4469ch/18.2s",
       "samples": []
     },
     {
       "point": "A21",
       "name": "Chat never stuck (composer returns to idle every turn)",
       "passed": true,
-      "detail": "send idle=16.4s; repeat idle=21.0s; third idle=27.3s",
+      "detail": "send idle=16.9s; repeat idle=9.3s; third idle=17.5s",
       "samples": []
     },
     {
@@ -122,10 +122,11 @@
     {
       "id": "A1-prose",
       "note": "the word inside generated answers is Day 6 scrubber scope, not UI wording",
-      "count": 2,
+      "count": 3,
       "samples": [
-        ", number of layers, hidden dimensions, attention head counts), detailed mathematical formulations of the attention equat",
-        "[S1, S3]\n\nRetriever Module: A retriever module is necessary to identify and retrieve relevant documents or passages from"
+        "The generator (typically an LLM) then conditions its output on the retrieved passages alongside the original query",
+        ", using FAISS or ScaNN) to retrieve the top-k passages",
+        "Step 3: Concatenate the retrieved passages with the query prompt and feed the combined input to the LLM generator"
       ]
     }
   ],
@@ -134,11 +135,11 @@
       "label": "send",
       "rows_before": 0,
       "rows_after": 1,
-      "first_text_s": 9.8,
-      "idle_return_s": 16.4,
-      "elapsed_s": 17.1,
-      "text_len": 4861,
-      "text_head": "Live Provider (Fallback) \u00b7 3 cited records \u00b7 2 graph hops \u00b7 15739.8 ms\n\nDirect Answer\n\nA Transformer is a sequence-to-sequence neural architecture introduced by",
+      "first_text_s": 3.8,
+      "idle_return_s": 16.9,
+      "elapsed_s": 17.7,
+      "text_len": 3524,
+      "text_head": "Live Provider (XKIRO) \u00b7 3 cited records \u00b7 2 graph hops \u00b7 16256.7 ms\n\nCharacteristics of the Transformer Architecture:\n\nSelf-Attention Mechanism:\nThe Transformer",
       "stuck": false,
       "composer": {
         "icon": "fa-solid fa-arrow-up text-sm",
@@ -152,11 +153,11 @@
       "label": "repeat",
       "rows_before": 1,
       "rows_after": 2,
-      "first_text_s": 4.8,
-      "idle_return_s": 21.0,
-      "elapsed_s": 21.7,
-      "text_len": 3630,
-      "text_head": "Live Provider (XKIRO) \u00b7 3 cited records \u00b7 2 graph hops \u00b7 20482.1 ms\n\nDirect Answer\n\nThe Transformer architecture, introduced by Vaswani et al. (2017), is charac",
+      "first_text_s": 2.4,
+      "idle_return_s": 9.3,
+      "elapsed_s": 10.1,
+      "text_len": 3429,
+      "text_head": "Live Provider (XKIRO) \u00b7 3 cited records \u00b7 2 graph hops \u00b7 8667.5 ms\n\nCharacteristics of the Transformer Architecture:\n\nSelf-Attention Mechanism:\nThe Transformer ",
       "stuck": false,
       "composer": {
         "icon": "fa-solid fa-arrow-up text-sm",
@@ -170,11 +171,11 @@
       "label": "third",
       "rows_before": 2,
       "rows_after": 3,
-      "first_text_s": 5.1,
-      "idle_return_s": 27.3,
-      "elapsed_s": 28.0,
-      "text_len": 3263,
-      "text_head": "Live Provider (XKIRO) \u00b7 3 cited records \u00b7 2 graph hops \u00b7 26760 ms\n\nDirect Answer\n\nThe prerequisites for learning Retrieval-Augmented Generation (RAG) include:\n\n",
+      "first_text_s": 7.7,
+      "idle_return_s": 17.5,
+      "elapsed_s": 18.2,
+      "text_len": 4469,
+      "text_head": "Live Provider (Fallback) \u00b7 3 cited records \u00b7 2 graph hops \u00b7 17177.4 ms\n\nQuestion: Trace the prerequisites for learning retrieval-augmented generation.\n\nDirect A",
       "stuck": false,
       "composer": {
         "icon": "fa-solid fa-arrow-up text-sm",
@@ -225,7 +226,7 @@
           "paused": false,
           "ended": false,
           "readyState": 4,
-          "currentTime": 3.434,
+          "currentTime": 3.769,
           "duration": 10.005,
           "isHiddenClass": false,
           "opacity": 1,
@@ -275,7 +276,7 @@
           "paused": false,
           "ended": false,
           "readyState": 4,
-          "currentTime": 6.357,
+          "currentTime": 6.818,
           "duration": 10.005,
           "isHiddenClass": false,
           "opacity": 1,
@@ -310,7 +311,7 @@
           "paused": false,
           "ended": false,
           "readyState": 4,
-          "currentTime": 7.749,
+          "currentTime": 6.719,
           "duration": 10.005,
           "isHiddenClass": false,
           "opacity": 1,
@@ -345,7 +346,7 @@
           "paused": false,
           "ended": false,
           "readyState": 4,
-          "currentTime": 5.373,
+          "currentTime": 4.731,
           "duration": 10.005,
           "isHiddenClass": false,
           "opacity": 1,
@@ -380,7 +381,7 @@
           "paused": false,
           "ended": false,
           "readyState": 4,
-          "currentTime": 6.844,
+          "currentTime": 6.123,
           "duration": 10.005,
           "isHiddenClass": false,
           "opacity": 1,
@@ -415,7 +416,7 @@
           "paused": false,
           "ended": false,
           "readyState": 4,
-          "currentTime": 9.9,
+          "currentTime": 9.14,
           "duration": 10.005,
           "isHiddenClass": false,
           "opacity": 1,

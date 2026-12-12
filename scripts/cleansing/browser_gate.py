@@ -21,19 +21,19 @@ Exit code 0 only when every check passes.
 
 from __future__ import annotations
 
+from dataclasses import asdict, dataclass, field
 import json
 import os
+from pathlib import Path
 import re
 import shutil
 import socket
 import subprocess
 import sys
 import time
+from typing import Any
 import urllib.error
 import urllib.request
-from dataclasses import asdict, dataclass, field
-from pathlib import Path
-from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 REPORT_DIR = REPO_ROOT / "docs/reports/cleansing/browser_gate"
@@ -224,7 +224,7 @@ def boot_server() -> subprocess.Popen[bytes]:
     log = REPORT_DIR / "server.log"
     REPORT_DIR.mkdir(parents=True, exist_ok=True)
     handle = log.open("wb")
-    proc = subprocess.Popen(  # noqa: S603 - fixed argv, no shell
+    proc = subprocess.Popen(
         [sys.executable, str(REPO_ROOT / "host_inference/server.py")],
         cwd=str(REPO_ROOT / "host_inference"),
         env=env,
@@ -415,7 +415,6 @@ def main() -> int:
 
             # --- forced client-side failure: does the composer release? -------
             page.route("**/api/chat*", lambda route: route.abort())
-            before_err = page.evaluate(JS_ASSISTANT_COUNT)
             page.fill("#chat-input", "This request is aborted on purpose.")
             page.click("#send-btn")
             released_at: float | None = None
@@ -462,7 +461,7 @@ def main() -> int:
                 page.wait_for_timeout(1500)
                 pipeline_open = True
                 page.screenshot(path=str(REPORT_DIR / "06-pipeline-open.png"))
-            except Exception as exc:  # noqa: BLE001 - absence is reported, not raised
+            except Exception as exc:
                 print(f"[warn] could not open pipeline: {exc}")
 
             # --- text-level cleansing -----------------------------------------
@@ -598,7 +597,7 @@ def main() -> int:
         if browser is not None:
             try:
                 browser.close()
-            except Exception:  # noqa: BLE001 - teardown must not mask a verdict
+            except Exception:
                 pass
         proc.terminate()
         try:
