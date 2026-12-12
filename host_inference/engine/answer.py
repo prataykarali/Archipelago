@@ -733,7 +733,7 @@ class Engine:
             anchor_node = self.graph.nodes[result["anchor"]]
             safe_text = redact_for_model(str(anchor_node.get("summary") or grounded_text))
         if retrieved_passages:
-            safe_text += "\n\nRetrieved source passages:\n" + retrieved_passages
+            safe_text += "\n\nRetrieved source records:\n" + retrieved_passages
         if route in {"DISCONNECTED", "MULTI_CONCEPT"}:
             safe_text += (
                 "\n\nGuidance: Explain all requested concepts, their mathematical or conceptual "
@@ -754,7 +754,7 @@ class Engine:
             )
         if not evidence_backed:
             safe_text += (
-                "\n\nGuidance: Zero verified full-text PDF passages were retrieved for this query "
+                "\n\nGuidance: Zero verified full-text corpus documents were retrieved for this query "
                 "(only concept summary or metadata records exist). State this explicitly in a "
                 "brief Limitations note and never fabricate citations, page numbers, or links."
             )

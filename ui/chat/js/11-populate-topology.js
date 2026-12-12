@@ -287,7 +287,9 @@ import { buildArrowMarkerDefs, buildDeduplicatedTopology, clearStaleInspectorSta
         // Global setting for rendering in-chat concept graph cards
         // The in-chat graph is part of every grounded reply.  A stale local
         // preference must not silently make it disappear.
-        window.showGraphCards = true;
+        // §8: graph visualisation is not shown in the chat surface. The graph still
+// drives retrieval and reasoning; only its rendering is off by default.
+        window.showGraphCards = false;
 
         function toggleGraphCardsSetting() {
             window.showGraphCards = !window.showGraphCards;

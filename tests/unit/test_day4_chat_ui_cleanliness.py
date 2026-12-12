@@ -62,6 +62,26 @@ def test_no_separate_sources_panel_is_rendered() -> None:
     assert 'id="inspector-evidence-section" class="hidden' in html, (
         "the separate evidence section is visible again"
     )
+    # Second panel, caught by the EGM goldfish audit: the per-answer
+    # "Sources & Resources (N)" details block built by wrapLibraryInventorySection.
+    wrap = (SERVED / "js/03-wrap-library-inventory-secti.js").read_text()
+    assert "const SEPARATE_SOURCES_PANEL_ENABLED = false;" in wrap, (
+        "the second sources panel is enabled again"
+    )
+    assert "SEPARATE_SOURCES_PANEL_ENABLED && otherSources.length" in wrap, (
+        "the sources details block is rendered unconditionally again"
+    )
+
+
+def test_in_chat_graph_cards_are_off_by_default() -> None:
+    topology = (SERVED / "js/11-populate-topology.js").read_text()
+    assert "window.showGraphCards = false;" in topology, (
+        "in-chat graph cards are being rendered by default again (§8)"
+    )
+    html = (SERVED / "fragments/chat-operations.html").read_text()
+    assert 'id="inspector-pane-graph" class="hidden' in html, (
+        "the graph pane is visible on first paint again (§8)"
+    )
 
 
 def test_librarian_clip_is_not_paused_on_hide() -> None:

@@ -287,6 +287,9 @@ function updateRetrievalModeIndicator(trace) {
 // ── Main population (called from 08-send-message.js) ────────────────────────
 
 function populateInspector(metadata) {
+    // §8: the graph pane must never be visible, including the empty first paint.
+    const graphPaneEarly = document.getElementById('inspector-pane-graph');
+    if (graphPaneEarly) graphPaneEarly.classList.add('hidden');
     if (!metadata) {
         populateEvidence([]);
         populateTrace(null);
@@ -339,6 +342,10 @@ function populateInspector(metadata) {
 // ── Scroll to citation from inline [N] click ────────────────────────────────
 
 function scrollToEvidence(index) {
+    // §8 keeps the evidence list hidden by default; a user clicking an inline [N]
+    // citation is an explicit request, so reveal it rather than scrolling to nothing.
+    const evidenceSection = document.getElementById('inspector-evidence-section');
+    if (evidenceSection) evidenceSection.classList.remove('hidden');
     switchInspectorTab('evidence');
     const pipeline = document.getElementById('pipeline-panel');
     if (pipeline && !isPanelOpen(pipeline)) {

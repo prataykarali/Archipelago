@@ -253,6 +253,9 @@ const CHAT_RESPONSE_TIMEOUT_MS = 55000;
             root.dataset.avatarPauseGuard = '1';
             root.querySelectorAll('video').forEach((vid) => {
                 vid.addEventListener('pause', () => {
+                    // A finished clip fires 'pause' before 'ended'; the ended
+                    // handler owns advancing the story, so leave it alone.
+                    if (vid.ended) return;
                     if (root.dataset.avatarMode === 'paused') return;
                     if (vid.classList.contains('is-hidden')) return;
                     if (root.id === 'sticky-avatar') {

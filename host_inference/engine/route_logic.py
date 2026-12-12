@@ -956,7 +956,7 @@ def route(self, query: str) -> tuple[str, str, str | None, dict]:
             )
             return (
                 "GENERAL_EXPLANATION",
-                f"**{query.strip(' ?.')}** is an academic topic with insufficient local passage "
+                f"**{query.strip(' ?.')}** is an academic topic with insufficient local evidence "
                 "support or no standalone concept node in the current catalog. This response uses "
                 "general foundational knowledge rather than local catalog citations.",
                 None,

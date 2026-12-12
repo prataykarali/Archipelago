@@ -1,3 +1,5 @@
+// §8: keep the separate sources panel out of the chat surface entirely.
+const SEPARATE_SOURCES_PANEL_ENABLED = false;
 // Auto-split from ui/chat/index.html — 03-wrap-library-inventory-secti.js
 // Feature module 4 of 22.
 import { state } from './00-state.js';
@@ -174,7 +176,9 @@ import { applyCorpusProfileUi } from './22-welcome-suggestions.js';
                             </div>
                         `;
                     }
-                    if (otherSources.length) {
+                    // §8: no separate sources panel. Inline citations in the answer are the only
+                    // source surface; this block is retained behind a flag for future opt-in.
+                    if (SEPARATE_SOURCES_PANEL_ENABLED && otherSources.length) {
                         const openAttr = otherSources.length <= 3 ? 'open' : '';
                         const resolvableCount = otherSources.filter((c) => Boolean(citationPageUrl(c))).length;
                         const headerHint = otherSources.length > 3

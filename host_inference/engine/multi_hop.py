@@ -265,7 +265,7 @@ def multi_hop_reasoning(
             explanation_lines.append(f"• **{c.label}**: {c.summary} {cite_str}".strip())
         elif c.summary:
             explanation_lines.append(
-                f"• **{c.label}** is indexed, but the selected source passage does not verify its stored summary, so I cannot use that summary as a sourced definition."
+                f"• **{c.label}** is indexed, but the selected source record does not verify its stored summary, so I cannot use that summary as a sourced definition."
             )
         else:
             explanation_lines.append(
@@ -289,9 +289,9 @@ def multi_hop_reasoning(
 
     for label, metric, records in conflicts:
         explanation_lines.append(
-            f"\n**Conflicting papers on {label}.** One indexed passage reports increased {metric} "
+            f"\n**Conflicting papers on {label}.** One indexed record reports increased {metric} "
             f"{records[0]['label']}; another reports decreased {metric} {records[1]['label']}. "
-            "The available passages do not establish which result generalizes."
+            "The available records do not establish which result generalizes."
         )
 
     # 3. Explain verified connections and paths
@@ -345,7 +345,7 @@ def multi_hop_reasoning(
         for mc in missing_concepts:
             if mc.status == "doc_only":
                 explanation_lines.append(
-                    f"• **{mc.raw_text}** appears in retrieved text passages, but has no verified concept node in the active graph."
+                    f"• **{mc.raw_text}** appears in retrieved corpus records, but has no verified concept node in the active graph."
                 )
             else:
                 explanation_lines.append(
