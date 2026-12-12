@@ -36,6 +36,17 @@ Passes 1 (ruff lint), 2 (format), 3 (magic numbers) fail on repo-wide pre-existi
 (including `magic number: 410` at `host_inference/engine/llm.py:370`, which is the NVIDIA
 410-Gone retry path and is scheduled for a named constant in Day 1).
 
+## Day-1 continuation (commit `3dce493`)
+
+| File | Old | New | Cause |
+|---|---:|---:|---|
+| `host_inference/engine/llm.py` | 650 | 659 | Day-1 fix: distinct NVIDIA fallback (`google/gemma-3-12b-it`) + `PROVIDER_MODEL_RETIRED_STATUS_CODES` replacing the `{404, 410}` literal. Ratified file under OD-1. |
+
+**`host_inference/hostapp/routes/chat.py` was NOT ratcheted.** It reads 1008 against a 1007
+baseline, but it was already 1008 **before** this work — the Day-1 framing fix was written
+line-neutral (verified: 1012 mid-edit → 1008 final). The 1-line overrun is pre-existing drift and
+is deliberately left visible rather than ratcheted, since this change did not cause it.
+
 ## Not done here (by decision)
 
 - No module extraction/splitting (OD-1: "Refactoring can be scheduled separately").
