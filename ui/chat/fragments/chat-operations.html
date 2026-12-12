@@ -23,11 +23,6 @@ Inspector
 
 <!-- Tab bar -->
 <div class="flex gap-1 px-4 pb-3" role="tablist" aria-label="Inspector tabs">
-    <button type="button" id="inspector-tab-btn-graph" onclick="switchInspectorTab('graph')"
-        class="flex-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all border bg-accentPurple/30 text-accentPurple border-accentPurple/40"
-        role="tab" aria-selected="true" aria-controls="inspector-pane-graph">
-        <img src="/assets/v2/icon_concept_graph.svg" class="w-3.5 h-3.5 inline mr-1" alt="">Graph
-    </button>
     <button type="button" id="inspector-tab-btn-books" onclick="switchInspectorTab('books')"
         class="flex-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all border bg-white/5 text-gray-400 border-transparent"
         role="tab" aria-selected="false" aria-controls="inspector-pane-books">
@@ -170,7 +165,7 @@ Inspector
     <hr class="border-white/10 my-1">
 
     <!-- Source Evidence moved inside Trace section -->
-    <div id="inspector-evidence-section" class="flex flex-col gap-2">
+    <div id="inspector-evidence-section" class="hidden flex-col gap-2">
         <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider flex items-center gap-2">
             <img src="/assets/v2/icon_evidence.svg" class="w-3.5 h-3.5 object-contain" alt="">
             Source Evidence &amp; Bibliographic Metadata

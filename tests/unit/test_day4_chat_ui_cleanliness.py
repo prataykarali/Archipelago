@@ -1,0 +1,86 @@
+"""Day 4 invariants: §1 no passage wording, §8 no graph/sources panel, §14 video guard.
+
+These are regression locks, not style checks. They fail if a future change reintroduces
+a passage-based user-facing message, a visible graph tab, a separate sources rail, or the
+pause call that stops the librarian clip.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+SERVED = REPO_ROOT / "host_inference/ui"
+MIRROR = REPO_ROOT / "ui/chat"
+
+# Phrases a user could actually read. Internal identifiers (passage_id, class names,
+# the `type: 'passage'` discriminator) are deliberately allowed: renaming them would
+# break the trace schema and is out of scope.
+FORBIDDEN_VISIBLE = (
+    "not found in passage",
+    "no passage text",
+    "failed to load passage",
+    "cited passage",
+    "verified full-text passage",
+    "relevant supporting passage",
+    "passage located",
+    "resources & sources",
+)
+
+
+def _ui_text(tree: Path) -> str:
+    parts: list[str] = []
+    for pattern in ("*.html", "js/*.js", "fragments/*.html"):
+        for path in tree.glob(pattern):
+            parts.append(path.read_text(errors="ignore"))
+    return "\n".join(parts)
+
+
+def test_no_visible_passage_wording() -> None:
+    text = _ui_text(SERVED).lower()
+    offences = [phrase for phrase in FORBIDDEN_VISIBLE if phrase in text]
+    assert not offences, f"user-visible passage wording reintroduced: {offences}"
+
+
+def test_graph_visualisation_is_not_reachable() -> None:
+    html = (SERVED / "fragments/chat-operations.html").read_text()
+    assert "inspector-tab-btn-graph" not in html, "graph tab button is back in the chat UI"
+    inspector = (SERVED / "js/15-inspector.js").read_text()
+    assert "'graph'" not in inspector.split("TAB_IDS =", 1)[1].split(";", 1)[0], (
+        "graph is back in the inspector tab rotation"
+    )
+
+
+def test_no_separate_sources_panel_is_rendered() -> None:
+    highlights = (SERVED / "js/02--kw-highlights.js").read_text()
+    assert "rail.className = 'evidence-rail" not in highlights, (
+        "the separate 'Resources & Sources' rail is being rendered again"
+    )
+    html = (SERVED / "fragments/chat-operations.html").read_text()
+    assert 'id="inspector-evidence-section" class="hidden' in html, (
+        "the separate evidence section is visible again"
+    )
+
+
+def test_librarian_clip_is_not_paused_on_hide() -> None:
+    origin = (SERVED / "js/00-current-origin.js").read_text()
+    hide_block = origin.split("function hideStickyAvatar", 1)[1].split("function ", 1)[0]
+    assert "pauseAvatarRoot(sticky)" not in hide_block, "hideStickyAvatar pauses the clip again"
+    assert "_guardAvatarPlayback" in origin, "the paused-clip guard was removed"
+
+
+@pytest.mark.parametrize(
+    "relative",
+    [
+        "js/02--kw-highlights.js",
+        "js/15-inspector.js",
+        "js/00-current-origin.js",
+        "fragments/chat-operations.html",
+    ],
+)
+def test_mirror_parity(relative: str) -> None:
+    served = (SERVED / relative).read_text()
+    mirror = (MIRROR / relative).read_text()
+    assert served == mirror, f"{relative} differs between the served tree and ui/chat"

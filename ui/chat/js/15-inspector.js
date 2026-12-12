@@ -3,7 +3,7 @@
 import { setPanelOpen, syncPanelToggleUI, isPanelOpen } from './03-wrap-library-inventory-secti.js';
 import { citationPageUrl, citationTitle, isNonReadableSourceKind, normalizeSourceKind } from './02--kw-highlights.js';
 
-const TAB_IDS = ['graph', 'books', 'trace'];
+const TAB_IDS = ['books', 'trace'];
 const BADGE_COLORS = {
     verified: { bg: 'bg-emerald-500/20', border: 'border-emerald-400/40', text: 'text-emerald-300', dot: 'bg-emerald-400' },
     passage_matched: { bg: 'bg-emerald-500/20', border: 'border-emerald-400/40', text: 'text-emerald-300', dot: 'bg-emerald-400' },
@@ -313,8 +313,11 @@ function populateInspector(metadata) {
     const hasAnchor = Boolean(anchor && anchor.id);
     const hasCitations = citations.length > 0;
 
+    // §8: graph visualisation is hidden; land on Books when a concept was resolved.
+    const graphPane = document.getElementById('inspector-pane-graph');
+    if (graphPane) graphPane.classList.add('hidden');
     if (hasAnchor) {
-        switchInspectorTab('graph');
+        switchInspectorTab('books');
     } else if (hasCitations) {
         switchInspectorTab('evidence');
     } else {

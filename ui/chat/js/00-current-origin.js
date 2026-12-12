@@ -244,6 +244,26 @@ const CHAT_RESPONSE_TIMEOUT_MS = 55000;
             return document.getElementById('sticky-avatar');
         }
 
+
+        /** §14: the librarian clip must not stop. One guarded listener per element:
+         *  never resumes a clip the state machine intends to pause, never resumes an
+         *  inactive clip, and never resumes while the dock is hidden. */
+        function _guardAvatarPlayback(root) {
+            if (!root || root.dataset.avatarPauseGuard === '1') return;
+            root.dataset.avatarPauseGuard = '1';
+            root.querySelectorAll('video').forEach((vid) => {
+                vid.addEventListener('pause', () => {
+                    if (root.dataset.avatarMode === 'paused') return;
+                    if (vid.classList.contains('is-hidden')) return;
+                    if (root.id === 'sticky-avatar') {
+                        const dock = document.getElementById('sticky-avatar-dock');
+                        if (!dock || !dock.classList.contains('is-visible')) return;
+                    }
+                    vid.play().catch(() => {});
+                });
+            });
+        }
+
         /** One librarian on the left — no per-message duplicates */
         function showStickyAvatar(thinking = false) {
             const dock = document.getElementById('sticky-avatar-dock');
@@ -253,6 +273,7 @@ const CHAT_RESPONSE_TIMEOUT_MS = 55000;
             dock.classList.add('is-visible');
             dock.setAttribute('aria-hidden', 'false');
             wireAvatarVideos(sticky, !!thinking);
+            _guardAvatarPlayback(sticky);
             setAvatarThinking(sticky, !!thinking);
             return sticky;
         }
@@ -260,7 +281,7 @@ const CHAT_RESPONSE_TIMEOUT_MS = 55000;
         function hideStickyAvatar() {
             const dock = document.getElementById('sticky-avatar-dock');
             const sticky = getStickyAvatar();
-            if (sticky) pauseAvatarRoot(sticky);
+            // §14: do NOT pause the librarian clip here — it must keep playing.
             if (dock) {
                 dock.classList.remove('is-visible');
                 dock.setAttribute('aria-hidden', 'true');

@@ -86,7 +86,7 @@ async function openPageViewerModal(docId, page = 1, highlight = '') {
                 </div>
                 ${hl ? `<div class="passage-highlight p-3 rounded-lg text-sm text-amber-300/90 font-mono"><i class="fa-solid fa-highlighter mr-1"></i>Highlight: ${escapeHTML(hl)}</div>` : ''}
                 <div class="passage-text-card p-4 rounded-xl glass-light border border-white/10 text-base text-gray-100 leading-relaxed">
-                    ${highlighted || '<p class="text-gray-500 italic text-sm">No passage text returned. Stay on the <b>Page</b> tab for the PDF.</p>'}
+                    ${highlighted || '<p class="text-gray-500 italic text-sm">No indexed text returned. Stay on the <b>Page</b> tab for the PDF.</p>'}
                 </div>
                 ${!res.ok ? `<p class="text-sm text-rose-300/90">Could not load /api/page-view (${res.status}). Showing the PDF page if available.</p>` : ''}
             </div>
@@ -110,7 +110,7 @@ async function openPageViewerModal(docId, page = 1, highlight = '') {
         if (contentEl) {
             contentEl.innerHTML = `
                 <div class="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-200 text-sm space-y-2">
-                    <p class="font-bold">Failed to load passage</p>
+                    <p class="font-bold">Failed to load indexed text</p>
                     <p class="text-rose-300/80">${escapeHTML(err.message || String(err))}</p>
                     <p class="text-gray-400">Use the <b>Page</b> tab if a PDF is available.</p>
                 </div>

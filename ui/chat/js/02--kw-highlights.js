@@ -349,94 +349,12 @@ import { state } from './00-state.js';
         }
 
         function appendEvidenceRail(messageBody, metadata) {
+            // §8: no separate sources panel in the chat. Inline citations inside the answer
+            // are the only source surface. The evidence payload is still counted so nothing
+            // else in the UI loses its data contract.
             if (!messageBody) return;
-            const prior = messageBody.querySelector('.evidence-rail');
-            if (prior) {
-                try { prior.remove(); } catch (_) { /* ignore */ }
-            }
-            // Keep source navigation in the chat itself.  The inventory is useful
-            // context, but it must not be the only way to reach a cited page.
             const rawCitations = getResponseCitations(metadata);
-            const deduped = [];
-            const seenDocs = new Set();
-            for (const citation of rawCitations) {
-                const sourceKind = normalizeSourceKind(citation);
-                const isNonClickableTag = isNonReadableSourceKind(citation);
-                const href = isNonClickableTag ? '' : citationPageUrl(citation);
-                const showInstitutionalBadge = !href && sourceKind === 'institutional_licensed';
-                if (!href && !isNonClickableTag && !showInstitutionalBadge) continue;
-                const docKey = String(
-                    citation.doc_id || citation.document_id || citation.book_id || citation.title || citation.url || (href ? href.split('#')[0].split('&page=')[0] : '')
-                ).toLowerCase().split('/').pop();
-                if (seenDocs.has(docKey)) continue;
-                seenDocs.add(docKey);
-                deduped.push({ citation, href, sourceKind });
-                if (deduped.length >= 5) break;
-            }
-            messageBody.setAttribute("data-evidence-count", String(deduped.length));
-            if (!deduped.length) return;
-
-            const rail = document.createElement('div');
-            rail.className = 'evidence-rail mt-4 p-3 rounded-xl border border-purple-500/25 bg-purple-950/25 flex flex-col gap-2';
-            const label = document.createElement('div');
-            label.className = 'text-[10px] uppercase tracking-wider font-extrabold text-purple-300 flex items-center gap-1.5';
-            label.innerHTML = '<i class="fa-solid fa-book-open text-[10px]"></i><span>Resources &amp; Sources</span>';
-            rail.appendChild(label);
-            const linksWrap = document.createElement('div');
-            linksWrap.className = 'flex flex-wrap items-center gap-2';
-            rail.appendChild(linksWrap);
-            deduped.forEach(({ citation, href, sourceKind }, index) => {
-                const rawPage = Number(citation.page_number ?? citation.page);
-                const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : null;
-                const title = citationTitle(citation, `Source ${index + 1}`);
-                if (sourceKind === 'metadata_only_record' || sourceKind === 'unavailable_document' || (!href && sourceKind === 'institutional_licensed')) {
-                    const tag = document.createElement('span');
-                    const isUnavailable = sourceKind === 'unavailable_document';
-                    const isInstitutional = sourceKind === 'institutional_licensed';
-                    tag.className = isUnavailable ? 'evidence-pill-unavailable' : 'evidence-pill-metadata-only';
-                    tag.dataset.sourceKind = sourceKind;
-                    tag.textContent = isUnavailable
-                        ? `${title} · Unavailable Document`
-                        : isInstitutional
-                            ? `${title} · Institutional Licensed`
-                            : `${title} · Metadata-Only Record`;
-                    linksWrap.appendChild(tag);
-                    return;
-                }
-                if (citation.source_type === 'research_paper' || citation.source_type === 'scholarly_source') {
-                    const card = document.createElement('details');
-                    card.className = 'w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-200';
-                    const summary = document.createElement('summary');
-                    summary.className = 'cursor-pointer font-semibold focus:outline-none focus:ring-2 focus:ring-violet-400';
-                    summary.textContent = title;
-                    card.appendChild(summary);
-                    if (citation.text_span) {
-                        const excerpt = document.createElement('p');
-                        excerpt.className = 'mt-2 text-xs leading-relaxed text-slate-300';
-                        excerpt.textContent = String(citation.text_span);
-                        card.appendChild(excerpt);
-                    }
-                    const sourceLink = document.createElement('a');
-                    sourceLink.className = 'mt-2 inline-block text-xs font-semibold text-violet-200 underline focus:outline-none focus:ring-2 focus:ring-violet-400';
-                    sourceLink.href = href;
-                    sourceLink.target = '_blank';
-                    sourceLink.rel = 'noopener noreferrer';
-                    sourceLink.textContent = 'Open source ↗';
-                    card.appendChild(sourceLink);
-                    linksWrap.appendChild(card);
-                    return;
-                }
-                const link = document.createElement('a');
-                link.className = 'view-page-link text-[11px] font-semibold';
-                link.textContent = page ? `${title} · p. ${page}` : title;
-                link.href = href;
-                link.dataset.pageUrl = href;
-                link.target = '_blank';
-                link.rel = 'noopener noreferrer';
-                linksWrap.appendChild(link);
-
-            });
-            messageBody.appendChild(rail);
+            messageBody.setAttribute("data-evidence-count", String(rawCitations.length));
         }
 
 export { HF_CANONICAL_DOCS, HF_DATASET_BASE, _KW_HIGHLIGHTS, _enrichAssistantMarkup, appendEvidenceRail, citationPageUrl, citationTitle, copyPearsonCreds, getPearsonBookEntry, getResponseCitations, isNonReadableSourceKind, normalizeSourceKind, showPearsonCredentialToast };
