@@ -1,0 +1,284 @@
+{
+  "failures": [],
+  "finished_at": "2026-12-12T15:25:09Z",
+  "nvidia_fallback": "mistralai/mistral-large-4-1t-a52b",
+  "nvidia_primary": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "results": [
+    {
+      "answer_chars": 3206,
+      "bytes": 22454,
+      "case": "msg_01",
+      "classification": "complete",
+      "elapsed_ms": 11076.0,
+      "query": "What is LoRA?",
+      "status": 200
+    },
+    {
+      "answer_chars": 3777,
+      "bytes": 23069,
+      "case": "msg_02",
+      "classification": "complete",
+      "elapsed_ms": 9378.5,
+      "query": "How does LoRA reduce trainable parameters?",
+      "status": 200
+    },
+    {
+      "answer_chars": 1279,
+      "bytes": 6647,
+      "case": "msg_03",
+      "classification": "complete",
+      "elapsed_ms": 6.8,
+      "query": "What problem does attention solve in Transformers?",
+      "status": 200
+    },
+    {
+      "answer_chars": 3328,
+      "bytes": 20219,
+      "case": "msg_04",
+      "classification": "complete",
+      "elapsed_ms": 13640.8,
+      "query": "Compare RNNs, LSTMs and Transformers.",
+      "status": 200
+    },
+    {
+      "answer_chars": 1389,
+      "bytes": 9456,
+      "case": "msg_05",
+      "classification": "complete",
+      "elapsed_ms": 5098.1,
+      "query": "What is a B+ Tree?",
+      "status": 200
+    },
+    {
+      "answer_chars": 2797,
+      "bytes": 9447,
+      "case": "msg_06",
+      "classification": "complete",
+      "elapsed_ms": 15768.0,
+      "query": "Explain how a database index speeds up a query.",
+      "status": 200
+    },
+    {
+      "answer_chars": 777,
+      "bytes": 4972,
+      "case": "msg_07",
+      "classification": "complete",
+      "elapsed_ms": 327.2,
+      "query": "What is the difference between a process and a thread?",
+      "status": 200
+    },
+    {
+      "answer_chars": 3291,
+      "bytes": 8559,
+      "case": "msg_08",
+      "classification": "complete",
+      "elapsed_ms": 18427.4,
+      "query": "Why is paging used in operating systems?",
+      "status": 200
+    },
+    {
+      "answer_chars": 826,
+      "bytes": 4968,
+      "case": "msg_09",
+      "classification": "complete",
+      "elapsed_ms": 597.2,
+      "query": "What is a compiler's intermediate representation used for?",
+      "status": 200
+    },
+    {
+      "answer_chars": 3367,
+      "bytes": 16318,
+      "case": "msg_10",
+      "classification": "complete",
+      "elapsed_ms": 17104.0,
+      "query": "How does a finite automaton recognise a language?",
+      "status": 200
+    },
+    {
+      "answer_chars": 3894,
+      "bytes": 23348,
+      "case": "msg_11",
+      "classification": "complete",
+      "elapsed_ms": 15251.7,
+      "query": "What is gradient descent?",
+      "status": 200
+    },
+    {
+      "answer_chars": 804,
+      "bytes": 4974,
+      "case": "msg_12",
+      "classification": "complete",
+      "elapsed_ms": 803.1,
+      "query": "What is the bias-variance trade-off?",
+      "status": 200
+    },
+    {
+      "answer_chars": 3903,
+      "bytes": 14545,
+      "case": "msg_13",
+      "classification": "complete",
+      "elapsed_ms": 18719.4,
+      "query": "How does symmetric encryption differ from public-key encryption?",
+      "status": 200
+    },
+    {
+      "answer_chars": 3765,
+      "bytes": 21990,
+      "case": "msg_14",
+      "classification": "complete",
+      "elapsed_ms": 14017.8,
+      "query": "What is retrieval-augmented generation?",
+      "status": 200
+    },
+    {
+      "answer_chars": 4905,
+      "bytes": 23651,
+      "case": "msg_15",
+      "classification": "complete",
+      "elapsed_ms": 13828.9,
+      "query": "What is a knowledge graph?",
+      "status": 200
+    },
+    {
+      "answer_chars": 4650,
+      "bytes": 14559,
+      "case": "msg_16",
+      "classification": "complete",
+      "elapsed_ms": 14694.7,
+      "query": "Why are embeddings useful for similarity search?",
+      "status": 200
+    },
+    {
+      "answer_chars": 803,
+      "bytes": 4965,
+      "case": "msg_17",
+      "classification": "complete",
+      "elapsed_ms": 569.0,
+      "query": "What is normalisation in databases?",
+      "status": 200
+    },
+    {
+      "answer_chars": 2240,
+      "bytes": 10788,
+      "case": "msg_18",
+      "classification": "complete",
+      "elapsed_ms": 13920.7,
+      "query": "What causes a deadlock?",
+      "status": 200
+    },
+    {
+      "answer_chars": 817,
+      "bytes": 5012,
+      "case": "msg_19",
+      "classification": "complete",
+      "elapsed_ms": 846.9,
+      "query": "What is the role of a cache in a computer system?",
+      "status": 200
+    },
+    {
+      "answer_chars": 5359,
+      "bytes": 20805,
+      "case": "msg_20",
+      "classification": "complete",
+      "elapsed_ms": 19398.4,
+      "query": "What is a virtual memory page fault?",
+      "status": 200
+    },
+    {
+      "answer_chars": 0,
+      "bytes": 91,
+      "case": "fault_citation_sanitisation",
+      "classification": "generator_error_framed",
+      "elapsed_ms": 97.4,
+      "status": 200
+    },
+    {
+      "answer_chars": 1585,
+      "bytes": 9818,
+      "case": "fault_generator_exception",
+      "classification": "generator_error_framed",
+      "elapsed_ms": 14521.6,
+      "status": 200
+    },
+    {
+      "answer_chars": 0,
+      "bytes": 95,
+      "case": "auth_required_no_token",
+      "classification": "http_401",
+      "elapsed_ms": 1.5,
+      "status": 401
+    },
+    {
+      "answer_chars": 1088,
+      "bytes": 12355,
+      "case": "provider_xkiro",
+      "classification": "complete",
+      "elapsed_ms": 8774.8,
+      "provider": "xkiro",
+      "status": 200
+    },
+    {
+      "answer_chars": 796,
+      "bytes": 4966,
+      "case": "provider_nvidia",
+      "classification": "complete",
+      "elapsed_ms": 7073.3,
+      "provider": "nvidia",
+      "status": 200
+    },
+    {
+      "answer_chars": 1286,
+      "bytes": 16774,
+      "case": "failover_retired_model",
+      "classification": "complete",
+      "elapsed_ms": 8798.2,
+      "models_requested": [
+        "nvidia/nemotron-3-super-120b-a12b",
+        "mistralai/mistral-large-4-1t-a52b"
+      ],
+      "provider": "nvidia",
+      "status": 200
+    },
+    {
+      "answer_chars": 3708,
+      "bytes": 8824,
+      "case": "repeat_1",
+      "classification": "complete",
+      "elapsed_ms": 10109.4,
+      "status": 200
+    },
+    {
+      "answer_chars": 3477,
+      "bytes": 8427,
+      "case": "repeat_2",
+      "classification": "complete",
+      "elapsed_ms": 2.1,
+      "status": 200
+    },
+    {
+      "answer_chars": 3477,
+      "bytes": 8427,
+      "case": "repeat_3",
+      "classification": "complete",
+      "elapsed_ms": 1003.1,
+      "status": 200
+    },
+    {
+      "answer_chars": 3477,
+      "bytes": 8427,
+      "case": "repeat_4",
+      "classification": "complete",
+      "elapsed_ms": 1002.8,
+      "status": 200
+    },
+    {
+      "answer_chars": 3477,
+      "bytes": 8427,
+      "case": "repeat_5",
+      "classification": "complete",
+      "elapsed_ms": 1003.8,
+      "status": 200
+    }
+  ],
+  "started_at": "2026-12-12T15:20:51Z"
+}

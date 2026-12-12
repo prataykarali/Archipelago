@@ -790,9 +790,9 @@ class Engine:
                 link_lines.extend(self.pearson_line(cid).splitlines())
         link_lines = list(dict.fromkeys(line for line in link_lines if line))
 
-        selected = None
-        first_token = None
-        stream = None
+        selected = first_token = stream = None
+        # Restored: the salvage deleted this but line 939 uses it (NameError on every request).
+        wait_started = time.perf_counter()
         candidates = [c for c in ((config, fallback_config(config)) if config else ()) if c is not None]
         for idx, candidate in enumerate(candidates):
             now = time.perf_counter()

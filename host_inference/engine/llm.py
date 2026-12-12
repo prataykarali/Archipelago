@@ -136,8 +136,10 @@ XKIRO_DEFAULT_MODEL = "cohere/command-a"
 NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1"
 NVIDIA_DEFAULT_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b"
 # Must differ from NVIDIA_DEFAULT_MODEL or the retired-model retry below can never fire.
-# Different vendor family on purpose; verified live 2026-12-12 via GET /v1/models.
-NVIDIA_ACTIVE_FALLBACK_MODEL = "google/gemma-3-12b-it"
+# Different vendor family on purpose. Verified against POST /v1/chat/completions on
+# 2026-12-12 (HTTP 200). NOTE: the gemma ids are listed by GET /v1/models but answer 404
+# on chat/completions, so a listing check is NOT sufficient proof that a model can serve.
+NVIDIA_ACTIVE_FALLBACK_MODEL = "mistralai/mistral-large-4-1t-a52b"
 
 # Fallback chain: xkiro (primary, user constraint) -> nvidia
 PROVIDER_ORDER = ("xkiro", "nvidia")
