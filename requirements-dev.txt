@@ -9,3 +9,8 @@ types-openpyxl
 bandit>=1.7.0
 detect-secrets>=1.5.0
 pip-audit>=2.7.0
+
+# Browser verification leg (scripts/cleansing/browser_gate.py). Drives the real /chat page
+# because visibility, computed styles and video playback cannot be asserted over HTTP.
+# After install: python -m playwright install chromium
+playwright>=1.40.0

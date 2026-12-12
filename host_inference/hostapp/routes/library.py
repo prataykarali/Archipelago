@@ -30,7 +30,12 @@ from engine.provenance import (
 from flask import Flask, current_app, jsonify, request
 from library_index import hf_title, load_hf_paths, paper_url
 from library_inventory import inventory_stats, load_inventory
-from library_registry import is_dataset_pdf, load_dataset_inventory, pearson_eligibility
+from library_registry import (
+    eligible_pearson_entries,
+    is_dataset_pdf,
+    load_dataset_inventory,
+    pearson_eligibility,
+)
 from remote_cache import load_books, load_library_manifest, public_book
 import requests
 
@@ -344,6 +349,19 @@ def register(app: Flask, ctx: AppContext) -> None:
                 }
             ), 503
         return jsonify({"ok": True, "holdings_stats": inventory_stats(rows)}), 200
+
+    @app.get("/data/catalogs/pearson_bookshelf.json")
+    def pearson_manifest():
+        """Resolver manifest for Pearson navigation, pre-filtered by the closed-world rule.
+
+        ``ui/js/02--kw-highlights.js`` builds ``state.PEARSON_BOOK_CATALOG`` from this path
+        to map a catalogue id / ISBN / slug onto a reader URL. The path was never routed,
+        so every page load 404'd and the map stayed empty. Serving the raw shelf would
+        reintroduce entries the catalogue endpoints exclude (§3), so this returns exactly
+        the rows that pass OD-2 Option C.
+        """
+        entries = eligible_pearson_entries()
+        return jsonify({"books": entries, "total": len(entries)})
 
     @app.get("/api/catalog/all")
     def catalog_all():

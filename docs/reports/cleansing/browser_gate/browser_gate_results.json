@@ -1,0 +1,430 @@
+{
+  "generated": "2026-12-12T22:28:59",
+  "verdict": "PASSED",
+  "port": 5099,
+  "checks_passed": 16,
+  "checks_total": 16,
+  "checks": [
+    {
+      "point": "A4",
+      "name": "No graph visualization visible",
+      "passed": true,
+      "detail": "graph ids visible=[] labelled controls=[]",
+      "samples": []
+    },
+    {
+      "point": "A5",
+      "name": "No separate sources panel visible",
+      "passed": true,
+      "detail": "panel ids visible=[] headings=[]",
+      "samples": []
+    },
+    {
+      "point": "A34-idle",
+      "name": "Visible clip playing at idle",
+      "passed": true,
+      "detail": "welcome-avatar/hi playing t=3.434 rs=4",
+      "samples": []
+    },
+    {
+      "point": "A34-after-send",
+      "name": "Clip playing after send",
+      "passed": true,
+      "detail": "sticky-avatar/think playing t=6.357 rs=4",
+      "samples": []
+    },
+    {
+      "point": "A34-after-repeat",
+      "name": "Clip playing after repeat",
+      "passed": true,
+      "detail": "sticky-avatar/think playing t=7.749 rs=4",
+      "samples": []
+    },
+    {
+      "point": "A34-after-third",
+      "name": "Clip playing after third",
+      "passed": true,
+      "detail": "sticky-avatar/think playing t=5.373 rs=4",
+      "samples": []
+    },
+    {
+      "point": "A21-error",
+      "name": "Composer releases after a failed request",
+      "passed": true,
+      "detail": "released in 0.5s (limit 25.0s)",
+      "samples": []
+    },
+    {
+      "point": "A34-error",
+      "name": "Clip playing after failed request",
+      "passed": true,
+      "detail": "sticky-avatar/think playing t=6.844 rs=4",
+      "samples": []
+    },
+    {
+      "point": "A34-blur",
+      "name": "Clip playing after blur/refocus",
+      "passed": true,
+      "detail": "sticky-avatar/think playing t=9.9 rs=4",
+      "samples": []
+    },
+    {
+      "point": "A1",
+      "name": "'Passage' absent from rendered chat UI chrome",
+      "passed": true,
+      "detail": "chrome hits=[]; pipeline_open=True; allowlisted catalogue titles=1 ['Dense Passage Retrieval for Open-Domain Question Answering (Karpukhin et al., 2020)']",
+      "samples": []
+    },
+    {
+      "point": "A4-post",
+      "name": "Still no graph after real turns",
+      "passed": true,
+      "detail": "graph=[] controls=[]",
+      "samples": []
+    },
+    {
+      "point": "A5-post",
+      "name": "Still no sources panel after real turns",
+      "passed": true,
+      "detail": "sources=[] headings=[]",
+      "samples": []
+    },
+    {
+      "point": "A20",
+      "name": "Responses appear in chat",
+      "passed": true,
+      "detail": "3/3 turns produced >=40 chars; send:4861ch/17.1s; repeat:3630ch/21.7s; third:3263ch/28.0s",
+      "samples": []
+    },
+    {
+      "point": "A21",
+      "name": "Chat never stuck (composer returns to idle every turn)",
+      "passed": true,
+      "detail": "send idle=16.4s; repeat idle=21.0s; third idle=27.3s",
+      "samples": []
+    },
+    {
+      "point": "network",
+      "name": "No 4xx/5xx on page-critical resources",
+      "passed": true,
+      "detail": "none (identity-gated quota 401 exempt)",
+      "samples": []
+    },
+    {
+      "point": "console",
+      "name": "No unexpected console errors",
+      "passed": true,
+      "detail": "0 unexpected of 4 total",
+      "samples": []
+    }
+  ],
+  "observations": [
+    {
+      "id": "A1-prose",
+      "note": "the word inside generated answers is Day 6 scrubber scope, not UI wording",
+      "count": 2,
+      "samples": [
+        ", number of layers, hidden dimensions, attention head counts), detailed mathematical formulations of the attention equat",
+        "[S1, S3]\n\nRetriever Module: A retriever module is necessary to identify and retrieve relevant documents or passages from"
+      ]
+    }
+  ],
+  "turns": [
+    {
+      "label": "send",
+      "rows_before": 0,
+      "rows_after": 1,
+      "first_text_s": 9.8,
+      "idle_return_s": 16.4,
+      "elapsed_s": 17.1,
+      "text_len": 4861,
+      "text_head": "Live Provider (Fallback) \u00b7 3 cited records \u00b7 2 graph hops \u00b7 15739.8 ms\n\nDirect Answer\n\nA Transformer is a sequence-to-sequence neural architecture introduced by",
+      "stuck": false,
+      "composer": {
+        "icon": "fa-solid fa-arrow-up text-sm",
+        "idle": true,
+        "spinner": false,
+        "inputDisabled": false,
+        "btnDisabled": false
+      }
+    },
+    {
+      "label": "repeat",
+      "rows_before": 1,
+      "rows_after": 2,
+      "first_text_s": 4.8,
+      "idle_return_s": 21.0,
+      "elapsed_s": 21.7,
+      "text_len": 3630,
+      "text_head": "Live Provider (XKIRO) \u00b7 3 cited records \u00b7 2 graph hops \u00b7 20482.1 ms\n\nDirect Answer\n\nThe Transformer architecture, introduced by Vaswani et al. (2017), is charac",
+      "stuck": false,
+      "composer": {
+        "icon": "fa-solid fa-arrow-up text-sm",
+        "idle": true,
+        "spinner": false,
+        "inputDisabled": false,
+        "btnDisabled": false
+      }
+    },
+    {
+      "label": "third",
+      "rows_before": 2,
+      "rows_after": 3,
+      "first_text_s": 5.1,
+      "idle_return_s": 27.3,
+      "elapsed_s": 28.0,
+      "text_len": 3263,
+      "text_head": "Live Provider (XKIRO) \u00b7 3 cited records \u00b7 2 graph hops \u00b7 26760 ms\n\nDirect Answer\n\nThe prerequisites for learning Retrieval-Augmented Generation (RAG) include:\n\n",
+      "stuck": false,
+      "composer": {
+        "icon": "fa-solid fa-arrow-up text-sm",
+        "idle": true,
+        "spinner": false,
+        "inputDisabled": false,
+        "btnDisabled": false
+      }
+    }
+  ],
+  "video_samples": [
+    {
+      "phase": "idle",
+      "clips": [
+        {
+          "root": "sticky-avatar",
+          "clip": "hi",
+          "paused": true,
+          "ended": false,
+          "readyState": 4,
+          "currentTime": 0,
+          "duration": 10.005,
+          "isHiddenClass": false,
+          "opacity": 1,
+          "width": 0,
+          "height": 0,
+          "rootVisible": false,
+          "playingAndVisible": false
+        },
+        {
+          "root": "sticky-avatar",
+          "clip": "think",
+          "paused": true,
+          "ended": false,
+          "readyState": 0,
+          "currentTime": 0,
+          "duration": null,
+          "isHiddenClass": true,
+          "opacity": 0,
+          "width": 0,
+          "height": 0,
+          "rootVisible": false,
+          "playingAndVisible": false
+        },
+        {
+          "root": "welcome-avatar",
+          "clip": "hi",
+          "paused": false,
+          "ended": false,
+          "readyState": 4,
+          "currentTime": 3.434,
+          "duration": 10.005,
+          "isHiddenClass": false,
+          "opacity": 1,
+          "width": 173,
+          "height": 173,
+          "rootVisible": true,
+          "playingAndVisible": true
+        },
+        {
+          "root": "welcome-avatar",
+          "clip": "think",
+          "paused": true,
+          "ended": false,
+          "readyState": 4,
+          "currentTime": 0,
+          "duration": 10.005,
+          "isHiddenClass": true,
+          "opacity": 0,
+          "width": 173,
+          "height": 173,
+          "rootVisible": true,
+          "playingAndVisible": false
+        }
+      ]
+    },
+    {
+      "phase": "after-send",
+      "clips": [
+        {
+          "root": "sticky-avatar",
+          "clip": "hi",
+          "paused": true,
+          "ended": false,
+          "readyState": 4,
+          "currentTime": 0,
+          "duration": 10.005,
+          "isHiddenClass": true,
+          "opacity": 0,
+          "width": 140,
+          "height": 140,
+          "rootVisible": true,
+          "playingAndVisible": false
+        },
+        {
+          "root": "sticky-avatar",
+          "clip": "think",
+          "paused": false,
+          "ended": false,
+          "readyState": 4,
+          "currentTime": 6.357,
+          "duration": 10.005,
+          "isHiddenClass": false,
+          "opacity": 1,
+          "width": 140,
+          "height": 140,
+          "rootVisible": true,
+          "playingAndVisible": true
+        }
+      ]
+    },
+    {
+      "phase": "after-repeat",
+      "clips": [
+        {
+          "root": "sticky-avatar",
+          "clip": "hi",
+          "paused": true,
+          "ended": false,
+          "readyState": 4,
+          "currentTime": 0,
+          "duration": 10.005,
+          "isHiddenClass": true,
+          "opacity": 0,
+          "width": 140,
+          "height": 140,
+          "rootVisible": true,
+          "playingAndVisible": false
+        },
+        {
+          "root": "sticky-avatar",
+          "clip": "think",
+          "paused": false,
+          "ended": false,
+          "readyState": 4,
+          "currentTime": 7.749,
+          "duration": 10.005,
+          "isHiddenClass": false,
+          "opacity": 1,
+          "width": 140,
+          "height": 140,
+          "rootVisible": true,
+          "playingAndVisible": true
+        }
+      ]
+    },
+    {
+      "phase": "after-third",
+      "clips": [
+        {
+          "root": "sticky-avatar",
+          "clip": "hi",
+          "paused": true,
+          "ended": false,
+          "readyState": 4,
+          "currentTime": 0,
+          "duration": 10.005,
+          "isHiddenClass": true,
+          "opacity": 0,
+          "width": 140,
+          "height": 140,
+          "rootVisible": true,
+          "playingAndVisible": false
+        },
+        {
+          "root": "sticky-avatar",
+          "clip": "think",
+          "paused": false,
+          "ended": false,
+          "readyState": 4,
+          "currentTime": 5.373,
+          "duration": 10.005,
+          "isHiddenClass": false,
+          "opacity": 1,
+          "width": 140,
+          "height": 140,
+          "rootVisible": true,
+          "playingAndVisible": true
+        }
+      ]
+    },
+    {
+      "phase": "after-error",
+      "clips": [
+        {
+          "root": "sticky-avatar",
+          "clip": "hi",
+          "paused": true,
+          "ended": false,
+          "readyState": 4,
+          "currentTime": 0,
+          "duration": 10.005,
+          "isHiddenClass": true,
+          "opacity": 0,
+          "width": 140,
+          "height": 140,
+          "rootVisible": true,
+          "playingAndVisible": false
+        },
+        {
+          "root": "sticky-avatar",
+          "clip": "think",
+          "paused": false,
+          "ended": false,
+          "readyState": 4,
+          "currentTime": 6.844,
+          "duration": 10.005,
+          "isHiddenClass": false,
+          "opacity": 1,
+          "width": 140,
+          "height": 140,
+          "rootVisible": true,
+          "playingAndVisible": true
+        }
+      ]
+    },
+    {
+      "phase": "after-blur-refocus",
+      "clips": [
+        {
+          "root": "sticky-avatar",
+          "clip": "hi",
+          "paused": true,
+          "ended": false,
+          "readyState": 4,
+          "currentTime": 0,
+          "duration": 10.005,
+          "isHiddenClass": true,
+          "opacity": 0,
+          "width": 140,
+          "height": 140,
+          "rootVisible": true,
+          "playingAndVisible": false
+        },
+        {
+          "root": "sticky-avatar",
+          "clip": "think",
+          "paused": false,
+          "ended": false,
+          "readyState": 4,
+          "currentTime": 9.9,
+          "duration": 10.005,
+          "isHiddenClass": false,
+          "opacity": 1,
+          "width": 140,
+          "height": 140,
+          "rootVisible": true,
+          "playingAndVisible": true
+        }
+      ]
+    }
+  ]
+}

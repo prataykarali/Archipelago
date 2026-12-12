@@ -250,3 +250,28 @@ def pearson_eligibility(
     if entry_slug and record["slug"] and entry_slug == record["slug"]:
         return True, "ok"
     return False, "edition_mismatch"
+
+
+def eligible_pearson_entries(
+    inventory: DatasetInventory | None = None,
+) -> list[dict[str, object]]:
+    """Catalogue rows that survive the OD-2 Option C rule, in shelf order.
+
+    The catalogue and Library endpoints filter row-by-row with
+    :func:`pearson_eligibility`. The browser resolves a Pearson id/ISBN/slug to a reader
+    URL from a manifest, so that manifest must be filtered with the *same* rule —
+    otherwise the resolver map would hand the client entries the pages refuse to show,
+    which is a closed-world leak even though no card is rendered from it.
+    """
+    if not LOCAL_SHELF.exists():
+        return []
+    inv = inventory or load_dataset_inventory()
+    payload = json.loads(LOCAL_SHELF.read_text())
+    books = payload.get("books") if isinstance(payload, dict) else None
+    if not isinstance(books, list):
+        return []
+    return [
+        entry
+        for entry in books
+        if isinstance(entry, dict) and pearson_eligibility(entry, inv)[0]
+    ]

@@ -46,7 +46,7 @@ ALL_SOURCE_KINDS: frozenset[str] = frozenset({
     SOURCE_KIND_INSTITUTIONAL, SOURCE_KIND_UNAVAILABLE,
 })
 SOURCE_KIND_LABELS: dict[str, str] = {
-    SOURCE_KIND_VERIFIED_FULL_TEXT: "Verified Full-Text Passage",
+    SOURCE_KIND_VERIFIED_FULL_TEXT: "Verified Full-Text Source",
     SOURCE_KIND_METADATA_ONLY: "Metadata-Only Record",
     SOURCE_KIND_INSTITUTIONAL: "Institutional Licensed",
     SOURCE_KIND_UNAVAILABLE: "Unavailable Document",
@@ -81,8 +81,8 @@ FOLLOW_UP_ELIGIBLE_STATES: frozenset[str] = frozenset({
     EVIDENCE_STATE_RELEVANT_SUPPORTING, EVIDENCE_STATE_AVAILABLE_FULL_TEXT,
 })
 EVIDENCE_STATE_LABELS: dict[str, str] = {
-    EVIDENCE_STATE_RELEVANT_SUPPORTING: "Relevant Supporting Passage",
-    EVIDENCE_STATE_AVAILABLE_FULL_TEXT: "Available Full-Text Passage",
+    EVIDENCE_STATE_RELEVANT_SUPPORTING: "Relevant Supporting Evidence",
+    EVIDENCE_STATE_AVAILABLE_FULL_TEXT: "Available Full Text",
     EVIDENCE_STATE_RETRIEVED_UNASSESSED: "Retrieved · Support Unassessed",
     EVIDENCE_STATE_METADATA_ONLY: "Metadata-Only Reference",
     EVIDENCE_STATE_AUTHORIZED_EXTERNAL: "Authorized External Link",
@@ -356,7 +356,7 @@ def verify_chunk_provenance(
     if UPLOAD_CHUNK_RE.match(cid):
         ev = EVIDENCE_STATE_RETRIEVED_UNASSESSED if (reader_resolvable and hf_url) else EVIDENCE_STATE_UNAVAILABLE
         sk = SOURCE_KIND_VERIFIED_FULL_TEXT if ev == EVIDENCE_STATE_RETRIEVED_UNASSESSED else SOURCE_KIND_UNAVAILABLE
-        return _prov_rec(None, PROVENANCE_CHUNK_UNMATCHED, "upload_chunk_unmatched", "Passage located — canonical chunk unmatched", "chunk_unmatched", ev, sk)
+        return _prov_rec(None, PROVENANCE_CHUNK_UNMATCHED, "upload_chunk_unmatched", "Chunk located — canonical chunk unmatched", "chunk_unmatched", ev, sk)
     if source_category == "pearson_catalogue_only":
         oa = is_open_access_profile()
         return _prov_rec(None, PROVENANCE_METADATA_ONLY, "unmatched_metadata_only", "Pearson catalogue-only — institutional login required", "source_linked", EVIDENCE_STATE_UNAVAILABLE if oa else EVIDENCE_STATE_AUTHORIZED_EXTERNAL, SOURCE_KIND_METADATA_ONLY if oa else SOURCE_KIND_INSTITUTIONAL)
@@ -365,11 +365,11 @@ def verify_chunk_provenance(
     if (canonical_doc_id.startswith("textbooks/") and source_category != "oa_full_text_textbook") or not hf_url or not (text_passage or "").strip():
         return _prov_rec(None, PROVENANCE_METADATA_ONLY, "unmatched_metadata_only", "Source linked — not independently audited", "source_linked", EVIDENCE_STATE_METADATA_ONLY, SOURCE_KIND_METADATA_ONLY)
     if not cid or canonical_doc_id.startswith("upload_") or not CANONICAL_CHUNK_RE.match(cid):
-        return _prov_rec(None, PROVENANCE_CHUNK_UNMATCHED, "missing_chunk_id" if not cid else "non_canonical_chunk_id", "Passage located — canonical chunk unmatched", "chunk_unmatched", EVIDENCE_STATE_RETRIEVED_UNASSESSED, SOURCE_KIND_VERIFIED_FULL_TEXT)
+        return _prov_rec(None, PROVENANCE_CHUNK_UNMATCHED, "missing_chunk_id" if not cid else "non_canonical_chunk_id", "Chunk located — canonical chunk unmatched", "chunk_unmatched", EVIDENCE_STATE_RETRIEVED_UNASSESSED, SOURCE_KIND_VERIFIED_FULL_TEXT)
     if chunk_index is not None and len(chunk_index.get((canonical_doc_id, cid)) or ()) > 1:
-        return _prov_rec(None, PROVENANCE_CHUNK_AMBIGUOUS, "ambiguous_chunk_id", "Passage located — ambiguous chunk ID", "chunk_unmatched", EVIDENCE_STATE_RETRIEVED_UNASSESSED, SOURCE_KIND_VERIFIED_FULL_TEXT)
+        return _prov_rec(None, PROVENANCE_CHUNK_AMBIGUOUS, "ambiguous_chunk_id", "Chunk located — ambiguous chunk ID", "chunk_unmatched", EVIDENCE_STATE_RETRIEVED_UNASSESSED, SOURCE_KIND_VERIFIED_FULL_TEXT)
     if not page_number or page_number < MIN_VALID_PAGE:
-        return _prov_rec(None, PROVENANCE_CHUNK_UNMATCHED, "missing_page_number", "Passage located — page unverified", "chunk_unmatched", EVIDENCE_STATE_RETRIEVED_UNASSESSED, SOURCE_KIND_VERIFIED_FULL_TEXT)
+        return _prov_rec(None, PROVENANCE_CHUNK_UNMATCHED, "missing_page_number", "Chunk located — page unverified", "chunk_unmatched", EVIDENCE_STATE_RETRIEVED_UNASSESSED, SOURCE_KIND_VERIFIED_FULL_TEXT)
     return _prov_rec(f"{canonical_doc_id}::{cid}", PROVENANCE_VERIFIED, "exact_unique_canonical_chunk", "Provenance verified (claim support unassessed)", "provenance_verified", EVIDENCE_STATE_AVAILABLE_FULL_TEXT, SOURCE_KIND_VERIFIED_FULL_TEXT)
 
 
@@ -436,20 +436,20 @@ def build_grounding_trace(
     summary = summarize_evidence_states(dict_cites)
     turn_state = summary["turn_evidence_state"]
     trace_map: dict[str, tuple[str, str, str, str, str]] = {
-        EVIDENCE_STATE_RELEVANT_SUPPORTING: ("Relevant supporting passage · Verified full-text", "verified", "relevant_supporting_passage", PROVENANCE_VERIFIED, "Graph-Assisted Traversal (OKF + Relevant Supporting Passages)"),
-        EVIDENCE_STATE_AVAILABLE_FULL_TEXT: ("Provenance verified · Claim support unassessed", "verified", "provenance_verified_claim_unassessed", PROVENANCE_VERIFIED, "Graph-Assisted Traversal (OKF + Available Full-Text Passages)"),
-        EVIDENCE_STATE_RETRIEVED_UNASSESSED: ("Retrieved passage · Support unassessed", "partial", "retrieved_unassessed_support", PROVENANCE_CHUNK_UNMATCHED, "Graph-Assisted Traversal (OKF + Retrieved Unassessed Passages)"),
-        EVIDENCE_STATE_AUTHORIZED_EXTERNAL: ("Authorized external link · No local full-text passage", "source_linked", "authorized_external_link", PROVENANCE_METADATA_ONLY, "Graph-Assisted Traversal (OKF + Authorized External Link)"),
-        EVIDENCE_STATE_METADATA_ONLY: ("Metadata only · No full-text passage evidence", "source_linked", "metadata_only_reference", PROVENANCE_METADATA_ONLY, "Graph-Assisted Traversal (OKF + Metadata-Only Reference)"),
+        EVIDENCE_STATE_RELEVANT_SUPPORTING: ("Relevant supporting evidence · Verified full text", "verified", "relevant_supporting_passage", PROVENANCE_VERIFIED, "Graph-Assisted Traversal (OKF + Relevant Supporting Evidence)"),
+        EVIDENCE_STATE_AVAILABLE_FULL_TEXT: ("Provenance verified · Claim support unassessed", "verified", "provenance_verified_claim_unassessed", PROVENANCE_VERIFIED, "Graph-Assisted Traversal (OKF + Available Full Text)"),
+        EVIDENCE_STATE_RETRIEVED_UNASSESSED: ("Retrieved evidence · Support unassessed", "partial", "retrieved_unassessed_support", PROVENANCE_CHUNK_UNMATCHED, "Graph-Assisted Traversal (OKF + Retrieved Unassessed Evidence)"),
+        EVIDENCE_STATE_AUTHORIZED_EXTERNAL: ("Authorized external link · No local full text", "source_linked", "authorized_external_link", PROVENANCE_METADATA_ONLY, "Graph-Assisted Traversal (OKF + Authorized External Link)"),
+        EVIDENCE_STATE_METADATA_ONLY: ("Metadata only · No full-text evidence", "source_linked", "metadata_only_reference", PROVENANCE_METADATA_ONLY, "Graph-Assisted Traversal (OKF + Metadata-Only Reference)"),
     }
     if withdrawn_only:
         badge, state, detail, prov_status, mode = ("Source withdrawn · Unavailable", "unmatched", "source_withdrawn", PROVENANCE_WITHDRAWN, "Withdrawn Source Notice")
     elif turn_state in trace_map:
         badge, state, detail, prov_status, mode = trace_map[turn_state]
     elif anchor_id:
-        badge, state, detail, prov_status, mode = ("Concept resolved · No supporting full-text passage", "partial", "no_direct_passage", PROVENANCE_NO_PASSAGE, "Graph-Assisted Traversal (OKF Only)")
+        badge, state, detail, prov_status, mode = ("Concept resolved · No supporting full text", "partial", "no_direct_passage", PROVENANCE_NO_PASSAGE, "Graph-Assisted Traversal (OKF Only)")
     else:
-        badge, state, detail, prov_status, mode = ("No graph match or supporting passage", "unmatched", "no_graph_match", PROVENANCE_NONE, "Direct Abstention / Catalog Fallback")
+        badge, state, detail, prov_status, mode = ("No graph match or supporting evidence", "unmatched", "no_graph_match", PROVENANCE_NONE, "Direct Abstention / Catalog Fallback")
 
     return {
         "intent": route,

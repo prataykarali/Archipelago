@@ -7,6 +7,7 @@ pause call that stops the librarian clip.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -131,3 +132,39 @@ def test_mirror_parity(relative: str) -> None:
     served = (SERVED / relative).read_text()
     mirror = (MIRROR / relative).read_text()
     assert served == mirror, f"{relative} differs between the served tree and ui/chat"
+
+
+# The browser gate caught what these source scans had missed: provenance.py renders its
+# evidence labels into #retrieval-mode-indicator and the inspector trace, so a scan that
+# only read ui/ was blind to them. These two tests close that gap at the engine layer.
+_ENGINE = REPO_ROOT / "host_inference/engine"
+
+
+def test_engine_label_maps_expose_no_passage_wording() -> None:
+    """§1 — the evidence labels the UI prints must not say 'passage'."""
+    src = (_ENGINE / "provenance.py").read_text()
+    # Drop docstrings (they document the concept and are never rendered), then keep only
+    # single-line literals that are not identifier-shaped: `PROVENANCE_NO_PASSAGE` and
+    # `RELEVANT_SUPPORTING_PASSAGE` are stable contract keys, not copy.
+    code = re.sub(r'""".*?"""', "", src, flags=re.DOTALL)
+    human = [
+        value
+        for value in re.findall(r'"([^"\n]+)"', code)
+        if not re.fullmatch(r"[A-Za-z0-9_]+", value)
+    ]
+    offenders = [value for value in human if "passage" in value.lower()]
+    assert not offenders, f"user-visible passage wording reintroduced: {offenders}"
+
+
+def test_engine_trace_badges_are_passage_free() -> None:
+    """The badges/modes built inline in build_grounding_trace are rendered verbatim."""
+    src = (_ENGINE / "provenance.py").read_text()
+    for phrase in (
+        "Relevant supporting passage",
+        "Retrieved passage",
+        "Available Full-Text Passages",
+        "No full-text passage evidence",
+        "supporting full-text passage",
+        "No graph match or supporting passage",
+    ):
+        assert phrase not in src, f"trace badge reverted to passage wording: {phrase!r}"
