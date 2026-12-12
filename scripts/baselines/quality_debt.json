@@ -534,7 +534,7 @@
     "host_inference/engine/answer.py": 1217,
     "host_inference/engine/citation_format.py": 518,
     "host_inference/engine/evidence_selection.py": 1188,
-    "host_inference/engine/llm.py": 650,
+    "host_inference/engine/llm.py": 659,
     "host_inference/engine/route_logic.py": 1451,
     "host_inference/engine/suggestions.py": 540,
     "host_inference/hostapp/koha_bridge.py": 557,

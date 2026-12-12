@@ -135,7 +135,9 @@ XKIRO_DEFAULT_BASE_URL = "https://api.xkiro.com/v1"
 XKIRO_DEFAULT_MODEL = "cohere/command-a"
 NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1"
 NVIDIA_DEFAULT_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b"
-NVIDIA_ACTIVE_FALLBACK_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b"
+# Must differ from NVIDIA_DEFAULT_MODEL or the retired-model retry below can never fire.
+# Different vendor family on purpose; verified live 2026-12-12 via GET /v1/models.
+NVIDIA_ACTIVE_FALLBACK_MODEL = "google/gemma-3-12b-it"
 
 # Fallback chain: xkiro (primary, user constraint) -> nvidia
 PROVIDER_ORDER = ("xkiro", "nvidia")
@@ -144,6 +146,9 @@ PROVIDER_BASE_URL_ENV = {"xkiro": "XKIRO_BASE_URL", "nvidia": "NVIDIA_BASE_URL"}
 PROVIDER_MODEL_ENV = {"xkiro": "XKIRO_MODEL", "nvidia": "NVIDIA_MODEL"}
 PROVIDER_BASE_URL = {"xkiro": XKIRO_DEFAULT_BASE_URL, "nvidia": NVIDIA_BASE_URL}
 PROVIDER_MODEL = {"xkiro": XKIRO_DEFAULT_MODEL, "nvidia": NVIDIA_DEFAULT_MODEL}
+
+# Retired model ids answer 404/410; that is the only case where the fallback retry is correct.
+PROVIDER_MODEL_RETIRED_STATUS_CODES = frozenset({404, 410})
 
 STREAM_CONNECT_TIMEOUT_SECONDS = 5
 STREAM_FIRST_TOKEN_TIMEOUT_SECONDS = 6
@@ -367,7 +372,11 @@ def stream_completion(
             stream=True,
             timeout=timeout_pair,
         )
-        if resp.status_code in {404, 410} and config["provider"] == "nvidia" and active_model != NVIDIA_ACTIVE_FALLBACK_MODEL:
+        if (
+            resp.status_code in PROVIDER_MODEL_RETIRED_STATUS_CODES
+            and config["provider"] == "nvidia"
+            and active_model != NVIDIA_ACTIVE_FALLBACK_MODEL
+        ):
             resp.close()
             rem_retry = min(ft_deadline, tot_deadline) - time.perf_counter()
             if rem_retry <= 0.5:

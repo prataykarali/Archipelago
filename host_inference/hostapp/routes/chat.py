@@ -652,14 +652,15 @@ def register(app: Flask, ctx: AppContext) -> None:
             enrich_ms = round((t_enrich_end - t_eng_end) * 1000, 1) if should_enrich else None
             request_deadline = t_req_start + CHAT_REQUEST_DEADLINE_SECONDS
             oa_only = is_open_access_profile()
-            payload = dict(prepared.get("payload") or {})
-            sanitized_initial = sanitize_citations(
-                payload.get("citations"), open_access_only=oa_only
-            )
-            canonical_citations = assign_canonical_citations(sanitized_initial)
-            payload["citations"] = canonical_citations
-            payload["evidence_backed"] = has_verified_full_text_citations(canonical_citations)
+            # Citation prep lives inside try: a failure here must still emit framing, not hang.
             try:
+                payload = dict(prepared.get("payload") or {})
+                sanitized_initial = sanitize_citations(
+                    payload.get("citations"), open_access_only=oa_only
+                )
+                canonical_citations = assign_canonical_citations(sanitized_initial)
+                payload["citations"] = canonical_citations
+                payload["evidence_backed"] = has_verified_full_text_citations(canonical_citations)
                 if prepared.get("research_overlay") and not custom_reply:
                     payload["synthesis_mode"] = infer_synthesis_mode(prepared, payload)
                     payload.setdefault("provider_status", "not_invoked")
