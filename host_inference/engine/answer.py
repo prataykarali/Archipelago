@@ -615,15 +615,32 @@ class Engine:
         # question and the evidence exist; carried on the payload so the same object the
         # browser receives explains the mode choice it caused.
         from engine.signal_contract import EvidenceSignals
-        from engine.signal_producers import detect_ambiguity, detect_conflict
+        from engine.signal_producers import (
+            derive_ask_signals,
+            detect_adjacency,
+            detect_ambiguity,
+            detect_conflict,
+        )
 
         cited = [c for c in payload["citations"] if isinstance(c, dict)]
+        # The conflict detector needs the corpus rows, not the citation stubs: citations
+        # carry a title but no passage text, so screening them found nothing by construction.
+        passage_rows = [
+            row for row in getattr(self.catalog, "passages", []) if isinstance(row, dict)
+        ]
+        related = payload.get("related_concepts")
+        related_labels = tuple(
+            str(r.get("label") or r.get("name") or r) if isinstance(r, dict) else str(r)
+            for r in (related if isinstance(related, list) else [])
+        )
         candidate_labels = tuple(
             str(c.get("title") or c.get("doc_title") or c.get("doc_id") or "") for c in cited
         )
         signals = EvidenceSignals(
             ambiguity=detect_ambiguity(query, candidate_labels),
-            conflict=detect_conflict(cited),
+            conflict=detect_conflict(passage_rows or cited),
+            asks=derive_ask_signals(query, payload.get("claim_support")),
+            adjacent=detect_adjacency(related_labels, passage_rows),
         )
         payload["signals"] = signals.to_payload()
         # Kept for the pre-existing readers of these keys; it is set from the validated

@@ -260,7 +260,9 @@ def test_validated_conflict_selects_conflict_mode() -> None:
             ]
         ),
     )
-    profile = profile_from_payload(_payload(signals, citations=2), hops=1, intent="concept_learning")
+    profile = profile_from_payload(
+        _payload(signals, citations=2), hops=1, intent="concept_learning"
+    )
     assert profile.has_conflict is True
     assert decide(profile).mode == 10
 
@@ -310,7 +312,9 @@ def test_conflict_outranks_ambiguity_when_sources_are_cited() -> None:
             ]
         ),
     )
-    profile = profile_from_payload(_payload(signals, citations=2), hops=1, intent="concept_learning")
+    profile = profile_from_payload(
+        _payload(signals, citations=2), hops=1, intent="concept_learning"
+    )
     assert isinstance(profile, EvidenceProfile)
     assert profile.ambiguity_readings == 2
     assert profile.has_conflict is True
@@ -322,6 +326,8 @@ def test_ambiguity_wins_only_with_no_citations_to_disambiguate_it() -> None:
         detect_ambiguity("Explain the tree.", ["B+ tree", "decision tree"]),
         unknown("conflict", "test"),
     )
-    profile = profile_from_payload(_payload(signals, citations=0), hops=0, intent="concept_learning")
+    profile = profile_from_payload(
+        _payload(signals, citations=0), hops=0, intent="concept_learning"
+    )
     assert decide(profile).mode == 12
     assert profile.intent is IntentCategory.CONCEPT_LEARNING

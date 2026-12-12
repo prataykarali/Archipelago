@@ -101,15 +101,33 @@ def _single_fact(profile: EvidenceProfile) -> bool:
 RULES: tuple[Rule, ...] = (
     Rule(1, ResponseMode.CLARIFICATION, _ambiguous, "ambiguous readings with nothing verified"),
     Rule(2, ResponseMode.CONFLICT, _conflicting, "verified sources disagree"),
-    Rule(3, ResponseMode.ABSTENTION, _nothing_at_all, "no verified evidence and no verified neighbour"),
-    Rule(4, ResponseMode.QUALIFIED_EXPLORATION, _explorable, "no evidence for the ask; verified adjacent concept"),
-    Rule(5, ResponseMode.PARTIAL_SUPPORT, _partly_supported, "some sub-claims supported, others not"),
+    Rule(
+        3,
+        ResponseMode.ABSTENTION,
+        _nothing_at_all,
+        "no verified evidence and no verified neighbour",
+    ),
+    Rule(
+        4,
+        ResponseMode.QUALIFIED_EXPLORATION,
+        _explorable,
+        "no evidence for the ask; verified adjacent concept",
+    ),
+    Rule(
+        5, ResponseMode.PARTIAL_SUPPORT, _partly_supported, "some sub-claims supported, others not"
+    ),
     Rule(6, ResponseMode.RELATIONSHIP, _relationship, "relationship intent with a verified edge"),
     Rule(7, ResponseMode.PREREQUISITE, _prerequisite, "prerequisite intent with chain evidence"),
-    Rule(8, ResponseMode.CROSS_DOCUMENT, _cross_document, "several documents answering one question"),
+    Rule(
+        8, ResponseMode.CROSS_DOCUMENT, _cross_document, "several documents answering one question"
+    ),
     Rule(9, ResponseMode.COMPARATIVE, _comparative, "several entities compared"),
-    Rule(10, ResponseMode.MULTI_HOP, _multi_hop, "evidence-bound hop chain"),
-    Rule(11, ResponseMode.MECHANISM, _mechanism, "one concept, mechanism asked"),
+    # Rows 10 and 11 are ordered mechanism-first on purpose. §11 assigns the mechanism
+    # template to the question "how does this work", which is a more specific reading than
+    # "there were two hops": a two-hop mechanism answer is still a mechanism answer, and
+    # multi-hop questions say so ("trace", "leads to", "path"), which the ask-flag excludes.
+    Rule(10, ResponseMode.MECHANISM, _mechanism, "one concept, mechanism asked"),
+    Rule(11, ResponseMode.MULTI_HOP, _multi_hop, "evidence-bound hop chain"),
     Rule(12, ResponseMode.FACTUAL_SINGLE, _single_fact, "one verified claim"),
 )
 
@@ -127,7 +145,9 @@ def decide(profile: EvidenceProfile) -> ModeDecision:
     """Return the first matching mode, or the abstention fallback."""
     for rule in RULES:
         if rule.predicate(profile):
-            return ModeDecision(mode=rule.mode, rule_priority=rule.priority, rationale=rule.rationale)
+            return ModeDecision(
+                mode=rule.mode, rule_priority=rule.priority, rationale=rule.rationale
+            )
     return ModeDecision(
         mode=FALLBACK.mode, rule_priority=FALLBACK.priority, rationale=FALLBACK.rationale
     )

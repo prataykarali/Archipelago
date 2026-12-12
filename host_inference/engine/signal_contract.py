@@ -22,7 +22,7 @@ when the corpus is rich, and a corpus can be thin on a perfectly clear question.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import enum
 from typing import Any
 
@@ -125,24 +125,54 @@ class Signal:
 
 @dataclass(frozen=True)
 class EvidenceSignals:
-    """The signals Batch 1 owns. Later batches extend this without changing the accessors."""
+    """The signals the policy consumes, grouped by the question they answer.
+
+    ``ambiguity`` and ``conflict`` decide whether the turn is answerable at all. ``asks``
+    holds what the question is asking for — mechanism, comparison, relationship, prerequisite,
+    cross-document synthesis and partial support — each with its own status, so "this question
+    does not ask that" (ABSENT) stays distinguishable from "we could not tell"
+    (INSUFFICIENT). ``adjacent`` is evidence-bound neighbourhood, never raw graph degree.
+    """
 
     ambiguity: Signal
     conflict: Signal
+    asks: dict[str, Signal] = field(default_factory=dict)
+    adjacent: Signal | None = None
 
     def to_payload(self) -> dict[str, Any]:
-        return {
+        container: dict[str, Any] = {
             "ambiguity": self.ambiguity.to_payload(),
             "conflict": self.conflict.to_payload(),
+            "asks": {name: signal.to_payload() for name, signal in self.asks.items()},
         }
+        if self.adjacent is not None:
+            container["adjacent"] = self.adjacent.to_payload()
+        return container
+
+    def ask(self, name: str) -> Signal:
+        """The named ask signal, or an UNKNOWN one so callers need no ``None`` checks."""
+        return self.asks.get(name) or unknown(f"ask_{name}", "engine.signal_contract.ask")
 
     @classmethod
     def parse(cls, payload: dict[str, object]) -> EvidenceSignals:
         raw = payload.get("signals")
         container = raw if isinstance(raw, dict) else {}
+        asks_raw = container.get("asks")
+        asks = (
+            {str(name): Signal.from_payload(str(name), value) for name, value in asks_raw.items()}
+            if isinstance(asks_raw, dict)
+            else {}
+        )
+        adjacent_raw = container.get("adjacent")
         return cls(
             ambiguity=Signal.from_payload("ambiguity", container.get("ambiguity")),
             conflict=Signal.from_payload("conflict", container.get("conflict")),
+            asks=asks,
+            adjacent=(
+                Signal.from_payload("adjacent", adjacent_raw)
+                if isinstance(adjacent_raw, dict)
+                else None
+            ),
         )
 
 
@@ -158,7 +188,9 @@ def unknown(name: str, origin: str, rationale: str = "") -> Signal:
     )
 
 
-def absent(name: str, origin: str, rationale: str, *, basis: SignalBasis, refs: tuple[str, ...] = ()) -> Signal:
+def absent(
+    name: str, origin: str, rationale: str, *, basis: SignalBasis, refs: tuple[str, ...] = ()
+) -> Signal:
     """The detector ran over real material and found no instance of the signal."""
     return Signal(
         name=name,
@@ -167,5 +199,28 @@ def absent(name: str, origin: str, rationale: str, *, basis: SignalBasis, refs: 
         origin=origin,
         validation=SignalValidation.VALIDATED,
         rationale=rationale,
+        refs=refs,
+    )
+
+
+def present(
+    name: str,
+    origin: str,
+    rationale: str,
+    *,
+    basis: SignalBasis,
+    value: Any = None,
+    refs: tuple[str, ...] = (),
+    validation: SignalValidation = SignalValidation.VALIDATED,
+) -> Signal:
+    """The detector established the signal. Validation has to be argued by the caller."""
+    return Signal(
+        name=name,
+        status=SignalStatus.PRESENT,
+        basis=basis,
+        origin=origin,
+        validation=validation,
+        rationale=rationale,
+        value=value,
         refs=refs,
     )

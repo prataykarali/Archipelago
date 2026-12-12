@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-13T00:08:04",
+  "generated": "2026-12-13T00:47:07",
   "rows": [
     {
       "n": 1,
@@ -10,7 +10,7 @@
       "policy_priority": 12,
       "rationale": "one verified claim",
       "outcome": "match",
-      "elapsed_s": 13536.8
+      "elapsed_s": 18468.8
     },
     {
       "n": 2,
@@ -21,51 +21,51 @@
       "policy_priority": 12,
       "rationale": "one verified claim",
       "outcome": "match",
-      "elapsed_s": 499.5
+      "elapsed_s": 482.1
     },
     {
       "n": 3,
       "question": "What is the asymptotic search cost of a B+ tree?",
       "expected_mode": 1,
-      "observed_mode": 11,
-      "template": "T10",
-      "policy_priority": 3,
-      "rationale": "no verified evidence and no verified neighbour",
+      "observed_mode": 8,
+      "template": "T7",
+      "policy_priority": 4,
+      "rationale": "no evidence for the ask; verified adjacent concept",
       "outcome": "mismatch",
-      "elapsed_s": 8651.5
+      "elapsed_s": 6301.9
     },
     {
       "n": 4,
       "question": "How does multi-head attention work?",
       "expected_mode": 2,
-      "observed_mode": 3,
-      "template": "T3",
+      "observed_mode": 2,
+      "template": "T2",
       "policy_priority": 10,
-      "rationale": "evidence-bound hop chain",
-      "outcome": "mismatch",
-      "elapsed_s": 14550.9
+      "rationale": "one concept, mechanism asked",
+      "outcome": "match",
+      "elapsed_s": 9887.6
     },
     {
       "n": 5,
       "question": "How does LoRA reduce the number of trainable parameters?",
       "expected_mode": 2,
-      "observed_mode": 3,
-      "template": "T3",
+      "observed_mode": 2,
+      "template": "T2",
       "policy_priority": 10,
-      "rationale": "evidence-bound hop chain",
-      "outcome": "mismatch",
-      "elapsed_s": 11401.7
+      "rationale": "one concept, mechanism asked",
+      "outcome": "match",
+      "elapsed_s": 6288.7
     },
     {
       "n": 6,
       "question": "Explain how a page table translates a virtual address.",
       "expected_mode": 2,
-      "observed_mode": 1,
-      "template": "T1",
-      "policy_priority": 12,
-      "rationale": "one verified claim",
-      "outcome": "mismatch",
-      "elapsed_s": 14885.5
+      "observed_mode": 2,
+      "template": "T2",
+      "policy_priority": 10,
+      "rationale": "one concept, mechanism asked",
+      "outcome": "match",
+      "elapsed_s": 10680.2
     },
     {
       "n": 7,
@@ -76,7 +76,7 @@
       "policy_priority": 12,
       "rationale": "one verified claim",
       "outcome": "mismatch",
-      "elapsed_s": 7.1
+      "elapsed_s": 7.5
     },
     {
       "n": 8,
@@ -84,10 +84,10 @@
       "expected_mode": 3,
       "observed_mode": 3,
       "template": "T3",
-      "policy_priority": 10,
+      "policy_priority": 11,
       "rationale": "evidence-bound hop chain",
       "outcome": "match",
-      "elapsed_s": 12075.6
+      "elapsed_s": 6098.6
     },
     {
       "n": 9,
@@ -95,54 +95,54 @@
       "expected_mode": 3,
       "observed_mode": 3,
       "template": "T3",
-      "policy_priority": 10,
+      "policy_priority": 11,
       "rationale": "evidence-bound hop chain",
       "outcome": "match",
-      "elapsed_s": 8442.0
+      "elapsed_s": 14036.5
     },
     {
       "n": 10,
       "question": "Compare BERT and GPT by pretraining objective.",
       "expected_mode": 4,
-      "observed_mode": 3,
-      "template": "T3",
-      "policy_priority": 10,
-      "rationale": "evidence-bound hop chain",
-      "outcome": "mismatch",
-      "elapsed_s": 8902.7
+      "observed_mode": 4,
+      "template": "T4",
+      "policy_priority": 9,
+      "rationale": "several entities compared",
+      "outcome": "match",
+      "elapsed_s": 7074.7
     },
     {
       "n": 11,
       "question": "Compare BM25 and dense retrieval for ranking effectiveness.",
       "expected_mode": 4,
-      "observed_mode": 1,
-      "template": "T1",
-      "policy_priority": 12,
-      "rationale": "one verified claim",
-      "outcome": "mismatch",
-      "elapsed_s": 8793.9
+      "observed_mode": 4,
+      "template": "T4",
+      "policy_priority": 9,
+      "rationale": "several entities compared",
+      "outcome": "match",
+      "elapsed_s": 6797.9
     },
     {
       "n": 12,
       "question": "Compare LoRA and QLoRA on memory cost.",
       "expected_mode": 4,
-      "observed_mode": 3,
-      "template": "T3",
-      "policy_priority": 10,
-      "rationale": "evidence-bound hop chain",
-      "outcome": "mismatch",
-      "elapsed_s": 7550.6
+      "observed_mode": 4,
+      "template": "T4",
+      "policy_priority": 9,
+      "rationale": "several entities compared",
+      "outcome": "match",
+      "elapsed_s": 7677.7
     },
     {
       "n": 13,
       "question": "How do the survey and the original paper each describe retrieval-augmented generation?",
       "expected_mode": 5,
-      "observed_mode": 3,
-      "template": "T3",
+      "observed_mode": 2,
+      "template": "T2",
       "policy_priority": 10,
-      "rationale": "evidence-bound hop chain",
+      "rationale": "one concept, mechanism asked",
       "outcome": "mismatch",
-      "elapsed_s": 12771.4
+      "elapsed_s": 12556.3
     },
     {
       "n": 14,
@@ -153,7 +153,7 @@
       "policy_priority": 3,
       "rationale": "no verified evidence and no verified neighbour",
       "outcome": "mismatch",
-      "elapsed_s": 2608.7
+      "elapsed_s": 2150.3
     },
     {
       "n": 15,
@@ -161,65 +161,65 @@
       "expected_mode": 5,
       "observed_mode": 3,
       "template": "T3",
-      "policy_priority": 10,
+      "policy_priority": 11,
       "rationale": "evidence-bound hop chain",
       "outcome": "mismatch",
-      "elapsed_s": 9384.3
+      "elapsed_s": 8856.9
     },
     {
       "n": 16,
       "question": "What does retrieval-augmented generation require from the retriever?",
       "expected_mode": 6,
-      "observed_mode": 3,
-      "template": "T3",
-      "policy_priority": 10,
-      "rationale": "evidence-bound hop chain",
-      "outcome": "mismatch",
-      "elapsed_s": 9913.6
+      "observed_mode": 6,
+      "template": "T6",
+      "policy_priority": 6,
+      "rationale": "relationship intent with a verified edge",
+      "outcome": "match",
+      "elapsed_s": 3960.2
     },
     {
       "n": 17,
       "question": "How is quantization related to memory footprint?",
       "expected_mode": 6,
-      "observed_mode": 3,
-      "template": "T3",
-      "policy_priority": 10,
-      "rationale": "evidence-bound hop chain",
-      "outcome": "mismatch",
-      "elapsed_s": 6658.0
+      "observed_mode": 6,
+      "template": "T6",
+      "policy_priority": 6,
+      "rationale": "relationship intent with a verified edge",
+      "outcome": "match",
+      "elapsed_s": 7894.2
     },
     {
       "n": 18,
       "question": "What is the relationship between paging and address translation?",
       "expected_mode": 6,
-      "observed_mode": 3,
-      "template": "T3",
-      "policy_priority": 10,
-      "rationale": "evidence-bound hop chain",
-      "outcome": "mismatch",
-      "elapsed_s": 10352.6
+      "observed_mode": 6,
+      "template": "T6",
+      "policy_priority": 6,
+      "rationale": "relationship intent with a verified edge",
+      "outcome": "match",
+      "elapsed_s": 13757.0
     },
     {
       "n": 19,
       "question": "What should I learn before studying transformers?",
       "expected_mode": 7,
-      "observed_mode": 3,
-      "template": "T3",
-      "policy_priority": 10,
-      "rationale": "evidence-bound hop chain",
-      "outcome": "mismatch",
-      "elapsed_s": 6958.4
+      "observed_mode": 7,
+      "template": "",
+      "policy_priority": 7,
+      "rationale": "prerequisite intent with chain evidence",
+      "outcome": "match",
+      "elapsed_s": 7298.5
     },
     {
       "n": 20,
       "question": "What background is needed before attempting QLoRA?",
       "expected_mode": 7,
-      "observed_mode": 3,
-      "template": "T3",
-      "policy_priority": 10,
-      "rationale": "evidence-bound hop chain",
-      "outcome": "mismatch",
-      "elapsed_s": 11510.5
+      "observed_mode": 7,
+      "template": "",
+      "policy_priority": 7,
+      "rationale": "prerequisite intent with chain evidence",
+      "outcome": "match",
+      "elapsed_s": 10832.4
     },
     {
       "n": 21,
@@ -230,7 +230,7 @@
       "policy_priority": 12,
       "rationale": "one verified claim",
       "outcome": "mismatch",
-      "elapsed_s": 10.8
+      "elapsed_s": 8.4
     },
     {
       "n": 22,
@@ -241,7 +241,7 @@
       "policy_priority": 3,
       "rationale": "no verified evidence and no verified neighbour",
       "outcome": "mismatch",
-      "elapsed_s": 2308.8
+      "elapsed_s": 2014.7
     },
     {
       "n": 23,
@@ -252,7 +252,7 @@
       "policy_priority": 3,
       "rationale": "no verified evidence and no verified neighbour",
       "outcome": "mismatch",
-      "elapsed_s": 6.5
+      "elapsed_s": 5.7
     },
     {
       "n": 24,
@@ -263,18 +263,18 @@
       "policy_priority": 3,
       "rationale": "no verified evidence and no verified neighbour",
       "outcome": "mismatch",
-      "elapsed_s": 1926.6
+      "elapsed_s": 1798.0
     },
     {
       "n": 25,
       "question": "How does attention scale to very long sequences, and where does that break down?",
       "expected_mode": 9,
-      "observed_mode": 3,
-      "template": "T3",
+      "observed_mode": 2,
+      "template": "T2",
       "policy_priority": 10,
-      "rationale": "evidence-bound hop chain",
+      "rationale": "one concept, mechanism asked",
       "outcome": "mismatch",
-      "elapsed_s": 15918.1
+      "elapsed_s": 9871.4
     },
     {
       "n": 26,
@@ -282,21 +282,21 @@
       "expected_mode": 9,
       "observed_mode": 3,
       "template": "T3",
-      "policy_priority": 10,
+      "policy_priority": 11,
       "rationale": "evidence-bound hop chain",
       "outcome": "mismatch",
-      "elapsed_s": 6947.9
+      "elapsed_s": 10515.7
     },
     {
       "n": 27,
       "question": "How well does BM25 perform on specialised academic corpora?",
       "expected_mode": 9,
-      "observed_mode": 1,
-      "template": "T1",
-      "policy_priority": 12,
-      "rationale": "one verified claim",
+      "observed_mode": 2,
+      "template": "T2",
+      "policy_priority": 10,
+      "rationale": "one concept, mechanism asked",
       "outcome": "mismatch",
-      "elapsed_s": 8618.2
+      "elapsed_s": 7266.4
     },
     {
       "n": 28,
@@ -304,10 +304,10 @@
       "expected_mode": 10,
       "observed_mode": 3,
       "template": "T3",
-      "policy_priority": 10,
+      "policy_priority": 11,
       "rationale": "evidence-bound hop chain",
       "outcome": "mismatch",
-      "elapsed_s": 14978.4
+      "elapsed_s": 7176.5
     },
     {
       "n": 29,
@@ -315,10 +315,10 @@
       "expected_mode": 10,
       "observed_mode": 3,
       "template": "T3",
-      "policy_priority": 10,
+      "policy_priority": 11,
       "rationale": "evidence-bound hop chain",
       "outcome": "mismatch",
-      "elapsed_s": 9362.3
+      "elapsed_s": 8336.1
     },
     {
       "n": 30,
@@ -329,7 +329,7 @@
       "policy_priority": 3,
       "rationale": "no verified evidence and no verified neighbour",
       "outcome": "mismatch",
-      "elapsed_s": 3174.7
+      "elapsed_s": 2961.5
     },
     {
       "n": 31,
@@ -340,7 +340,7 @@
       "policy_priority": 3,
       "rationale": "no verified evidence and no verified neighbour",
       "outcome": "match",
-      "elapsed_s": 1406.4
+      "elapsed_s": 999.2
     },
     {
       "n": 32,
@@ -351,7 +351,7 @@
       "policy_priority": 3,
       "rationale": "no verified evidence and no verified neighbour",
       "outcome": "match",
-      "elapsed_s": 1430.7
+      "elapsed_s": 2000.1
     },
     {
       "n": 33,
@@ -362,7 +362,7 @@
       "policy_priority": 3,
       "rationale": "no verified evidence and no verified neighbour",
       "outcome": "match",
-      "elapsed_s": 1282.6
+      "elapsed_s": 2060.5
     },
     {
       "n": 34,
@@ -373,7 +373,7 @@
       "policy_priority": 12,
       "rationale": "one verified claim",
       "outcome": "mismatch",
-      "elapsed_s": 11995.4
+      "elapsed_s": 8175.7
     },
     {
       "n": 35,
@@ -384,7 +384,7 @@
       "policy_priority": 3,
       "rationale": "no verified evidence and no verified neighbour",
       "outcome": "mismatch",
-      "elapsed_s": 1502.2
+      "elapsed_s": 1017.7
     },
     {
       "n": 36,
@@ -395,7 +395,7 @@
       "policy_priority": 3,
       "rationale": "no verified evidence and no verified neighbour",
       "outcome": "mismatch",
-      "elapsed_s": 1331.2
+      "elapsed_s": 1046.9
     }
   ]
 }

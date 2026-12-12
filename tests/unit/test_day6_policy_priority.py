@@ -85,12 +85,11 @@ POSITIVE_CASES: list[tuple[int, ResponseMode, EvidenceProfile]] = [
         ResponseMode.COMPARATIVE,
         EvidenceProfile(verified_citations=3, entity_count=2, asks_comparison=True),
     ),
-    (10, ResponseMode.MULTI_HOP, EvidenceProfile(verified_citations=3, verified_hops=2)),
-    (
-        11,
-        ResponseMode.MECHANISM,
-        EvidenceProfile(verified_citations=1, asks_mechanism=True),
-    ),
+    # Rows 10 and 11 are mechanism-first: §11 gives T2 to "how does this work", which is a
+    # more specific reading than a hop count, and multi-hop questions announce themselves
+    # ("trace", "leads to"), which the ask-flag excludes.
+    (10, ResponseMode.MECHANISM, EvidenceProfile(verified_citations=1, asks_mechanism=True)),
+    (11, ResponseMode.MULTI_HOP, EvidenceProfile(verified_citations=3, verified_hops=2)),
     (12, ResponseMode.FACTUAL_SINGLE, EvidenceProfile(verified_citations=1)),
 ]
 

@@ -128,9 +128,7 @@ class EvidenceProfile:
         }
 
 
-def profile_from_payload(
-    payload: dict[str, object], *, hops: int, intent: str
-) -> EvidenceProfile:
+def profile_from_payload(payload: dict[str, object], *, hops: int, intent: str) -> EvidenceProfile:
     """Build a profile from an assembled response payload.
 
     Deliberately conservative: it reads only signals the payload already carries, and leaves
@@ -140,7 +138,9 @@ def profile_from_payload(
     ask-flags are supplied by the Stage-1 category mapping.
     """
     raw_citations = payload.get("citations")
-    citations = [c for c in raw_citations if isinstance(c, dict)] if isinstance(raw_citations, list) else []
+    citations = (
+        [c for c in raw_citations if isinstance(c, dict)] if isinstance(raw_citations, list) else []
+    )
     counted = payload.get("verified_citation_count")
     verified = counted if isinstance(counted, int) else len(citations)
     doc_ids = {str(c.get("doc_id")) for c in citations if c.get("doc_id")}
@@ -155,18 +155,39 @@ def profile_from_payload(
         conflict = signals.conflict.is_actionable()
     else:
         conflict = any(
-            bool(payload.get(key))
-            for key in ("source_conflicts", "conflicts", "conflict_detected")
+            bool(payload.get(key)) for key in ("source_conflicts", "conflicts", "conflict_detected")
         )
 
     ambiguity_readings = 0
     if signals.ambiguity.is_actionable():
         ambiguity_value = signals.ambiguity.value
-        readings = (
-            ambiguity_value.get("readings") if isinstance(ambiguity_value, dict) else None
-        )
+        readings = ambiguity_value.get("readings") if isinstance(ambiguity_value, dict) else None
         # PRESENT is only ever produced with two or more readings, so the floor is 2.
         ambiguity_readings = len(readings) if isinstance(readings, list) else 2
+
+    # Ask-flags come from the typed signals, never from a second opinion about keywords:
+    # engine/intent.py remains the single place allowed to read the question. An ask is true
+    # only when its signal is actionable, so an under-specified comparison stays false.
+    comparison = signals.ask("comparison")
+    comparison_value = comparison.value if isinstance(comparison.value, dict) else {}
+    partial = signals.ask("partial")
+    partial_value = partial.value if isinstance(partial.value, dict) else {}
+    adjacent_value = (
+        signals.adjacent.value
+        if signals.adjacent is not None and isinstance(signals.adjacent.value, dict)
+        else {}
+    )
+    # Explicit fields rather than a **dict: a heterogeneous mapping cannot be narrowed to the
+    # dataclass's bool/int parameters, and silence from mypy here would hide real mismatches.
+    asks_mechanism = signals.ask("mechanism").is_actionable()
+    asks_comparison = comparison.is_actionable()
+    asks_relationship = signals.ask("relationship").is_actionable()
+    asks_prerequisite = signals.ask("prerequisite").is_actionable()
+    per_paper_claims = signals.ask("synthesis").is_actionable()
+    entity_count = int(comparison_value.get("count") or 0) if asks_comparison else 0
+    supported_subclaims = int(partial_value.get("supported") or 0)
+    unsupported_subclaims = int(partial_value.get("unsupported") or 0)
+    adjacent_verified = int(adjacent_value.get("count") or 0)
 
     try:
         category = IntentCategory(intent)
@@ -180,6 +201,15 @@ def profile_from_payload(
         has_conflict=conflict,
         ambiguity_readings=ambiguity_readings,
         document_count=len(doc_ids),
+        asks_mechanism=asks_mechanism,
+        asks_comparison=asks_comparison,
+        asks_relationship=asks_relationship,
+        asks_prerequisite=asks_prerequisite,
+        per_paper_claims=per_paper_claims,
+        entity_count=entity_count,
+        supported_subclaims=supported_subclaims,
+        unsupported_subclaims=unsupported_subclaims,
+        adjacent_verified=adjacent_verified,
     )
 
 

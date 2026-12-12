@@ -18,6 +18,7 @@ from .signal_contract import (
     SignalStatus,
     SignalValidation,
     absent,
+    present,
     unknown,
 )
 from .source_conflicts import opposing_papers
@@ -44,11 +45,44 @@ _HEAD_STOP = frozenset({"explain", "compare", "describe", "what", "which", "does
 # under a condition that can be shown to be the same one.
 CONDITION_TOKENS = frozenset(
     {
-        "imagenet", "cifar", "cifar-10", "cifar-100", "sst-2", "sst2", "mnli", "qqp", "qnli",
-        "glue", "superglue", "squad", "squad2", "hotpotqa", "naturalquestions", "wikitext",
-        "mmlu", "hellaswag", "arc", "boolq", "coco", "msmarco", "ms-marco", "beir", "trec",
-        "bert", "roberta", "gpt-3", "gpt-4", "llama", "llama-2", "t5", "resnet", "vit",
-        "clip", "dpr", "bm25", "colbert",
+        "imagenet",
+        "cifar",
+        "cifar-10",
+        "cifar-100",
+        "sst-2",
+        "sst2",
+        "mnli",
+        "qqp",
+        "qnli",
+        "glue",
+        "superglue",
+        "squad",
+        "squad2",
+        "hotpotqa",
+        "naturalquestions",
+        "wikitext",
+        "mmlu",
+        "hellaswag",
+        "arc",
+        "boolq",
+        "coco",
+        "msmarco",
+        "ms-marco",
+        "beir",
+        "trec",
+        "bert",
+        "roberta",
+        "gpt-3",
+        "gpt-4",
+        "llama",
+        "llama-2",
+        "t5",
+        "resnet",
+        "vit",
+        "clip",
+        "dpr",
+        "bm25",
+        "colbert",
     }
 )
 
@@ -178,9 +212,7 @@ def detect_conflict(sources: Sequence[dict[str, Any]] = ()) -> Signal:
             ORIGIN_CONFLICT,
             f"{len(material)} source(s) screened, no opposing direction on a shared metric",
             basis=SignalBasis.EVIDENCE,
-            refs=tuple(
-                str(s.get("doc_id")) for s in material if s.get("doc_id")
-            )[:8],
+            refs=tuple(str(s.get("doc_id")) for s in material if s.get("doc_id"))[:8],
         )
 
     metric, first, second = pair
@@ -243,4 +275,215 @@ def detect_conflict(sources: Sequence[dict[str, Any]] = ()) -> Signal:
         ),
         value={"metric": metric, "doc_a": doc_a, "doc_b": doc_b},
         refs=(doc_a, doc_b),
+    )
+
+
+# --- ask signals ---------------------------------------------------------------------
+
+ORIGIN_ASKS = "engine.signal_producers.derive_ask_signals"
+ORIGIN_ADJACENT = "engine.signal_producers.detect_adjacency"
+
+# "How does X work" asks for a mechanism; "What does the attention mechanism compute" merely
+# contains the noun, so only the interrogative and the internal-structure words count.
+_MECHANISM = re.compile(r"\b(how|mechanics|internals?|works|working|work together)\b", re.I)
+# "Trace how X leads to Y" is a hop chain, not a mechanism question, even though it says how.
+_CHAIN = re.compile(r"\b(trace|path|leads? to|chain|sequence|step by step|from \w+ to)\b", re.I)
+# "How does softmax connect to the objective" names two things and asks how they meet: that is
+# a hop chain, not a mechanism of one concept. These link words veto the mechanism reading
+# without on their own being strong enough to claim the relationship mode.
+_WEAK_LINK = re.compile(r"\b(connect\w*|link\w*|bridge\w*|relate[sd]?|relating)\b", re.I)
+_COMPARE = re.compile(
+    r"\b(compare|comparison|versus|vs\.?|differences?|differ|contrast|better than)\b", re.I
+)
+# Only an explicit relation noun or dependency verb claims the relationship mode. The verb
+# "connect" is deliberately absent: "how does X connect to Y" is a chain between two things
+# and belongs to multi-hop, whereas "the relationship between X and Y" is a relationship.
+_RELATION = re.compile(
+    r"\b(relationship|related|relate|connection|interaction|require[sd]?|"
+    r"need[sd]?|depend[s]?)\b",
+    re.I,
+)
+_PREREQUISITE = re.compile(
+    r"\b(before|prerequisite|background|foundations?|fundamentals?|come before|prepare|prior to)\b",
+    re.I,
+)
+_SYNTHESIS = re.compile(r"\b(synthesi[sz]e|synthesis|survey|surveyed|studies|papers?)\b", re.I)
+_REPORTS = re.compile(
+    r"\b(reports?|reported|finds?|found|shows?|shown|each|agree|disagree)\b", re.I
+)
+_ENTITY = re.compile(r"\b[A-Z][A-Za-z0-9+.-]{1,}\b")
+_CONJUNCTION = re.compile(r"\b(and|versus|vs\.?|or)\b", re.I)
+_ENTITY_STOP = frozenset(
+    {
+        "compare",
+        "explain",
+        "what",
+        "who",
+        "how",
+        "which",
+        "does",
+        "do",
+        "is",
+        "are",
+        "the",
+        "trace",
+        "describe",
+        "synthesise",
+        "synthesize",
+        "both",
+        "all",
+        "between",
+    }
+)
+
+
+def _ask(name: str, asked: bool, rationale: str) -> Signal:
+    """An ask-flag: PRESENT when the question asks for it, ABSENT when it does not.
+
+    ABSENT here means "this question is not that kind of question", which is a useful fact
+    and not a failure — it is validated because the cue list was actually consulted.
+    """
+    if asked:
+        return present(name, ORIGIN_ASKS, rationale, basis=SignalBasis.INTENT)
+    return absent(name, ORIGIN_ASKS, rationale, basis=SignalBasis.INTENT)
+
+
+def derive_ask_signals(query: str, claim_support: object = None) -> dict[str, Signal]:
+    """What the question asks for, and how the answer's sub-claims fared.
+
+    Intent signals come from the question alone (``basis=INTENT``); partial support comes
+    from ``verify_claim_support``'s output (``basis=EVIDENCE``). Keeping them apart is what
+    lets the policy say "this asks for a comparison" without ever implying the comparison
+    has evidence behind it.
+    """
+    text = " ".join((query or "").split())
+    asks: dict[str, Signal] = {}
+
+    wants_chain = bool(_CHAIN.search(text))
+    weak_link = bool(_WEAK_LINK.search(text))
+    wants_comparison = bool(_COMPARE.search(text))
+    wants_mechanism = (
+        bool(_MECHANISM.search(text)) and not wants_chain and not weak_link and not wants_comparison
+    )
+    wants_prerequisite = bool(_PREREQUISITE.search(text))
+    wants_relationship = bool(_RELATION.search(text)) and not wants_prerequisite
+    wants_synthesis = bool(_SYNTHESIS.search(text)) and bool(_REPORTS.search(text))
+
+    entities = sorted(
+        {
+            token
+            for token in _ENTITY.findall(text)
+            if token.casefold() not in _ENTITY_STOP and len(token) > 1
+        }
+    )
+    conjunction = bool(_CONJUNCTION.search(text))
+    # "Compare BM25 and dense retrieval" names two things; only one is capitalised. The
+    # conjunction is the signal that two operands exist, so it counts without inventing a
+    # name for the second one.
+    entity_count = len(entities) if len(entities) >= 2 else (2 if conjunction else len(entities))
+
+    asks["mechanism"] = _ask(
+        "mechanism",
+        wants_mechanism,
+        f"chain cue present={wants_chain}; mechanism asked={wants_mechanism}",
+    )
+    asks["prerequisite"] = _ask(
+        "prerequisite", wants_prerequisite, f"prerequisite framing present={wants_prerequisite}"
+    )
+    asks["relationship"] = _ask(
+        "relationship",
+        wants_relationship,
+        f"relation cue present={bool(_RELATION.search(text))}; prerequisite takes precedence={wants_prerequisite}",
+    )
+    asks["synthesis"] = _ask(
+        "synthesis", wants_synthesis, f"cross-document synthesis asked={wants_synthesis}"
+    )
+
+    if not wants_comparison:
+        asks["comparison"] = absent(
+            "comparison", ORIGIN_ASKS, "no comparative cue", basis=SignalBasis.INTENT
+        )
+    elif entity_count >= 2:
+        asks["comparison"] = present(
+            "comparison",
+            ORIGIN_ASKS,
+            f"comparative cue with {entity_count} operand(s)",
+            basis=SignalBasis.INTENT,
+            value={"entities": entities, "count": entity_count},
+            refs=tuple(entities),
+        )
+    else:
+        # A comparative cue naming one thing is not a comparison yet.
+        asks["comparison"] = Signal(
+            name="comparison",
+            status=SignalStatus.INSUFFICIENT,
+            basis=SignalBasis.INTENT,
+            origin=ORIGIN_ASKS,
+            validation=SignalValidation.UNVALIDATED,
+            rationale=f"comparative cue but only {entity_count} operand(s) found",
+            value={"entities": entities, "count": entity_count},
+        )
+
+    supported, unsupported = _claim_counts(claim_support)
+    if supported > 0 and unsupported > 0:
+        asks["partial"] = present(
+            "partial",
+            ORIGIN_ASKS,
+            f"{supported} supported and {unsupported} unsupported sub-claim(s)",
+            basis=SignalBasis.EVIDENCE,
+            value={"supported": supported, "unsupported": unsupported},
+        )
+    else:
+        asks["partial"] = absent(
+            "partial",
+            ORIGIN_ASKS,
+            f"{supported} supported, {unsupported} unsupported sub-claim(s): nothing split",
+            basis=SignalBasis.EVIDENCE,
+        )
+
+    return asks
+
+
+def _claim_counts(claim_support: object) -> tuple[int, int]:
+    """Supported/unsupported counts from verify_claim_support, tolerant of its absent form."""
+    if not isinstance(claim_support, dict):
+        return (0, 0)
+    supported = claim_support.get("supported")
+    unsupported = claim_support.get("unsupported")
+    return (
+        len(supported) if isinstance(supported, list) else 0,
+        len(unsupported) if isinstance(unsupported, list) else 0,
+    )
+
+
+def detect_adjacency(
+    related_labels: Sequence[str] = (), passages: Sequence[dict[str, Any]] = ()
+) -> Signal:
+    """Count graph neighbours the corpus actually contains text about.
+
+    Graph connectivity on its own is not evidence: a neighbour only counts once some indexed
+    passage talks about it. A label with no passage behind it is dropped, not assumed.
+    """
+    labels = [label.strip() for label in related_labels if label and label.strip()]
+    if not labels:
+        return unknown("adjacent", ORIGIN_ADJACENT, "no related concepts for this anchor")
+    if not passages:
+        return unknown("adjacent", ORIGIN_ADJACENT, "no corpus passages loaded")
+
+    corpus = " ".join(_passage(row) for row in passages).casefold()
+    verified = [label for label in labels if len(label) > 2 and label.casefold() in corpus]
+    if verified:
+        return present(
+            "adjacent",
+            ORIGIN_ADJACENT,
+            f"{len(verified)} of {len(labels)} related concept(s) appear in the corpus",
+            basis=SignalBasis.EVIDENCE,
+            value={"count": len(verified), "labels": verified[:8]},
+            refs=tuple(verified[:8]),
+        )
+    return absent(
+        "adjacent",
+        ORIGIN_ADJACENT,
+        f"none of {len(labels)} related concept(s) appear in any indexed passage",
+        basis=SignalBasis.EVIDENCE,
     )
