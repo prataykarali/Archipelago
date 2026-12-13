@@ -65,8 +65,8 @@ PROMINENT_EBOOKS = [
         "isbn": "ArXiv-1706.03762",
         "reader_url": "/read/paper_attention_is_all_you_need_2017",
         "hf_file_path": "papers/Vaswani2017_Attention_Is_All_You_Need.pdf",
-        "blob_url": "https://huggingface.co/datasets/Prataykarali/Library_books/blob/main/papers/Vaswani2017_Attention_Is_All_You_Need.pdf",
-        "resolve_url": "https://huggingface.co/datasets/Prataykarali/Library_books/resolve/main/papers/Vaswani2017_Attention_Is_All_You_Need.pdf",
+        "blob_url": "https://huggingface.co/datasets/Prataykarali/Library_books/blob/0bd19a9b115ddf76cb9d0a918243e5bf3a2603c7/sigir2027_verified_v5/documents/papers/Vaswani2017_Attention_Is_All_You_Need.pdf",
+        "resolve_url": "https://huggingface.co/datasets/Prataykarali/Library_books/resolve/0bd19a9b115ddf76cb9d0a918243e5bf3a2603c7/sigir2027_verified_v5/documents/papers/Vaswani2017_Attention_Is_All_You_Need.pdf",
     },
     {
         "id": "book_math_for_machine_learning_2020",
@@ -76,8 +76,8 @@ PROMINENT_EBOOKS = [
         "isbn": "9781108455145",
         "reader_url": "/read/book_math_for_machine_learning_2020",
         "hf_file_path": "textbooks/Deisenroth_Math_For_ML.pdf",
-        "blob_url": "https://huggingface.co/datasets/Prataykarali/Library_books/blob/main/textbooks/Deisenroth_Math_For_ML.pdf",
-        "resolve_url": "https://huggingface.co/datasets/Prataykarali/Library_books/resolve/main/textbooks/Deisenroth_Math_For_ML.pdf",
+        "blob_url": "https://huggingface.co/datasets/Prataykarali/Library_books/blob/0bd19a9b115ddf76cb9d0a918243e5bf3a2603c7/sigir2027_verified_v5/documents/books/Deisenroth_Math_For_ML.pdf",
+        "resolve_url": "https://huggingface.co/datasets/Prataykarali/Library_books/resolve/0bd19a9b115ddf76cb9d0a918243e5bf3a2603c7/sigir2027_verified_v5/documents/books/Deisenroth_Math_For_ML.pdf",
     },
     {
         "id": "paper_goodfellow_2014_gan",
@@ -87,8 +87,8 @@ PROMINENT_EBOOKS = [
         "isbn": "ArXiv-1406.2661",
         "reader_url": "/read/paper_goodfellow_2014_gan",
         "hf_file_path": "papers/Goodfellow2014_GAN.pdf",
-        "blob_url": "https://huggingface.co/datasets/Prataykarali/Library_books/blob/main/papers/Goodfellow2014_GAN.pdf",
-        "resolve_url": "https://huggingface.co/datasets/Prataykarali/Library_books/resolve/main/papers/Goodfellow2014_GAN.pdf",
+        "blob_url": "https://huggingface.co/datasets/Prataykarali/Library_books/blob/0bd19a9b115ddf76cb9d0a918243e5bf3a2603c7/sigir2027_verified_v5/documents/papers/Goodfellow2014_GAN.pdf",
+        "resolve_url": "https://huggingface.co/datasets/Prataykarali/Library_books/resolve/0bd19a9b115ddf76cb9d0a918243e5bf3a2603c7/sigir2027_verified_v5/documents/papers/Goodfellow2014_GAN.pdf",
     },
     {
         "id": "book_speech_and_language_processing_jurafsky",

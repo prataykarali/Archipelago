@@ -13,14 +13,15 @@ from archipelago.resolver.validator import check_url_sync
 
 def test_huggingface_resolver():
     res = resolve_huggingface_url(
-        "hf://datasets/Prataykarali/graphier/papers/Vaswani2017_Attention_Is_All_You_Need.pdf"
+        "hf://datasets/Prataykarali/Library_books/"
+        "sigir2027_verified_v5/documents/papers/Vaswani2017_Attention_Is_All_You_Need.pdf"
     )
     assert res["working"] is True
     assert "huggingface.co" in res["url"]
 
     res_file = resolve_huggingface_url("Vaswani2017_Attention_Is_All_You_Need.pdf")
     assert res_file["working"] is True
-    assert "Prataykarali/graphier" in res_file["url"]
+    assert "Prataykarali/Library_books" in res_file["url"]
 
 
 def test_doi_resolver():

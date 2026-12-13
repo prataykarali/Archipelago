@@ -110,7 +110,7 @@ def generate_lineage_chunk(
         b_target = book_id or doc_id
         reader_url = f"https://ebooks.elibrary.in.pearson.com/wr/pdfviewer.html?subscriptionId={subscription_id}#book/{b_target}/page/{page_number}"
     else:
-        reader_url = f"https://huggingface.co/datasets/Prataykarali/Library_books/blob/main/textbooks/{doc_id}.pdf#page={page_number}"
+        reader_url = f"https://huggingface.co/datasets/Prataykarali/Library_books/blob/0bd19a9b115ddf76cb9d0a918243e5bf3a2603c7/sigir2027_verified_v5/documents/books/{doc_id}.pdf#page={page_number}"
 
     return {
         "chunk_id": chunk_id,

@@ -67,18 +67,34 @@ def test_title_normalization_and_deduplication():
 
 def test_hf_resolver_canonical_blob_and_resolve_urls():
     """Verify HF resolver returns browser-readable blob URL and resolve URL."""
-    res = resolve_huggingface_url("textbooks/Deisenroth_Math_For_ML.pdf")
+    res = resolve_huggingface_url(
+        "sigir2027_verified_v5/documents/books/Deisenroth_Math_For_ML.pdf"
+    )
     assert res["working"] is True
     assert res["status"] == "resolved"
     assert (
-        "huggingface.co/datasets/Prataykarali/graphier/blob/main/textbooks/Deisenroth_Math_For_ML.pdf"
+        "huggingface.co/datasets/Prataykarali/Library_books/blob/"
+        "0bd19a9b115ddf76cb9d0a918243e5bf3a2603c7/"
+        "sigir2027_verified_v5/documents/books/Deisenroth_Math_For_ML.pdf"
         in res["blob_url"]
     )
     assert (
-        "huggingface.co/datasets/Prataykarali/graphier/resolve/main/textbooks/Deisenroth_Math_For_ML.pdf"
+        "huggingface.co/datasets/Prataykarali/Library_books/resolve/"
+        "0bd19a9b115ddf76cb9d0a918243e5bf3a2603c7/"
+        "sigir2027_verified_v5/documents/books/Deisenroth_Math_For_ML.pdf"
         in res["resolve_url"]
     )
     assert res["target_blank"] is True
+
+
+def test_hf_resolver_bare_filename_maps_to_current_layout():
+    """A bare filename must resolve into the current documents tree, not the legacy one."""
+    res = resolve_huggingface_url("Vaswani2017_Attention_Is_All_You_Need.pdf")
+    assert res["working"] is True
+    assert (
+        "sigir2027_verified_v5/documents/papers/Vaswani2017_Attention_Is_All_You_Need.pdf"
+        in res["resolve_url"]
+    )
 
 
 def test_hf_resolver_nonexistent_file_returns_missing():

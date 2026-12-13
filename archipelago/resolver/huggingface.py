@@ -29,7 +29,13 @@ logger = logging.getLogger("archipelago.resolver.huggingface")
 
 DEFAULT_HF_REPO = os.environ.get("HF_LIBRARY_REPO", "Prataykarali/Library_books")
 DEFAULT_REPO_TYPE = "dataset"
-DEFAULT_REVISION = "main"
+# Pinned to the verified SIGIR 2027 release commit (main == sigir2027-layout-v1).
+# Resolving "main" made links mutable and pointed them at the pre-layout tree.
+LIBRARY_REVISION = os.environ.get(
+    "HF_LIBRARY_REVISION", "0bd19a9b115ddf76cb9d0a918243e5bf3a2603c7"
+)
+DEFAULT_REVISION = LIBRARY_REVISION
+DOCUMENTS_ROOT = "sigir2027_verified_v5/documents"
 
 # Memory cache for repository file listings: repo_key -> (set_of_filenames, timestamp)
 _REPO_FILES_CACHE: dict[str, tuple[set[str], float]] = {}
@@ -40,30 +46,30 @@ _BUNDLED_MANIFEST = (
 
 # Canonical alias mapping for common book IDs to their exact repo file path
 HF_CANONICAL_PATHS: dict[str, str] = {
-    "deisenroth_math_for_ml.pdf": "textbooks/Deisenroth_Math_For_ML.pdf",
-    "deisenroth_math_for_ml": "textbooks/Deisenroth_Math_For_ML.pdf",
-    "book_math_for_machine_learning_2020": "textbooks/Deisenroth_Math_For_ML.pdf",
-    "math_for_ml": "textbooks/Deisenroth_Math_For_ML.pdf",
-    "attention_is_all_you_need": "papers/Vaswani2017_Attention_Is_All_You_Need.pdf",
-    "vaswani2017_attention_is_all_you_need.pdf": "papers/Vaswani2017_Attention_Is_All_You_Need.pdf",
-    "paper_attention_is_all_you_need_2017": "papers/Vaswani2017_Attention_Is_All_You_Need.pdf",
-    "bert_paper": "papers/Devlin2018_BERT.pdf",
-    "devlin2018_bert.pdf": "papers/Devlin2018_BERT.pdf",
-    "hu2021_lora.pdf": "papers/Hu2021_LoRA.pdf",
-    "lora_paper": "papers/Hu2021_LoRA.pdf",
-    "dettmers2023_qlora.pdf": "papers/Dettmers2023_QLoRA.pdf",
-    "lewis2020_rag.pdf": "papers/Lewis2020_RAG.pdf",
-    "rag_paper": "papers/Lewis2020_RAG.pdf",
-    "edge2024_graphrag.pdf": "papers/Edge2024_GraphRAG.pdf",
-    "graphrag_ms": "papers/Edge2024_GraphRAG.pdf",
-    "goodfellow2014_gan.pdf": "papers/Goodfellow2014_GAN.pdf",
-    "deep_learning_goodfellow": "papers/Goodfellow2014_GAN.pdf",
-    "book_deep_learning_goodfellow_2016": "papers/Goodfellow2014_GAN.pdf",
-    "book_deep_learning_goodfellow_2016.pdf": "papers/Goodfellow2014_GAN.pdf",
-    "kwon2023_vllm.pdf": "papers/Kwon2023_vLLM.pdf",
-    "brown2020_gpt3.pdf": "papers/Brown2020_GPT3.pdf",
-    "bahdanau2014_attention.pdf": "papers/Bahdanau2014_Attention.pdf",
-    "hochreiter1997_lstm.pdf": "papers/Hochreiter1997_LSTM.pdf",
+    "deisenroth_math_for_ml.pdf": f"{DOCUMENTS_ROOT}/books/Deisenroth_Math_For_ML.pdf",
+    "deisenroth_math_for_ml": f"{DOCUMENTS_ROOT}/books/Deisenroth_Math_For_ML.pdf",
+    "book_math_for_machine_learning_2020": f"{DOCUMENTS_ROOT}/books/Deisenroth_Math_For_ML.pdf",
+    "math_for_ml": f"{DOCUMENTS_ROOT}/books/Deisenroth_Math_For_ML.pdf",
+    "attention_is_all_you_need": f"{DOCUMENTS_ROOT}/papers/Vaswani2017_Attention_Is_All_You_Need.pdf",
+    "vaswani2017_attention_is_all_you_need.pdf": f"{DOCUMENTS_ROOT}/papers/Vaswani2017_Attention_Is_All_You_Need.pdf",
+    "paper_attention_is_all_you_need_2017": f"{DOCUMENTS_ROOT}/papers/Vaswani2017_Attention_Is_All_You_Need.pdf",
+    "bert_paper": f"{DOCUMENTS_ROOT}/papers/Devlin2018_BERT.pdf",
+    "devlin2018_bert.pdf": f"{DOCUMENTS_ROOT}/papers/Devlin2018_BERT.pdf",
+    "hu2021_lora.pdf": f"{DOCUMENTS_ROOT}/papers/Hu2021_LoRA.pdf",
+    "lora_paper": f"{DOCUMENTS_ROOT}/papers/Hu2021_LoRA.pdf",
+    "dettmers2023_qlora.pdf": f"{DOCUMENTS_ROOT}/papers/Dettmers2023_QLoRA.pdf",
+    "lewis2020_rag.pdf": f"{DOCUMENTS_ROOT}/papers/Lewis2020_RAG.pdf",
+    "rag_paper": f"{DOCUMENTS_ROOT}/papers/Lewis2020_RAG.pdf",
+    "edge2024_graphrag.pdf": f"{DOCUMENTS_ROOT}/papers/Edge2024_GraphRAG.pdf",
+    "graphrag_ms": f"{DOCUMENTS_ROOT}/papers/Edge2024_GraphRAG.pdf",
+    "goodfellow2014_gan.pdf": f"{DOCUMENTS_ROOT}/papers/Goodfellow2014_GAN.pdf",
+    "deep_learning_goodfellow": f"{DOCUMENTS_ROOT}/papers/Goodfellow2014_GAN.pdf",
+    "book_deep_learning_goodfellow_2016": f"{DOCUMENTS_ROOT}/papers/Goodfellow2014_GAN.pdf",
+    "book_deep_learning_goodfellow_2016.pdf": f"{DOCUMENTS_ROOT}/papers/Goodfellow2014_GAN.pdf",
+    "kwon2023_vllm.pdf": f"{DOCUMENTS_ROOT}/papers/Kwon2023_vLLM.pdf",
+    "brown2020_gpt3.pdf": f"{DOCUMENTS_ROOT}/papers/Brown2020_GPT3.pdf",
+    "bahdanau2014_attention.pdf": f"{DOCUMENTS_ROOT}/papers/Bahdanau2014_Attention.pdf",
+    "hochreiter1997_lstm.pdf": f"{DOCUMENTS_ROOT}/papers/Hochreiter1997_LSTM.pdf",
 }
 
 
@@ -206,11 +212,13 @@ def verify_hf_repo_file(
 def enumerate_hf_resources(
     repo_id: str = DEFAULT_HF_REPO,
     repo_type: str = "dataset",
-    revision: str = "main",
+    revision: str | None = None,
     hf_token: str | None = None,
 ) -> list[dict[str, Any]]:
     """Enumerate PDF resources through the current repository file provider."""
-    return _enumerate_hf_resources(repo_id, repo_type, revision, hf_token, get_hf_repo_files)
+    return _enumerate_hf_resources(
+        repo_id, repo_type, revision or DEFAULT_REVISION, hf_token, get_hf_repo_files
+    )
 
 
 def resolve_huggingface_url(
@@ -218,7 +226,7 @@ def resolve_huggingface_url(
     filename: str | None = None,
     repo_id: str | None = None,
     repo_type: str = "dataset",
-    revision: str = "main",
+    revision: str | None = None,
     hf_token: str | None = None,
     verify_existence: bool = True,
 ) -> dict[str, Any]:
@@ -328,9 +336,9 @@ def resolve_huggingface_url(
                 "moe",
             ]
         ):
-            target_file = f"papers/{target_file}"
+            target_file = f"{DOCUMENTS_ROOT}/papers/{target_file}"
         else:
-            target_file = f"textbooks/{target_file}"
+            target_file = f"{DOCUMENTS_ROOT}/books/{target_file}"
 
     exists = True
     if verify_existence:

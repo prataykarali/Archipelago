@@ -1,57 +1,852 @@
 {
   "repo_id": "Prataykarali/Library_books",
-  "revision": "main",
+  "revision": "0bd19a9b115ddf76cb9d0a918243e5bf3a2603c7",
+  "generated_at": "2026-12-13T04:32:24Z",
+  "release_id": "460654496f423d88",
+  "source_manifest": "sigir2027_verified_v5/manifests/corpus_manifest.json",
+  "file_count": 105,
   "files": [
-    "Deisenroth_Math_For_ML.pdf",
-    "Dettmers2023_QLoRA.pdf",
-    "Devlin2018_BERT.pdf",
-    "Edge2024_GraphRAG.pdf",
-    "Hu2021_LoRA.pdf",
-    "Kwon2023_vLLM.pdf",
-    "Lewis2020_RAG.pdf",
-    "Vaswani2017_Attention_Is_All_You_Need.pdf",
-    "archipelago-books-cs/ostep_three_easy_pieces/00_Dialogue.pdf",
-    "archipelago-books-cs/ostep_three_easy_pieces/01_Introduction.pdf",
-    "archipelago-books-cs/ostep_three_easy_pieces/02_CPU_Virtualization.pdf",
-    "archipelago-books-cs/ostep_three_easy_pieces/03_Process_API.pdf",
-    "archipelago-books-cs/ostep_three_easy_pieces/04_Limited_Direct_Execution.pdf",
-    "archipelago-books-cs/ostep_three_easy_pieces/05_CPU_Scheduling.pdf",
-    "archipelago-books-cs/ostep_three_easy_pieces/06_Address_Spaces.pdf",
-    "archipelago-books-cs/ostep_three_easy_pieces/07_Address_Translation.pdf",
-    "archipelago-books-cs/ostep_three_easy_pieces/08_Paging.pdf",
-    "archipelago-books-cs/ostep_three_easy_pieces/09_TLBs.pdf",
-    "archipelago-books-cs/ostep_three_easy_pieces/10_Concurrency_Intro.pdf",
-    "archipelago-books-cs/ostep_three_easy_pieces/11_Locks.pdf",
-    "archipelago-books-cs/ostep_three_easy_pieces/12_Semaphores.pdf",
-    "archipelago-books-cs/ostep_three_easy_pieces/13_Common_Bugs.pdf",
-    "archipelago-books-cs/ostep_three_easy_pieces/14_IO_Devices.pdf",
-    "archipelago-books-cs/ostep_three_easy_pieces/15_RAID.pdf",
-    "archipelago-books-cs/ostep_three_easy_pieces/16_Log_Structured_FS.pdf",
-    "books/papers/Bahdanau2014_Attention.pdf",
-    "books/papers/Bai2022_ConstitutionalAI.pdf",
-    "books/papers/Brown2020_GPT3.pdf",
-    "books/papers/Dettmers2023_QLoRA.pdf",
-    "books/papers/Devlin2018_BERT.pdf",
-    "books/papers/Edge2024_GraphRAG.pdf",
-    "books/papers/Goodfellow2014_GAN.pdf",
-    "books/papers/Ho2020_DDPM.pdf",
-    "books/papers/Hochreiter1997_LSTM.pdf",
-    "books/papers/Hu2021_LoRA.pdf",
-    "books/papers/Karpukhin2020_DPR.pdf",
-    "books/papers/Kingma2013_VAE.pdf",
-    "books/papers/Kipf2016_GCN.pdf",
-    "books/papers/Krizhevsky2012_AlexNet.pdf",
-    "books/papers/Kwon2023_vLLM.pdf",
-    "books/papers/LeCun1998_ConvNets.pdf",
-    "books/papers/Lewis2020_RAG.pdf",
-    "books/papers/Ouyang2022_InstructGPT.pdf",
-    "books/papers/Rafailov2023_DPO.pdf",
-    "books/papers/Rumelhart1986_Backpropagation.pdf",
-    "books/papers/Vaswani2017_Attention_Is_All_You_Need.pdf",
-    "books/papers/Velickovic2017_GAT.pdf",
-    "books/papers/Wei2022_ChainOfThought.pdf",
-    "books/papers/Willard2023_Outlines.pdf",
-    "books/papers/Yao2022_ReAct.pdf",
-    "books/textbooks/Deisenroth_Math_For_ML.pdf"
+    "sigir2027_verified_v5/documents/books/AMAKOBE-SE-LIFECYCLE-2026.pdf",
+    "sigir2027_verified_v5/documents/books/ASPNES-DISTRIBUTED-SYSTEMS-2020.pdf",
+    "sigir2027_verified_v5/documents/books/Deisenroth_Math_For_ML.pdf",
+    "sigir2027_verified_v5/documents/books/ERICKSON-ALGORITHMS.pdf",
+    "sigir2027_verified_v5/documents/books/HEFFERON-LINALG-4E.pdf",
+    "sigir2027_verified_v5/documents/books/HILDEBRAND-OPTIMIZATION-BOOK1.pdf",
+    "sigir2027_verified_v5/documents/books/HIRVONEN-SUOMELA-DA2020-2025.pdf",
+    "sigir2027_verified_v5/documents/books/KELLER-TROTTER-COMB-2017.pdf",
+    "sigir2027_verified_v5/documents/books/LEVIN-DMOI3-2021.pdf",
+    "sigir2027_verified_v5/documents/books/MIT-MCS-2018.pdf",
+    "sigir2027_verified_v5/documents/books/ODS-PSEUDOCODE.pdf",
+    "sigir2027_verified_v5/documents/books/OPENINTRO-STATISTICS-4E.pdf",
+    "sigir2027_verified_v5/documents/books/SPRINGER-AUTOML-2019.pdf",
+    "sigir2027_verified_v5/documents/books/SPRINGER-METALEARNING.pdf",
+    "sigir2027_verified_v5/documents/books/SPRINGER-NTCIR-EVALUATION-2020.pdf",
+    "sigir2027_verified_v5/documents/books/WATT-ENG-DBDESIGN-2014.pdf",
+    "sigir2027_verified_v5/documents/books/ostep_three_easy_pieces/00_Dialogue.pdf",
+    "sigir2027_verified_v5/documents/books/ostep_three_easy_pieces/01_Introduction.pdf",
+    "sigir2027_verified_v5/documents/books/ostep_three_easy_pieces/02_CPU_Virtualization.pdf",
+    "sigir2027_verified_v5/documents/books/ostep_three_easy_pieces/03_Process_API.pdf",
+    "sigir2027_verified_v5/documents/books/ostep_three_easy_pieces/04_Limited_Direct_Execution.pdf",
+    "sigir2027_verified_v5/documents/books/ostep_three_easy_pieces/05_CPU_Scheduling.pdf",
+    "sigir2027_verified_v5/documents/books/ostep_three_easy_pieces/06_Address_Spaces.pdf",
+    "sigir2027_verified_v5/documents/books/ostep_three_easy_pieces/07_Address_Translation.pdf",
+    "sigir2027_verified_v5/documents/books/ostep_three_easy_pieces/08_Paging.pdf",
+    "sigir2027_verified_v5/documents/books/ostep_three_easy_pieces/09_TLBs.pdf",
+    "sigir2027_verified_v5/documents/books/ostep_three_easy_pieces/10_Concurrency_Intro.pdf",
+    "sigir2027_verified_v5/documents/books/ostep_three_easy_pieces/11_Locks.pdf",
+    "sigir2027_verified_v5/documents/books/ostep_three_easy_pieces/12_Semaphores.pdf",
+    "sigir2027_verified_v5/documents/books/ostep_three_easy_pieces/13_Common_Bugs.pdf",
+    "sigir2027_verified_v5/documents/books/ostep_three_easy_pieces/14_IO_Devices.pdf",
+    "sigir2027_verified_v5/documents/books/ostep_three_easy_pieces/15_RAID.pdf",
+    "sigir2027_verified_v5/documents/books/ostep_three_easy_pieces/16_Log_Structured_FS.pdf",
+    "sigir2027_verified_v5/documents/papers/ACL-BERT-2019.pdf",
+    "sigir2027_verified_v5/documents/papers/ACL-BINARY-PASSAGE-RETRIEVAL.pdf",
+    "sigir2027_verified_v5/documents/papers/ACL-DPR-2020.pdf",
+    "sigir2027_verified_v5/documents/papers/ACL-ELMO-2018.pdf",
+    "sigir2027_verified_v5/documents/papers/ACL-ROCKETQA-2021.pdf",
+    "sigir2027_verified_v5/documents/papers/ACL-SBERT-2019.pdf",
+    "sigir2027_verified_v5/documents/papers/ACL-VISUAL-GROUNDING-2024.pdf",
+    "sigir2027_verified_v5/documents/papers/ACL-VISUAL-ICL-2024.pdf",
+    "sigir2027_verified_v5/documents/papers/Bahdanau2014_Attention.pdf",
+    "sigir2027_verified_v5/documents/papers/Bai2022_ConstitutionalAI.pdf",
+    "sigir2027_verified_v5/documents/papers/Brown2020_GPT3.pdf",
+    "sigir2027_verified_v5/documents/papers/Dettmers2023_QLoRA.pdf",
+    "sigir2027_verified_v5/documents/papers/Devlin2018_BERT.pdf",
+    "sigir2027_verified_v5/documents/papers/Edge2024_GraphRAG.pdf",
+    "sigir2027_verified_v5/documents/papers/Goodfellow2014_GAN.pdf",
+    "sigir2027_verified_v5/documents/papers/Ho2020_DDPM.pdf",
+    "sigir2027_verified_v5/documents/papers/Hochreiter1997_LSTM.pdf",
+    "sigir2027_verified_v5/documents/papers/Hu2021_LoRA.pdf",
+    "sigir2027_verified_v5/documents/papers/Karpukhin2020_DPR.pdf",
+    "sigir2027_verified_v5/documents/papers/Kingma2013_VAE.pdf",
+    "sigir2027_verified_v5/documents/papers/Kipf2016_GCN.pdf",
+    "sigir2027_verified_v5/documents/papers/Krizhevsky2012_AlexNet.pdf",
+    "sigir2027_verified_v5/documents/papers/Kwon2023_vLLM.pdf",
+    "sigir2027_verified_v5/documents/papers/LIPICS-CP-2022-26.pdf",
+    "sigir2027_verified_v5/documents/papers/LIPICS-DISC-2025-6.pdf",
+    "sigir2027_verified_v5/documents/papers/LIPICS-ESA-2018-43.pdf",
+    "sigir2027_verified_v5/documents/papers/LIPICS-ESA-2024-84.pdf",
+    "sigir2027_verified_v5/documents/papers/LIPICS-ESA-2025-81.pdf",
+    "sigir2027_verified_v5/documents/papers/LIPICS-ESEM-2026-49.pdf",
+    "sigir2027_verified_v5/documents/papers/LIPICS-ESEM-2026-51.pdf",
+    "sigir2027_verified_v5/documents/papers/LIPICS-ESEM-2026-88.pdf",
+    "sigir2027_verified_v5/documents/papers/LIPICS-ICALP-2016-50.pdf",
+    "sigir2027_verified_v5/documents/papers/LIPICS-ICALP-2025-55.pdf",
+    "sigir2027_verified_v5/documents/papers/LIPICS-ICALP-2025-97.pdf",
+    "sigir2027_verified_v5/documents/papers/LIPICS-ICDT-2025-15.pdf",
+    "sigir2027_verified_v5/documents/papers/LIPICS-ICDT-2025-17.pdf",
+    "sigir2027_verified_v5/documents/papers/LIPICS-ICDT-2026-10.pdf",
+    "sigir2027_verified_v5/documents/papers/LIPICS-ICDT-2026-14.pdf",
+    "sigir2027_verified_v5/documents/papers/LIPICS-ICDT-2026-24.pdf",
+    "sigir2027_verified_v5/documents/papers/LIPICS-ICDT-2026-27.pdf",
+    "sigir2027_verified_v5/documents/papers/LIPICS-ISAAC-2022-4.pdf",
+    "sigir2027_verified_v5/documents/papers/LIPICS-ITCS-2017-2.pdf",
+    "sigir2027_verified_v5/documents/papers/LIPICS-ITCS-2017-45.pdf",
+    "sigir2027_verified_v5/documents/papers/LIPICS-ITCS-2019-28.pdf",
+    "sigir2027_verified_v5/documents/papers/LIPICS-ITCS-2021-53.pdf",
+    "sigir2027_verified_v5/documents/papers/LIPICS-ITCS-2022-5.pdf",
+    "sigir2027_verified_v5/documents/papers/LIPICS-ITCS-2024-13.pdf",
+    "sigir2027_verified_v5/documents/papers/LIPICS-ITCS-2025-20.pdf",
+    "sigir2027_verified_v5/documents/papers/LIPICS-ITP-2025-21.pdf",
+    "sigir2027_verified_v5/documents/papers/LIPICS-SEA-2020-25.pdf",
+    "sigir2027_verified_v5/documents/papers/LIPICS-SEA-2021-3.pdf",
+    "sigir2027_verified_v5/documents/papers/LIPICS-SEA-2025-23.pdf",
+    "sigir2027_verified_v5/documents/papers/LIPICS-SEA-2026-18.pdf",
+    "sigir2027_verified_v5/documents/papers/LIPICS-STACS-2018-18.pdf",
+    "sigir2027_verified_v5/documents/papers/LIPICS-STACS-2023-36.pdf",
+    "sigir2027_verified_v5/documents/papers/LeCun1998_ConvNets.pdf",
+    "sigir2027_verified_v5/documents/papers/Lewis2020_RAG.pdf",
+    "sigir2027_verified_v5/documents/papers/Ouyang2022_InstructGPT.pdf",
+    "sigir2027_verified_v5/documents/papers/Rafailov2023_DPO.pdf",
+    "sigir2027_verified_v5/documents/papers/Rumelhart1986_Backpropagation.pdf",
+    "sigir2027_verified_v5/documents/papers/SPRINGER-AUTOML-SURVEY-2024.pdf",
+    "sigir2027_verified_v5/documents/papers/SPRINGER-CNN-CV-REVIEW.pdf",
+    "sigir2027_verified_v5/documents/papers/SPRINGER-DEEP-LEARNING-SURVEY.pdf",
+    "sigir2027_verified_v5/documents/papers/SPRINGER-DISTRIBUTED-DRL-SURVEY.pdf",
+    "sigir2027_verified_v5/documents/papers/SPRINGER-INVERSE-RL-SURVEY.pdf",
+    "sigir2027_verified_v5/documents/papers/SPRINGER-OBJECT-DETECTION-SURVEY.pdf",
+    "sigir2027_verified_v5/documents/papers/SPRINGER-SEMANTIC-SEGMENTATION-REVIEW.pdf",
+    "sigir2027_verified_v5/documents/papers/Vaswani2017_Attention_Is_All_You_Need.pdf",
+    "sigir2027_verified_v5/documents/papers/Velickovic2017_GAT.pdf",
+    "sigir2027_verified_v5/documents/papers/Wei2022_ChainOfThought.pdf",
+    "sigir2027_verified_v5/documents/papers/Willard2023_Outlines.pdf",
+    "sigir2027_verified_v5/documents/papers/Yao2022_ReAct.pdf"
+  ],
+  "documents": [
+    {
+      "source_id": "SPRINGER-METALEARNING",
+      "bucket": "books",
+      "path": "sigir2027_verified_v5/documents/books/SPRINGER-METALEARNING.pdf",
+      "sha256": "1e8d41229ede2bf202b06690690e50e5541b54ca7fa8020bc762c2b8a364c132",
+      "size_bytes": 8382827
+    },
+    {
+      "source_id": "ACL-VISUAL-ICL-2024",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/ACL-VISUAL-ICL-2024.pdf",
+      "sha256": "262c107e3c83fa0ba7d0069a8e957b5e0b279a31970dd740e21cc38b4225e674",
+      "size_bytes": 622224
+    },
+    {
+      "source_id": "ACL-DPR-2020",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/ACL-DPR-2020.pdf",
+      "sha256": "2abfc7991519be2b8ce30215905516fdb593218b7bf59e50ece0d8a088a7c4d5",
+      "size_bytes": 403775
+    },
+    {
+      "source_id": "SPRINGER-NTCIR-EVALUATION-2020",
+      "bucket": "books",
+      "path": "sigir2027_verified_v5/documents/books/SPRINGER-NTCIR-EVALUATION-2020.pdf",
+      "sha256": "351140d757007819599954f30fb034f61d46c33924278f5c71b2953b5dcb5ab9",
+      "size_bytes": 4621671
+    },
+    {
+      "source_id": "SPRINGER-CNN-CV-REVIEW",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/SPRINGER-CNN-CV-REVIEW.pdf",
+      "sha256": "3cbf17e96491fdb880f4cce7151b3efa04ebd0dc01ef1cff6301383c7a71eb3b",
+      "size_bytes": 2483779
+    },
+    {
+      "source_id": "ACL-ROCKETQA-2021",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/ACL-ROCKETQA-2021.pdf",
+      "sha256": "41cb8b3dd810a37625eb61abeedd49f1151131c5f1c56287167b41c8866eebb6",
+      "size_bytes": 1007756
+    },
+    {
+      "source_id": "SPRINGER-INVERSE-RL-SURVEY",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/SPRINGER-INVERSE-RL-SURVEY.pdf",
+      "sha256": "4a0d9fe892f561d71de43b39702c9567602b6efce6e95248dc283a79057ce998",
+      "size_bytes": 1868918
+    },
+    {
+      "source_id": "SPRINGER-DEEP-LEARNING-SURVEY",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/SPRINGER-DEEP-LEARNING-SURVEY.pdf",
+      "sha256": "722204e563c50d5761e4958cb5c94b768a2a1854f03fc738c636f1b795e09282",
+      "size_bytes": 1738452
+    },
+    {
+      "source_id": "SPRINGER-OBJECT-DETECTION-SURVEY",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/SPRINGER-OBJECT-DETECTION-SURVEY.pdf",
+      "sha256": "72891931913df345017b416ffbdf296a64c563de957ce7b23edbba3b6498fc55",
+      "size_bytes": 8304209
+    },
+    {
+      "source_id": "ACL-ELMO-2018",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/ACL-ELMO-2018.pdf",
+      "sha256": "7539c5dbcabadd66a3096dd59cb4275e5ce1c44a1161d5775cea38bdd0914e23",
+      "size_bytes": 633701
+    },
+    {
+      "source_id": "ACL-VISUAL-GROUNDING-2024",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/ACL-VISUAL-GROUNDING-2024.pdf",
+      "sha256": "8dd0146ef8ce88b5695180375b53930d96398ce82ac4f9b6183055b8ac07047d",
+      "size_bytes": 1628159
+    },
+    {
+      "source_id": "ACL-BINARY-PASSAGE-RETRIEVAL",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/ACL-BINARY-PASSAGE-RETRIEVAL.pdf",
+      "sha256": "902c5b0a3b510a8188255be56aaee28c24afbf666d36c353a3bb6e3184edcba7",
+      "size_bytes": 424457
+    },
+    {
+      "source_id": "ACL-BERT-2019",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/ACL-BERT-2019.pdf",
+      "sha256": "987545ffb087f1ece898142c403a516baeabeb70ce19089397fac6f7db12c3d4",
+      "size_bytes": 786279
+    },
+    {
+      "source_id": "SPRINGER-AUTOML-SURVEY-2024",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/SPRINGER-AUTOML-SURVEY-2024.pdf",
+      "sha256": "bc29517325c60d53359b4510d0bab0e1dabcd9d7c1434b306416d45845c13b96",
+      "size_bytes": 2527902
+    },
+    {
+      "source_id": "SPRINGER-DISTRIBUTED-DRL-SURVEY",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/SPRINGER-DISTRIBUTED-DRL-SURVEY.pdf",
+      "sha256": "c8d3777f25bab986013b53b0c017a1df381a52ba2ef9a874cb8ff17e89b26fa0",
+      "size_bytes": 1452571
+    },
+    {
+      "source_id": "SPRINGER-AUTOML-2019",
+      "bucket": "books",
+      "path": "sigir2027_verified_v5/documents/books/SPRINGER-AUTOML-2019.pdf",
+      "sha256": "df1763ff800edfd22c137cfad49629e6cd7d460c01f8dd794e717f939390aca9",
+      "size_bytes": 6499860
+    },
+    {
+      "source_id": "ACL-SBERT-2019",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/ACL-SBERT-2019.pdf",
+      "sha256": "e2703128039850ba7e098bfc6c7d9f3f3e75e6318815c5dd90af71085b1d384e",
+      "size_bytes": 570263
+    },
+    {
+      "source_id": "SPRINGER-SEMANTIC-SEGMENTATION-REVIEW",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/SPRINGER-SEMANTIC-SEGMENTATION-REVIEW.pdf",
+      "sha256": "ea14a73e0fe083257228665690d4cf1d4d03e55fc696c05dacf223948d94d1bb",
+      "size_bytes": 718460
+    },
+    {
+      "source_id": "LIPICS-ITCS-2025-20",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/LIPICS-ITCS-2025-20.pdf",
+      "sha256": "196ddc7869f4b5edea71ee6c1ecf0f4904f628aa3344d6cbd0d801f045ba8bd1",
+      "size_bytes": 807165
+    },
+    {
+      "source_id": "LIPICS-ITCS-2021-53",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/LIPICS-ITCS-2021-53.pdf",
+      "sha256": "1b161d111e5f977b21f0b138618191ba7ea8141b6d319db5a4a09cce56d55422",
+      "size_bytes": 538333
+    },
+    {
+      "source_id": "LIPICS-ITCS-2024-13",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/LIPICS-ITCS-2024-13.pdf",
+      "sha256": "1dc09d1e3903442a86f3dc3e696a45c79b249d2c8f9d13ddb21935c764ece5f1",
+      "size_bytes": 876663
+    },
+    {
+      "source_id": "LIPICS-ITCS-2019-28",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/LIPICS-ITCS-2019-28.pdf",
+      "sha256": "39e47f095351a95ab1815c73b79560b3a09c5a6ec5552ed57887a4667a1d1e4d",
+      "size_bytes": 645730
+    },
+    {
+      "source_id": "HEFFERON-LINALG-4E",
+      "bucket": "books",
+      "path": "sigir2027_verified_v5/documents/books/HEFFERON-LINALG-4E.pdf",
+      "sha256": "5240f2782e645bc6351ad9eba69d8c19500142a5cca9c90450c17b3765a1a400",
+      "size_bytes": 7626685
+    },
+    {
+      "source_id": "LIPICS-ITP-2025-21",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/LIPICS-ITP-2025-21.pdf",
+      "sha256": "5ed58b372a29527ea5b219a34925e96d35f982c2cf8cd2eb85785e460a2ef98b",
+      "size_bytes": 1040609
+    },
+    {
+      "source_id": "HILDEBRAND-OPTIMIZATION-BOOK1",
+      "bucket": "books",
+      "path": "sigir2027_verified_v5/documents/books/HILDEBRAND-OPTIMIZATION-BOOK1.pdf",
+      "sha256": "70b87fba1905cda5f2702427bbe00d301624fcf3d20929c8e3db61dcd2e45f24",
+      "size_bytes": 24789041
+    },
+    {
+      "source_id": "LIPICS-ICALP-2025-55",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/LIPICS-ICALP-2025-55.pdf",
+      "sha256": "7f2eb95f9d62343be098d34389f98862571bc77a4e71e9666a7bc57fb651085f",
+      "size_bytes": 987545
+    },
+    {
+      "source_id": "LIPICS-ICALP-2016-50",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/LIPICS-ICALP-2016-50.pdf",
+      "sha256": "87a794829ce5711b269f92bc1d42914d618066382d79f570790e08a07bb2f427",
+      "size_bytes": 546370
+    },
+    {
+      "source_id": "LIPICS-ITCS-2022-5",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/LIPICS-ITCS-2022-5.pdf",
+      "sha256": "94f20dc792210af744c9a7d6998b35b12b6c625089bbe0872a9fe9b9f7958ad6",
+      "size_bytes": 786111
+    },
+    {
+      "source_id": "OPENINTRO-STATISTICS-4E",
+      "bucket": "books",
+      "path": "sigir2027_verified_v5/documents/books/OPENINTRO-STATISTICS-4E.pdf",
+      "sha256": "9ff4cdb9f4ddf18d8dc804540586f78df00360cc5e9eedb9264b3b8e51e36a26",
+      "size_bytes": 20742028
+    },
+    {
+      "source_id": "LIPICS-STACS-2018-18",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/LIPICS-STACS-2018-18.pdf",
+      "sha256": "a771145d0239bce09c7e282b3be447b97471ffe9ead51bc5077eedf335fab0f3",
+      "size_bytes": 620714
+    },
+    {
+      "source_id": "LIPICS-ICALP-2025-97",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/LIPICS-ICALP-2025-97.pdf",
+      "sha256": "ca4afe185345bff4cc4457cd170aa6afbe3a87d0d0e568b4659bb514154f98c6",
+      "size_bytes": 1064607
+    },
+    {
+      "source_id": "LIPICS-ITCS-2017-45",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/LIPICS-ITCS-2017-45.pdf",
+      "sha256": "d166639dbb2055477b0e403c289d718a7cc7b7bae1ff91cea36e691c5fa9db5a",
+      "size_bytes": 467299
+    },
+    {
+      "source_id": "LIPICS-ITCS-2017-2",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/LIPICS-ITCS-2017-2.pdf",
+      "sha256": "dd508b9a45a42c7abe9430b3300996e5cbea79af912b7671908ee02fb7041d42",
+      "size_bytes": 704423
+    },
+    {
+      "source_id": "AMAKOBE-SE-LIFECYCLE-2026",
+      "bucket": "books",
+      "path": "sigir2027_verified_v5/documents/books/AMAKOBE-SE-LIFECYCLE-2026.pdf",
+      "sha256": "a4b5729eecb24743b61a3efb5403454ffb32778209c67a6005607f5d2588795a",
+      "size_bytes": 3627722
+    },
+    {
+      "source_id": "ASPNES-DISTRIBUTED-SYSTEMS-2020",
+      "bucket": "books",
+      "path": "sigir2027_verified_v5/documents/books/ASPNES-DISTRIBUTED-SYSTEMS-2020.pdf",
+      "sha256": "dcff0c1b18677ea3f22b410220d40aeec9145fe74f9d51049011c9a0952fb754",
+      "size_bytes": 2028949
+    },
+    {
+      "source_id": "HIRVONEN-SUOMELA-DA2020-2025",
+      "bucket": "books",
+      "path": "sigir2027_verified_v5/documents/books/HIRVONEN-SUOMELA-DA2020-2025.pdf",
+      "sha256": "69a5174523b23e045d59577406f724aba267f41f71a3cca7e59cbde30e1777fc",
+      "size_bytes": 1173583
+    },
+    {
+      "source_id": "LIPICS-DISC-2025-6",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/LIPICS-DISC-2025-6.pdf",
+      "sha256": "c46d89a3a30385c34c68b82814af97fabf255844729555fba05fa411cc8783dc",
+      "size_bytes": 779876
+    },
+    {
+      "source_id": "LIPICS-ESEM-2026-49",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/LIPICS-ESEM-2026-49.pdf",
+      "sha256": "6c604a3c1d21f5dcfdb19f978f46b3dd30647c7b7babfe4cbce7f9e3d435bb52",
+      "size_bytes": 976999
+    },
+    {
+      "source_id": "LIPICS-ESEM-2026-51",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/LIPICS-ESEM-2026-51.pdf",
+      "sha256": "6d3f62ec76499078761c4fe31466fa6c26c9fc19529e9f38d935c561e005a23b",
+      "size_bytes": 1055609
+    },
+    {
+      "source_id": "LIPICS-ESEM-2026-88",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/LIPICS-ESEM-2026-88.pdf",
+      "sha256": "948ae2fd340eedce52f62f90d1ccebf8287fe55742d3c6969748f5547d6e77dd",
+      "size_bytes": 2246234
+    },
+    {
+      "source_id": "LIPICS-ICDT-2025-15",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/LIPICS-ICDT-2025-15.pdf",
+      "sha256": "9865edde8c2c0cb1307bbc93e9da5a6fa910f1d24123f4599438e195a0f41fce",
+      "size_bytes": 807899
+    },
+    {
+      "source_id": "LIPICS-ICDT-2025-17",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/LIPICS-ICDT-2025-17.pdf",
+      "sha256": "57d4272d6f01c302b8537d2b8a7b2e32081e0260a48db30b12579b30419000d7",
+      "size_bytes": 863108
+    },
+    {
+      "source_id": "LIPICS-ICDT-2026-10",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/LIPICS-ICDT-2026-10.pdf",
+      "sha256": "22bb72288452584f3e5307867655866a8cbf3a7e8ba44572b98606a6dc415609",
+      "size_bytes": 1428916
+    },
+    {
+      "source_id": "LIPICS-ICDT-2026-14",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/LIPICS-ICDT-2026-14.pdf",
+      "sha256": "155d36bc280a8d8fcd995b339395a3c9a25b0f7c864e060710bafee03d2dda4d",
+      "size_bytes": 1262091
+    },
+    {
+      "source_id": "LIPICS-ICDT-2026-24",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/LIPICS-ICDT-2026-24.pdf",
+      "sha256": "90878ac54d4127cf1d9752ced9710182ad5d2398750a9a8d8fb10789414f5a98",
+      "size_bytes": 613579
+    },
+    {
+      "source_id": "LIPICS-ICDT-2026-27",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/LIPICS-ICDT-2026-27.pdf",
+      "sha256": "a9a0699ca64d915599991512ee6ce704c1b3e5639aadad896642f918bedc64a7",
+      "size_bytes": 647919
+    },
+    {
+      "source_id": "WATT-ENG-DBDESIGN-2014",
+      "bucket": "books",
+      "path": "sigir2027_verified_v5/documents/books/WATT-ENG-DBDESIGN-2014.pdf",
+      "sha256": "154b3557e6568747e7ec79a2782652cd7cdbe11936e5402bb7288410144b29f7",
+      "size_bytes": 424502
+    },
+    {
+      "source_id": "ERICKSON-ALGORITHMS",
+      "bucket": "books",
+      "path": "sigir2027_verified_v5/documents/books/ERICKSON-ALGORITHMS.pdf",
+      "sha256": "00295b82ff725c52a71351a0bb1ee1bdb1584e594a62395d3fb382aefd0f4d42",
+      "size_bytes": 25055430
+    },
+    {
+      "source_id": "KELLER-TROTTER-COMB-2017",
+      "bucket": "books",
+      "path": "sigir2027_verified_v5/documents/books/KELLER-TROTTER-COMB-2017.pdf",
+      "sha256": "01b3f22ffe64de6a7486cf37ef1678b363d33ce4c3ecdcddfe550c71244d6f27",
+      "size_bytes": 7071369
+    },
+    {
+      "source_id": "LEVIN-DMOI3-2021",
+      "bucket": "books",
+      "path": "sigir2027_verified_v5/documents/books/LEVIN-DMOI3-2021.pdf",
+      "sha256": "9baf67f2ec90cf5020430bc502aa5aacad1cf482df47b1bb7495c02d3c9bf99e",
+      "size_bytes": 2011484
+    },
+    {
+      "source_id": "LIPICS-CP-2022-26",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/LIPICS-CP-2022-26.pdf",
+      "sha256": "30855b05cbcc155618f5da056b34c39bf104ab76b4a8fdcf81b30209cd5107c5",
+      "size_bytes": 678577
+    },
+    {
+      "source_id": "LIPICS-ESA-2018-43",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/LIPICS-ESA-2018-43.pdf",
+      "sha256": "9a1838066992761e7a5c58a030c1d6757b8e6a512880e69c35c33abefcc89f43",
+      "size_bytes": 613083
+    },
+    {
+      "source_id": "LIPICS-ESA-2024-84",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/LIPICS-ESA-2024-84.pdf",
+      "sha256": "722b2099fa16ecae1c5674cd480cf0b1dc3c83daca7a9745702710d65fe32383",
+      "size_bytes": 3313954
+    },
+    {
+      "source_id": "LIPICS-ESA-2025-81",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/LIPICS-ESA-2025-81.pdf",
+      "sha256": "70f4c9e7cef86240b144f533d8b65b8c73bffc3d0a980044468df1b2e9acff34",
+      "size_bytes": 996525
+    },
+    {
+      "source_id": "LIPICS-ISAAC-2022-4",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/LIPICS-ISAAC-2022-4.pdf",
+      "sha256": "d54792d67e6bcddb02fb9f07105bd9021412b64c96ffe3198fa6bb33587d836e",
+      "size_bytes": 1246626
+    },
+    {
+      "source_id": "LIPICS-SEA-2020-25",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/LIPICS-SEA-2020-25.pdf",
+      "sha256": "9f303c34fa35e7b2564b3a97d073d8c43bbece6aa79d089ed7dd077648c999de",
+      "size_bytes": 611392
+    },
+    {
+      "source_id": "LIPICS-SEA-2021-3",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/LIPICS-SEA-2021-3.pdf",
+      "sha256": "ac4392e85e558f3e79085e075b99aa53a797601a7dd6a8e3046e3331cea0eace",
+      "size_bytes": 1040378
+    },
+    {
+      "source_id": "LIPICS-SEA-2025-23",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/LIPICS-SEA-2025-23.pdf",
+      "sha256": "4ba1f9ba8ed7f1c677a8dbe3fca51859a8bced4d0a2f6c9bf00ff0cc19cccc34",
+      "size_bytes": 915385
+    },
+    {
+      "source_id": "LIPICS-SEA-2026-18",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/LIPICS-SEA-2026-18.pdf",
+      "sha256": "c73642110048d276d015fabbc89b33ca061a3213742189944f1a641c9946af5c",
+      "size_bytes": 1755085
+    },
+    {
+      "source_id": "LIPICS-STACS-2023-36",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/LIPICS-STACS-2023-36.pdf",
+      "sha256": "6b465d0f4f394196bfd0061a01b89ef0477a58c456d51f2b794d283968b3d994",
+      "size_bytes": 872706
+    },
+    {
+      "source_id": "MIT-MCS-2018",
+      "bucket": "books",
+      "path": "sigir2027_verified_v5/documents/books/MIT-MCS-2018.pdf",
+      "sha256": "ea4ced500d4a4bae7beb7a72ae9784abb96ed656ad905976f54c828cf6337dc1",
+      "size_bytes": 13269308
+    },
+    {
+      "source_id": "ODS-PSEUDOCODE",
+      "bucket": "books",
+      "path": "sigir2027_verified_v5/documents/books/ODS-PSEUDOCODE.pdf",
+      "sha256": "2bdd7e8129fff83daf04cd594fce5236d72b1d8b8c72832fde22ea762a7e014f",
+      "size_bytes": 1457027
+    },
+    {
+      "source_id": "00_Dialogue",
+      "bucket": "books",
+      "path": "sigir2027_verified_v5/documents/books/ostep_three_easy_pieces/00_Dialogue.pdf",
+      "sha256": null,
+      "size_bytes": 40349
+    },
+    {
+      "source_id": "01_Introduction",
+      "bucket": "books",
+      "path": "sigir2027_verified_v5/documents/books/ostep_three_easy_pieces/01_Introduction.pdf",
+      "sha256": "98e68cadc18468deed74e490b40aa6d414f1536d3ec8e5dc25b156603edf2a19",
+      "size_bytes": 160075
+    },
+    {
+      "source_id": "02_CPU_Virtualization",
+      "bucket": "books",
+      "path": "sigir2027_verified_v5/documents/books/ostep_three_easy_pieces/02_CPU_Virtualization.pdf",
+      "sha256": "d4c7a5200fa104f6d5af7d845dc65b99b17ea55fb1fed6a151a7c4d1353bd6e8",
+      "size_bytes": 106900
+    },
+    {
+      "source_id": "03_Process_API",
+      "bucket": "books",
+      "path": "sigir2027_verified_v5/documents/books/ostep_three_easy_pieces/03_Process_API.pdf",
+      "sha256": "00aa608424bbdf5e9d6ef17d47e7595a5455a42e74ad3e6c5913603aa7e8ea7b",
+      "size_bytes": 122017
+    },
+    {
+      "source_id": "04_Limited_Direct_Execution",
+      "bucket": "books",
+      "path": "sigir2027_verified_v5/documents/books/ostep_three_easy_pieces/04_Limited_Direct_Execution.pdf",
+      "sha256": "ad9c3ae46f0d695744008a0faa1dd104ebf033eb0d5a0e14411146b2d53d9054",
+      "size_bytes": 134592
+    },
+    {
+      "source_id": "05_CPU_Scheduling",
+      "bucket": "books",
+      "path": "sigir2027_verified_v5/documents/books/ostep_three_easy_pieces/05_CPU_Scheduling.pdf",
+      "sha256": "0912b1a34977a70704b921ecfdf0dd65300e038a3eb4e5e57b2d9c38f66b63c3",
+      "size_bytes": 118326
+    },
+    {
+      "source_id": "06_Address_Spaces",
+      "bucket": "books",
+      "path": "sigir2027_verified_v5/documents/books/ostep_three_easy_pieces/06_Address_Spaces.pdf",
+      "sha256": null,
+      "size_bytes": 95320
+    },
+    {
+      "source_id": "07_Address_Translation",
+      "bucket": "books",
+      "path": "sigir2027_verified_v5/documents/books/ostep_three_easy_pieces/07_Address_Translation.pdf",
+      "sha256": "38d81af0ae91743ee39c08c71be620d244b73496536c68c22ccebc2b8a0344a7",
+      "size_bytes": 130259
+    },
+    {
+      "source_id": "08_Paging",
+      "bucket": "books",
+      "path": "sigir2027_verified_v5/documents/books/ostep_three_easy_pieces/08_Paging.pdf",
+      "sha256": "0307d990a5638c37d59fb8ca67de75a0afc439461239fa660a7c948dce3bc6d5",
+      "size_bytes": 117219
+    },
+    {
+      "source_id": "09_TLBs",
+      "bucket": "books",
+      "path": "sigir2027_verified_v5/documents/books/ostep_three_easy_pieces/09_TLBs.pdf",
+      "sha256": "202953f283487b812a9a97c17f4a3cb3a9b3e80a300cc6467c3080ffb0be013e",
+      "size_bytes": 150670
+    },
+    {
+      "source_id": "10_Concurrency_Intro",
+      "bucket": "books",
+      "path": "sigir2027_verified_v5/documents/books/ostep_three_easy_pieces/10_Concurrency_Intro.pdf",
+      "sha256": "04eebf12233463d54c6b39352bbea644241b308312cabd568b24b9aa3b7e4d1e",
+      "size_bytes": 125231
+    },
+    {
+      "source_id": "11_Locks",
+      "bucket": "books",
+      "path": "sigir2027_verified_v5/documents/books/ostep_three_easy_pieces/11_Locks.pdf",
+      "sha256": "349b3b3251a178e8bd725dc710cd2b9a4d30f34a7491390bc7c1b53c015d1515",
+      "size_bytes": 171902
+    },
+    {
+      "source_id": "12_Semaphores",
+      "bucket": "books",
+      "path": "sigir2027_verified_v5/documents/books/ostep_three_easy_pieces/12_Semaphores.pdf",
+      "sha256": "991a6a2edbd604c6e2c9b52c9505ff63db92fd2bca4c294a252bdfc0dbed38fb",
+      "size_bytes": 150277
+    },
+    {
+      "source_id": "13_Common_Bugs",
+      "bucket": "books",
+      "path": "sigir2027_verified_v5/documents/books/ostep_three_easy_pieces/13_Common_Bugs.pdf",
+      "sha256": "dc8c3a7b64ff35fe626838a877cc1759d33bce6104ab30a0221268b3ee9859d4",
+      "size_bytes": 130552
+    },
+    {
+      "source_id": "14_IO_Devices",
+      "bucket": "books",
+      "path": "sigir2027_verified_v5/documents/books/ostep_three_easy_pieces/14_IO_Devices.pdf",
+      "sha256": "08546bc068699f5a8be8df72417bd2b4e282b08f8c2a1fe056ca09bfdf0533d5",
+      "size_bytes": 119742
+    },
+    {
+      "source_id": "15_RAID",
+      "bucket": "books",
+      "path": "sigir2027_verified_v5/documents/books/ostep_three_easy_pieces/15_RAID.pdf",
+      "sha256": "3d88a8b2d47247572a6d424f9b6f5789a6f0b8a39ce1bb8d9f6ef4403fd9e340",
+      "size_bytes": 170255
+    },
+    {
+      "source_id": "16_Log_Structured_FS",
+      "bucket": "books",
+      "path": "sigir2027_verified_v5/documents/books/ostep_three_easy_pieces/16_Log_Structured_FS.pdf",
+      "sha256": "8c52ffc98c65bcb56198be9e5b7ebb789e86687751553a298d10b25a4712d1f4",
+      "size_bytes": 156049
+    },
+    {
+      "source_id": "Bahdanau2014_Attention",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/Bahdanau2014_Attention.pdf",
+      "sha256": "84801c8410da51b449d379d2fa4939a416123f2c93991077a680f863026022a7",
+      "size_bytes": 444482
+    },
+    {
+      "source_id": "Bai2022_ConstitutionalAI",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/Bai2022_ConstitutionalAI.pdf",
+      "sha256": "9a456a07ad346e3372f9867d346f69f5b0f68b4c65f060aca0b8a13fa9d98e83",
+      "size_bytes": 2088111
+    },
+    {
+      "source_id": "Brown2020_GPT3",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/Brown2020_GPT3.pdf",
+      "sha256": "97fd272f1fdfc18677462d0292f5fbf26ca86b4d1b485c2dba03269b643a0e83",
+      "size_bytes": 6768044
+    },
+    {
+      "source_id": "Dettmers2023_QLoRA",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/Dettmers2023_QLoRA.pdf",
+      "sha256": "33a4e757c19d6ea8d3cca8958fce8fe405e290272e135c99ee66065c775d5bd1",
+      "size_bytes": 1065470
+    },
+    {
+      "source_id": "Devlin2018_BERT",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/Devlin2018_BERT.pdf",
+      "sha256": "5692a5514787a8c6727b4ff3b726a3385798bc68e12138d1d4af83947e2acf6e",
+      "size_bytes": 775166
+    },
+    {
+      "source_id": "Edge2024_GraphRAG",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/Edge2024_GraphRAG.pdf",
+      "sha256": "730f1a9f38d16689900969a3eeeb1b31e45eda1dcc1f37a043afa90aff76c867",
+      "size_bytes": 6893854
+    },
+    {
+      "source_id": "Goodfellow2014_GAN",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/Goodfellow2014_GAN.pdf",
+      "sha256": "ff5819e3a7b713c3bd3107b7de3d51fe0a347aa5d8444f0efdcf2345ef0a8b63",
+      "size_bytes": 530482
+    },
+    {
+      "source_id": "Ho2020_DDPM",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/Ho2020_DDPM.pdf",
+      "sha256": "aee5e07a802e8dfd2a386374c94fd61d1d056cb7e1e0fec4f28e8120ff5d8505",
+      "size_bytes": 10267274
+    },
+    {
+      "source_id": "Hochreiter1997_LSTM",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/Hochreiter1997_LSTM.pdf",
+      "sha256": "ceb9e53dbc0493f5b3bf5520ed940f3e6b526064d17b2118d77e51f79c0edcc6",
+      "size_bytes": 396938
+    },
+    {
+      "source_id": "Hu2021_LoRA",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/Hu2021_LoRA.pdf",
+      "sha256": "e9a0d3128767db616085dc0f4e6e455e672e89af823e8ed1282793682787395a",
+      "size_bytes": 1609513
+    },
+    {
+      "source_id": "Karpukhin2020_DPR",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/Karpukhin2020_DPR.pdf",
+      "sha256": "3e67fc1a9977715acf722d85f0b7d124b03715e975f6310a4d6c12094190912f",
+      "size_bytes": 383508
+    },
+    {
+      "source_id": "Kingma2013_VAE",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/Kingma2013_VAE.pdf",
+      "sha256": "bdcb63b79ed88f64f8ee2d43a721930d01dde5441a4dba20ecaa2342b34e017c",
+      "size_bytes": 3926758
+    },
+    {
+      "source_id": "Kipf2016_GCN",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/Kipf2016_GCN.pdf",
+      "sha256": "a654f884db04a317b0f2414a83f2ba32a9f8442d29bcf1cb5f73f7af78a98070",
+      "size_bytes": 873897
+    },
+    {
+      "source_id": "Krizhevsky2012_AlexNet",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/Krizhevsky2012_AlexNet.pdf",
+      "sha256": "90137160c57217953d5f61857e64ca58e85f06e1b13b4f475c918b1b582b9771",
+      "size_bytes": 1418820
+    },
+    {
+      "source_id": "Kwon2023_vLLM",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/Kwon2023_vLLM.pdf",
+      "sha256": "55b3b324d779a67c59dac2519445e3b07c14e6ff5c656fadb47a3d7b5997469e",
+      "size_bytes": 1459631
+    },
+    {
+      "source_id": "LeCun1998_ConvNets",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/LeCun1998_ConvNets.pdf",
+      "sha256": "948f557fd56bcd276ca7b74feaab1b18108319c13f9818083bebd3bfe2fd7bf4",
+      "size_bytes": 955058
+    },
+    {
+      "source_id": "Lewis2020_RAG",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/Lewis2020_RAG.pdf",
+      "sha256": "23e3249e9a1e75418d82efecab0ea8c4d033b89c93742f63208d47ce01f21233",
+      "size_bytes": 885323
+    },
+    {
+      "source_id": "Ouyang2022_InstructGPT",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/Ouyang2022_InstructGPT.pdf",
+      "sha256": "c1984bb50a5b90fddb895fdc3a0f72e5bc977148c9f63ef6040cbe7a3e1f0d98",
+      "size_bytes": 1797405
+    },
+    {
+      "source_id": "Rafailov2023_DPO",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/Rafailov2023_DPO.pdf",
+      "sha256": "92cb3a2b71362acda98a789b03d88688fd33cf5fcf13f81d2b1de30ee7d3b67a",
+      "size_bytes": 1299212
+    },
+    {
+      "source_id": "Rumelhart1986_Backpropagation",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/Rumelhart1986_Backpropagation.pdf",
+      "sha256": "d26997baf588222109d32545604a2a2ed400dc769a21fd49a5acdc4a955396ae",
+      "size_bytes": 485917
+    },
+    {
+      "source_id": "Vaswani2017_Attention_Is_All_You_Need",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/Vaswani2017_Attention_Is_All_You_Need.pdf",
+      "sha256": "bdfaa68d8984f0dc02beaca527b76f207d99b666d31d1da728ee0728182df697",
+      "size_bytes": 2215244
+    },
+    {
+      "source_id": "Velickovic2017_GAT",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/Velickovic2017_GAT.pdf",
+      "sha256": "a7d811a44e1c65bf27da3a01859f23a8edbe33b8f96114b4b5066aedb078f284",
+      "size_bytes": 1637828
+    },
+    {
+      "source_id": "Wei2022_ChainOfThought",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/Wei2022_ChainOfThought.pdf",
+      "sha256": "7d9f878c23b460e4566aa4ec9201b1abfb3b8faefb2b1356e411cb90fef72a12",
+      "size_bytes": 891773
+    },
+    {
+      "source_id": "Willard2023_Outlines",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/Willard2023_Outlines.pdf",
+      "sha256": "8888aa2043588e41d0f222b59ca6896e5211816eeca8896db215234ba209aa4f",
+      "size_bytes": 375946
+    },
+    {
+      "source_id": "Yao2022_ReAct",
+      "bucket": "papers",
+      "path": "sigir2027_verified_v5/documents/papers/Yao2022_ReAct.pdf",
+      "sha256": "f285b0971ae4a790e402fb93966bed3adde2cf0a04977d08b2b40d6ab0cace69",
+      "size_bytes": 633805
+    },
+    {
+      "source_id": "Deisenroth_Math_For_ML",
+      "bucket": "books",
+      "path": "sigir2027_verified_v5/documents/books/Deisenroth_Math_For_ML.pdf",
+      "sha256": "3f87b70c64a35d30ec4e565b4d5cfd18fe913002d3b3bed44691c7d0838911bc",
+      "size_bytes": 17565898
+    }
   ]
 }

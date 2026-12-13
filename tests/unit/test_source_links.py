@@ -30,7 +30,12 @@ pytestmark = pytest.mark.unit
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 repo_slug = os.environ.get("HF_LIBRARY_REPO", "Prataykarali/Library_books").strip()
-HF_BLOB_PREFIX = f"https://huggingface.co/datasets/{repo_slug}/blob/main/"
+# Links are pinned to the verified release commit rather than the mutable
+# "main" ref, so citations stay reproducible after later pushes.
+HF_REVISION = os.environ.get(
+    "HF_LIBRARY_REVISION", "0bd19a9b115ddf76cb9d0a918243e5bf3a2603c7"
+).strip()
+HF_BLOB_PREFIX = f"https://huggingface.co/datasets/{repo_slug}/blob/{HF_REVISION}/"
 HF_REPO_ROOT = f"https://huggingface.co/datasets/{repo_slug}"
 PEARSON_READER_PREFIX = "https://ebooks.elibrary.in.pearson.com/wr/"
 PEARSON_PORTAL = "https://elibrary.in.pearson.com/"
@@ -106,14 +111,15 @@ def test_hf_resources_use_exact_per_file_pages(library_payload):
     for entry in hf_entries:
         url = entry["pdfUrl"]
         assert url.startswith(HF_BLOB_PREFIX) or (
-            "/blob/main/" in url and "huggingface.co/datasets/" in url
+            f"/blob/{HF_REVISION}/" in url and "huggingface.co/datasets/" in url
         ), f"not an exact file page: {url}"
         assert url != HF_REPO_ROOT, "HF entry degraded to the dataset homepage"
         assert url.rstrip("/") != HF_REPO_ROOT, "HF entry degraded to the dataset homepage"
         # The file segment must name a real path, not just the repo.
-        assert "/blob/main/" in url and len(url.split("/blob/main/")[1]) > 0, (
-            f"HF entry has no file path: {url}"
-        )
+        assert (
+            f"/blob/{HF_REVISION}/" in url
+            and len(url.split(f"/blob/{HF_REVISION}/")[1]) > 0
+        ), f"HF entry has no file path: {url}"
 
 
 def test_hf_resources_expose_direct_download_url(library_payload):
@@ -122,7 +128,9 @@ def test_hf_resources_expose_direct_download_url(library_payload):
         b for b in library_payload["ebook_shelf"] if "huggingface.co" in str(b.get("pdfUrl", ""))
     ]
     for entry in hf_entries:
-        assert "/resolve/main/" in str(entry.get("resolveUrl", "")), entry.get("id")
+        assert f"/resolve/{HF_REVISION}/" in str(
+            entry.get("resolveUrl", "")
+        ), entry.get("id")
 
 
 def test_no_shelf_entry_links_a_bare_portal_or_repo_homepage(library_payload):
