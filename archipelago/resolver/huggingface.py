@@ -31,9 +31,7 @@ DEFAULT_HF_REPO = os.environ.get("HF_LIBRARY_REPO", "Prataykarali/Library_books"
 DEFAULT_REPO_TYPE = "dataset"
 # Pinned to the verified SIGIR 2027 release commit (main == sigir2027-layout-v1).
 # Resolving "main" made links mutable and pointed them at the pre-layout tree.
-LIBRARY_REVISION = os.environ.get(
-    "HF_LIBRARY_REVISION", "0bd19a9b115ddf76cb9d0a918243e5bf3a2603c7"
-)
+LIBRARY_REVISION = os.environ.get("HF_LIBRARY_REVISION", "0bd19a9b115ddf76cb9d0a918243e5bf3a2603c7")
 DEFAULT_REVISION = LIBRARY_REVISION
 DOCUMENTS_ROOT = "sigir2027_verified_v5/documents"
 

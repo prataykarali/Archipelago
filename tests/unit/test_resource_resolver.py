@@ -75,14 +75,12 @@ def test_hf_resolver_canonical_blob_and_resolve_urls():
     assert (
         "huggingface.co/datasets/Prataykarali/Library_books/blob/"
         "0bd19a9b115ddf76cb9d0a918243e5bf3a2603c7/"
-        "sigir2027_verified_v5/documents/books/Deisenroth_Math_For_ML.pdf"
-        in res["blob_url"]
+        "sigir2027_verified_v5/documents/books/Deisenroth_Math_For_ML.pdf" in res["blob_url"]
     )
     assert (
         "huggingface.co/datasets/Prataykarali/Library_books/resolve/"
         "0bd19a9b115ddf76cb9d0a918243e5bf3a2603c7/"
-        "sigir2027_verified_v5/documents/books/Deisenroth_Math_For_ML.pdf"
-        in res["resolve_url"]
+        "sigir2027_verified_v5/documents/books/Deisenroth_Math_For_ML.pdf" in res["resolve_url"]
     )
     assert res["target_blank"] is True
 

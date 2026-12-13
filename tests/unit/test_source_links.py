@@ -116,10 +116,9 @@ def test_hf_resources_use_exact_per_file_pages(library_payload):
         assert url != HF_REPO_ROOT, "HF entry degraded to the dataset homepage"
         assert url.rstrip("/") != HF_REPO_ROOT, "HF entry degraded to the dataset homepage"
         # The file segment must name a real path, not just the repo.
-        assert (
-            f"/blob/{HF_REVISION}/" in url
-            and len(url.split(f"/blob/{HF_REVISION}/")[1]) > 0
-        ), f"HF entry has no file path: {url}"
+        assert f"/blob/{HF_REVISION}/" in url and len(url.split(f"/blob/{HF_REVISION}/")[1]) > 0, (
+            f"HF entry has no file path: {url}"
+        )
 
 
 def test_hf_resources_expose_direct_download_url(library_payload):
@@ -128,9 +127,7 @@ def test_hf_resources_expose_direct_download_url(library_payload):
         b for b in library_payload["ebook_shelf"] if "huggingface.co" in str(b.get("pdfUrl", ""))
     ]
     for entry in hf_entries:
-        assert f"/resolve/{HF_REVISION}/" in str(
-            entry.get("resolveUrl", "")
-        ), entry.get("id")
+        assert f"/resolve/{HF_REVISION}/" in str(entry.get("resolveUrl", "")), entry.get("id")
 
 
 def test_no_shelf_entry_links_a_bare_portal_or_repo_homepage(library_payload):
