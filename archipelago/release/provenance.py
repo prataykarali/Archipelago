@@ -174,7 +174,7 @@ class _Tally:
         self.staged = 0
         self.quarantined = 0
 
-    def as_dict(self) -> dict[str, int]:
+    def as_dict(self) -> dict[str, Any]:
         return {
             "ingested_sources": len(self.sources),
             "ingested_passages": self.passages,
@@ -360,12 +360,14 @@ def build_provenance(release: dict[str, Any], payload: Reader) -> dict[str, Any]
         },
     }
 
-    by_label = {label: per_label[label].as_dict() for label in sorted(per_label)}
-    for label, tally in by_label.items():
+    by_label: dict[str, dict[str, Any]] = {
+        label: dict(per_label[label].as_dict()) for label in sorted(per_label)
+    }
+    for label, summary in by_label.items():
         identity = DOMAIN_MAP.get(label)
-        tally["canonical_domain"] = identity[0] if identity else None
-        tally["mapping_status"] = identity[1] if identity else NO_CANONICAL_DOMAIN
-        tally["approved"] = identity[2] if identity else False
+        summary["canonical_domain"] = identity[0] if identity else None
+        summary["mapping_status"] = identity[1] if identity else NO_CANONICAL_DOMAIN
+        summary["approved"] = identity[2] if identity else False
 
     return {
         "release": dict(release),
