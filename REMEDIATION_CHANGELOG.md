@@ -4,7 +4,7 @@
 - **Research Branch:** `sigir/vercel-layout-v1`
 - **Production Branch:** `session3-stable` (untouched)
 - **Baseline Commit:** `fe059e0`
-- **Current Stage:** Batch 1 Complete — **STOPPED awaiting author review before any Phase B–F corpus, graph, or evaluation mutations**
+- **Current Stage:** Batch 2 Read-Only Preparation Complete — **STOPPED awaiting owner decision approval across Decisions A–F before any corpus, graph, evaluation, HF, or deployment mutations**
 - **Updated:** 2026-12-13
 
 ---
@@ -19,7 +19,8 @@
 | 3 | `7e6615f` | `docs(release): verify candidate HF manifest branch sigir2027-verified-v5-1 (116/116 PASS)` | Candidate HF branch `sigir2027-verified-v5-1` receipts (`RELEASE_VERIFIER_CANDIDATE_V5_1.json`, `CANDIDATE_BRANCH_SHAS.json`, `RELEASE_VERIFIER_FULL.json`) |
 | 4 | `c5dc90e` | `docs(remediation): Batch 1 diagnostics, domain fallback removal, live Vercel check, SIGIR checklist, and security audit` | Source/passage/graph/OKF diagnostic scripts + reports, fallback removal (`pipeline.py`, `library.py`), regression test, `VERCEL_DEPLOYMENT_VERIFICATION.md`, `SIGIR_2027_READINESS_CHECKLIST_AND_ROADMAP_REVIEW.md`, `BATCH1_REMEDIATION_SPEC.md`, `SECURITY_AUDIT_REPORT.{json,md}` |
 | 5 | `a7e1188` | `docs(remediation): EGM review, Elephant resolution, drift repairs, and branch cleanup manifest` | `EGM_BATCH1_REVIEW_REPORT.md`, `goldfish_review_report.md`, `2026-12-13_DRIFT_REPORT.md`, `BRANCH_CLEANUP_MANIFEST.json`, drift fixes across Batch 1 docs & `diagnose_v5_graph.py` |
-| 6 | *(this commit)* | `docs(remediation): finalize Batch 1 changelog and verification receipts` | Final `REMEDIATION_CHANGELOG.md` deliverable matrix, verification receipts, branch & disk cleanup record |
+| 6 | `2933733` | `docs(remediation): finalize Batch 1 changelog and verification receipts` | Final Batch 1 `REMEDIATION_CHANGELOG.md` deliverable matrix, verification receipts, branch & disk cleanup record |
+| 7 | *(Batch 2 docs commit)* | `docs(remediation): Batch 2 owner decision package, graph validation protocol, and read-only audit reports` | `GRAPH_VALIDATION_PROTOCOL.md`, `REMEDIATION_CHANGELOG.md`, and `docs/remediation/BATCH2_*.md` (strictly read-only docs) |
 
 ---
 
@@ -35,7 +36,7 @@
 | 6 | `CONCEPT_RECONCILIATION_REPORT.md` | **COMPLETED (Batch 1)** | 22,987 Kùzu vs 51,842 JSONL (50,960 distinct) population lineage analyzed |
 | 7 | `GRAPH_RELATIONSHIP_QUALITY_REPORT.md` | **COMPLETED (Batch 1)** | 78,828 candidate pairs, 1,728 FIX07 slots, 0 accepted semantic edges diagnosed (no promotion) |
 | 8 | `OKF_KUZU_COMPATIBILITY_REPORT.md` | **COMPLETED (Batch 1)** | 0/130 OKF v1/v2 `doc_refs` matched in V5 ingested; migration blocked pending decision |
-| 9 | `GRAPH_VALIDATION_PROTOCOL.md` | **PENDING — awaiting Batch 1 review** | Blocked on Phase C graph qualification & human annotation |
+| 9 | `GRAPH_VALIDATION_PROTOCOL.md` | **COMPLETED (Batch 2 — protocol & read-only FIX07/Kùzu audit ready; pending owner approval & human annotation)** | Stratified human adjudication protocol, `78,828` Kùzu / `1,728` FIX07 join audit, OKF isolation; `0` edges promoted |
 | 10 | `RETRIEVAL_BENCHMARK_REPORT.md` | **PENDING — awaiting Batch 1 review** | Blocked on Phase D retrieval benchmarking on qualified corpus |
 | 11 | `RESPONSE_MODE_IMPLEMENTATION_REPORT.md` | **PENDING — awaiting Batch 1 review** | Blocked on Phase E live signal-generation & policy verification |
 | 12 | `EVALUATION_PROTOCOL.md` | **PENDING — awaiting Batch 1 review** | Blocked on Phase F new qualified evaluation cohort |
@@ -113,3 +114,21 @@
 4. Quarantine vs recovery rule for **17,900** passages missing `document_id`.
 5. Graph & OKF decision: authorize Phase C evidence-entailment validation workflow (0/78,828 candidate pairs promoted; OKF v1/v2 has 0/130 `doc_refs` in V5 ingested).
 6. Prioritize remediation of the **30** confirmed pre-existing Cloudflare security findings (12 HIGH, 15 MEDIUM, 3 LOW) and Vercel alignment after Phase B–D gates pass.
+
+---
+
+## 7. Batch 2A / 2B Read-Only Preparation (`sigir/vercel-layout-v1` @ `2933733`)
+
+- **Strict Zero-Mutation Verification:** Zero corpus passages ingested/modified, `0` semantic edges promoted, `fix07_00_semantic_quarantine_ledger` & Kùzu read strictly `read_only=True`, pinned HF `main` (`0bd19a9b...` / `3aa89d88...`) & candidate branch `sigir2027-verified-v5-1` (`1a6fb1f4...` / `57b2e793...`) untouched, frozen eval sets (`D10 36Q`, `Day-6 36Q`, `Protected 50Q`, `qrels`) SHA-256 unchanged, `origin/session3-stable` (`4c8f6e90...`) & `codex/blue-research-v2` (`4b038263...`) isolated, and zero Vercel/Supabase/security config changes performed.
+- **Re-Verified Candidate HF Manifest & Live Vercel Parity (2026-12-13):**
+  - `hf_release_verify.py --full --library-revision sigir2027-verified-v5-1 --graph-revision sigir2027-verified-v5-1` → **`PASS=10, UNKNOWN=0, FAIL=0` (`exit_code=0`, `116/116` payload match)**.
+  - Live `https://archipelago-sigir.vercel.app/` (`dpl_GQYKdvMiGFPd76Sr675gLiP42v62`) → `/api/health` confirms `release_sha=10773fbeb9ec67fa855f8ad718fcd006b1288b1f`, `concepts=631`, `candidate_passages=364` (`DIVERGENT / PARTIAL PARITY`).
+- **Batch 2 Deliverables Created (All Pending Owner Sign-Off A–F):**
+  - `docs/remediation/BATCH2_OWNER_DECISION_PACKAGE.md` (Decisions A–F + Corrected 14-Step D14–D18 sequence)
+  - `GRAPH_VALIDATION_PROTOCOL.md` (Master Deliverable #9 + 6-dim Kùzu/FIX07 evidence coverage & OKF isolation)
+  - `docs/remediation/BATCH2_CORPUS_RECONCILIATION_PLAN.md` (`105` vs `80` vs `18` vs `43`, `17,900` `document_id`, `65/75` attribution, `19`-source rights backlog vs campaign policy vs Pearson Option C)
+  - `docs/remediation/BATCH2_DOMAIN_ONTOLOGY_CROSSWALK.md` (`5` domain schemes, `14` aliases, `Distributed Systems` `1,607`, `3` absent + `4` zero-staged domains)
+  - `docs/remediation/BATCH2_EVALUATION_QUALIFICATION_REPORT.md` (D10 36Q / Day-6 36Q / Protected 50Q separation, leakage matrix, corrected 14-step D14–D18 roadmap)
+  - `docs/remediation/BATCH2_SECURITY_PRIORITY_MATRIX.md` (30 Cloudflare findings mapped P0 `12 HIGH` / P1 `15 MEDIUM` / P2 `3 LOW`)
+  - `docs/remediation/BATCH2_DEPLOYMENT_PARITY_REPORT.md` (Live Vercel, Git branch isolation, Supabase read-only & HF parity receipts)
+  - `docs/remediation/BATCH2_CHANGE_AND_AUTHORIZATION_MATRIX.md` (Change targets, rollback anchors, 16-item prohibition check & owner sign-off ledger)
