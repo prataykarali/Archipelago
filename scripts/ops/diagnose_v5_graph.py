@@ -193,15 +193,22 @@ def main(argv: list[str] | None = None) -> int:
         args.v5_dir / "recovery_05_historical_semantic_score_quarantine_77c17356a9f8f8bc.json"
         if args.v5_dir
         else Path(
-            hf_hub_download(
-                GRAPH_REPO,
-                "sigir2027_verified_v5/manifests/recovery_05_historical_semantic_score_quarantine_77c17356a9f8f8bc.json",
-                repo_type="dataset",
-                revision=GRAPH_REV,
-                token=tok,
-            )
+            "/home/pratay-karali/archipelago_v5_runtime_stage/recovery_05_historical_semantic_score_quarantine_77c17356a9f8f8bc.json"
         )
     )
+    if not rec05_path.is_file():
+        try:
+            rec05_path = Path(
+                hf_hub_download(
+                    GRAPH_REPO,
+                    "sigir2027_verified_v5/manifests/recovery_05_historical_semantic_score_quarantine_77c17356a9f8f8bc.json",
+                    repo_type="dataset",
+                    revision=GRAPH_REV,
+                    token=tok,
+                )
+            )
+        except Exception:
+            rec05_path = Path("/nonexistent")
     rec05_meta: dict[str, Any] = {}
     if rec05_path.is_file():
         rec05 = json.loads(rec05_path.read_text(encoding="utf-8"))

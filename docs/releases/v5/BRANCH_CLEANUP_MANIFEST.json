@@ -1,0 +1,410 @@
+{
+  "local_branches": [
+    {
+      "ref": "codex/blue-research-v2",
+      "sha": "4b038263ac9490e6078aadade7a844a2cc75e844",
+      "date": "2026-12-06",
+      "ahead_local_sigir": 10,
+      "ahead_origin_sigir": 10,
+      "ahead_blue": 0
+    },
+    {
+      "ref": "sigir/vercel-layout-v1",
+      "sha": "c5dc90e91172dca36586f797faa3e7e2939e41b0",
+      "date": "2026-12-13",
+      "ahead_local_sigir": 0,
+      "ahead_origin_sigir": 39,
+      "ahead_blue": 163
+    }
+  ],
+  "remote_branches_before": [
+    {
+      "ref": "origin/codex/blue-research-v2",
+      "sha": "4b038263ac9490e6078aadade7a844a2cc75e844",
+      "date": "2026-12-06",
+      "ahead_local_sigir": 10,
+      "ahead_origin_sigir": 10,
+      "ahead_blue": 0
+    },
+    {
+      "ref": "origin/fix_chat_ui_loop",
+      "sha": "9f15cacb7104ad634da72902fb7ecb8fdd665956",
+      "date": "2026-11-22",
+      "ahead_local_sigir": 9,
+      "ahead_origin_sigir": 9,
+      "ahead_blue": 7
+    },
+    {
+      "ref": "origin/main",
+      "sha": "daf590f913e912c7e0ee67f40b6968999894b496",
+      "date": "2026-12-05",
+      "ahead_local_sigir": 15,
+      "ahead_origin_sigir": 15,
+      "ahead_blue": 118
+    },
+    {
+      "ref": "origin/pr-20",
+      "sha": "fb1530841bec7efe4121a4e7442c7160dc0dd0f6",
+      "date": "2026-11-23",
+      "ahead_local_sigir": 0,
+      "ahead_origin_sigir": 0,
+      "ahead_blue": 25
+    },
+    {
+      "ref": "origin/redesign_research_workspace",
+      "sha": "f76c1c4ddb91bbf1947dbb820c971c51e04753cf",
+      "date": "2026-11-24",
+      "ahead_local_sigir": 0,
+      "ahead_origin_sigir": 0,
+      "ahead_blue": 48
+    },
+    {
+      "ref": "origin/research_metadata_enrichment_engine",
+      "sha": "daf590f913e912c7e0ee67f40b6968999894b496",
+      "date": "2026-12-05",
+      "ahead_local_sigir": 15,
+      "ahead_origin_sigir": 15,
+      "ahead_blue": 118
+    },
+    {
+      "ref": "origin/session3-stable",
+      "sha": "4c8f6e901fd6a70a01ce085d9581795e681e7a95",
+      "date": "2026-10-11",
+      "ahead_local_sigir": 20,
+      "ahead_origin_sigir": 20,
+      "ahead_blue": 20
+    },
+    {
+      "ref": "origin/sigir/d11-a1-reliability",
+      "sha": "17bdba78c0977eef3bffd8b07917c696550f7f4c",
+      "date": "2026-11-27",
+      "ahead_local_sigir": 0,
+      "ahead_origin_sigir": 0,
+      "ahead_blue": 63
+    },
+    {
+      "ref": "origin/sigir/d11-a2-f01-hotfix",
+      "sha": "0e5908517cfb86c3afa71e195a342e5b18da564b",
+      "date": "2026-11-27",
+      "ahead_local_sigir": 0,
+      "ahead_origin_sigir": 0,
+      "ahead_blue": 64
+    },
+    {
+      "ref": "origin/sigir/d11-a2-stage3-consolidated",
+      "sha": "b6ec23eee15cf45b3edce801a617fb614cad99e1",
+      "date": "2026-11-27",
+      "ahead_local_sigir": 0,
+      "ahead_origin_sigir": 0,
+      "ahead_blue": 75
+    },
+    {
+      "ref": "origin/sigir/d11-b-ux",
+      "sha": "56a7729d9ba52c257704fb50475beff6d4b654fb",
+      "date": "2026-11-27",
+      "ahead_local_sigir": 0,
+      "ahead_origin_sigir": 0,
+      "ahead_blue": 68
+    },
+    {
+      "ref": "origin/sigir/d12-recovery",
+      "sha": "95f8ddd3c080f6cee7477d6e3d405ee3faa48ba8",
+      "date": "2026-11-28",
+      "ahead_local_sigir": 1,
+      "ahead_origin_sigir": 1,
+      "ahead_blue": 84
+    },
+    {
+      "ref": "origin/sigir/d14-recovery",
+      "sha": "482f83cbe5e1681627a9b5c5c3d22dc913955880",
+      "date": "2026-11-28",
+      "ahead_local_sigir": 0,
+      "ahead_origin_sigir": 0,
+      "ahead_blue": 104
+    },
+    {
+      "ref": "origin/sigir/d8-authenticated-e2e",
+      "sha": "80ab46eebadce9dd66d62329e01c8f326e2b6498",
+      "date": "2026-11-23",
+      "ahead_local_sigir": 0,
+      "ahead_origin_sigir": 0,
+      "ahead_blue": 36
+    },
+    {
+      "ref": "origin/sigir/d9-figures-manuscript-part",
+      "sha": "81d8d4208d66c341fa4847186313ebbab81b3583",
+      "date": "2026-11-23",
+      "ahead_local_sigir": 3,
+      "ahead_origin_sigir": 3,
+      "ahead_blue": 40
+    },
+    {
+      "ref": "origin/sigir/d9-scientific-manuscript-sprint",
+      "sha": "9db997ed707145ca80f3561b05c411b3e056a6de",
+      "date": "2026-11-23",
+      "ahead_local_sigir": 9,
+      "ahead_origin_sigir": 9,
+      "ahead_blue": 47
+    },
+    {
+      "ref": "origin/sigir/d9-stats-repro-part",
+      "sha": "3f9b98a4cc94840f22eb645a549f0b5ec5a67f55",
+      "date": "2026-11-23",
+      "ahead_local_sigir": 1,
+      "ahead_origin_sigir": 1,
+      "ahead_blue": 38
+    },
+    {
+      "ref": "origin/sigir/demo-2027",
+      "sha": "71271ecad00ec30a4339ab6d072d9b5dbaf07861",
+      "date": "2026-11-27",
+      "ahead_local_sigir": 0,
+      "ahead_origin_sigir": 0,
+      "ahead_blue": 61
+    },
+    {
+      "ref": "origin/sigir/p0-reader-dossier-security",
+      "sha": "fb1530841bec7efe4121a4e7442c7160dc0dd0f6",
+      "date": "2026-11-23",
+      "ahead_local_sigir": 0,
+      "ahead_origin_sigir": 0,
+      "ahead_blue": 25
+    },
+    {
+      "ref": "origin/sigir/swarm-a-citations",
+      "sha": "d178a7a97d96784c347751a2e090d9334b1a7697",
+      "date": "2026-11-23",
+      "ahead_local_sigir": 0,
+      "ahead_origin_sigir": 0,
+      "ahead_blue": 22
+    },
+    {
+      "ref": "origin/sigir/swarm-b-hosted-e2e",
+      "sha": "537c044569b31a5de6191dcf2c655c6eb6b7dbf3",
+      "date": "2026-11-23",
+      "ahead_local_sigir": 0,
+      "ahead_origin_sigir": 0,
+      "ahead_blue": 22
+    },
+    {
+      "ref": "origin/sigir/swarm-c-evaluation-manuscript",
+      "sha": "65b690a06de0e50f34ba65733fbfd8f5348df467",
+      "date": "2026-11-23",
+      "ahead_local_sigir": 1,
+      "ahead_origin_sigir": 1,
+      "ahead_blue": 24
+    },
+    {
+      "ref": "origin/sigir/swarm-d-campus-assessment",
+      "sha": "4aeaeae44e8a29898ad716d8d7508bef3705d58c",
+      "date": "2026-11-23",
+      "ahead_local_sigir": 1,
+      "ahead_origin_sigir": 1,
+      "ahead_blue": 22
+    },
+    {
+      "ref": "origin/sigir/vercel-layout-v1",
+      "sha": "d7673846ac6289c2ea08b028a58672e2b8d42093",
+      "date": "2026-12-09",
+      "ahead_local_sigir": 0,
+      "ahead_origin_sigir": 0,
+      "ahead_blue": 124
+    }
+  ],
+  "protected_or_unmerged_kept": [
+    {
+      "ref": "origin/codex/blue-research-v2",
+      "sha": "4b038263ac9490e6078aadade7a844a2cc75e844",
+      "date": "2026-12-06",
+      "ahead_local_sigir": 10,
+      "ahead_origin_sigir": 10,
+      "ahead_blue": 0
+    },
+    {
+      "ref": "origin/fix_chat_ui_loop",
+      "sha": "9f15cacb7104ad634da72902fb7ecb8fdd665956",
+      "date": "2026-11-22",
+      "ahead_local_sigir": 9,
+      "ahead_origin_sigir": 9,
+      "ahead_blue": 7
+    },
+    {
+      "ref": "origin/main",
+      "sha": "daf590f913e912c7e0ee67f40b6968999894b496",
+      "date": "2026-12-05",
+      "ahead_local_sigir": 15,
+      "ahead_origin_sigir": 15,
+      "ahead_blue": 118
+    },
+    {
+      "ref": "origin/research_metadata_enrichment_engine",
+      "sha": "daf590f913e912c7e0ee67f40b6968999894b496",
+      "date": "2026-12-05",
+      "ahead_local_sigir": 15,
+      "ahead_origin_sigir": 15,
+      "ahead_blue": 118
+    },
+    {
+      "ref": "origin/session3-stable",
+      "sha": "4c8f6e901fd6a70a01ce085d9581795e681e7a95",
+      "date": "2026-10-11",
+      "ahead_local_sigir": 20,
+      "ahead_origin_sigir": 20,
+      "ahead_blue": 20
+    },
+    {
+      "ref": "origin/sigir/d12-recovery",
+      "sha": "95f8ddd3c080f6cee7477d6e3d405ee3faa48ba8",
+      "date": "2026-11-28",
+      "ahead_local_sigir": 1,
+      "ahead_origin_sigir": 1,
+      "ahead_blue": 84
+    },
+    {
+      "ref": "origin/sigir/d9-figures-manuscript-part",
+      "sha": "81d8d4208d66c341fa4847186313ebbab81b3583",
+      "date": "2026-11-23",
+      "ahead_local_sigir": 3,
+      "ahead_origin_sigir": 3,
+      "ahead_blue": 40
+    },
+    {
+      "ref": "origin/sigir/d9-scientific-manuscript-sprint",
+      "sha": "9db997ed707145ca80f3561b05c411b3e056a6de",
+      "date": "2026-11-23",
+      "ahead_local_sigir": 9,
+      "ahead_origin_sigir": 9,
+      "ahead_blue": 47
+    },
+    {
+      "ref": "origin/sigir/d9-stats-repro-part",
+      "sha": "3f9b98a4cc94840f22eb645a549f0b5ec5a67f55",
+      "date": "2026-11-23",
+      "ahead_local_sigir": 1,
+      "ahead_origin_sigir": 1,
+      "ahead_blue": 38
+    },
+    {
+      "ref": "origin/sigir/swarm-c-evaluation-manuscript",
+      "sha": "65b690a06de0e50f34ba65733fbfd8f5348df467",
+      "date": "2026-11-23",
+      "ahead_local_sigir": 1,
+      "ahead_origin_sigir": 1,
+      "ahead_blue": 24
+    },
+    {
+      "ref": "origin/sigir/swarm-d-campus-assessment",
+      "sha": "4aeaeae44e8a29898ad716d8d7508bef3705d58c",
+      "date": "2026-11-23",
+      "ahead_local_sigir": 1,
+      "ahead_origin_sigir": 1,
+      "ahead_blue": 22
+    },
+    {
+      "ref": "origin/sigir/vercel-layout-v1",
+      "sha": "d7673846ac6289c2ea08b028a58672e2b8d42093",
+      "date": "2026-12-09",
+      "ahead_local_sigir": 0,
+      "ahead_origin_sigir": 0,
+      "ahead_blue": 124
+    }
+  ],
+  "merged_cleanup_actions": [
+    {
+      "remote_branch": "pr-20",
+      "sha": "fb1530841bec7efe4121a4e7442c7160dc0dd0f6",
+      "archive_tag": "archive/branch/pr-20",
+      "tag_rc": 0,
+      "delete_rc": 1,
+      "delete_output": "error: unable to delete 'pr-20': remote ref does not exist\nerror: failed to push some refs to 'https://github.com/prataykarali/Archipelago.git'"
+    },
+    {
+      "remote_branch": "redesign_research_workspace",
+      "sha": "f76c1c4ddb91bbf1947dbb820c971c51e04753cf",
+      "archive_tag": "archive/branch/redesign_research_workspace",
+      "tag_rc": 0,
+      "delete_rc": 0,
+      "delete_output": "To https://github.com/prataykarali/Archipelago.git\n - [deleted]         redesign_research_workspace"
+    },
+    {
+      "remote_branch": "sigir/d11-a1-reliability",
+      "sha": "17bdba78c0977eef3bffd8b07917c696550f7f4c",
+      "archive_tag": "archive/branch/sigir/d11-a1-reliability",
+      "tag_rc": 0,
+      "delete_rc": 0,
+      "delete_output": "To https://github.com/prataykarali/Archipelago.git\n - [deleted]         sigir/d11-a1-reliability"
+    },
+    {
+      "remote_branch": "sigir/d11-a2-f01-hotfix",
+      "sha": "0e5908517cfb86c3afa71e195a342e5b18da564b",
+      "archive_tag": "archive/branch/sigir/d11-a2-f01-hotfix",
+      "tag_rc": 0,
+      "delete_rc": 0,
+      "delete_output": "To https://github.com/prataykarali/Archipelago.git\n - [deleted]         sigir/d11-a2-f01-hotfix"
+    },
+    {
+      "remote_branch": "sigir/d11-a2-stage3-consolidated",
+      "sha": "b6ec23eee15cf45b3edce801a617fb614cad99e1",
+      "archive_tag": "archive/branch/sigir/d11-a2-stage3-consolidated",
+      "tag_rc": 0,
+      "delete_rc": 0,
+      "delete_output": "To https://github.com/prataykarali/Archipelago.git\n - [deleted]         sigir/d11-a2-stage3-consolidated"
+    },
+    {
+      "remote_branch": "sigir/d11-b-ux",
+      "sha": "56a7729d9ba52c257704fb50475beff6d4b654fb",
+      "archive_tag": "archive/branch/sigir/d11-b-ux",
+      "tag_rc": 0,
+      "delete_rc": 0,
+      "delete_output": "To https://github.com/prataykarali/Archipelago.git\n - [deleted]         sigir/d11-b-ux"
+    },
+    {
+      "remote_branch": "sigir/d14-recovery",
+      "sha": "482f83cbe5e1681627a9b5c5c3d22dc913955880",
+      "archive_tag": "archive/branch/sigir/d14-recovery",
+      "tag_rc": 0,
+      "delete_rc": 0,
+      "delete_output": "To https://github.com/prataykarali/Archipelago.git\n - [deleted]         sigir/d14-recovery"
+    },
+    {
+      "remote_branch": "sigir/d8-authenticated-e2e",
+      "sha": "80ab46eebadce9dd66d62329e01c8f326e2b6498",
+      "archive_tag": "archive/branch/sigir/d8-authenticated-e2e",
+      "tag_rc": 0,
+      "delete_rc": 0,
+      "delete_output": "To https://github.com/prataykarali/Archipelago.git\n - [deleted]         sigir/d8-authenticated-e2e"
+    },
+    {
+      "remote_branch": "sigir/demo-2027",
+      "sha": "71271ecad00ec30a4339ab6d072d9b5dbaf07861",
+      "archive_tag": "archive/branch/sigir/demo-2027",
+      "tag_rc": 0,
+      "delete_rc": 0,
+      "delete_output": "To https://github.com/prataykarali/Archipelago.git\n - [deleted]         sigir/demo-2027"
+    },
+    {
+      "remote_branch": "sigir/p0-reader-dossier-security",
+      "sha": "fb1530841bec7efe4121a4e7442c7160dc0dd0f6",
+      "archive_tag": "archive/branch/sigir/p0-reader-dossier-security",
+      "tag_rc": 0,
+      "delete_rc": 0,
+      "delete_output": "To https://github.com/prataykarali/Archipelago.git\n - [deleted]         sigir/p0-reader-dossier-security"
+    },
+    {
+      "remote_branch": "sigir/swarm-a-citations",
+      "sha": "d178a7a97d96784c347751a2e090d9334b1a7697",
+      "archive_tag": "archive/branch/sigir/swarm-a-citations",
+      "tag_rc": 0,
+      "delete_rc": 0,
+      "delete_output": "To https://github.com/prataykarali/Archipelago.git\n - [deleted]         sigir/swarm-a-citations"
+    },
+    {
+      "remote_branch": "sigir/swarm-b-hosted-e2e",
+      "sha": "537c044569b31a5de6191dcf2c655c6eb6b7dbf3",
+      "archive_tag": "archive/branch/sigir/swarm-b-hosted-e2e",
+      "tag_rc": 0,
+      "delete_rc": 0,
+      "delete_output": "To https://github.com/prataykarali/Archipelago.git\n - [deleted]         sigir/swarm-b-hosted-e2e"
+    }
+  ]
+}

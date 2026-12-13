@@ -14,7 +14,8 @@
 | Item | Verified Value |
 |---|---|
 | Active research branch | `sigir/vercel-layout-v1` |
-| Local `HEAD` | `fe059e0c24b6b6f3de54130d77cca1e0522bbd57` |
+| Pre-Batch-1 baseline anchor (`HEAD` at baseline start) | `fe059e0c24b6b6f3de54130d77cca1e0522bbd57` (frozen pre-Batch-1 reference commit) |
+| Current Batch 1 `HEAD` | `c5dc90e91172dca36586f797faa3e7e2939e41b0` (`4` Batch 1 commits ahead of `fe059e0`: `c04eb4c`, `b996491`, `7e6615f`, `c5dc90e`) |
 | `origin/sigir/vercel-layout-v1` | `d7673846ac6289c2ea08b028a58672e2b8d42093` (local is ahead by 35 commits) |
 | Production branch (`origin/session3-stable`) | `4c8f6e901fd6a70a01ce085d9581795e681e7a95` (strictly isolated; no SIGIR commits) |
 | Local `codex/blue-research-v2` | `4b038263ac9490e6078aadade7a844a2cc75e844` (matches `origin/codex/blue-research-v2`) |
@@ -33,7 +34,9 @@
 | `Prataykarali/graphier` | private | `3aa89d8875c9ad673ee86c39b76fb15b57399efe` | `3aa89d8875c9ad673ee86c39b76fb15b57399efe` | `GRAPH_REVISION = 3aa89d88...` | 543 total repo files (7.77 GB); 117 files in `sigir2027_verified_v5/` |
 
 - Release stamp: `460654496f423d88` (policy version `FIX01H_V1`).
-- Prior `hf_release_verify.py --full` at `fe059e0` (`docs/releases/v5/checksums/RELEASE_VERIFIER_FULL.json`): `PASS=10 UNKNOWN=0 FAIL=0 exit_code=0`, noting 3 skipped entries in `Library_books` due to suffixed ledger names vs unsuffixed `manifests/*.json`, and unreachable `doc_drift` check.
+- Prior `hf_release_verify.py --full` at `fe059e0`: `PASS=10 UNKNOWN=0 FAIL=0 exit_code=0` (`3` skipped entries in `Library_books` due to suffixed ledger names vs unsuffixed `manifests/*.json`, and unreachable `doc_drift` check).
+- Updated in Batch 1 Step 1 (`b996491`, `docs/releases/v5/checksums/RELEASE_VERIFIER_FULL.json`): `12` checks total — `PASS=10`, **`UNKNOWN=2`** (`doc_drift` on `README.md` for both repos), `FAIL=0`, `exit_code=0`.
+- Candidate branch verification (`7e6615f`, `docs/releases/v5/checksums/RELEASE_VERIFIER_CANDIDATE_V5_1.json`, `sigir2027-verified-v5-1`): `10` checks total — `PASS=10`, `UNKNOWN=0`, `FAIL=0`, `exit_code=0` (`116/116` payload files match on both `Prataykarali/Library_books` @ `1a6fb1f43f9f` and `Prataykarali/graphier` @ `57b2e7931541`).
 
 ---
 
@@ -79,7 +82,7 @@ All counts below were independently recomputed on 2026-12-13 from raw V5 artifac
 | JSONL concepts (`cumulative_concepts.jsonl`) | 51,842 rows / 50,960 distinct names | **51,842 rows / 50,960 distinct lowercased names** | Distinct raw names: 51,459; Kùzu distinct lowercased names: 22,767 (22,987 raw) |
 | Concept overlap (lowercased name) | 18,928 shared / 3,839 Kùzu-only / 32,032 JSONL-only | **18,928 shared / 3,839 Kùzu-only / 32,032 JSONL-only** | Matches exact set arithmetic (`18,928 + 3,839 = 22,767`; `18,928 + 32,032 = 50,960`) |
 | Domain labels | 20 raw vs 12 canonical | **20 raw vs 12 canonical** | 5 exact matches, 14 proposed aliases (`approved: false`), 1 unmapped (`Distributed Systems`, 1,607 staged passages), 3 canonical domains absent (`Automata Theory`, `Compiler Design`, `Information Security`) |
-| Response modes (Day-6 run) | 12 defined, 9 observed, 3 not observed | **12 defined, 9 observed, 3 not observed** | Modes 5, 8, and 10 were never emitted in `day6_golden_queries.json` |
+| Response modes (Day-6 run) | 12 defined, 9 observed, 3 not observed *(superseded)* | **12 defined, 10 observed, 2 not observed** | Observed modes in `day6_golden_queries.json`: `{1: 5, 2: 5, 3: 2, 4: 3, 6: 3, 7: 2, 8: 1, 9: 5, 11: 8, 12: 2}` (case `n = 3` emitted `observed_mode: 8`, `template: "T7"`); only modes **`5` and `10`** were never emitted (modes `5`, `8`, and `10` had `0` expected-mode matches). |
 | Day-6 historical result | 21/36 (2 contaminated) | **21/36 (`21/34` descriptive excluding #22 & #24)** | Cases #22 (Spanner TrueTime vs Q39) and #24 (Paxos vs Q49) overlap protected abstention items with inverted expectations |
 | Protected evaluation set (`queries_heldout_50.json`) | 50 (38 supported, 12 unsupported) | **50 (38 supported, 12 unsupported)** | 0/38 supported questions match any V5 ingested passage; targets older `okf_graph.json` lineage |
 

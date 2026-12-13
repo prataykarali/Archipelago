@@ -8,7 +8,7 @@
   - `archipelago/corpus/catalog_types.py` (`CANONICAL_DOMAINS`)
   - `okf/graph/d14_schema.py` (`ACADEMIC_DOMAINS`, `FALLBACK_DOMAIN_CS`, `FALLBACK_DOMAIN_SCI`)
   - `docs/releases/v5/source_passage_reconciliation.json`
-  - `/home/pratay-karali/archipelago_phase1_phase2_audit_20261207/SOURCE_MASTER_REGISTRY.csv`
+  - [SOURCE_MASTER_REGISTRY.csv](file:///home/pratay-karali/Desktop/archipelago/SOURCE_MASTER_REGISTRY.csv)
   - `host_inference/hostapp/routes/library.py` and `archipelago/corpus/pipeline.py`
 
 ---
@@ -43,12 +43,12 @@ Nine domain strings match verbatim between `archipelago/corpus/catalog_types.py:
 
 Batch 2 normalization must choose one canonical string per domain (or enforce bidirectional canonical aliasing in one shared registry) so corpus manifests and graph/UI filters never disagree on string equality.
 
-### 2.2 Reconciling the User's "All 18 Domains" Reference
+### 2.2 Reconciling "All 18 Domains" Across Taxonomies
 
 The codebase has **12** canonical curriculum domains and **20** distinct raw V5 release labels. Neither equals 18 directly. Two exact arithmetic reconciliations explain how "18 domains" arises without conflating 12, 18, and 20:
 
 1. **12 canonical + 6 CS/ML subdomains = 18:** The 12 canonical domains plus the 6 separate AI/ML subdomain labels present in V5 (`Artificial Intelligence`, `Machine Learning`, `Deep Learning`, `Natural Language Processing`, `Information Retrieval`, `Computer Vision`) yield 18 conceptual labels when the 6 AI/ML sub-labels are counted alongside the 12 curriculum domains.
-2. **17 non-zero ingested sub-labels (excluding 3 absent canonical domains) + 1 = 18 (or 17 vs 20):** Three canonical domains (`Automata Theory`, `Compiler Design`, `Information Security`) have 0 passages in V5. In V5 `provenance_v5.json`, all **20** raw labels in `by_release_label` have non-zero ingested passages (covering 9 canonical domains + `Distributed Systems`). If the 3 day-01 / dual-curriculum legacy labels (`algorithms`, `data_structures`, `discrete_mathematics` or `DSA_Discrete_Mathematics`) are collapsed or excluded alongside the 3 absent canonical domains, 17–18 distinct non-zero labels remain depending on whether `Distributed Systems` is counted.
+2. **20 V5 raw labels − 2 lowercase legacy duplicates = 18:** In V5 `provenance_v5.json`, all **20** raw labels in `by_release_label` have non-zero ingested passages (covering 9 canonical domains + `Distributed Systems`, while 3 canonical domains—`Automata Theory`, `Compiler Design`, `Information Security`—have 0 passages). Deduplicating the 2 lowercase day-01 legacy keys (`algorithms`, `data_structures`) leaves 18 active V5 raw labels (20 − 2 = 18).
 
 **Rule:** Reports must always state the exact scheme (`12 canonical`, `14 runtime graph`, `20 V5 raw release labels`, or `9 covered canonical + 3 absent + 1 unmapped`) and never silently equate 12, 18, and 20.
 
@@ -90,7 +90,7 @@ Counts below are verified from `docs/releases/v5/provenance_v5.json` (`totals`: 
 
 `Distributed Systems` accounts for **3 ingested sources** and **1,607 ingested passages**, all **1,607 development-staged** (`CONDITIONAL_TEXT_SCOPE_REVIEW`), **0 quarantined**, **0 evidence-qualified**, and **0 serving-eligible** (`production_authorized=false; PROHIBITED_BY_CAMPAIGN_POLICY`).
 
-Every record below is verified against `/home/pratay-karali/archipelago_phase1_phase2_audit_20261207/SOURCE_MASTER_REGISTRY.csv` and `docs/releases/v5/source_passage_reconciliation.json`:
+Every record below is verified against [SOURCE_MASTER_REGISTRY.csv](file:///home/pratay-karali/Desktop/archipelago/SOURCE_MASTER_REGISTRY.csv) and `docs/releases/v5/source_passage_reconciliation.json`:
 
 | `source_id` | File Path | SHA-256 | Source Type | License | Attribution Metadata in Registry | Ingestion Status | Passages | Staged | Quarantined | `document_id` Status |
 |---|---|---|---|---|---|---|---:|---:|---:|---|
@@ -142,14 +142,13 @@ Three domains in `CANONICAL_DOMAINS` have **0 ingested sources** and **0 ingeste
 | `host_inference/hostapp/routes/library.py:186` (`_catalog_document_domain`) | Returned `"ai"` when no keyword matched | `return "unknown"` | Removed |
 | `host_inference/hostapp/routes/library.py:427` (Pearson entries in `catalog_all`) | Defaulted `_DOMAIN_LABELS.get(dom_key, ...)` to `"AI & Machine Learning"` | `"dom_label": _DOMAIN_LABELS.get(dom_key, "UNKNOWN")` | Removed |
 | `host_inference/hostapp/routes/library.py:476` (HF paths in `catalog_all`) | Defaulted `_DOMAIN_LABELS.get(dom_key, ...)` to `"AI & Machine Learning"` | `"dom_label": _DOMAIN_LABELS.get(dom_key, "UNKNOWN")` | Removed |
-| `host_inference/hostapp/routes/library.py:524` (`corpus_v3_d14_oa` in `catalog_all`) | Defaulted `_DOMAIN_LABELS.get(dom_key, ...)` to `"AI & Machine Learning"` | **Still `"dom_label": _DOMAIN_LABELS.get(dom_key, "AI & Machine Learning")`** | **Remaining (Batch 2)** |
-| `host_inference/hostapp/routes/library.py:554` (`excluded_commercial_metadata_only` in `catalog_all`) | Defaulted `_DOMAIN_LABELS.get(dom_key, ...)` to `"AI & Machine Learning"` | **Still `"dom_label": _DOMAIN_LABELS.get(dom_key, "AI & Machine Learning")`** | **Remaining (Batch 2)** |
+| `host_inference/hostapp/routes/library.py:524` (`corpus_v3_d14_oa` in `catalog_all`) | Defaulted `_DOMAIN_LABELS.get(dom_key, ...)` to `"AI & Machine Learning"` | `"dom_label": _DOMAIN_LABELS.get(dom_key, "UNKNOWN")` | Removed |
+| `host_inference/hostapp/routes/library.py:554` (`excluded_commercial_metadata_only` in `catalog_all`) | Defaulted `_DOMAIN_LABELS.get(dom_key, ...)` to `"AI & Machine Learning"` | `"dom_label": _DOMAIN_LABELS.get(dom_key, "UNKNOWN")` | Removed |
 
 ### 6.2 Remaining Batch 2 Normalization Targets (UI, Search/Retrieval, Graph, Eval/Reporting)
 
 1. **Routes / Catalog (`host_inference/hostapp/routes/`):**
-   - `library.py:524` and `library.py:554`: replace the two remaining `_DOMAIN_LABELS.get(dom_key, "AI & Machine Learning")` fallbacks with `"UNKNOWN"`.
-   - `library.py:70-83` (`CANONICAL_DOMAINS`) and `library.py:99-186` (`_catalog_document_domain`): reconcile the 3 `ACADEMIC_DOMAINS` label differences (`Compilers & Languages`, `Automata & Computation`, `Mathematics for Computing`) with `catalog_types.CANONICAL_DOMAINS`, add explicit coverage for V5 release labels (`Linear Algebra`, `Optimization`, `Probability`, `Statistics`, `DSA_Discrete_Mathematics`, `discrete_mathematics`, `algorithms`, `data_structures`, `Deep Learning`, `Computer Vision`, `Information Retrieval`, `Natural Language Processing`, and post-decision `Distributed Systems`), and surface `"unknown"` in `domains_summary` (lines 591-599) instead of dropping unknown counts silently.
+   - `library.py:70-83` (`CANONICAL_DOMAINS`) and `library.py:99-186` (`_catalog_document_domain`): reconcile the 3 `ACADEMIC_DOMAINS` label differences (`Compilers & Languages`, `Automata & Computation`, `Mathematics for Computing`) with `catalog_types.CANONICAL_DOMAINS`, add explicit coverage for V5 release labels (`Linear Algebra`, `Optimization`, `Probability`, `Statistics`, `DSA_Discrete_Mathematics`, `discrete_mathematics`, `algorithms`, `data_structures`, `Deep Learning`, `Computer Vision`, `Information Retrieval`, `Natural Language Processing`, and post-decision `Distributed Systems`), and surface `"unknown"` in `domains_summary` (lines 591-599) instead of dropping unknown counts silently (`library.py:524` and `library.py:554` already default to `"UNKNOWN"`).
    - `candidate_corpus.py:10-27` (`DOMAIN_KEYS`): expand beyond the 5 V4.3 domains using the shared canonical domain table.
 
 2. **UI (`host_inference/ui/`):**
@@ -166,9 +165,9 @@ Three domains in `CANONICAL_DOMAINS` have **0 ingested sources** and **0 ingeste
 
 4. **Knowledge Graph (`host_inference/hostapp/routes/graph.py`, `okf/graph/d14_schema.py`, `host_inference/fixtures/okf_graph_v2_d14.json`):**
    - `graph.py:36-59` (`_DOMAIN_RULES` & `_infer_domain`): uses an independent 9-label taxonomy (`LLMs & Alignment`, `Retrieval & RAG`, `Machine Learning & AI`, `Algorithms & Data Structures`, `Compilers & Languages`, etc.) and falls back to `"General Computer Science"` instead of canonical domain keys.
-   - `d14_schema.py:57-73` & `okf_graph_v2_d14.json`: normalize node `domain` values and reconcile `ACADEMIC_DOMAINS` + `General Computer Science` / `Natural Sciences` against the single canonical domain table.
+   - `d14_schema.py:57-73` & `okf_graph_v2_d14.json`: keep `okf_graph_v2_d14.json` frozen/isolated as a fixture under `host_inference/fixtures/` and normalize `ACADEMIC_DOMAINS` + `General Computer Science` / `Natural Sciences` at runtime/mapping layer against the single canonical domain table.
 
 5. **Release Provenance & Reporting / Eval (`archipelago/release/provenance.py`, `archipelago/corpus/reports.py`):**
    - Ratify or revise the 14 `PROPOSED_ALIAS` entries (`approved: false`) in `provenance.py::DOMAIN_MAP`.
    - Implement the author's chosen option (Option 1, 2, or 3 in Section 4.3) for `Distributed Systems` across `provenance.py`, `catalog_types.py`, and corpus coverage/eval reporting.
-   - Add a single shared canonical normalizer module consumed by corpus ingestion, release provenance, retrieval/evidence gating, graph routes, and UI/eval scripts so no component maintains a diverging regex or silent fallback.
+   - Sync a static JSON/catalog domain registry (or `/api/domains` schema) across corpus ingestion, release provenance, retrieval/evidence gating, graph routes, and UI/eval scripts (no cross-root Python import from `archipelago/` into Vercel `"root": "host_inference"`).
