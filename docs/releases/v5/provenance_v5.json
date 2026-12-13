@@ -1,0 +1,423 @@
+{
+  "release": {
+    "release_id": "460654496f423d88",
+    "policy_version": "FIX01H_V1",
+    "frozen_corpus_sha256": "902626255e9647212a0dd326d00b3da8a615d11bbf691a11cd0a66a93b0646e7",
+    "frozen_corpus_passages": 23352,
+    "library_repo": "Prataykarali/Library_books",
+    "library_revision": "0bd19a9b115ddf76cb9d0a918243e5bf3a2603c7",
+    "graph_repo": "Prataykarali/graphier",
+    "graph_revision": "3aa89d8875c9ad673ee86c39b76fb15b57399efe"
+  },
+  "funnel": [
+    "declared_sources",
+    "ingested_sources",
+    "rights_qualified_sources",
+    "development_staged_passages",
+    "evidence_qualified_passages",
+    "serving_eligible_passages"
+  ],
+  "tiers": {
+    "declared_sources": {
+      "count": 105,
+      "unit": "documents",
+      "rule": "documents stated in sigir2027_verified_v5/manifests/corpus_manifest.json ('canonical_documents' list)",
+      "source": "sigir2027_verified_v5/manifests/corpus_manifest.json",
+      "status": "MEASURED"
+    },
+    "ingested_sources": {
+      "count": 80,
+      "unit": "sources",
+      "rule": "distinct source_id present in the passage corpus",
+      "source": "sigir2027_verified_v5/passages/cumulative_passages.jsonl",
+      "status": "MEASURED"
+    },
+    "rights_qualified_sources": {
+      "count": 61,
+      "unit": "sources",
+      "rule": "at least one passage with rights_scope_disposition == CONDITIONAL_TEXT_SCOPE_REVIEW",
+      "source": "sigir2027_verified_v5/manifests/fix01h_passage_processing_manifest.json",
+      "status": "MEASURED"
+    },
+    "development_staged_passages": {
+      "count": 13504,
+      "unit": "passages",
+      "rule": "rights_scope_disposition == CONDITIONAL_TEXT_SCOPE_REVIEW; staged, not qualified",
+      "source": "sigir2027_verified_v5/manifests/fix01h_passage_processing_manifest.json",
+      "status": "MEASURED"
+    },
+    "evidence_qualified_passages": {
+      "count": 0,
+      "unit": "passages",
+      "rule": "non-empty quality_flags AND a quality_review other than PENDING/NULL",
+      "source": "sigir2027_verified_v5/passages/cumulative_passages.jsonl",
+      "status": "UNMEASURED",
+      "note": "the release records no claim-support or entailment verdict and no populated quality_flags, so this tier is empty because the verification never happened, not because someone measured it as clean"
+    },
+    "serving_eligible_passages": {
+      "count": 0,
+      "unit": "passages",
+      "rule": "production_authorized is true in the rights manifest",
+      "source": "sigir2027_verified_v5/manifests/fix01h_passage_processing_manifest.json",
+      "status": "MEASURED"
+    }
+  },
+  "totals": {
+    "ingested_passages": 23352,
+    "quarantined_passages": 9848,
+    "unjoined_passages": 0
+  },
+  "domain_identity": {
+    "canonical_scheme": "archipelago.corpus.catalog_types.CANONICAL_DOMAINS",
+    "canonical_domain_count": 12,
+    "release_label_count": 20,
+    "exact_matches": 5,
+    "proposed_aliases_unapproved": 14,
+    "labels_with_no_canonical_domain": [
+      "Distributed Systems"
+    ],
+    "canonical_domains_with_no_release_label": [
+      "Automata Theory",
+      "Compiler Design",
+      "Information Security"
+    ],
+    "labels": [
+      {
+        "release_label": "Artificial Intelligence",
+        "canonical_domain": "AI & Machine Learning",
+        "mapping_status": "PROPOSED_ALIAS",
+        "approved": false,
+        "rationale": "AI is the head of the canonical domain"
+      },
+      {
+        "release_label": "Computer Architecture",
+        "canonical_domain": "Computer Architecture",
+        "mapping_status": "EXACT_MATCH",
+        "approved": true,
+        "rationale": "label equals the canonical name"
+      },
+      {
+        "release_label": "Computer Networks",
+        "canonical_domain": "Computer Networks",
+        "mapping_status": "EXACT_MATCH",
+        "approved": true,
+        "rationale": "label equals the canonical name"
+      },
+      {
+        "release_label": "Computer Vision",
+        "canonical_domain": "AI & Machine Learning",
+        "mapping_status": "PROPOSED_ALIAS",
+        "approved": false,
+        "rationale": "CV is a canonical AI & ML subdomain"
+      },
+      {
+        "release_label": "DSA_Discrete_Mathematics",
+        "canonical_domain": "Data Structures & Algorithms",
+        "mapping_status": "PROPOSED_ALIAS",
+        "approved": false,
+        "rationale": "label names two curricula at once; mapped to DSA because that is where its sources sit"
+      },
+      {
+        "release_label": "Database Systems",
+        "canonical_domain": "Database Systems",
+        "mapping_status": "EXACT_MATCH",
+        "approved": true,
+        "rationale": "label equals the canonical name"
+      },
+      {
+        "release_label": "Deep Learning",
+        "canonical_domain": "AI & Machine Learning",
+        "mapping_status": "PROPOSED_ALIAS",
+        "approved": false,
+        "rationale": "DL is a canonical AI & ML subdomain"
+      },
+      {
+        "release_label": "Distributed Systems",
+        "canonical_domain": null,
+        "mapping_status": "NO_CANONICAL_DOMAIN",
+        "approved": false,
+        "rationale": "no canonical curriculum domain covers distributed systems; the mapping cannot be inferred"
+      },
+      {
+        "release_label": "Information Retrieval",
+        "canonical_domain": "AI & Machine Learning",
+        "mapping_status": "PROPOSED_ALIAS",
+        "approved": false,
+        "rationale": "IR is a canonical AI & ML subdomain"
+      },
+      {
+        "release_label": "Linear Algebra",
+        "canonical_domain": "Mathematics for ML",
+        "mapping_status": "PROPOSED_ALIAS",
+        "approved": false,
+        "rationale": "linear algebra is a Mathematics for ML topic"
+      },
+      {
+        "release_label": "Machine Learning",
+        "canonical_domain": "AI & Machine Learning",
+        "mapping_status": "PROPOSED_ALIAS",
+        "approved": false,
+        "rationale": "ML is a canonical AI & ML subdomain"
+      },
+      {
+        "release_label": "Natural Language Processing",
+        "canonical_domain": "AI & Machine Learning",
+        "mapping_status": "PROPOSED_ALIAS",
+        "approved": false,
+        "rationale": "NLP is a canonical AI & ML subdomain"
+      },
+      {
+        "release_label": "Operating Systems",
+        "canonical_domain": "Operating Systems",
+        "mapping_status": "EXACT_MATCH",
+        "approved": true,
+        "rationale": "label equals the canonical name"
+      },
+      {
+        "release_label": "Optimization",
+        "canonical_domain": "Mathematics for ML",
+        "mapping_status": "PROPOSED_ALIAS",
+        "approved": false,
+        "rationale": "optimization is a Mathematics for ML topic"
+      },
+      {
+        "release_label": "Probability",
+        "canonical_domain": "Probability & Statistics",
+        "mapping_status": "PROPOSED_ALIAS",
+        "approved": false,
+        "rationale": "probability is half of the canonical domain"
+      },
+      {
+        "release_label": "Software Engineering",
+        "canonical_domain": "Software Engineering",
+        "mapping_status": "EXACT_MATCH",
+        "approved": true,
+        "rationale": "label equals the canonical name"
+      },
+      {
+        "release_label": "Statistics",
+        "canonical_domain": "Probability & Statistics",
+        "mapping_status": "PROPOSED_ALIAS",
+        "approved": false,
+        "rationale": "statistics is half of the canonical domain"
+      },
+      {
+        "release_label": "algorithms",
+        "canonical_domain": "Data Structures & Algorithms",
+        "mapping_status": "PROPOSED_ALIAS",
+        "approved": false,
+        "rationale": "algorithms is the day-01 base label for the DSA curriculum domain"
+      },
+      {
+        "release_label": "data_structures",
+        "canonical_domain": "Data Structures & Algorithms",
+        "mapping_status": "PROPOSED_ALIAS",
+        "approved": false,
+        "rationale": "data_structures is the day-01 base label for the DSA curriculum domain"
+      },
+      {
+        "release_label": "discrete_mathematics",
+        "canonical_domain": "Mathematics for ML",
+        "mapping_status": "PROPOSED_ALIAS",
+        "approved": false,
+        "rationale": "discrete maths is taught inside Mathematics for ML in the canonical scheme"
+      }
+    ],
+    "silent_fallback": "none: an unmapped label is reported, not defaulted"
+  },
+  "by_release_label": {
+    "Artificial Intelligence": {
+      "ingested_sources": 2,
+      "ingested_passages": 265,
+      "development_staged_passages": 0,
+      "quarantined_passages": 265,
+      "canonical_domain": "AI & Machine Learning",
+      "mapping_status": "PROPOSED_ALIAS",
+      "approved": false
+    },
+    "Computer Architecture": {
+      "ingested_sources": 6,
+      "ingested_passages": 754,
+      "development_staged_passages": 445,
+      "quarantined_passages": 309,
+      "canonical_domain": "Computer Architecture",
+      "mapping_status": "EXACT_MATCH",
+      "approved": true
+    },
+    "Computer Networks": {
+      "ingested_sources": 8,
+      "ingested_passages": 2427,
+      "development_staged_passages": 2427,
+      "quarantined_passages": 0,
+      "canonical_domain": "Computer Networks",
+      "mapping_status": "EXACT_MATCH",
+      "approved": true
+    },
+    "Computer Vision": {
+      "ingested_sources": 5,
+      "ingested_passages": 558,
+      "development_staged_passages": 124,
+      "quarantined_passages": 434,
+      "canonical_domain": "AI & Machine Learning",
+      "mapping_status": "PROPOSED_ALIAS",
+      "approved": false
+    },
+    "DSA_Discrete_Mathematics": {
+      "ingested_sources": 10,
+      "ingested_passages": 531,
+      "development_staged_passages": 490,
+      "quarantined_passages": 41,
+      "canonical_domain": "Data Structures & Algorithms",
+      "mapping_status": "PROPOSED_ALIAS",
+      "approved": false
+    },
+    "Database Systems": {
+      "ingested_sources": 7,
+      "ingested_passages": 538,
+      "development_staged_passages": 354,
+      "quarantined_passages": 184,
+      "canonical_domain": "Database Systems",
+      "mapping_status": "EXACT_MATCH",
+      "approved": true
+    },
+    "Deep Learning": {
+      "ingested_sources": 2,
+      "ingested_passages": 148,
+      "development_staged_passages": 53,
+      "quarantined_passages": 95,
+      "canonical_domain": "AI & Machine Learning",
+      "mapping_status": "PROPOSED_ALIAS",
+      "approved": false
+    },
+    "Distributed Systems": {
+      "ingested_sources": 3,
+      "ingested_passages": 1607,
+      "development_staged_passages": 1607,
+      "quarantined_passages": 0,
+      "canonical_domain": null,
+      "mapping_status": "NO_CANONICAL_DOMAIN",
+      "approved": false
+    },
+    "Information Retrieval": {
+      "ingested_sources": 4,
+      "ingested_passages": 789,
+      "development_staged_passages": 162,
+      "quarantined_passages": 627,
+      "canonical_domain": "AI & Machine Learning",
+      "mapping_status": "PROPOSED_ALIAS",
+      "approved": false
+    },
+    "Linear Algebra": {
+      "ingested_sources": 4,
+      "ingested_passages": 1676,
+      "development_staged_passages": 232,
+      "quarantined_passages": 1444,
+      "canonical_domain": "Mathematics for ML",
+      "mapping_status": "PROPOSED_ALIAS",
+      "approved": false
+    },
+    "Machine Learning": {
+      "ingested_sources": 3,
+      "ingested_passages": 2085,
+      "development_staged_passages": 0,
+      "quarantined_passages": 2085,
+      "canonical_domain": "AI & Machine Learning",
+      "mapping_status": "PROPOSED_ALIAS",
+      "approved": false
+    },
+    "Natural Language Processing": {
+      "ingested_sources": 2,
+      "ingested_passages": 128,
+      "development_staged_passages": 128,
+      "quarantined_passages": 0,
+      "canonical_domain": "AI & Machine Learning",
+      "mapping_status": "PROPOSED_ALIAS",
+      "approved": false
+    },
+    "Operating Systems": {
+      "ingested_sources": 4,
+      "ingested_passages": 1811,
+      "development_staged_passages": 1707,
+      "quarantined_passages": 104,
+      "canonical_domain": "Operating Systems",
+      "mapping_status": "EXACT_MATCH",
+      "approved": true
+    },
+    "Optimization": {
+      "ingested_sources": 4,
+      "ingested_passages": 1383,
+      "development_staged_passages": 183,
+      "quarantined_passages": 1200,
+      "canonical_domain": "Mathematics for ML",
+      "mapping_status": "PROPOSED_ALIAS",
+      "approved": false
+    },
+    "Probability": {
+      "ingested_sources": 3,
+      "ingested_passages": 226,
+      "development_staged_passages": 226,
+      "quarantined_passages": 0,
+      "canonical_domain": "Probability & Statistics",
+      "mapping_status": "PROPOSED_ALIAS",
+      "approved": false
+    },
+    "Software Engineering": {
+      "ingested_sources": 4,
+      "ingested_passages": 1379,
+      "development_staged_passages": 1379,
+      "quarantined_passages": 0,
+      "canonical_domain": "Software Engineering",
+      "mapping_status": "EXACT_MATCH",
+      "approved": true
+    },
+    "Statistics": {
+      "ingested_sources": 4,
+      "ingested_passages": 1595,
+      "development_staged_passages": 192,
+      "quarantined_passages": 1403,
+      "canonical_domain": "Probability & Statistics",
+      "mapping_status": "PROPOSED_ALIAS",
+      "approved": false
+    },
+    "algorithms": {
+      "ingested_sources": 1,
+      "ingested_passages": 1116,
+      "development_staged_passages": 0,
+      "quarantined_passages": 1116,
+      "canonical_domain": "Data Structures & Algorithms",
+      "mapping_status": "PROPOSED_ALIAS",
+      "approved": false
+    },
+    "data_structures": {
+      "ingested_sources": 1,
+      "ingested_passages": 538,
+      "development_staged_passages": 0,
+      "quarantined_passages": 538,
+      "canonical_domain": "Data Structures & Algorithms",
+      "mapping_status": "PROPOSED_ALIAS",
+      "approved": false
+    },
+    "discrete_mathematics": {
+      "ingested_sources": 3,
+      "ingested_passages": 3798,
+      "development_staged_passages": 3795,
+      "quarantined_passages": 3,
+      "canonical_domain": "Mathematics for ML",
+      "mapping_status": "PROPOSED_ALIAS",
+      "approved": false
+    }
+  },
+  "integrity": {
+    "passages_missing_document_id": 17900,
+    "sources_missing_attribution": 75,
+    "rights_manifest_rows": 23352,
+    "passages_without_rights_row": 0,
+    "notes": [
+      "passage ids are not consistent between the corpus and the rights manifest; pilot_passage_key is the join key",
+      "identity is reported per source_id and document_sha256, never per document_id"
+    ]
+  },
+  "unresolved": [
+    "evidence_qualified_passages"
+  ]
+}

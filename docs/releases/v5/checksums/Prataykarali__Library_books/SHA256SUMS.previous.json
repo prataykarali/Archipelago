@@ -1,0 +1,42 @@
+{
+  "README.md": {
+    "sha256": "8f0a8b9e03475946655281b5dd1353eaf84b0a09226ce47470a05f7cbbe524bd",
+    "size_bytes": 4767
+  },
+  "sigir2027_verified_v5/README.md": {
+    "sha256": "b4206d9cfcf3301c058d5819d009490a18e4a593bec876c419219bc57cddff04",
+    "size_bytes": 1171
+  },
+  "sigir2027_verified_v5/RELEASE_MANIFEST.json": {
+    "sha256": "0c517ea618d7eddde33b5a13c41c628c15da638e246c59d4867dead989ac08a9",
+    "size_bytes": 602
+  },
+  "sigir2027_verified_v5/audit/BIG_TEST_V2_VERIFIED_V5_REPORT.md": {
+    "sha256": "7067ff9768c55e4df1c6988c4956687ccfb43ba48752860f173144fff9db6631",
+    "size_bytes": 4020
+  },
+  "sigir2027_verified_v5/audit/SIGIR_FULL_CORPUS_GRAPH_OKF_AUDIT.json": {
+    "sha256": "f191f60eb92e6589a8d4bb141745065c4ae81478e68529b6aa1e4b632062c4b7",
+    "size_bytes": 50205
+  },
+  "sigir2027_verified_v5/audit/SIGIR_FULL_CORPUS_GRAPH_OKF_AUDIT.md": {
+    "sha256": "b52ddf2aaf32e8b761345ab5396d381d1ce73ec33b8f8e9156da2b09280bfd4e",
+    "size_bytes": 2128
+  },
+  "sigir2027_verified_v5/index/v5_safe_passages_metadata_only.jsonl": {
+    "sha256": "2bbd707e24e6bffef330dc7a688eecd271c2073ff7f2cd9cf77219ea023900e8",
+    "size_bytes": 3802849
+  },
+  "sigir2027_verified_v5/ledgers/fix01h_passage_processing_manifest_df71639ef28821e2.json": {
+    "sha256": "df71639ef28821e2329727d82d1042c2fa4cba3f5381fb65be81073262150130",
+    "size_bytes": 29060501
+  },
+  "sigir2027_verified_v5/ledgers/fix01h_source_processing_review_manifest_1d28c5b2882abb95.json": {
+    "sha256": "1d28c5b2882abb950628c79dbb0290c572acec48a612350a46f2b03bbd8afbd1",
+    "size_bytes": 209322
+  },
+  "sigir2027_verified_v5/ledgers/unresolved_locator_exclusions_d8afeef93ae1e97e.json": {
+    "sha256": "d8afeef93ae1e97e98a1c5948979f584fa00ec5634fb43be89672c2a553a36b2",
+    "size_bytes": 32429
+  }
+}

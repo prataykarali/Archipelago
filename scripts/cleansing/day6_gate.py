@@ -29,6 +29,13 @@ sys.path.insert(0, str(REPO_ROOT / "host_inference"))
 
 from day1_gate import _client, _post  # noqa: E402  (reuse, not duplicate)
 
+# `_post` returns WALL-CLOCK MILLISECONDS (day1_gate records the same value as
+# `elapsed_ms`). The first Day-6 report wrote it straight into a key named
+# `elapsed_s`, so every row was reported as ~1000x too slow (6.7 s -> 6.7 ms).
+# Both units are now written explicitly: `elapsed_ms` is the measured quantity,
+# `elapsed_s` is derived from it, and no reader has to guess.
+MS_PER_S = 1000.0
+
 GOLDEN = REPO_ROOT / "tests/evaluation/golden_queries.yaml"
 REPORT_MD = REPO_ROOT / "docs/reports/cleansing/day6_golden_queries.md"
 REPORT_JSON = REPO_ROOT / "docs/reports/cleansing/day6_golden_queries.json"
@@ -73,6 +80,7 @@ def main() -> int:
         try:
             _resp, body, elapsed = _post(client, question, session=f"day6-golden-{index}")
         except Exception as exc:
+            elapsed_ms = round((time.monotonic() - started) * 1000.0, 1)
             rows.append(
                 {
                     "n": index,
@@ -81,7 +89,8 @@ def main() -> int:
                     "observed_mode": None,
                     "outcome": "transport_error",
                     "detail": f"{type(exc).__name__}: {exc}"[:200],
-                    "elapsed_s": round(time.monotonic() - started, 1),
+                    "elapsed_ms": elapsed_ms,
+                    "elapsed_s": round(elapsed_ms / MS_PER_S, 3),
                 }
             )
             print(f"  [{index:2d}/36] TRANSPORT ERROR  {question[:52]}")
@@ -107,7 +116,8 @@ def main() -> int:
                 "policy_priority": payload.get("policy_priority"),
                 "rationale": payload.get("policy_rationale"),
                 "outcome": outcome,
-                "elapsed_s": round(elapsed, 1),
+                "elapsed_ms": elapsed,
+                "elapsed_s": round(elapsed / MS_PER_S, 3),
             }
         )
         mark = {"match": "MATCH   ", "mismatch": "MISMATCH", "mode_missing": "NO-MODE "}[outcome]

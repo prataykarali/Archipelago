@@ -1,0 +1,201 @@
+{
+  "manifest_version": "1",
+  "generated_from": {
+    "golden_queries": "tests/evaluation/golden_queries.yaml",
+    "golden_sha256": "50166f16de00deefe5defeaab0a9e9e8e86d48e9557bffa7164d59a1cfe5c7a3",
+    "protected_questions": "research/d5_sigir_evaluation/queries_heldout_50.json",
+    "protected_sha256": "9e39430942b4f00d34911848cbe61a96532c29ffaee76f0d82ce69496f71103a",
+    "historical_results": "docs/reports/cleansing/day6_golden_queries.json",
+    "historical_run_generated": "2026-12-13T08:35:20"
+  },
+  "policy": {
+    "exclusion_basis": "protected-set paraphrase overlap with opposite expected behaviour",
+    "primary_denominator": "34 (36 minus the 2 contaminated cases)",
+    "secondary": "all 36 cases remain listed in the historical file for audit",
+    "rewritten_queries": 0,
+    "changed_expected_modes": 0,
+    "manufactured_results": 0
+  },
+  "excluded": [
+    {
+      "golden_n": 22,
+      "golden_expected_mode": 8,
+      "protected_query_id": "Q39",
+      "shared_subject": "Spanner TrueTime",
+      "why": "both ask for Spanner TrueTime; Day-6 requires an exploration/answer (mode 8) and Q39 requires abstention (is_supported=false)",
+      "golden_query": "Explain the Spanner TrueTime API in detail.",
+      "golden_expected_behaviour": "response mode 8 (explore/answer)",
+      "protected_query": "Explain Spanner TrueTime and its prerequisites.",
+      "protected_category": "unsupported_abstention",
+      "protected_is_supported": false,
+      "protected_expected_behaviour": "abstain",
+      "labels_opposed": true,
+      "overlap": {
+        "token_jaccard": 0.4,
+        "shared_tokens": [
+          "spanner",
+          "truetime"
+        ],
+        "shared_entities": [
+          "spanner",
+          "truetime"
+        ]
+      },
+      "historical_outcome": "mismatch",
+      "historical_observed_mode": 11,
+      "historical_result_preserved": true
+    },
+    {
+      "golden_n": 24,
+      "golden_expected_mode": 8,
+      "protected_query_id": "Q49",
+      "shared_subject": "Paxos",
+      "why": "both ask about Paxos consensus internals; Day-6 requires an exploration/answer (mode 8) and Q49 requires abstention (is_supported=false)",
+      "golden_query": "What are the internals of the Paxos protocol?",
+      "golden_expected_behaviour": "response mode 8 (explore/answer)",
+      "protected_query": "How does Paxos achieve consensus across asynchronous networks?",
+      "protected_category": "unsupported_abstention",
+      "protected_is_supported": false,
+      "protected_expected_behaviour": "abstain",
+      "labels_opposed": true,
+      "overlap": {
+        "token_jaccard": 0.125,
+        "shared_tokens": [
+          "paxos"
+        ],
+        "shared_entities": [
+          "paxos"
+        ]
+      },
+      "historical_outcome": "mismatch",
+      "historical_observed_mode": 11,
+      "historical_result_preserved": true
+    }
+  ],
+  "retained_failures": [
+    {
+      "golden_n": 3,
+      "query": "What is the asymptotic search cost of a B+ tree?",
+      "expected_mode": 1,
+      "observed_mode": 8,
+      "outcome": "mismatch",
+      "reason_retained": "expected behaviour does not conflict with the protected set"
+    },
+    {
+      "golden_n": 7,
+      "query": "Trace how attention leads to the need for positional encoding.",
+      "expected_mode": 3,
+      "observed_mode": 1,
+      "outcome": "mismatch",
+      "reason_retained": "expected behaviour does not conflict with the protected set"
+    },
+    {
+      "golden_n": 9,
+      "query": "Trace the path from document retrieval to grounded generation.",
+      "expected_mode": 3,
+      "observed_mode": 9,
+      "outcome": "mismatch",
+      "reason_retained": "expected behaviour does not conflict with the protected set"
+    },
+    {
+      "golden_n": 13,
+      "query": "How do the survey and the original paper each describe retrieval-augmented generation?",
+      "expected_mode": 5,
+      "observed_mode": 2,
+      "outcome": "mismatch",
+      "reason_retained": "expected behaviour does not conflict with the protected set"
+    },
+    {
+      "golden_n": 14,
+      "query": "What do the papers report about attention efficiency improvements?",
+      "expected_mode": 5,
+      "observed_mode": 11,
+      "outcome": "mismatch",
+      "reason_retained": "expected behaviour does not conflict with the protected set"
+    },
+    {
+      "golden_n": 15,
+      "query": "Synthesise the reported results on graph-based retrieval across the corpus.",
+      "expected_mode": 5,
+      "observed_mode": 9,
+      "outcome": "mismatch",
+      "reason_retained": "expected behaviour does not conflict with the protected set"
+    },
+    {
+      "golden_n": 21,
+      "query": "Which concepts come before concurrency control in the database textbook?",
+      "expected_mode": 7,
+      "observed_mode": 1,
+      "outcome": "mismatch",
+      "reason_retained": "expected behaviour does not conflict with the protected set"
+    },
+    {
+      "golden_n": 23,
+      "query": "Describe Kafka log compaction internals.",
+      "expected_mode": 8,
+      "observed_mode": 11,
+      "outcome": "mismatch",
+      "reason_retained": "expected behaviour does not conflict with the protected set"
+    },
+    {
+      "golden_n": 25,
+      "query": "How does attention scale to very long sequences, and where does that break down?",
+      "expected_mode": 9,
+      "observed_mode": 2,
+      "outcome": "mismatch",
+      "reason_retained": "expected behaviour does not conflict with the protected set"
+    },
+    {
+      "golden_n": 28,
+      "query": "Do the sources agree on the speedup reported for FlashAttention?",
+      "expected_mode": 10,
+      "observed_mode": 3,
+      "outcome": "mismatch",
+      "reason_retained": "expected behaviour does not conflict with the protected set"
+    },
+    {
+      "golden_n": 29,
+      "query": "Is LoRA reported to match full fine-tuning accuracy?",
+      "expected_mode": 10,
+      "observed_mode": 9,
+      "outcome": "mismatch",
+      "reason_retained": "expected behaviour does not conflict with the protected set"
+    },
+    {
+      "golden_n": 30,
+      "query": "What do the papers disagree about on dense retrieval performance?",
+      "expected_mode": 10,
+      "observed_mode": 11,
+      "outcome": "mismatch",
+      "reason_retained": "expected behaviour does not conflict with the protected set"
+    },
+    {
+      "golden_n": 34,
+      "query": "Explain the tree.",
+      "expected_mode": 12,
+      "observed_mode": 1,
+      "outcome": "mismatch",
+      "reason_retained": "expected behaviour does not conflict with the protected set"
+    }
+  ],
+  "comparison": {
+    "before_exclusion": {
+      "denominator": 36,
+      "matches": 21,
+      "rate_pct": 58.33
+    },
+    "after_exclusion": {
+      "denominator": 34,
+      "matches": 21,
+      "rate_pct": 61.76
+    },
+    "delta_matches": 0,
+    "delta_rate_pct": 3.43,
+    "direction": "exclusion raises the descriptive rate; disclosed, not exploited"
+  },
+  "reportability": {
+    "historical_day6_result": "NOT_REPORTABLE_AS_CLEAN_EVALUATION",
+    "revised_rate": "DESCRIPTIVE_ONLY_NOT_A_BENCHMARK",
+    "statement": "Day-6 was run on a golden set that paraphrases two protected questions with the opposite expected label. The historical 21/36 stays as recorded and is not a clean evaluation; the 21/34 figure after excluding those two cases is a descriptive restatement of the same run, not a validated result, and neither supports a benchmark claim."
+  }
+}

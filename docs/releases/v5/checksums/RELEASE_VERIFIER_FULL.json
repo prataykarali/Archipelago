@@ -1,0 +1,65 @@
+{
+  "exit_code": 0,
+  "checks": [
+    {
+      "repo": "Prataykarali/Library_books",
+      "check": "pinned_revision",
+      "status": "PASS",
+      "detail": "main == 0bd19a9b115d"
+    },
+    {
+      "repo": "Prataykarali/Library_books",
+      "check": "layout_branch",
+      "status": "PASS",
+      "detail": "layout == 0bd19a9b115d"
+    },
+    {
+      "repo": "Prataykarali/Library_books",
+      "check": "tree",
+      "status": "PASS",
+      "detail": "524 files, 0.81 GB"
+    },
+    {
+      "repo": "Prataykarali/Library_books",
+      "check": "sha256sums",
+      "status": "PASS",
+      "detail": "6/9 payload all files match (3 skipped, 2 resolved by basename (moved))"
+    },
+    {
+      "repo": "Prataykarali/graphier",
+      "check": "pinned_revision",
+      "status": "PASS",
+      "detail": "main == 3aa89d8875c9"
+    },
+    {
+      "repo": "Prataykarali/graphier",
+      "check": "layout_branch",
+      "status": "PASS",
+      "detail": "layout == 3aa89d8875c9"
+    },
+    {
+      "repo": "Prataykarali/graphier",
+      "check": "tree",
+      "status": "PASS",
+      "detail": "543 files, 7.77 GB"
+    },
+    {
+      "repo": "Prataykarali/graphier",
+      "check": "sha256sums",
+      "status": "PASS",
+      "detail": "109/109 payload all files match (0 skipped, 6 resolved by basename (moved))"
+    },
+    {
+      "repo": "Prataykarali/Library_books",
+      "check": "frozen_corpus",
+      "status": "PASS",
+      "detail": "sha256 matches, 23352 passages"
+    },
+    {
+      "repo": "Prataykarali/graphier",
+      "check": "embeddings",
+      "status": "PASS",
+      "detail": "matrix 13504x768 (<f4)"
+    }
+  ]
+}
