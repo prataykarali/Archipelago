@@ -6,6 +6,10 @@ import pytest
 
 pytestmark = pytest.mark.unit
 
+# Mirrors host_inference/hf_revision.py::LIBRARY_REVISION. Written out rather
+# than imported so a re-pin has to be deliberate in both places.
+PINNED_REVISION = "0bd19a9b115ddf76cb9d0a918243e5bf3a2603c7"
+
 
 # ── Mention-a-book ───────────────────────────────────────────────────────────
 
@@ -17,9 +21,11 @@ def test_mention_resolves_known_title_to_exact_source():
     assert result.matches, "a known paper must resolve"
     top = result.matches[0]
     assert top.title.lower().startswith("attention is all you need")
-    # The source must be the exact dataset file page, never the repo root.
+    # The source must be the exact dataset file page, never the repo root, and
+    # it must cite the verified commit: a mutable `main` would silently change
+    # what a citation points at.
     assert top.source_url.startswith(
-        "https://huggingface.co/datasets/Prataykarali/Library_books/blob/main/"
+        "https://huggingface.co/datasets/Prataykarali/Library_books/blob/" + PINNED_REVISION + "/"
     )
     assert (
         top.source_url.rstrip("/") != "https://huggingface.co/datasets/Prataykarali/Library_books"
