@@ -113,21 +113,30 @@ RULES: tuple[Rule, ...] = (
         _explorable,
         "no evidence for the ask; verified adjacent concept",
     ),
+    Rule(5, ResponseMode.RELATIONSHIP, _relationship, "relationship intent with a verified edge"),
+    Rule(6, ResponseMode.PREREQUISITE, _prerequisite, "prerequisite intent with chain evidence"),
     Rule(
-        5, ResponseMode.PARTIAL_SUPPORT, _partly_supported, "some sub-claims supported, others not"
+        7, ResponseMode.CROSS_DOCUMENT, _cross_document, "several documents answering one question"
     ),
-    Rule(6, ResponseMode.RELATIONSHIP, _relationship, "relationship intent with a verified edge"),
-    Rule(7, ResponseMode.PREREQUISITE, _prerequisite, "prerequisite intent with chain evidence"),
+    Rule(8, ResponseMode.COMPARATIVE, _comparative, "several entities compared"),
+    # Mechanism before multi-hop, because §11 gives the mechanism template to the question
+    # "how does this work": a two-hop mechanism answer is still a mechanism answer, and
+    # multi-hop questions announce themselves ("trace", "leads to"), which the ask-flag vetoes.
+    Rule(9, ResponseMode.MECHANISM, _mechanism, "one concept, mechanism asked"),
+    # The one placement that survives the measurement: above multi-hop, below the structural
+    # reads. Below the structural rows a deficient answer keeps its shape and the deficiency
+    # is reported separately; above multi-hop it still claims the turns whose evidence is
+    # genuinely split and which ask for no structure at all.
     Rule(
-        8, ResponseMode.CROSS_DOCUMENT, _cross_document, "several documents answering one question"
+        10, ResponseMode.PARTIAL_SUPPORT, _partly_supported, "some sub-claims supported, others not"
     ),
-    Rule(9, ResponseMode.COMPARATIVE, _comparative, "several entities compared"),
-    # Rows 10 and 11 are ordered mechanism-first on purpose. §11 assigns the mechanism
-    # template to the question "how does this work", which is a more specific reading than
-    # "there were two hops": a two-hop mechanism answer is still a mechanism answer, and
-    # multi-hop questions say so ("trace", "leads to", "path"), which the ask-flag excludes.
-    Rule(10, ResponseMode.MECHANISM, _mechanism, "one concept, mechanism asked"),
     Rule(11, ResponseMode.MULTI_HOP, _multi_hop, "evidence-bound hop chain"),
+    # Why partial support moved from row 5 to row 10: probed on live turns, the marker test
+    # returns a majority-unsupported split for 5 of 5 sampled answers (1/3, 1/4, 1/3, 2/3,
+    # 1/1). At row 5 it claimed 30 of 36 golden turns and the taxonomy stopped discriminating;
+    # a mode that fires almost always tells the reader nothing. Here it still owns the turns
+    # whose evidence is genuinely split and which ask for no structure, while `claim_support`
+    # keeps reporting the deficiency on every other turn.
     Rule(12, ResponseMode.FACTUAL_SINGLE, _single_fact, "one verified claim"),
 )
 

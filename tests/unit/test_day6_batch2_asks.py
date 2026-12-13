@@ -78,11 +78,36 @@ def test_synthesis_requires_a_reporting_verb() -> None:
 
 
 def test_partial_support_needs_both_sides() -> None:
-    both = derive_ask_signals("x", {"supported": ["a"], "unsupported": ["b"]})["partial"]
-    only = derive_ask_signals("x", {"supported": ["a"], "unsupported": []})["partial"]
+    """Shape taken from verify_claim_support's real output, not an invented one."""
+    both = derive_ask_signals(
+        "x", {"supported_markers": ["[S1]"], "unsupported_markers": ["[S2]"]}
+    )["partial"]
+    only = derive_ask_signals("x", {"supported_markers": ["[S1]"], "unsupported_markers": []})[
+        "partial"
+    ]
     assert both.is_actionable()
     assert both.value == {"supported": 1, "unsupported": 1}
     assert not only.is_actionable()
+
+
+def test_partial_support_rejects_the_wrong_key_shape() -> None:
+    """Guards the bug: the verifier never emits ``supported``/``unsupported``.
+
+    Asserting the invented shape is what let a permanently-zero count pass testing, so a
+    payload using those keys must produce no actionable signal.
+    """
+    wrong = derive_ask_signals("x", {"supported": ["a"], "unsupported": ["b"]})["partial"]
+    assert not wrong.is_actionable()
+
+
+def test_partial_support_ignores_incomplete_and_unassessed() -> None:
+    """INCOMPLETE/UNASSESSED carry empty marker lists: absence of assessment is not a split."""
+    for status in ("INCOMPLETE_UNVALIDATED", "UNASSESSED"):
+        signal = derive_ask_signals(
+            "x",
+            {"status": status, "supported_markers": [], "unsupported_markers": []},
+        )["partial"]
+        assert not signal.is_actionable()
 
 
 def test_adjacency_requires_corpus_text_not_graph_degree() -> None:

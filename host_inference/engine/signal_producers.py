@@ -316,7 +316,15 @@ ORIGIN_ADJACENT = "engine.signal_producers.detect_adjacency"
 
 # "How does X work" asks for a mechanism; "What does the attention mechanism compute" merely
 # contains the noun, so only the interrogative and the internal-structure words count.
-_MECHANISM = re.compile(r"\b(how|mechanics|internals?|works|working|work together)\b", re.I)
+# "How does X work" and "explain how a page table translates" both ask for a mechanism.
+# "How well / how many / how long does X perform" asks about degree or evidence strength, so
+# the interrogative is matched unless an adverb of degree follows it. Requiring an auxiliary
+# instead rejected the perfectly ordinary "how a page table translates" form.
+_MECHANISM = re.compile(
+    r"\bhow\b(?!\s+(?:well|many|much|long|often|far|fast|quickly|soon)\b)"
+    r"|\b(?:mechanics|internals?|work together)\b",
+    re.I,
+)
 # "Trace how X leads to Y" is a hop chain, not a mechanism question, even though it says how.
 _CHAIN = re.compile(r"\b(trace|path|leads? to|chain|sequence|step by step|from \w+ to)\b", re.I)
 # "How does softmax connect to the objective" names two things and asks how they meet: that is
@@ -456,7 +464,11 @@ def derive_ask_signals(query: str, claim_support: object = None) -> dict[str, Si
         )
 
     supported, unsupported = _claim_counts(claim_support)
-    if supported > 0 and unsupported > 0:
+    # A majority-deficient answer is a partial-support answer; a minority gap is a note on an
+    # otherwise backed answer, not a different shape. Without this threshold "some supported,
+    # some not" was true of almost every live turn (the marker test is lexical and strict), so
+    # row 5 swallowed six lower rows. The rule is stated without reference to any one query.
+    if supported > 0 and unsupported > 0 and unsupported >= supported:
         asks["partial"] = present(
             "partial",
             ORIGIN_ASKS,
@@ -476,11 +488,17 @@ def derive_ask_signals(query: str, claim_support: object = None) -> dict[str, Si
 
 
 def _claim_counts(claim_support: object) -> tuple[int, int]:
-    """Supported/unsupported counts from verify_claim_support, tolerant of its absent form."""
+    """Supported/unsupported marker counts from ``verify_claim_support``.
+
+    The verifier's keys are ``supported_markers`` / ``unsupported_markers``. This read
+    ``supported`` / ``unsupported``, which no branch emits, so both counts were always zero
+    and partial support could never fire on a live turn — a wrong-key bug that a test
+    asserting the invented shape could not catch.
+    """
     if not isinstance(claim_support, dict):
         return (0, 0)
-    supported = claim_support.get("supported")
-    unsupported = claim_support.get("unsupported")
+    supported = claim_support.get("supported_markers")
+    unsupported = claim_support.get("unsupported_markers")
     return (
         len(supported) if isinstance(supported, list) else 0,
         len(unsupported) if isinstance(unsupported, list) else 0,

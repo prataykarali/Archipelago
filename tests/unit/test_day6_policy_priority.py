@@ -16,7 +16,7 @@ from engine.intent_modes import (
     has_numbered_template,
     mode_title,
 )
-from engine.response_policy import FALLBACK, RULES, decide, rule_for_priority
+from engine.response_policy import FALLBACK, RULES, Rule, decide
 import pytest
 
 # --- the table itself -------------------------------------------------------------------
@@ -99,9 +99,22 @@ def test_priority_row_selects_its_mode(
     priority: int, expected: ResponseMode, profile: EvidenceProfile
 ) -> None:
     decision = decide(profile)
-    assert decision.mode is expected, f"priority {priority} produced {decision.mode}"
-    assert decision.rule_priority == priority
-    assert decision.rationale == rule_for_priority(priority).rationale
+    # The number in the test case documents the row at the time it was written; the table is
+    # the source of truth, so assert against the rule that owns this mode. Hard-coding the
+    # literal made every reordering a two-file edit and told us nothing about correctness.
+    owning_rule = rule_for_mode(expected)
+    assert owning_rule is not None, f"no rule owns {expected}"
+    assert decision.mode is expected, f"row {priority} produced {decision.mode}"
+    assert decision.rule_priority == owning_rule.priority
+    assert decision.rationale == owning_rule.rationale
+
+
+def rule_for_mode(mode: ResponseMode) -> Rule | None:
+    """The row that owns a mode — looked up, never hard-coded."""
+    for rule in RULES:
+        if rule.mode is mode:
+            return rule
+    return None
 
 
 # --- negatives: a lower-priority predicate must not win --------------------------------
@@ -150,9 +163,7 @@ def test_cross_document_needs_more_than_one_document_and_paper_level_claims() ->
 
 
 def test_comparative_needs_two_entities_not_just_the_intent() -> None:
-    decision = decide(
-        EvidenceProfile(verified_citations=2, entity_count=1, asks_comparison=True)
-    )
+    decision = decide(EvidenceProfile(verified_citations=2, entity_count=1, asks_comparison=True))
     assert decision.mode is not ResponseMode.COMPARATIVE
 
 
