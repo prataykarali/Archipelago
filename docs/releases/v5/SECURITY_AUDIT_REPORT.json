@@ -1,0 +1,343 @@
+{
+  "audit_framework": "cloudflare/security-audit-skill (4-phase)",
+  "branch": "sigir/vercel-layout-v1",
+  "candidate_count": 30,
+  "confirmed_count": 30,
+  "severity_counts": {
+    "HIGH": 12,
+    "MEDIUM": 15,
+    "LOW": 3
+  },
+  "findings": [
+    {
+      "attack_path": "An unauthenticated caller sends GET /data/catalogs/pearson_bookshelf.json. Because the path neither starts with '/api/' nor matches _is_protected_reader_path() in middleware.py:205-207, _guard() skips authentication and open-access checks. The handler returns raw records from data/catalogs/pearson_bookshelf.json containing server-only subscription_id values and full reader_base_url links with subscriptionId parameters, even when ARCHIPELAGO_AUTH_REQUIRED=1 or ARCHIPELAGO_ACCESS_PROFILE=open_access.",
+      "category": "broken_access_control",
+      "evidence": "host_inference/hostapp/routes/library.py:385-396 (`@app.get(\"/data/catalogs/pearson_bookshelf.json\")` returns `eligible_pearson_entries()`); host_inference/library_registry.py:269-277 returns raw `LOCAL_SHELF` dicts without calling `public_book()` (`host_inference/remote_cache.py:163-164`: `Subscription ids stay on the server`); data/catalogs/pearson_bookshelf.json:13,18 contains `\"subscription_id\": \"<REDACTED>\"` and `\"reader_base_url\": \"https://ebooks.elibrary.in.pearson.com/wr/pdfviewer.html?subscriptionId=<REDACTED>#book/...\"`.",
+      "file": "/home/pratay-karali/Desktop/archipelago/host_inference/hostapp/routes/library.py",
+      "id": "AUTH-001",
+      "line": 385,
+      "remediation": "Protect /data/catalogs/pearson_bookshelf.json behind ctx.auth.principal() when ctx.auth.required() is True, return 404 when is_open_access_profile() is True, and sanitize each entry with public_book() (stripping subscription_id and reader_base_url).",
+      "severity": "HIGH",
+      "title": "Unauthenticated exposure of institutional Pearson subscription IDs via /data/catalogs/pearson_bookshelf.json"
+    },
+    {
+      "attack_path": "A staff user logs out via host_inference (which revokes the session in Supabase RPC) or logs out on host_research while authenticated via archipelago_access_token or sb-access-token cookies (or hits a different serverless instance). Because host_research/storage.py:verify_user() only checks an in-memory _REVOKED_TOKENS set and caches principals in _AUTH_CACHE for 30s without calling archipelago_runtime_session_rpc or enforcing idle/absolute lifetimes\u2014and host_research/app.py:632 only reads archipelago_token on logout\u2014the revoked/idle token remains accepted on host_research routes (/api/librarian/*, /api/library/opac/live, /api/research/topics, /api/auth/me) until the Supabase JWT expires.",
+      "category": "session_management",
+      "evidence": "host_research/storage.py:16-20,69-78,99-105 (`_AUTH_CACHE` 30s TTL and process-local `_REVOKED_TOKENS` only; no `archipelago_runtime_session_rpc` check); host_research/app.py:403-406 reads `archipelago_token`, `archipelago_access_token`, and `sb-access-token` cookies, whereas `auth_session()` logout at lines 628-634 only revokes `Authorization` or `archipelago_token`.",
+      "file": "/home/pratay-karali/Desktop/archipelago/host_research/storage.py",
+      "id": "AUTH-002",
+      "line": 91,
+      "remediation": "Validate session state against the shared durable archipelago_runtime_session_rpc store in host_research/storage.py:verify_user(), revoke tokens durably across all three accepted cookie names on logout, and remove or bound _AUTH_CACHE behind the durable RPC check.",
+      "severity": "HIGH",
+      "title": "Missing durable session revocation, timeout checks, and logout cookie coverage in host_research"
+    },
+    {
+      "attack_path": "A same-site page or any client request omitting the Origin header (or originating from an allowlisted origin) submits a cookie-authenticated POST/PUT/PATCH/DELETE request to host_research (e.g. POST /api/librarian/<record_type> or POST /api/auth/logout). Because host_research/app.py:354-357 only rejects requests when Origin is both non-empty and not in _allowed_origins(), and never checks X-CSRF-Token, Referer, or Sec-Fetch-Site, the state-changing request executes using the victim's cookies.",
+      "category": "csrf",
+      "evidence": "host_research/app.py:354-357 (`if request.method in {\"POST\", \"PUT\", \"PATCH\", \"DELETE\"}: req_origin = request.headers.get(\"Origin\", \"\").strip().rstrip(\"/\"); if req_origin and req_origin not in _allowed_origins(): return jsonify({\"error\": \"csrf_origin_mismatch\"}), 403`), paired with cookie authentication at lines 403-406 and unauthenticated logout exemption at lines 366-370.",
+      "file": "/home/pratay-karali/Desktop/archipelago/host_research/app.py",
+      "id": "AUTH-003",
+      "line": 354,
+      "remediation": "Enforce session-bound X-CSRF-Token validation on all cookie-authenticated state-changing requests (including logout), reject cookie mutations lacking Origin/Referer, and verify Sec-Fetch-Site consistently with host_inference.",
+      "severity": "HIGH",
+      "title": "Missing CSRF token verification and Origin-omission bypass in host_research"
+    },
+    {
+      "attack_path": "An attacker on a same-origin/same-site surface or an allowlisted origin (ALLOWED_ORIGINS or _LIBRARIAN_ORIGIN_RE on /api/auth/handoff-ticket when VERCEL is unset) submits a cookie-authenticated POST/PATCH/DELETE request without X-CSRF-Token. In _check_csrf() (middleware.py:173-201), omitting X-CSRF-Token skips HMAC validation and passes whenever origin_trusted, referer_trusted, or X-Requested-With is set. Additionally, is_logout (/api/auth/logout, DELETE /api/auth/session) skips the check altogether, and sending an arbitrary Authorization: Bearer header bypasses cookie CSRF validation while _logout_response (auth.py:81-85) still revokes the session cookie.",
+      "category": "csrf",
+      "evidence": "host_inference/hostapp/middleware.py:174-195 (`if cookie_token and not has_bearer:` ... `if csrf_header:` ... `if not is_logout and not (csrf_valid or has_custom_header or origin_trusted or referer_trusted):`); host_inference/hostapp/routes/auth.py:81-85 (`for tok in {bearer, cookie_token}: if tok: ctx.auth.end_session(tok)`).",
+      "file": "/home/pratay-karali/Desktop/archipelago/host_inference/hostapp/middleware.py",
+      "id": "AUTH-004",
+      "line": 189,
+      "remediation": "Require csrf_valid (X-CSRF-Token verified against the session cookie) for all cookie-authenticated mutations including logout, remove origin_trusted/referer_trusted/X-Requested-With as CSRF-token bypasses, and do not skip cookie CSRF validation when a Bearer header is present if the handler also reads cookies.",
+      "severity": "MEDIUM",
+      "title": "Cookie CSRF token bypass via trusted Origin/Referer/X-Requested-With and logout exemption in host_inference"
+    },
+    {
+      "attack_path": "If ARCHIPELAGO_AUTH_REQUIRED is set to 0, false, or no in the Vercel or production environment, AuthGuard.required() returns False because\u2014unlike archipelago/supabase_auth/part01_verify.py:57-62\u2014it ignores ARCHIPELAGO_ENV=production (set by host_inference/vercel_wsgi.py:38) and VERCEL. This causes _resolve_principal() to return a guest principal or bypass auth checks across _is_protected_api, _is_protected_reader_path, AUTH_GATED_PAGES, and research_intelligence.py:150-157.",
+      "category": "auth_bypass",
+      "evidence": "host_inference/hostapp/security.py:458-465 (`def required(self) -> bool:` checks only `ARCHIPELAGO_AUTH_REQUIRED`, returning `False` for `{\"0\", \"false\", \"no\"}`); compare archipelago/supabase_auth/part01_verify.py:59-61 (`if environment in PRODUCTION_ENVIRONMENTS: return True`).",
+      "file": "/home/pratay-karali/Desktop/archipelago/host_inference/hostapp/security.py",
+      "id": "AUTH-005",
+      "line": 458,
+      "remediation": "Update AuthGuard.required() to always return True when os.getenv(\"VERCEL\") is set or os.getenv(\"ARCHIPELAGO_ENV\", \"\").strip().lower() in {\"production\", \"prod\"}.",
+      "severity": "MEDIUM",
+      "title": "AuthGuard.required() allows disabling authentication in production via ARCHIPELAGO_AUTH_REQUIRED=0"
+    },
+    {
+      "attack_path": "If an HTML/DOM injection flaw occurs in the UI, an attacker can execute inline scripts or load arbitrary third-party scripts from unpinned CDN origins (unpkg.com, cdn.jsdelivr.net, esm.sh, cdnjs.cloudflare.com, cdn.tailwindcss.com) permitted by script-src, enabling theft of the non-HttpOnly archipelago_csrf cookie or authenticated API abuse.",
+      "category": "xss_defense",
+      "evidence": "host_inference/hostapp/middleware.py:51-55 (`script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://unpkg.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh; style-src 'self' 'unsafe-inline' ...`); similar policy in host_research/app.py:315-318.",
+      "file": "/home/pratay-karali/Desktop/archipelago/host_inference/hostapp/middleware.py",
+      "id": "AUTH-006",
+      "line": 51,
+      "remediation": "Remove 'unsafe-inline' from script-src using per-request CSP nonces or hashes, self-host or pin exact script versions with Subresource Integrity (SRI), and avoid whitelisting wildcard CDN origins.",
+      "severity": "MEDIUM",
+      "title": "Permissive CSP allows 'unsafe-inline' scripts and broad unpinned CDN origins"
+    },
+    {
+      "attack_path": "When the archipelago.inference app runs without st.passage_rights_gate, ENV_FIX01H_MANIFEST, or ARCHIPELAGO_REQUIRE_RIGHTS_GATE=1 set, rights_gate remains None in /api/page-view, skipping PassageRightsGate.check_passage() and serving Kuzu passages and PDF/Pearson URLs without rights-gate enforcement or route-level authentication.",
+      "category": "broken_access_control",
+      "evidence": "archipelago/inference/routes_page_view.py:76-84 (`if rights_gate is None and (_os.environ.get(ENV_FIX01H_MANIFEST) or require_gate): rights_gate = PassageRightsGate.from_manifest_file(); if rights_gate is not None: ...`).",
+      "file": "/home/pratay-karali/Desktop/archipelago/archipelago/inference/routes_page_view.py",
+      "id": "AUTH-007",
+      "line": 76,
+      "remediation": "Default ARCHIPELAGO_REQUIRE_RIGHTS_GATE to fail-closed in production (matching ARCHIPELAGO_FIX01H_PRODUCTION_MODE in state.py) and enforce authenticate_request on /api/page-view.",
+      "severity": "MEDIUM",
+      "title": "PassageRightsGate fails open in archipelago/inference/routes_page_view.py when unconfigured"
+    },
+    {
+      "attack_path": "Users or provisioned accounts using Supabase password authentication can set passwords known to appear in public breach databases, facilitating credential-stuffing attacks against both production and staging Supabase projects.",
+      "category": "auth_configuration",
+      "evidence": "VERCEL_DEPLOYMENT_VERIFICATION.md:49 (`auth_leaked_password_protection disabled (WARN)` on `Archipelago` (Prod) `spllaastejfwclllfndp`), line 50 (same warning on `Archipelago Research Staging` `edokbtmhztkhndmxetpy`), and line 58 (`Enable HaveIBeenPwned leaked-password protection in Supabase Auth on both projects`).",
+      "file": "/home/pratay-karali/Desktop/archipelago/VERCEL_DEPLOYMENT_VERIFICATION.md",
+      "id": "AUTH-008",
+      "line": 49,
+      "remediation": "Enable HaveIBeenPwned leaked password protection in Supabase Auth settings for both spllaastejfwclllfndp and edokbtmhztkhndmxetpy.",
+      "severity": "LOW",
+      "title": "Supabase Auth leaked password protection disabled on production and staging projects"
+    },
+    {
+      "attack_path": "Any caller invoking resolve_pearson_url() or requesting /api/page-view (archipelago/inference/routes_page_view.py:142-187) for a Pearson title receives the institutional subscription_id directly in JSON (subscription_id, url, canonical_url, reader_url, pdf_url) or an HTTP 302 Location redirect, exposing the hardcoded fallback UUID committed in source control.",
+      "category": "hardcoded_subscription_id_and_leakage",
+      "evidence": "L181-185: `sub_id = (matched_book.get(\"subscription_id\") or subscription_id or \"<REDACTED>\")`; L195-209 returns `\"url\": target_url, \"canonical_url\": target_url, \"reader_url\": target_url, \"subscription_id\": sub_id` where `_reader_url` (L24-26) embeds `&subscriptionId={subscription_id}`. `build_reader_url()`/`resolve()` (L244-305) likewise embeds `subscriptionId` in returned URLs.",
+      "file": "/home/pratay-karali/Desktop/archipelago/archipelago/resolver/pearson.py",
+      "id": "SEC-001",
+      "line": 184,
+      "remediation": "Remove the hardcoded fallback subscription ID UUID on L184 (require runtime configuration or fail closed) and omit subscription_id/subscriptionId from client-facing URLs and JSON payloads returned by resolve_pearson_url() and /api/page-view.",
+      "severity": "MEDIUM",
+      "title": "Hardcoded fallback Pearson subscription ID and client-side leakage in pearson resolver"
+    },
+    {
+      "attack_path": "Anyone with repository access\u2014or deployment artifact access, since vercel.json does not exclude data/catalogs/pearson_bookshelf.json\u2014can extract all committed institutional Pearson subscription IDs, tenant path identifiers, and institution metadata; pearson.py:35-39 and remote_cache.py:61,200-202 also read this local file as a fallback.",
+      "category": "hardcoded_subscription_id",
+      "evidence": "L3: `\"source\": \"Pearson eLibrary (Institute of Engineering & Management Trust)\"`; L13, L28: `\"subscription_id\": \"<REDACTED>\"`; L18, L33: `\"reader_base_url\": \"https://ebooks.elibrary.in.pearson.com/wr/...?subscriptionId=<REDACTED>#book/...\"`; L15, L30: `\"cover_url\": \"https://ebooks.elibrary.in.pearson.com/public/<REDACTED>/...\"`.",
+      "file": "/home/pratay-karali/Desktop/archipelago/data/catalogs/pearson_bookshelf.json",
+      "id": "SEC-002",
+      "line": 13,
+      "remediation": "Strip subscription_id and subscriptionId query parameters from committed data/catalogs/pearson_bookshelf.json and load institutional subscription IDs strictly at runtime from private Supabase storage or server environment variables.",
+      "severity": "MEDIUM",
+      "title": "Committed institutional Pearson subscription IDs and tenant URLs in catalog JSON"
+    },
+    {
+      "attack_path": "Requesting GET /open/<book_id>?direct=1 (host_inference/hostapp/routes/reader.py:598-599) issues a 302 redirect whose Location header contains the institutional subscriptionId query parameter, leaking it to browser history, client JS, and proxy logs despite public_book()'s invariant that subscription IDs stay on the server.",
+      "category": "secret_leakage",
+      "evidence": "L152-153,160: `sub = str(book.get(\"subscription_id\") or \"\").strip()`, `sub_query = f\"&subscriptionId={sub}\" if sub else \"\"`, returning `f\"https://ebooks.elibrary.in.pearson.com/wr/{viewer}?version=1.0.317.1{sub_query}#book/{book.get('id')}{page_part}\"`, contrasting with L163-164 `def public_book(book: dict) -> dict: \"\"\"Browser payload. Subscription ids stay on the server.\"\"\"`.",
+      "file": "/home/pratay-karali/Desktop/archipelago/host_inference/remote_cache.py",
+      "id": "SEC-003",
+      "line": 152,
+      "remediation": "Keep subscription_id server-side (e.g., via institutional SSO/proxy handoff without query-string subscriptionId) or restrict direct=1 redirects to authenticated users with Cache-Control: private, no-store and Referrer-Policy: no-referrer.",
+      "severity": "MEDIUM",
+      "title": "pearson_page_url leaks server-side subscription_id via 302 redirect URL"
+    },
+    {
+      "attack_path": "Because the app CSP allows 'unsafe-inline' scripts and broad CDNs, any XSS payload running on the origin can read Supabase JWT access_token and refresh_token entries from localStorage (persisted by persistSession: true) as well as principal metadata in sessionStorage, enabling persistent session hijacking outside HttpOnly cookies.",
+      "category": "token_exposure",
+      "evidence": "L441-443: `supabase = createClient(config.url, config.publishableKey, { auth: { persistSession: true, autoRefreshToken: true } });`; L420-429 attaches `Authorization: Bearer ${cachedAccessToken}` from `supabase.auth.getSession()`; L248,255,259 reference `sb-*` and `archipelago_access_token` in localStorage/sessionStorage; L64 caches `/api/auth/me` principal in `sessionStorage` (`archipelago_me_cache_v1`).",
+      "file": "/home/pratay-karali/Desktop/archipelago/ui/chat/auth_bridge.js",
+      "id": "SEC-004",
+      "line": 442,
+      "remediation": "Set `persistSession: false` in the browser Supabase client and rely solely on HttpOnly, Secure, SameSite server session cookies for `/api/` authentication so bearer JWTs and refresh tokens are not exposed in localStorage or JS memory.",
+      "severity": "MEDIUM",
+      "title": "Supabase bearer and refresh tokens persisted in localStorage and JS memory"
+    },
+    {
+      "attack_path": "Deploying the research serverless function bundles .git/** and **/*.sqlite3 if present under host_research, exposing repository history or local SQLite data if any static route, path traversal, or debug error leaks workspace files.",
+      "category": "deployment_secret_exposure",
+      "evidence": "L11 (inference) sets `\"excludeFiles\": \"{.env,.env.*,**/.env,**/.env.*,.git/**,AUDIT.md,**/AUDIT.md,**/*.sqlite3,**/*.bak,**/*stripped_backup*,**/__pycache__/**,**/*.pyc}\"`, whereas L22 (research) sets `\"excludeFiles\": \"{.env,.env.*,**/.env,**/.env.*,**/__pycache__/**,**/*.pyc,AUDIT.md,**/AUDIT.md,**/*.bak*,**/*.stripped_backup*}\"` without `.git/**` or `**/*.sqlite3`.",
+      "file": "/home/pratay-karali/Desktop/archipelago/vercel.json",
+      "id": "SEC-005",
+      "line": 22,
+      "remediation": "Add `.git/**`, `**/*.sqlite3`, `**/*.db`, `**/*.pem`, `**/*.key`, and sensitive catalog files to `excludeFiles` for the `research` (and `inference`) Vercel functions.",
+      "severity": "LOW",
+      "title": "research Vercel function excludeFiles omits .git and sqlite3 exclusions"
+    },
+    {
+      "attack_path": "Supply an input_str containing 'huggingface.co' as a substring\u2014such as 'javascript:alert(\"huggingface.co\")', 'data:text/html,huggingface.co', 'http://huggingface.co.evil.com/x', or 'https://evil.com/?q=huggingface.co'\u2014to resolve_huggingface_url(). The check bypasses scheme, hostname, and existence verification and returns the attacker-controlled URL as working=True, status='resolved'.",
+      "category": "open_redirect",
+      "evidence": "archipelago/resolver/huggingface.py:294-314: `if \"huggingface.co\" in input_str: clean_input = input_str; blob_url = clean_input.replace(\"/resolve/\", \"/blob/\"); raw_resolve_url = clean_input.replace(\"/blob/\", \"/resolve/\")` returns `{\"working\": True, \"status\": \"resolved\", \"url\": blob_url, \"resolve_url\": raw_resolve_url, ...}` with no urlparse/scheme/hostname check.",
+      "file": "/home/pratay-karali/Desktop/archipelago/archipelago/resolver/huggingface.py",
+      "id": "FIND-001",
+      "line": 294,
+      "remediation": "Parse input_str with urllib.parse.urlsplit(), require scheme == 'https' and exact hostname in {'huggingface.co', 'www.huggingface.co'}, reject embedded credentials/whitespace/control characters, and still run existence verification when verify_existence=True.",
+      "severity": "HIGH",
+      "title": "Substring 'huggingface.co' check allows arbitrary scheme/host URLs (XSS/open redirect)"
+    },
+    {
+      "attack_path": "Supply a crafted hf:// URI such as 'hf://..%2F../api/whoami-v2/file' or 'hf://owner/repo@rev/../../other?x=1#y' to resolve_huggingface_url(). Unvalidated p_type, p_repo, p_rev, and rel_path are interpolated raw into blob_url/resolve_url and into get_hf_repo_files() (L152) where requests.get() attaches Authorization: Bearer <REDACTED> to arbitrary Hugging Face API paths, and overrides DEFAULT_HF_REPO/DEFAULT_REVISION.",
+      "category": "ssrf",
+      "evidence": "archipelago/resolver/huggingface.py:241-275: `parts = rem.split(\"/\", 2)` ... `if \"@\" in p_repo: p_repo, p_rev = p_repo.split(\"@\", 1)` ... `raw_resolve_url = f\"https://huggingface.co/{p_type}s/{p_repo}/resolve/{p_rev}/{rel_path}\"` and `verify_hf_repo_file(repo_id=p_repo, filename=rel_path, repo_type=p_type, hf_token=token)`, which calls get_hf_repo_files() at L151-153: `headers = {\"Authorization\": f\"Bearer {token}\"} if token else {}` / `tree_url = f\"https://huggingface.co/api/{repo_type}s/{repo_id}/tree/main?recursive=true\"`.",
+      "file": "/home/pratay-karali/Desktop/archipelago/archipelago/resolver/huggingface.py",
+      "id": "FIND-002",
+      "line": 241,
+      "remediation": "Validate p_repo against a strict owner/name regex, restrict p_type to {'dataset', 'model', 'space'}, validate p_rev (or enforce pinned DEFAULT_REVISION), reject '..' segments and query/fragment characters in rel_path, and URL-encode path segments with urllib.parse.quote(seg, safe='').",
+      "severity": "HIGH",
+      "title": "Unsanitized hf:// URI parsing enables HF API path traversal and unsafe URL construction"
+    },
+    {
+      "attack_path": "Pass existing_url such as 'javascript:alert(\"http://pearson.com\")', 'https://evil.com/?http://pearson.com', or 'http://pearson.com.attacker.tld/http' to resolve_pearson_url(). Substring matching on both 'pearson.com' and 'http' accepts arbitrary schemes and attacker-controlled domains as working=True, verified=True.",
+      "category": "open_redirect",
+      "evidence": "archipelago/resolver/pearson.py:161-172: `if existing_url and \"pearson.com\" in existing_url and \"http\" in existing_url:` returns `{\"working\": True, \"url\": existing_url, \"canonical_url\": existing_url, \"source\": \"pearson\", \"verified\": True, ...}`.",
+      "file": "/home/pratay-karali/Desktop/archipelago/archipelago/resolver/pearson.py",
+      "id": "FIND-003",
+      "line": 161,
+      "remediation": "Parse existing_url with urllib.parse.urlsplit(), enforce scheme == 'https' and hostname in {'elibrary.in.pearson.com', 'ebooks.elibrary.in.pearson.com'} (or exact Pearson suffix), and reject whitespace or control characters.",
+      "severity": "HIGH",
+      "title": "Substring check on existing_url in resolve_pearson_url() allows XSS and open redirects"
+    },
+    {
+      "attack_path": "Send GET or POST /api/page-view with doc_id='/etc/passwd' or doc_id='../../.env'. Path(pdf_dir) / doc_id discards pdf_dir on leading '/' or escapes it via '..', and local.is_file() evaluates to True, bypassing the 404 guard (L189) and returning 200 (pdf_available=True) or 302 as a filesystem file-existence oracle while emitting unnormalized '../' paths in /pdfs/ URLs.",
+      "category": "path_traversal",
+      "evidence": "archipelago/inference/routes_page_view.py:299-301: `pdf_dir = Path(getattr(st, \"PDF_DIR\", Path(\"pdfs\"))); local = pdf_dir / doc_id; avail = local.is_file()`; L204 & L241: `\"url\": f\"/pdfs/{quote(doc_id, safe='/')}#page={page}\"`; L296-297: `encoded = \"/\".join(quote(seg, safe=\"\") for seg in doc_id.split(\"/\"))` (note quote leaves '.' unencoded).",
+      "file": "/home/pratay-karali/Desktop/archipelago/archipelago/inference/routes_page_view.py",
+      "id": "FIND-004",
+      "line": 299,
+      "remediation": "Reject doc_id values containing '..', '\\\\', null bytes, or leading '/'; resolve local = (pdf_dir / rel).resolve() and verify local.is_relative_to(pdf_dir.resolve()) before calling is_file(); and reject '..' segments when constructing /pdfs/ URLs.",
+      "severity": "HIGH",
+      "title": "Path traversal and arbitrary file-existence oracle in _resolve_pdf_url()"
+    },
+    {
+      "attack_path": "Pass a record with an unsafe url (e.g., 'javascript:alert(1)', 'http://169.254.169.254/', or '//evil.com') to retain_observations(). evidence_record() rejects the URL via verified_url() and pops 'url' from normalized (L156-157), so {**raw, **normalized} at L191 preserves the original unvalidated raw['url'] in the output.",
+      "category": "unsafe_url_construction",
+      "evidence": "archipelago/inference/evidence_contract.py:154-157: `if url: record[\"url\"] = url` / `else: record.pop(\"url\", None)`; L191: `kept.append({**raw, **normalized})`.",
+      "file": "/home/pratay-karali/Desktop/archipelago/archipelago/inference/evidence_contract.py",
+      "id": "FIND-005",
+      "line": 191,
+      "remediation": "Do not merge unvalidated keys from raw over normalized in retain_observations(), or explicitly sanitize/remove raw['url'] (and set normalized['url'] = '') when verified_url() rejects it.",
+      "severity": "HIGH",
+      "title": "retain_observations() restores rejected unsafe URLs via {**raw, **normalized}"
+    },
+    {
+      "attack_path": "Supply '/open//evil.com', '/papers/../../etc/passwd', or 'https://user:pass@evil.com\\n' to verified_url(). The local path check only tests prefix matching and the HTTPS check allows arbitrary external hosts, embedded credentials, and control characters.",
+      "category": "unsafe_url_construction",
+      "evidence": "archipelago/inference/evidence_contract.py:35-43: `parsed = urlparse(url); if parsed.scheme == \"https\" and parsed.netloc: return url; if url.startswith((\"/api/page-view?\", \"/read?\", \"/open/\", \"/papers/\")): return url`.",
+      "file": "/home/pratay-karali/Desktop/archipelago/archipelago/inference/evidence_contract.py",
+      "id": "FIND-006",
+      "line": 35,
+      "remediation": "Reject control characters, backslashes, '..', and '//' after the leading slash in local paths; reject userinfo (username/password) in HTTPS URLs and restrict external HTTPS hosts where appropriate.",
+      "severity": "MEDIUM",
+      "title": "Permissive prefix and HTTPS validation in verified_url()"
+    },
+    {
+      "attack_path": "Pass crafted book_id or subscription_id containing '&', '#', or '/' to resolve_pearson_url() to inject arbitrary query parameters or fragments into the generated Pearson URL, pass a trailing newline in raw_id to build_reader_url() bypassing '$' regex anchor, or rely on an unvalidated catalog reader_base_url returned to redirect() in routes_page_view.py:165.",
+      "category": "unsafe_url_construction",
+      "evidence": "archipelago/resolver/pearson.py:212-213: `if book_id and subscription_id: canonical_url = _reader_url(book_id, subscription_id)` (L24-26 interpolates subscription_id and book_id unencoded); L268-269: `base_url = _with_reader_version(matched_book[\"reader_base_url\"])` without scheme/host check; L278: `re.match(r\"^[0-9a-fA-F-]{8,}$\", raw_id)` allows trailing '\\n'.",
+      "file": "/home/pratay-karali/Desktop/archipelago/archipelago/resolver/pearson.py",
+      "id": "FIND-007",
+      "line": 212,
+      "remediation": "Validate book_id and subscription_id formats (e.g. UUID/alphanumeric regex with re.fullmatch), URL-encode parameters with quote(), enforce https://ebooks.elibrary.in.pearson.com/ on reader_base_url and pearson.resolve() outputs, and validate pearson_url before redirecting in routes_page_view.py.",
+      "severity": "MEDIUM",
+      "title": "Unencoded parameter/fragment injection, unvalidated reader_base_url, and '$' regex newline bypass in pearson.py"
+    },
+    {
+      "attack_path": "When HF repo file listings are unavailable (empty files set), call verify_hf_repo_file() with a filename containing '../' or glob metacharacters ('*', '?'). clean_name only strips leading '/' and is joined to pdfs/ and library_books/ cache directories without containment checks, allowing local file-existence probing outside those directories.",
+      "category": "path_traversal",
+      "evidence": "archipelago/resolver/huggingface.py:178,199-207: `clean_name = filename.lstrip(\"/\")` ... `candidate = base_dir / \"pdfs\" / clean_name; if candidate.is_file(): return True` ... `for p in (base_dir / \"pdfs\").glob(f\"**/{base_lower}\"):` ... `cache_dir = Path.home() / \".cache\" / \"archipelago\" / \"library_books\" / clean_name; return bool(cache_dir.is_file())`.",
+      "file": "/home/pratay-karali/Desktop/archipelago/archipelago/resolver/huggingface.py",
+      "id": "FIND-008",
+      "line": 199,
+      "remediation": "Reject '..' segments and '\\\\' in clean_name, verify .resolve().is_relative_to(root.resolve()) for both pdfs/ and cache_dir, and avoid glob interpolation of untrusted filenames (compare normalized names over rglob('*.pdf') instead).",
+      "severity": "MEDIUM",
+      "title": "Path traversal and glob injection in verify_hf_repo_file() offline fallback"
+    },
+    {
+      "attack_path": "During PDF streaming in hosted_paper(), requests.get() sends Authorization: Bearer <REDACTED> (when HF_TOKEN is configured) with allow_redirects=True and no validation on redirect target scheme/host/IP. Same-host redirects on huggingface.co retain Authorization, and redirects to non-HF or internal addresses are followed blindly (SSRF via redirect). Also quote(verified, safe='/') does not strip '..' segments.",
+      "category": "ssrf",
+      "evidence": "host_inference/hostapp/routes/reader.py:522-528: `response = requests.get(f\"{resolve_base}/{quote(verified, safe='/')}\", headers={\"Authorization\": f\"Bearer {token}\"} if token else {}, stream=True, timeout=HF_STREAM_TIMEOUT_SEC, allow_redirects=True)`.",
+      "file": "/home/pratay-karali/Desktop/archipelago/host_inference/hostapp/routes/reader.py",
+      "id": "FIND-009",
+      "line": 522,
+      "remediation": "Disable automatic redirects (allow_redirects=False) and manually validate any 30x Location URL against an allowlist of HTTPS Hugging Face / CDN hosts (dropping Authorization on cross-host hops and rejecting private/loopback IPs), and assert '..' is absent from verified path segments.",
+      "severity": "MEDIUM",
+      "title": "Unvalidated allow_redirects=True on authenticated HF upstream fetch in hosted_paper()"
+    },
+    {
+      "attack_path": "Request /open/%20?direct=1 or /open/a?direct=1. BOOK_ID_PATTERN allows spaces and single characters, and _find_pearson_book() performs case-insensitive substring matching against book titles, redirecting to pearson_page_url() and exposing the institutional subscription_id in the Location header (also exposed in JSON at L245-247).",
+      "category": "unsafe_url_construction",
+      "evidence": "host_inference/hostapp/routes/reader.py:61: `BOOK_ID_PATTERN = re.compile(r\"^[a-zA-Z0-9_\\-\\. ]+$\")`; L92-93: `if doc_id and doc_id.lower() in (book.get(\"title\") or \"\").lower(): return book`; L598-599: `if request.args.get(\"direct\") == \"1\": return redirect(pearson_page_url(book, pearson_page), code=302)`.",
+      "file": "/home/pratay-karali/Desktop/archipelago/host_inference/hostapp/routes/reader.py",
+      "id": "FIND-010",
+      "line": 579,
+      "remediation": "Require exact ID/slug/ISBN matching (or a minimum length / strict UUID/slug pattern without spaces) in _find_pearson_book() and open_pearson(), and avoid exposing subscription_id in unauthenticated or generic JSON/redirect responses if intended to remain server-side.",
+      "severity": "LOW",
+      "title": "Overly permissive BOOK_ID_PATTERN and substring matching expose Pearson subscription URLs"
+    },
+    {
+      "attack_path": "An LLM reply (via prompt injection or untrusted corpus/scholarly metadata), cached response, or shared chat loaded via ?share=<id> passes through marked.parse() and sanitizeMarkdown(), which explicitly exempts any element with class=\"inline-cite-btn\" from on* event-handler removal and only removes script/style/iframe/object/embed tags. Injecting e.g. <img src=x class=\"inline-cite-btn\" onerror=\"...\"> or <svg class=\"inline-cite-btn\" onload=\"...\"> executes arbitrary JavaScript in the user's session, allowed by 'unsafe-inline' in CSP script-src. Additionally, href sanitization only checks literal prefix 'javascript:' and allows protocol-relative '//evil.com' links and non-href executable attributes like xlink:href or formaction.",
+      "category": "DOM/Stored XSS",
+      "evidence": "ui/chat/js/01--hide-welcome-with-transitio.js:298 (\"template.content.querySelectorAll('script, style, iframe, object, embed').forEach(node => node.remove());\"), L303 (\"if (name.startsWith('on') && !node.classList.contains('inline-cite-btn')) node.removeAttribute(attribute.name);\"), L304 (\"if (name === 'href' && value.startsWith('javascript:')) node.removeAttribute(attribute.name);\"), L311 (\"const ok = /^(https?:\\/\\/|mailto:|\\/|\\.\\/|\\.\\.\\/|#|\\?)/i.test(href);\"), L428/444 (\"html = marked.parse(protectedText); ... target.innerHTML = sanitizeMarkdown(html);\"); also mirrored in host_inference/ui/js/01--hide-welcome-with-transitio.js:294-444.",
+      "file": "/home/pratay-karali/Desktop/archipelago/ui/chat/js/01--hide-welcome-with-transitio.js",
+      "id": "XSS-01",
+      "line": 303,
+      "remediation": "Replace the custom blocklist sanitizer with DOMPurify using a strict tag/attribute/URI-scheme allowlist (rejecting '//' protocol-relative URLs and xlink:href/formaction), attach [N] citation click handlers via addEventListener with data-* attributes instead of inline onclick and the inline-cite-btn exemption, and remove 'unsafe-inline' from script-src.",
+      "severity": "HIGH",
+      "title": "DOM/Stored XSS via sanitizeMarkdown inline-cite-btn event-handler bypass and incomplete HTML sanitization"
+    },
+    {
+      "attack_path": "In generateRoadmap(), the topic string from #chat-input (or ?query= deep-link) is posted to /api/roadmap, where host_inference/host_roadmap.py:80-81 reflects the unescaped topic string inside {\"error\": f\"No indexed concept matches '{clean}'.\"}. On error, generateRoadmap() assigns data.error directly into content.innerHTML without escapeHTML(), executing injected HTML/event handlers (e.g., <img src=x onerror=...>). Separately, generateQuiz() at L130 interpolates escapeHTML(q.answer).slice(0,2) into a single-quoted JS string inside an onclick attribute, where backslash/entity decoding can break JS string context.",
+      "category": "Reflected DOM XSS",
+      "evidence": "ui/chat/js/21-generate-roadmap.js:45 (\"content.innerHTML = `<div class=\\\"p-4 bg-rose-500/20 text-rose-300 rounded-lg text-sm\\\">${data.error || 'Failed to generate roadmap'}</div>`;\"), L130 (\"onclick=\\\"this.className=this.innerText.startsWith('${escapeHTML(q.answer).slice(0,2)}')?...\\\"\"), host_inference/host_roadmap.py:81 (\"return {\\\"error\\\": f\\\"No indexed concept matches '{clean}'.\\\"}\"); also in host_inference/ui/js/21-generate-roadmap.js:45,130.",
+      "file": "/home/pratay-karali/Desktop/archipelago/ui/chat/js/21-generate-roadmap.js",
+      "id": "XSS-02",
+      "line": 45,
+      "remediation": "Render data.error using textContent (or escapeHTML(data.error)) in generateRoadmap(), and replace inline onclick handlers in generateQuiz() with addEventListener bound to data-* attributes.",
+      "severity": "HIGH",
+      "title": "DOM XSS in generateRoadmap() via unescaped server error reflection into innerHTML"
+    },
+    {
+      "attack_path": "renderPersonalizedGraphCard() interpolates unescaped doc_id and page_number directly into inline onclick=\"...\" attributes and passes label/summary through escapeHTML() (which encodes ' as &#39;). Because the HTML parser decodes &#39; back to a literal single quote before JS parses the onclick handler, any single quote or backslash in doc_id, label, summary, or anchorLabel (e.g., from scholarly paper titles or research topics) breaks out of the JS string literal and executes arbitrary JavaScript on click (same pattern in 13-render-horizontal-graph-card.js:206).",
+      "category": "DOM XSS",
+      "evidence": "ui/chat/js/16-render-personalized-graph-ca.js:130 (\"<button onclick=\\\"openPrerequisiteRemediationReader('${gapNodes[0].doc_id}', ${gapNodes[0].page_number || 1}, '${escapeHTML(gapNodes[0].label)}', '${escapeHTML(gapNodes[0].summary)}')\\\"\"), L160 (\"<button onclick=\\\"openPrerequisiteRemediationReader('${st.doc_id}', ${st.page_number || 1}, '${escapeHTML(st.name || st.id)}', '${escapeHTML(st.summary)}')\\\"\"), and ui/chat/js/13-render-horizontal-graph-card.js:206 (\"onclick=\\\"autoPrompt('Tell me about ${escapeHTML(anchorLabel)}')\\\"\"); also mirrored in host_inference/ui/js/.",
+      "file": "/home/pratay-karali/Desktop/archipelago/ui/chat/js/16-render-personalized-graph-ca.js",
+      "id": "XSS-03",
+      "line": 130,
+      "remediation": "Avoid building inline onclick handlers via template interpolation; store node IDs/doc_ids/labels in HTML-escaped data-* attributes or closures and bind click handlers with addEventListener.",
+      "severity": "MEDIUM",
+      "title": "DOM XSS via unescaped doc_id and HTML-decoded single-quote breakout in inline onclick handlers"
+    },
+    {
+      "attack_path": "CONTENT_SECURITY_POLICY enables 'unsafe-inline' in both script-src and style-src and whitelists broad open package CDNs (unpkg.com, cdn.jsdelivr.net, esm.sh, cdnjs.cloudflare.com) without path pinning or Subresource Integrity (SRI) on external scripts in ui/chat/index.html and ui/chat/reader.html. As a result, any HTML/DOM injection (such as XSS-01/XSS-02/XSS-03) can execute inline event handlers or load arbitrary third-party npm packages from whitelisted CDNs, while img-src 'self' data: blob: https: allows external image beacons for exfiltration. The companion host_research/app.py CSP shares 'unsafe-inline' and open CDNs and additionally omits form-action. (Note: frame-ancestors 'self' is set in both apps.)",
+      "category": "CSP / Security Headers",
+      "evidence": "host_inference/hostapp/middleware.py:51-60 (\"script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://unpkg.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh; style-src 'self' 'unsafe-inline' ...; img-src 'self' data: blob: https:;\"), host_research/app.py:315-323 (omits form-action and includes 'unsafe-inline' + unpkg/jsdelivr), ui/chat/index.html:8-24 & ui/chat/reader.html:7-8 (no integrity= attributes).",
+      "file": "/home/pratay-karali/Desktop/archipelago/host_inference/hostapp/middleware.py",
+      "id": "CSP-01",
+      "line": 54,
+      "remediation": "Eliminate 'unsafe-inline' from script-src (move inline handlers to modules and use per-request nonces if needed), self-host or pin exact CDN script paths with SRI integrity attributes, restrict img-src away from wildcard https:, and add form-action 'self' to host_research/app.py.",
+      "severity": "MEDIUM",
+      "title": "Permissive CSP ('unsafe-inline', broad unpinned CDNs without SRI, wildcard https: img-src) weakens XSS defense"
+    },
+    {
+      "attack_path": "In response_scrubber.py, scrub() skips citations with an empty doc_id/id, never returns the filtered kept list, and never removes inline [S#] markers or URLs for removed citations from text (only rewriting 'passage' jargon). In its sole caller host_inference/engine/answer.py:668-694, when bounded_doc_ids is None, known_ids is populated from payload['citations'] itself (making the closed-world check a no-op), and answer.py ignores ScrubResult.removed without calling retained_citations(). Moreover, Engine.stream_chat() (answer.py:1058-1192) streams live LLM tokens directly without ever invoking scrub() on the generated prose.",
+      "category": "Scrubber Bypass",
+      "evidence": "host_inference/engine/response_scrubber.py:106-110 (\"doc_id = str(citation.get(\\\"doc_id\\\") or citation.get(\\\"id\\\") or \\\"\\\")\\n        if doc_id and doc_id not in known:\\n            removed.append(doc_id)\\n            continue\\n        kept.append(citation)\"), L115 & 128-130 (only _rewrite(text, protected_titles) modifies text); host_inference/engine/answer.py:668-674, 682-694 (known_ids falls back to payload[\"citations\"]; retained_citations() never called), and L1058-1192 (stream_chat() never calls scrub()).",
+      "file": "/home/pratay-karali/Desktop/archipelago/host_inference/engine/response_scrubber.py",
+      "id": "SCRUB-01",
+      "line": 106,
+      "remediation": "Require non-empty doc_id membership against an authoritative corpus registry, strip removed [S#] markers and links from text inside scrub(), enforce retained_citations() on payload['citations'], and run post-generation scrubbing over buffered LLM stream output before completion.",
+      "severity": "HIGH",
+      "title": "Closed-world response scrubber fails to strip removed citations from text/payload and is bypassed during live LLM streaming"
+    },
+    {
+      "attack_path": "In archipelago/inference/citations/part03_render.py, render_citation_from_payload() formats f\"[{eid}: {title}{page_suffix}]({url})\" without escaping Markdown syntax characters in title or url, allowing ingested/metadata titles containing \"](https://evil.com)\" to inject arbitrary link targets; cleanse_model_citations() only rewrites \"[S1: ...]\" to \"[S1]\" while leaving trailing \"(https://evil.com)\" or standalone Markdown links intact, and _topic_in_sentence() returns True whenever topic has no >=3-char words. Similarly, in host_inference/engine/citations.py:34,157-179, _CITATION_TAG_RE only matches bare \"[S1]\"/\"[P1]\" so fabricated embellished brackets like \"[S99: Fake Book, p. 5]\" or \"[S1, S2]\" evade validate_response_citations(), and chat.py:853-854 validates per raw chunk without buffering across \"[\"..\"]\", allowing split tags to bypass validation.",
+      "category": "Citation Injection",
+      "evidence": "archipelago/inference/citations/part03_render.py:115-131 (\"base = f\\\"[{eid}: {title}{page_suffix}]\\\" ... return f\\\"{base}({url})\\\" if url else base\"), L158 (\"text = _re.sub(r\\\"\\\\[\\\\s*(S\\\\d+)\\\\s*:[^\\\\]]*\\\\]\\\", r\\\"[\\\\1]\\\", text)\"), L166-171 (\"if not words: return True\"); host_inference/engine/citations.py:34 (\"_CITATION_TAG_RE = re.compile(r\\\"\\\\[([SP]\\\\d+)\\\\]\\\")\"), L157-179; host_inference/hostapp/routes/chat.py:853-854 (\"if \\\"[\\\" in chunk and active_citations is not None: chunk, _removed = validate_response_citations(chunk, active_citations)\").",
+      "file": "/home/pratay-karali/Desktop/archipelago/archipelago/inference/citations/__init__.py",
+      "id": "CITE-01",
+      "line": 18,
+      "remediation": "Escape Markdown link delimiters ([ ] ( ) < >) in citation titles/labels and validate/encode URLs in render_citation_from_payload() and _cite_with_link(); strip trailing/untrusted Markdown links in cleanse_model_citations(); expand _CITATION_TAG_RE to match embellished/multi-ID citation brackets and buffer '['..']' across stream chunks in chat.py before calling validate_response_citations().",
+      "severity": "HIGH",
+      "title": "Citation injection and validation bypass via unescaped Markdown link rendering and bare-tag-only streaming regex"
+    },
+    {
+      "attack_path": "Unlike host_inference/ui/reader.js:77-87 (which checks https: and pearson.com/same-origin), ui/chat/reader.js passes docInfo.reader_url directly to window.location.replace() at L78 and assigns docInfo.pdf_url directly to btn-raw-pdf.href and errorFallbackLink.href at L92-95 without scheme or origin validation. An attacker-controlled or malformed /api/reader/info response (or javascript:/external URL) causes an open redirect or javascript: execution when clicked; additionally decodeURIComponent(resourceId) at L53 lacks try/catch, and ui/chat/reader.html:89 opens #error-fallback-link with target=\"_blank\" without rel=\"noopener noreferrer\".",
+      "category": "Open Redirect / Unvalidated URL Sink",
+      "evidence": "ui/chat/reader.js:77-80 (\"if (docInfo.provider === 'pearson' && docInfo.reader_url) { window.location.replace(docInfo.reader_url); return; }\"), L92-95 (\"rawPdfUrl = docInfo.pdf_url || `/papers/${encodeURIComponent(resourceId)}`; ... document.getElementById('btn-raw-pdf').href = anchorUrl; errorFallbackLink.href = anchorUrl;\"), L53 (\"return { resourceId: decodeURIComponent(resourceId), targetPage };\"), and ui/chat/reader.html:89 (\"<a id=\\\"error-fallback-link\\\" href=\\\"#\\\" target=\\\"_blank\\\" ...>\").",
+      "file": "/home/pratay-karali/Desktop/archipelago/ui/chat/reader.js",
+      "id": "REDIR-01",
+      "line": 78,
+      "remediation": "Validate docInfo.reader_url and docInfo.pdf_url against an allowlist of same-origin paths (/papers/, /pdfs/) or https: pearson.com/huggingface.co origins before navigating or assigning .href, wrap decodeURIComponent in try/catch, and add rel=\"noopener noreferrer\" to #error-fallback-link in ui/chat/reader.html.",
+      "severity": "MEDIUM",
+      "title": "Unvalidated redirect and href URL assignment in ui/chat/reader.js"
+    }
+  ]
+}

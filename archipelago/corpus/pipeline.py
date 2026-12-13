@@ -86,7 +86,7 @@ def _load_parent_baseline(
     domain_passages: dict[str, int] = {}
     for entry in payload.get("documents") or []:
         doc_id = str(entry.get("doc_id") or "")
-        domain = doc_to_domain.get(doc_id, "AI & Machine Learning")
+        domain = doc_to_domain.get(doc_id, "UNKNOWN")
         domain_docs[domain] = domain_docs.get(domain, 0) + 1
         domain_passages[domain] = domain_passages.get(domain, 0) + int(entry.get("passages", 0))
     baseline_counts = {dom: (domain_docs[dom], domain_passages[dom]) for dom in domain_docs}

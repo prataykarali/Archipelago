@@ -1,0 +1,184 @@
+{
+  "concept_reconciliation": {
+    "kuzu_total_nodes": 22987,
+    "kuzu_distinct_raw_names": 22987,
+    "kuzu_distinct_lower_names": 22767,
+    "kuzu_concepts_with_mentioned_in_edge": 22987,
+    "kuzu_status_counts": {
+      "QUARANTINED": 22987
+    },
+    "kuzu_production_authorized": {
+      "False": 22987
+    },
+    "kuzu_domains": {
+      "Database Systems": 1189,
+      "Computer Networks": 4135,
+      "Software Engineering": 2570,
+      "Natural Language Processing": 299,
+      "Computer Architecture": 1262,
+      "discrete_mathematics": 4937,
+      "Distributed Systems": 3972,
+      "Information Retrieval": 358,
+      "Statistics": 491,
+      "Operating Systems": 271,
+      "Probability": 669,
+      "DSA_Discrete_Mathematics": 1371,
+      "Optimization": 544,
+      "Linear Algebra": 602,
+      "Computer Vision": 250,
+      "Deep Learning": 67
+    },
+    "jsonl_total_rows": 51842,
+    "jsonl_distinct_raw_names": 51459,
+    "jsonl_distinct_lower_names": 50960,
+    "jsonl_id_prefixes": {
+      "LC": 6261,
+      "v5b_": 1709,
+      "v5c_": 4904,
+      "r5_a": 2444,
+      "r5_3": 2424,
+      "r5_2": 2485,
+      "r5_5": 2440,
+      "r5_b": 2426,
+      "r5_0": 2410,
+      "r5_7": 2309,
+      "r5_d": 2486,
+      "r5_6": 2537,
+      "r5_e": 2460,
+      "r5_1": 2475,
+      "r5_c": 2398,
+      "r5_f": 2383,
+      "r5_8": 2506,
+      "r5_9": 2413,
+      "r5_4": 2372
+    },
+    "jsonl_status_counts": {
+      "PROVISIONAL_LEXICAL_GROUP": 6261,
+      "PROVISIONAL": 45581
+    },
+    "jsonl_mention_nonzero": 12874,
+    "jsonl_zero_mention": 38968,
+    "jsonl_passage_nonzero": 12874,
+    "jsonl_canonicalization_verified_true": 0,
+    "jsonl_multi_domain_lower_names": 352,
+    "jsonl_domains": {
+      "algorithms": 3558,
+      "discrete_mathematics": 6325,
+      "data_structures": 1282,
+      "DSA_Discrete_Mathematics": 1709,
+      "Operating Systems": 3481,
+      "Computer Architecture": 2010,
+      "Computer Networks": 4777,
+      "Database Systems": 1652,
+      "Software Engineering": 2573,
+      "Distributed Systems": 3792,
+      "Linear Algebra": 2883,
+      "Probability": 730,
+      "Statistics": 2208,
+      "Optimization": 2655,
+      "Artificial Intelligence": 975,
+      "Machine Learning": 6152,
+      "Deep Learning": 594,
+      "Natural Language Processing": 459,
+      "Computer Vision": 1969,
+      "Information Retrieval": 2058
+    },
+    "lower_name_overlap": {
+      "shared": 18928,
+      "kuzu_only": 3839,
+      "jsonl_only": 32032
+    }
+  },
+  "relationship_diagnostics": {
+    "evidence_passage_nodes": 11540,
+    "evidence_passage_distinct_sources": 60,
+    "kuzu_candidate_pairs": 78828,
+    "kuzu_pair_status": {
+      "QUARANTINED": 78828
+    },
+    "kuzu_pair_expansion_allowed": {
+      "False": 78828
+    },
+    "kuzu_candidate_slot_rels": 945936,
+    "kuzu_slot_relation_types": {
+      "REQUIRES": 157656,
+      "ENABLES": 157656,
+      "USES": 157656,
+      "PART_OF": 157656,
+      "CONTRASTS_WITH": 157656,
+      "RELATED_TO": 157656
+    },
+    "kuzu_slot_status": {
+      "QUARANTINED": 945936
+    },
+    "kuzu_slot_semantic_verified": {
+      "False": 945936
+    },
+    "kuzu_slot_graph_promotion_approved": {
+      "False": 945936
+    },
+    "kuzu_pair_context_rels": 85125,
+    "kuzu_pair_context_semantic_verified": {
+      "False": 85125
+    },
+    "kuzu_pair_context_production_authorized": {
+      "False": 85125
+    },
+    "fix07_policy": {
+      "path": "/content/drive/MyDrive/archipelago/v5_autonomous_ingestion/cumulative_validation_suite_v1/460654496f423d88/remediation_v1/fix07_acceptance_gates/fix07_00_conservative_policy_69fd3bcac46f5a97.json",
+      "sha256": "69fd3bcac46f5a97781ed3239800c257b8bdd53c55b6cd0ab61950d5e5eb6d5f"
+    },
+    "fix07_slot_count": 1728,
+    "fix07_lanes": {
+      "DEFER_DIAGNOSTIC_FLAG": 576,
+      "STANDARD_PILOT_PENDING_QUALIFICATION": 864,
+      "DEFER_DRAFT_IDENTITY": 288
+    },
+    "fix07_relation_types": {
+      "REQUIRES": 288,
+      "ENABLES": 288,
+      "USES": 288,
+      "PART_OF": 288,
+      "CONTRASTS_WITH": 288,
+      "RELATED_TO": 288
+    },
+    "fix07_semantic_status": {
+      "UNQUALIFIED_CANDIDATE": 1728
+    },
+    "fix07_accepted": {
+      "False": 1728
+    },
+    "fix07_production_eligible": {
+      "False": 1728
+    },
+    "fix07_nli_stats": {
+      "count": 1728,
+      "min": 6.584583752555773e-05,
+      "max": 0.9972847700119019,
+      "ge_0_8": 425
+    },
+    "fix07_cpl_stats": {
+      "count": 288,
+      "min": 0.008950711227953434,
+      "max": 0.9427707195281982,
+      "ge_0_5": 59
+    },
+    "recovery_05_summary": {
+      "D15": "LOCKED",
+      "calibrated_semantic_probabilities_available": false,
+      "final_cohort_accessed": false,
+      "fresh_softmax_reconstruction_executed": false,
+      "full_slot_evidence_mapping_verified": false,
+      "graph_promotion_authorized": false,
+      "hf_production_promotion": false,
+      "historical_slot_ids_recovered": 1728,
+      "human_gold_qualified": false,
+      "new_semantic_inference": 0,
+      "production_approved": false,
+      "records": 1728,
+      "release": "460654496f423d88",
+      "semantic_acceptance": "HOLD",
+      "stage": "RECOVERY-05_FIX06_FIX07"
+    }
+  }
+}

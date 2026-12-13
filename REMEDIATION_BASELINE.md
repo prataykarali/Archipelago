@@ -97,7 +97,8 @@ All counts below were independently recomputed on 2026-12-13 from raw V5 artifac
 - **Graph integrity (`scripts/validate_graph.py`)**: exit 0 (610 nodes, 1988 edges, 0 dupes, 0 broken refs on `okf_graph.json`)
 
 ### 5.2 Vercel & Supabase Baseline
-- **Vercel Deployment**: `.vercel/repo.json` points to project `prj_yVvxBExHYiLa67oqnABK2vW9FfCS` (`archipelago`, root dir `host_inference`, org `team_MYgmprJMXuVV1rVJEaZxbOPr`). Local Vercel CLI (`vercel whoami` = `narcist841-6395`, team `sigir1`) receives `403 "Not authorized"` on `vercel project ls` and cannot resolve the owning team. **Deployed commit SHA = `UNKNOWN`**.
+- **Legacy `.vercel/repo.json` project**: `.vercel/repo.json` points to `prj_yVvxBExHYiLa67oqnABK2vW9FfCS` (`archipelago`, org `team_MYgmprJMXuVV1rVJEaZxbOPr`), which returns `403 "Not authorized"` for `narcist841-6395` (`sigir1`).
+- **Live SIGIR Vercel Deployment (`https://archipelago-sigir.vercel.app/`)**: Verified via `vercel inspect` (`sigir1` team) and live HTTP endpoints: `id = dpl_GQYKdvMiGFPd76Sr675gLiP42v62`, `readyState = READY`, `meta = null` (CLI-deployed snapshot), `/api/health` reports `release_sha = 10773fbeb9ec67fa855f8ad718fcd006b1288b1f` (not an ancestor of `sigir/vercel-layout-v1`), `concepts = 631` (`graph_version = 939cc30a68cb`), `candidate_passages = 364` (`corpus_v4_3_minimum_retest_candidate`), and `/api/library/data` serves 105 `sigir2027_verified_v5/documents/...` paths. **Deployed parity with Batch 1 `sigir/vercel-layout-v1` is therefore DIVERGENT (not yet deployed)**.
 - **Supabase Projects (verified read-only via `supabase_mcp`)**:
   - `spllaastejfwclllfndp` (`Archipelago`, `ap-southeast-2`, `ACTIVE_HEALTHY`, Postgres `17.6.1.166`): 20 `public` tables, all with `rls_enabled: true`.
   - `edokbtmhztkhndmxetpy` (`Archipelago Research Staging`, `us-east-1`, `ACTIVE_HEALTHY`, Postgres `17.11.0.003`): 9 `public` tables, all with `rls_enabled: true`.

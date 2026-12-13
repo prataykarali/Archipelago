@@ -1,0 +1,689 @@
+{
+  "counts": {
+    "declared_total": 105,
+    "ingested_total": 80,
+    "ingested_and_declared": 62,
+    "ingested_unmanifested": 18,
+    "declared_only_zero_passages": 43,
+    "fully_quarantined_sources": 19,
+    "pearson_catalogue_only": 40
+  },
+  "attribution_ingested_80": {
+    "complete_all_3": 5,
+    "missing_title_any": 65,
+    "missing_author_any": 75,
+    "missing_url_any": 65
+  },
+  "passage_audit": {
+    "total_passages": 23352,
+    "missing_document_id": 17900,
+    "present_document_id": 5452,
+    "missing_doc_id_by_origin": {
+      "{'directory': '/content/drive/MyDrive/archipelago/aake_v1/ingestion/v5_day01papers_ingestion_20261201T064849_561692Z', 'segment': 'day01_papers'}": 531,
+      "UNKNOWN": 17369
+    },
+    "present_doc_id_by_origin": {
+      "{'directory': '/content/drive/MyDrive/archipelago/aake_v1/ingestion/v5_day01a_20261201T050651_386469Z', 'segment': 'day01_base'}": 5452
+    },
+    "missing_doc_id_with_document_sha256": 17900,
+    "missing_doc_id_without_document_sha256": 0,
+    "missing_doc_id_with_page": 17900,
+    "missing_doc_id_with_section": 0,
+    "missing_doc_id_with_passage_sha256": 0,
+    "missing_doc_id_with_rights_row": 17900,
+    "missing_doc_id_staged": 9709,
+    "missing_doc_id_quarantined": 8191,
+    "missing_doc_id_sources": {
+      "LIPICS-SEA-2021-3": 51,
+      "LIPICS-SEA-2026-18": 49,
+      "LIPICS-ESA-2018-43": 50,
+      "LIPICS-SEA-2020-25": 41,
+      "LIPICS-SEA-2025-23": 46,
+      "LIPICS-STACS-2023-36": 62,
+      "LIPICS-ESA-2025-81": 56,
+      "LIPICS-ESA-2024-84": 60,
+      "LIPICS-CP-2022-26": 35,
+      "LIPICS-ISAAC-2022-4": 81,
+      "LIPICS-ECRTS-2025-3": 105,
+      "LIPICS-ECRTS-2025-15": 104,
+      "LIPICS-ECRTS-2025-12": 73,
+      "HAILPERIN-OSM-REV131": 1529,
+      "ANGELOPOULOU-CORG-2022": 309,
+      "LIPICS-ECRTS-2025-2": 81,
+      "LIPICS-ECRTS-2025-8": 88,
+      "LIPICS-ECRTS-2025-11": 103,
+      "LIPICS-ECRTS-2026-14": 76,
+      "LIPICS-ECRTS-2026-18": 97,
+      "PETERSON-DAVIE-NETWORKS-V61": 1814,
+      "LIPICS-ECRTS-2025-10": 114,
+      "LIPICS-ECRTS-2024-16": 97,
+      "LIPICS-DISC-2025-38": 79,
+      "LIPICS-OPODIS-2025-31": 69,
+      "LIPICS-OPODIS-2025-20": 92,
+      "LIPICS-OPODIS-2024-38": 90,
+      "LIPICS-OPODIS-2025-28": 72,
+      "LIPICS-ICDT-2026-27": 19,
+      "LIPICS-ICDT-2026-24": 19,
+      "LIPICS-ICDT-2025-17": 73,
+      "LIPICS-ICDT-2025-15": 79,
+      "WATT-ENG-DBDESIGN-2014": 184,
+      "LIPICS-ICDT-2026-10": 83,
+      "LIPICS-ICDT-2026-14": 81,
+      "LIPICS-ESEM-2026-49": 76,
+      "LIPICS-ESEM-2026-51": 67,
+      "LIPICS-ESEM-2026-88": 76,
+      "HIRVONEN-SUOMELA-DA2020-2025": 382,
+      "LIPICS-DISC-2025-6": 87,
+      "ASPNES-DISTRIBUTED-SYSTEMS-2020": 1138,
+      "AMAKOBE-SE-LIFECYCLE-2026": 1160,
+      "HEFFERON-LINALG-4E": 1444,
+      "LIPICS-ITCS-2024-13": 98,
+      "LIPICS-ICALP-2025-55": 73,
+      "LIPICS-ICALP-2025-97": 61,
+      "LIPICS-ITP-2025-21": 75,
+      "LIPICS-ITCS-2022-5": 88,
+      "LIPICS-STACS-2018-18": 63,
+      "OPENINTRO-STATISTICS-4E": 1403,
+      "LIPICS-ITCS-2019-28": 80,
+      "LIPICS-ITCS-2017-45": 55,
+      "LIPICS-ITCS-2025-20": 57,
+      "HILDEBRAND-OPTIMIZATION-BOOK1": 1200,
+      "LIPICS-ITCS-2021-53": 87,
+      "LIPICS-ITCS-2017-2": 47,
+      "LIPICS-ICALP-2016-50": 49,
+      "SPRINGER-DISTRIBUTED-DRL-SURVEY": 108,
+      "SPRINGER-INVERSE-RL-SURVEY": 157,
+      "SPRINGER-AUTOML-SURVEY-2024": 352,
+      "SPRINGER-DEEP-LEARNING-SURVEY": 95,
+      "ACL-ELMO-2018": 53,
+      "ACL-BERT-2019": 78,
+      "ACL-SBERT-2019": 50,
+      "SPRINGER-AUTOML-2019": 660,
+      "SPRINGER-OBJECT-DETECTION-SURVEY": 255,
+      "SPRINGER-SEMANTIC-SEGMENTATION-REVIEW": 38,
+      "SPRINGER-CNN-CV-REVIEW": 141,
+      "ACL-VISUAL-GROUNDING-2024": 64,
+      "ACL-VISUAL-ICL-2024": 60,
+      "SPRINGER-NTCIR-EVALUATION-2020": 627,
+      "ACL-DPR-2020": 66,
+      "ACL-ROCKETQA-2021": 61,
+      "ACL-BINARY-PASSAGE-RETRIEVAL": 35,
+      "SPRINGER-METALEARNING": 1073
+    },
+    "present_doc_id_sources": {
+      "ERICKSON-ALGORITHMS": 1116,
+      "LEVIN-DMOI3-2021": 772,
+      "ODS-PSEUDOCODE": 538,
+      "KELLER-TROTTER-COMB-2017": 861,
+      "MIT-MCS-2018": 2165
+    },
+    "hold_reasons_all": {
+      "FIX01F_SOURCE_RIGHTS_HOLD": 9845,
+      "EXPLICIT_PAGE_GRANT_NOT_RECOVERED": 13504,
+      "EXACT_LOCATOR_EVIDENCE_NOT_RECOVERED": 80,
+      "PASSAGE_MATERIAL_RESTRICTION_SIGNAL": 1,
+      "PAGE_EXCLUSION_OR_MATERIAL_REVIEW": 31
+    },
+    "licenses_all": {
+      "CC-BY-4.0": 11830,
+      "CC-BY-SA-4.0": 3971,
+      "CC-BY-2.5-CA": 538,
+      "CC-BY-3.0": 472,
+      "CC-BY-SA-3.0": 5097,
+      "CC-BY-SA-2.5": 1444
+    },
+    "missing_doc_id_with_text_sha256": 17900
+  },
+  "priority_cases": {
+    "HILDEBRAND-OPTIMIZATION-BOOK1": {
+      "registry": {
+        "source_id": "HILDEBRAND-OPTIMIZATION-BOOK1",
+        "title": "MISSING",
+        "author_or_org": "MISSING",
+        "edition_version": "MISSING",
+        "publication_year": "UNVERIFIED",
+        "acquisition_provenance": "MISSING",
+        "file_path": "sigir2027_verified_v5/documents/books/HILDEBRAND-OPTIMIZATION-BOOK1.pdf",
+        "sha256": "70b87fba1905cda5f2702427bbe00d301624fcf3d20929c8e3db61dcd2e45f24",
+        "source_type": "books",
+        "domain": "Optimization",
+        "license_and_evidence": "CC-BY-SA-4.0 | url=https://creativecommons.org/licenses/by-sa/4.0/ | category=N/A",
+        "attribution_metadata": "MISSING(title,author,source_url)",
+        "ingestion_status": "INGESTED_AND_DECLARED",
+        "passage_count": 1200,
+        "quarantine_status_and_reason": "FULLY_QUARANTINED: FIX01F_SOURCE_RIGHTS_HOLD:1200",
+        "serving_authorization": "DENIED (production_authorized=false; PROHIBITED_BY_CAMPAIGN_POLICY)"
+      },
+      "st": {
+        "passages": 1200,
+        "staged": 0,
+        "quarantined": 1200,
+        "serving_authorized": 0,
+        "missing_doc_id": 1200,
+        "present_doc_id": 0,
+        "missing_title": 1200,
+        "missing_author": 1200,
+        "missing_source_url": 1200,
+        "missing_page": 0,
+        "missing_section": 1200,
+        "missing_passage_sha": 1200,
+        "missing_doc_sha": 0,
+        "domains": {
+          "Optimization": 1200
+        },
+        "licenses": {
+          "CC-BY-SA-4.0": 1200
+        },
+        "license_urls": {
+          "https://creativecommons.org/licenses/by-sa/4.0/": 1200
+        },
+        "titles": {},
+        "authors": {},
+        "editions": {},
+        "source_urls": {},
+        "doc_ids": {},
+        "doc_shas": {
+          "70b87fba1905cda5f2702427bbe00d301624fcf3d20929c8e3db61dcd2e45f24": 1200
+        },
+        "origins": {
+          "UNKNOWN": 1200
+        },
+        "hold_reasons": {
+          "FIX01F_SOURCE_RIGHTS_HOLD": 1200
+        },
+        "rights_statuses": {
+          "HOLD": 1200
+        }
+      },
+      "source_review": {},
+      "audit_record": {
+        "source_id": "HILDEBRAND-OPTIMIZATION-BOOK1",
+        "category": "UNRESOLVED_SOURCE_SCOPE",
+        "total_passages_in_corpus": 1200,
+        "safe_conditional_passages": 0,
+        "quarantined_passages": 1200,
+        "conditional_candidates_declared": 0,
+        "production_authorized": false,
+        "redistribution_authorized": false,
+        "local_inference_authorized": false,
+        "license_evidence": [
+          "CC-BY-3.0",
+          "CC-BY-4.0",
+          "CC-BY-SA-4.0"
+        ],
+        "production_answer_exposure": "HOLD",
+        "original_pdf_redistribution": "PROHIBITED_BY_CAMPAIGN_POLICY"
+      }
+    },
+    "WATT-ENG-DBDESIGN-2014": {
+      "registry": {
+        "source_id": "WATT-ENG-DBDESIGN-2014",
+        "title": "MISSING",
+        "author_or_org": "MISSING",
+        "edition_version": "MISSING",
+        "publication_year": "UNVERIFIED",
+        "acquisition_provenance": "MISSING",
+        "file_path": "sigir2027_verified_v5/documents/books/WATT-ENG-DBDESIGN-2014.pdf",
+        "sha256": "154b3557e6568747e7ec79a2782652cd7cdbe11936e5402bb7288410144b29f7",
+        "source_type": "books",
+        "domain": "Database Systems",
+        "license_and_evidence": "CC-BY-4.0 | url=https://creativecommons.org/licenses/by/4.0/ | category=N/A",
+        "attribution_metadata": "MISSING(title,author,source_url)",
+        "ingestion_status": "INGESTED_AND_DECLARED",
+        "passage_count": 184,
+        "quarantine_status_and_reason": "FULLY_QUARANTINED: FIX01F_SOURCE_RIGHTS_HOLD:184",
+        "serving_authorization": "DENIED (production_authorized=false; PROHIBITED_BY_CAMPAIGN_POLICY)"
+      },
+      "st": {
+        "passages": 184,
+        "staged": 0,
+        "quarantined": 184,
+        "serving_authorized": 0,
+        "missing_doc_id": 184,
+        "present_doc_id": 0,
+        "missing_title": 184,
+        "missing_author": 184,
+        "missing_source_url": 184,
+        "missing_page": 0,
+        "missing_section": 184,
+        "missing_passage_sha": 184,
+        "missing_doc_sha": 0,
+        "domains": {
+          "Database Systems": 184
+        },
+        "licenses": {
+          "CC-BY-4.0": 184
+        },
+        "license_urls": {
+          "https://creativecommons.org/licenses/by/4.0/": 184
+        },
+        "titles": {},
+        "authors": {},
+        "editions": {},
+        "source_urls": {},
+        "doc_ids": {},
+        "doc_shas": {
+          "d6311d2fcc2344c7809f3be03d93e195a3ab063425bdd5aa24c6a723a4f87e44": 184
+        },
+        "origins": {
+          "UNKNOWN": 184
+        },
+        "hold_reasons": {
+          "FIX01F_SOURCE_RIGHTS_HOLD": 184
+        },
+        "rights_statuses": {
+          "HOLD": 184
+        }
+      },
+      "source_review": {},
+      "audit_record": {
+        "source_id": "WATT-ENG-DBDESIGN-2014",
+        "category": "UNRESOLVED_SOURCE_SCOPE",
+        "total_passages_in_corpus": 184,
+        "safe_conditional_passages": 0,
+        "quarantined_passages": 184,
+        "conditional_candidates_declared": 0,
+        "production_authorized": false,
+        "redistribution_authorized": false,
+        "local_inference_authorized": false,
+        "license_evidence": [
+          "CC-BY-3.0",
+          "CC-BY-4.0",
+          "CC-BY-NC-SA-3.0",
+          "CC-BY-SA-2.0",
+          "CC-BY-SA-3.0"
+        ],
+        "production_answer_exposure": "HOLD",
+        "original_pdf_redistribution": "PROHIBITED_BY_CAMPAIGN_POLICY"
+      }
+    }
+  },
+  "quarantined_sources": [
+    {
+      "source_id": "ANGELOPOULOU-CORG-2022",
+      "domain": "Computer Architecture",
+      "passages": 309,
+      "licenses": {
+        "CC-BY-4.0": 309
+      },
+      "source_category": null,
+      "hold_reasons": {
+        "FIX01F_SOURCE_RIGHTS_HOLD": 309
+      },
+      "attribution": "MISSING(title,author,source_url)"
+    },
+    {
+      "source_id": "ERICKSON-ALGORITHMS",
+      "domain": "algorithms",
+      "passages": 1116,
+      "licenses": {
+        "CC-BY-4.0": 1116
+      },
+      "source_category": null,
+      "hold_reasons": {
+        "FIX01F_SOURCE_RIGHTS_HOLD": 1116,
+        "EXACT_LOCATOR_EVIDENCE_NOT_RECOVERED": 77
+      },
+      "attribution": "COMPLETE"
+    },
+    {
+      "source_id": "HEFFERON-LINALG-4E",
+      "domain": "Linear Algebra",
+      "passages": 1444,
+      "licenses": {
+        "CC-BY-SA-2.5": 1444
+      },
+      "source_category": null,
+      "hold_reasons": {
+        "FIX01F_SOURCE_RIGHTS_HOLD": 1444
+      },
+      "attribution": "MISSING(title,author,source_url)"
+    },
+    {
+      "source_id": "HILDEBRAND-OPTIMIZATION-BOOK1",
+      "domain": "Optimization",
+      "passages": 1200,
+      "licenses": {
+        "CC-BY-SA-4.0": 1200
+      },
+      "source_category": null,
+      "hold_reasons": {
+        "FIX01F_SOURCE_RIGHTS_HOLD": 1200
+      },
+      "attribution": "MISSING(title,author,source_url)"
+    },
+    {
+      "source_id": "LIPICS-ECRTS-2025-15",
+      "domain": "Operating Systems",
+      "passages": 104,
+      "licenses": {
+        "CC-BY-4.0": 104
+      },
+      "source_category": null,
+      "hold_reasons": {
+        "FIX01F_SOURCE_RIGHTS_HOLD": 104,
+        "PASSAGE_MATERIAL_RESTRICTION_SIGNAL": 1
+      },
+      "attribution": "MISSING(title,author,source_url)"
+    },
+    {
+      "source_id": "LIPICS-SEA-2020-25",
+      "domain": "DSA_Discrete_Mathematics",
+      "passages": 41,
+      "licenses": {
+        "CC-BY-3.0": 41
+      },
+      "source_category": null,
+      "hold_reasons": {
+        "FIX01F_SOURCE_RIGHTS_HOLD": 41
+      },
+      "attribution": "MISSING(author)"
+    },
+    {
+      "source_id": "ODS-PSEUDOCODE",
+      "domain": "data_structures",
+      "passages": 538,
+      "licenses": {
+        "CC-BY-2.5-CA": 538
+      },
+      "source_category": null,
+      "hold_reasons": {
+        "FIX01F_SOURCE_RIGHTS_HOLD": 538
+      },
+      "attribution": "COMPLETE"
+    },
+    {
+      "source_id": "OPENINTRO-STATISTICS-4E",
+      "domain": "Statistics",
+      "passages": 1403,
+      "licenses": {
+        "CC-BY-SA-3.0": 1403
+      },
+      "source_category": null,
+      "hold_reasons": {
+        "FIX01F_SOURCE_RIGHTS_HOLD": 1403
+      },
+      "attribution": "MISSING(title,author,source_url)"
+    },
+    {
+      "source_id": "SPRINGER-AUTOML-2019",
+      "domain": "Machine Learning",
+      "passages": 660,
+      "licenses": {
+        "CC-BY-4.0": 660
+      },
+      "source_category": null,
+      "hold_reasons": {
+        "FIX01F_SOURCE_RIGHTS_HOLD": 660,
+        "PAGE_EXCLUSION_OR_MATERIAL_REVIEW": 3
+      },
+      "attribution": "MISSING(title,author,source_url)"
+    },
+    {
+      "source_id": "SPRINGER-AUTOML-SURVEY-2024",
+      "domain": "Machine Learning",
+      "passages": 352,
+      "licenses": {
+        "CC-BY-4.0": 352
+      },
+      "source_category": null,
+      "hold_reasons": {
+        "FIX01F_SOURCE_RIGHTS_HOLD": 352,
+        "PAGE_EXCLUSION_OR_MATERIAL_REVIEW": 3
+      },
+      "attribution": "MISSING(title,author,source_url)"
+    },
+    {
+      "source_id": "SPRINGER-CNN-CV-REVIEW",
+      "domain": "Computer Vision",
+      "passages": 141,
+      "licenses": {
+        "CC-BY-4.0": 141
+      },
+      "source_category": null,
+      "hold_reasons": {
+        "FIX01F_SOURCE_RIGHTS_HOLD": 141,
+        "PAGE_EXCLUSION_OR_MATERIAL_REVIEW": 3
+      },
+      "attribution": "MISSING(title,author,source_url)"
+    },
+    {
+      "source_id": "SPRINGER-DEEP-LEARNING-SURVEY",
+      "domain": "Deep Learning",
+      "passages": 95,
+      "licenses": {
+        "CC-BY-4.0": 95
+      },
+      "source_category": null,
+      "hold_reasons": {
+        "FIX01F_SOURCE_RIGHTS_HOLD": 95,
+        "PAGE_EXCLUSION_OR_MATERIAL_REVIEW": 4
+      },
+      "attribution": "MISSING(title,author,source_url)"
+    },
+    {
+      "source_id": "SPRINGER-DISTRIBUTED-DRL-SURVEY",
+      "domain": "Artificial Intelligence",
+      "passages": 108,
+      "licenses": {
+        "CC-BY-4.0": 108
+      },
+      "source_category": null,
+      "hold_reasons": {
+        "FIX01F_SOURCE_RIGHTS_HOLD": 108,
+        "PAGE_EXCLUSION_OR_MATERIAL_REVIEW": 5
+      },
+      "attribution": "MISSING(title,author,source_url)"
+    },
+    {
+      "source_id": "SPRINGER-INVERSE-RL-SURVEY",
+      "domain": "Artificial Intelligence",
+      "passages": 157,
+      "licenses": {
+        "CC-BY-4.0": 157
+      },
+      "source_category": null,
+      "hold_reasons": {
+        "FIX01F_SOURCE_RIGHTS_HOLD": 157,
+        "PAGE_EXCLUSION_OR_MATERIAL_REVIEW": 3
+      },
+      "attribution": "MISSING(title,author,source_url)"
+    },
+    {
+      "source_id": "SPRINGER-METALEARNING",
+      "domain": "Machine Learning",
+      "passages": 1073,
+      "licenses": {
+        "CC-BY-4.0": 1073
+      },
+      "source_category": null,
+      "hold_reasons": {
+        "FIX01F_SOURCE_RIGHTS_HOLD": 1073,
+        "PAGE_EXCLUSION_OR_MATERIAL_REVIEW": 3
+      },
+      "attribution": "MISSING(title,author,source_url)"
+    },
+    {
+      "source_id": "SPRINGER-NTCIR-EVALUATION-2020",
+      "domain": "Information Retrieval",
+      "passages": 627,
+      "licenses": {
+        "CC-BY-4.0": 627
+      },
+      "source_category": null,
+      "hold_reasons": {
+        "FIX01F_SOURCE_RIGHTS_HOLD": 627,
+        "PAGE_EXCLUSION_OR_MATERIAL_REVIEW": 3
+      },
+      "attribution": "MISSING(title,author,source_url)"
+    },
+    {
+      "source_id": "SPRINGER-OBJECT-DETECTION-SURVEY",
+      "domain": "Computer Vision",
+      "passages": 255,
+      "licenses": {
+        "CC-BY-4.0": 255
+      },
+      "source_category": null,
+      "hold_reasons": {
+        "FIX01F_SOURCE_RIGHTS_HOLD": 255,
+        "PAGE_EXCLUSION_OR_MATERIAL_REVIEW": 4
+      },
+      "attribution": "MISSING(title,author,source_url)"
+    },
+    {
+      "source_id": "SPRINGER-SEMANTIC-SEGMENTATION-REVIEW",
+      "domain": "Computer Vision",
+      "passages": 38,
+      "licenses": {
+        "CC-BY-4.0": 38
+      },
+      "source_category": null,
+      "hold_reasons": {
+        "FIX01F_SOURCE_RIGHTS_HOLD": 38
+      },
+      "attribution": "MISSING(title,author,source_url)"
+    },
+    {
+      "source_id": "WATT-ENG-DBDESIGN-2014",
+      "domain": "Database Systems",
+      "passages": 184,
+      "licenses": {
+        "CC-BY-4.0": 184
+      },
+      "source_category": null,
+      "hold_reasons": {
+        "FIX01F_SOURCE_RIGHTS_HOLD": 184
+      },
+      "attribution": "MISSING(title,author,source_url)"
+    }
+  ],
+  "unmanifested_ingested_sources": [
+    {
+      "source_id": "ANGELOPOULOU-CORG-2022",
+      "domain": "Computer Architecture",
+      "passages": 309,
+      "license": "CC-BY-4.0 | url=https://creativecommons.org/licenses/by/4.0/ | category=N/A",
+      "quarantine": "FULLY_QUARANTINED: FIX01F_SOURCE_RIGHTS_HOLD:309"
+    },
+    {
+      "source_id": "HAILPERIN-OSM-REV131",
+      "domain": "Operating Systems",
+      "passages": 1529,
+      "license": "CC-BY-SA-3.0 | url=https://creativecommons.org/licenses/by-sa/3.0/ | category=N/A",
+      "quarantine": "DEV_STAGED_ONLY: CONDITIONAL_TEXT_SCOPE_REVIEW (campaign production hold active)"
+    },
+    {
+      "source_id": "LIPICS-DISC-2025-38",
+      "domain": "Computer Networks",
+      "passages": 79,
+      "license": "CC-BY-4.0 | url=https://creativecommons.org/licenses/by/4.0/ | category=N/A",
+      "quarantine": "DEV_STAGED_ONLY: CONDITIONAL_TEXT_SCOPE_REVIEW (campaign production hold active)"
+    },
+    {
+      "source_id": "LIPICS-ECRTS-2024-16",
+      "domain": "Computer Networks",
+      "passages": 97,
+      "license": "CC-BY-4.0 | url=https://creativecommons.org/licenses/by/4.0/ | category=N/A",
+      "quarantine": "DEV_STAGED_ONLY: CONDITIONAL_TEXT_SCOPE_REVIEW (campaign production hold active)"
+    },
+    {
+      "source_id": "LIPICS-ECRTS-2025-10",
+      "domain": "Computer Networks",
+      "passages": 114,
+      "license": "CC-BY-4.0 | url=https://creativecommons.org/licenses/by/4.0/ | category=N/A",
+      "quarantine": "DEV_STAGED_ONLY: CONDITIONAL_TEXT_SCOPE_REVIEW (campaign production hold active)"
+    },
+    {
+      "source_id": "LIPICS-ECRTS-2025-11",
+      "domain": "Computer Architecture",
+      "passages": 103,
+      "license": "CC-BY-4.0 | url=https://creativecommons.org/licenses/by/4.0/ | category=N/A",
+      "quarantine": "DEV_STAGED_ONLY: CONDITIONAL_TEXT_SCOPE_REVIEW (campaign production hold active)"
+    },
+    {
+      "source_id": "LIPICS-ECRTS-2025-12",
+      "domain": "Operating Systems",
+      "passages": 73,
+      "license": "CC-BY-4.0 | url=https://creativecommons.org/licenses/by/4.0/ | category=N/A",
+      "quarantine": "DEV_STAGED_ONLY: CONDITIONAL_TEXT_SCOPE_REVIEW (campaign production hold active)"
+    },
+    {
+      "source_id": "LIPICS-ECRTS-2025-15",
+      "domain": "Operating Systems",
+      "passages": 104,
+      "license": "CC-BY-4.0 | url=https://creativecommons.org/licenses/by/4.0/ | category=N/A",
+      "quarantine": "FULLY_QUARANTINED: FIX01F_SOURCE_RIGHTS_HOLD:104; PASSAGE_MATERIAL_RESTRICTION_SIGNAL:1"
+    },
+    {
+      "source_id": "LIPICS-ECRTS-2025-2",
+      "domain": "Computer Architecture",
+      "passages": 81,
+      "license": "CC-BY-4.0 | url=https://creativecommons.org/licenses/by/4.0/ | category=N/A",
+      "quarantine": "DEV_STAGED_ONLY: CONDITIONAL_TEXT_SCOPE_REVIEW (campaign production hold active)"
+    },
+    {
+      "source_id": "LIPICS-ECRTS-2025-3",
+      "domain": "Operating Systems",
+      "passages": 105,
+      "license": "CC-BY-4.0 | url=https://creativecommons.org/licenses/by/4.0/ | category=N/A",
+      "quarantine": "DEV_STAGED_ONLY: CONDITIONAL_TEXT_SCOPE_REVIEW (campaign production hold active)"
+    },
+    {
+      "source_id": "LIPICS-ECRTS-2025-8",
+      "domain": "Computer Architecture",
+      "passages": 88,
+      "license": "CC-BY-4.0 | url=https://creativecommons.org/licenses/by/4.0/ | category=N/A",
+      "quarantine": "DEV_STAGED_ONLY: CONDITIONAL_TEXT_SCOPE_REVIEW (campaign production hold active)"
+    },
+    {
+      "source_id": "LIPICS-ECRTS-2026-14",
+      "domain": "Computer Architecture",
+      "passages": 76,
+      "license": "CC-BY-4.0 | url=https://creativecommons.org/licenses/by/4.0/ | category=N/A",
+      "quarantine": "DEV_STAGED_ONLY: CONDITIONAL_TEXT_SCOPE_REVIEW (campaign production hold active)"
+    },
+    {
+      "source_id": "LIPICS-ECRTS-2026-18",
+      "domain": "Computer Architecture",
+      "passages": 97,
+      "license": "CC-BY-4.0 | url=https://creativecommons.org/licenses/by/4.0/ | category=N/A",
+      "quarantine": "DEV_STAGED_ONLY: CONDITIONAL_TEXT_SCOPE_REVIEW (campaign production hold active)"
+    },
+    {
+      "source_id": "LIPICS-OPODIS-2024-38",
+      "domain": "Computer Networks",
+      "passages": 90,
+      "license": "CC-BY-4.0 | url=https://creativecommons.org/licenses/by/4.0/ | category=N/A",
+      "quarantine": "DEV_STAGED_ONLY: CONDITIONAL_TEXT_SCOPE_REVIEW (campaign production hold active)"
+    },
+    {
+      "source_id": "LIPICS-OPODIS-2025-20",
+      "domain": "Computer Networks",
+      "passages": 92,
+      "license": "CC-BY-4.0 | url=https://creativecommons.org/licenses/by/4.0/ | category=N/A",
+      "quarantine": "DEV_STAGED_ONLY: CONDITIONAL_TEXT_SCOPE_REVIEW (campaign production hold active)"
+    },
+    {
+      "source_id": "LIPICS-OPODIS-2025-28",
+      "domain": "Computer Networks",
+      "passages": 72,
+      "license": "CC-BY-4.0 | url=https://creativecommons.org/licenses/by/4.0/ | category=N/A",
+      "quarantine": "DEV_STAGED_ONLY: CONDITIONAL_TEXT_SCOPE_REVIEW (campaign production hold active)"
+    },
+    {
+      "source_id": "LIPICS-OPODIS-2025-31",
+      "domain": "Computer Networks",
+      "passages": 69,
+      "license": "CC-BY-4.0 | url=https://creativecommons.org/licenses/by/4.0/ | category=N/A",
+      "quarantine": "DEV_STAGED_ONLY: CONDITIONAL_TEXT_SCOPE_REVIEW (campaign production hold active)"
+    },
+    {
+      "source_id": "PETERSON-DAVIE-NETWORKS-V61",
+      "domain": "Computer Networks",
+      "passages": 1814,
+      "license": "CC-BY-4.0 | url=https://creativecommons.org/licenses/by/4.0/ | category=N/A",
+      "quarantine": "DEV_STAGED_ONLY: CONDITIONAL_TEXT_SCOPE_REVIEW (campaign production hold active)"
+    }
+  ]
+}

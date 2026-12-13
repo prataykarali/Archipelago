@@ -151,7 +151,39 @@ def _catalog_document_domain(title_or_path: str, domain_hint: str = "") -> str:
         )
     ):
         return "coa"
-    return "ai"
+    if any(
+        k in combined
+        for k in (
+            "artificial intelligence",
+            "machine learning",
+            "deep learning",
+            "neural",
+            "transformer",
+            "attention",
+            "bert",
+            "gpt",
+            "lora",
+            "qlora",
+            "rag",
+            "graphrag",
+            "ddpm",
+            "vae",
+            "gan",
+            "lstm",
+            "vllm",
+            "dpr",
+            "retrieval",
+            "natural language",
+            "nlp",
+            "computer vision",
+            "reinforcement",
+            "ai_ml",
+            "aiml",
+            "backpropagation",
+        )
+    ):
+        return "ai"
+    return "unknown"
 
 
 def register(app: Flask, ctx: AppContext) -> None:
@@ -392,7 +424,7 @@ def register(app: Flask, ctx: AppContext) -> None:
                     "year": book.get("year", CATALOG_FALLBACK_YEAR),
                     "cat": "textbook",
                     "dom": dom_key,
-                    "dom_label": _DOMAIN_LABELS.get(dom_key, "AI & Machine Learning"),
+                    "dom_label": _DOMAIN_LABELS.get(dom_key, "UNKNOWN"),
                     "collection": "library_pearson",
                     "is_pearson": True,
                     "book_type": book_type,
@@ -441,7 +473,7 @@ def register(app: Flask, ctx: AppContext) -> None:
                     "year": CATALOG_YEAR,
                     "cat": "textbook" if is_textbook else "paper",
                     "dom": dom_key,
-                    "dom_label": _DOMAIN_LABELS.get(dom_key, "AI & Machine Learning"),
+                    "dom_label": _DOMAIN_LABELS.get(dom_key, "UNKNOWN"),
                     "collection": "open_source",
                     "is_pearson": False,
                     "book_type": "pdf",
@@ -489,7 +521,7 @@ def register(app: Flask, ctx: AppContext) -> None:
                         "year": CATALOG_YEAR,
                         "cat": "textbook" if entry["source_format"] == "pdf" else "reference",
                         "dom": dom_key,
-                        "dom_label": _DOMAIN_LABELS.get(dom_key, "AI & Machine Learning"),
+                        "dom_label": _DOMAIN_LABELS.get(dom_key, "UNKNOWN"),
                         "collection": "corpus_v3_d14_oa",
                         "is_pearson": False,
                         "book_type": entry["source_format"],
@@ -519,7 +551,7 @@ def register(app: Flask, ctx: AppContext) -> None:
                         "year": CATALOG_FALLBACK_YEAR,
                         "cat": "textbook",
                         "dom": dom_key,
-                        "dom_label": _DOMAIN_LABELS.get(dom_key, "AI & Machine Learning"),
+                        "dom_label": _DOMAIN_LABELS.get(dom_key, "UNKNOWN"),
                         "collection": "excluded_commercial_metadata_only",
                         "is_pearson": False,
                         "book_type": "catalog_card",
@@ -558,7 +590,7 @@ def register(app: Flask, ctx: AppContext) -> None:
 
         domain_counts = {key: 0 for key, _ in CANONICAL_DOMAINS}
         for d in docs:
-            dk = d.get("dom") or "ai"
+            dk = d.get("dom") or "unknown"
             if dk in domain_counts:
                 domain_counts[dk] += 1
         domains_summary = [

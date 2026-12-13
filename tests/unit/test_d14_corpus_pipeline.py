@@ -364,3 +364,20 @@ def test_committed_d14_reports_and_12_domain_coverage_matrix() -> None:
     for row in lic_rows:
         if row["gate_allowed"] == "true":
             assert row["license_status"] == LicenseStatus.APPROVED_OA.value
+
+
+@pytest.mark.unit
+def test_load_parent_baseline_unknown_doc_does_not_default_to_ai(tmp_path: Path) -> None:
+    """Unmapped document ids must map to UNKNOWN, never silently to AI & Machine Learning."""
+    from archipelago.corpus.catalog_types import PARENT_MANIFEST_REL_PATH
+    from archipelago.corpus.pipeline import _load_parent_baseline
+
+    manifest = tmp_path / PARENT_MANIFEST_REL_PATH
+    manifest.parent.mkdir(parents=True, exist_ok=True)
+    manifest.write_text(
+        json.dumps({"documents": [{"doc_id": "unmapped_doc.pdf", "passages": 42}]}),
+        encoding="utf-8",
+    )
+    _, _, counts = _load_parent_baseline(tmp_path, [])
+    assert "AI & Machine Learning" not in counts
+    assert counts == {"UNKNOWN": (1, 42)}
