@@ -7,7 +7,7 @@ unchanged beside each new one; no digest was regenerated to make a check pass.
 
 - shipped manifest entries: 10
 - files present in payload: 117
-- entries covered by both: 6
+- entries covered by both: 9
 
 | Status | Entries | Meaning |
 |---|---:|---|
@@ -15,18 +15,22 @@ unchanged beside each new one; no digest was regenerated to make a check pass.
 | `CONTENT_MISMATCH` | 0 | path exists but the bytes hash differently: content changed after the manifest |
 | `MOVED_SAME_CONTENT` | 2 | path was moved during the layout migration; bytes unchanged |
 | `MOVED_AND_CHANGED` | 0 | path was moved and the bytes also changed: two changes, both reported |
+| `RENAMED_SAME_CONTENT` | 3 | path and filename changed (e.g. digest-suffix dropped), matched uniquely by SHA-256 |
 | `AMBIGUOUS_BASENAME` | 0 | path is gone and more than one file now shares its basename; not resolved |
-| `UNRESOLVABLE_PATH` | 3 | path is gone and no file with its basename exists |
+| `UNRESOLVABLE_PATH` | 0 | path is gone and no file with its basename or SHA-256 exists |
 | `OUTSIDE_PAYLOAD` | 1 | entry never pointed inside the release payload |
 
-<details><summary>Moved entries</summary>
+<details><summary>Moved or renamed entries</summary>
 
 - `sigir2027_verified_v5/RELEASE_MANIFEST.json` -> `sigir2027_verified_v5/manifests/RELEASE_MANIFEST.json` (MOVED_SAME_CONTENT)
 - `sigir2027_verified_v5/index/v5_safe_passages_metadata_only.jsonl` -> `sigir2027_verified_v5/indexes/v5_safe_passages_metadata_only.jsonl` (MOVED_SAME_CONTENT)
+- `sigir2027_verified_v5/ledgers/fix01h_passage_processing_manifest_df71639ef28821e2.json` -> `sigir2027_verified_v5/manifests/fix01h_passage_processing_manifest.json` (RENAMED_SAME_CONTENT)
+- `sigir2027_verified_v5/ledgers/fix01h_source_processing_review_manifest_1d28c5b2882abb95.json` -> `sigir2027_verified_v5/manifests/fix01h_source_processing_review_manifest.json` (RENAMED_SAME_CONTENT)
+- `sigir2027_verified_v5/ledgers/unresolved_locator_exclusions_d8afeef93ae1e97e.json` -> `sigir2027_verified_v5/manifests/unresolved_locator_exclusions.json` (RENAMED_SAME_CONTENT)
 
 </details>
 
-<details><summary>Not in the shipped manifest (111)</summary>
+<details><summary>Not in the shipped manifest (108)</summary>
 
 - `sigir2027_verified_v5/documents/books/AMAKOBE-SE-LIFECYCLE-2026.pdf`
 - `sigir2027_verified_v5/documents/books/ASPNES-DISTRIBUTED-SYSTEMS-2020.pdf`
@@ -135,9 +139,6 @@ unchanged beside each new one; no digest was regenerated to make a check pass.
 - `sigir2027_verified_v5/documents/papers/Yao2022_ReAct.pdf`
 - `sigir2027_verified_v5/manifests/SHA256SUMS.json`
 - `sigir2027_verified_v5/manifests/corpus_manifest.json`
-- `sigir2027_verified_v5/manifests/fix01h_passage_processing_manifest.json`
-- `sigir2027_verified_v5/manifests/fix01h_source_processing_review_manifest.json`
-- `sigir2027_verified_v5/manifests/unresolved_locator_exclusions.json`
 - `sigir2027_verified_v5/passages/cumulative_passages.jsonl`
 
 </details>
@@ -154,11 +155,12 @@ unchanged beside each new one; no digest was regenerated to make a check pass.
 | `CONTENT_MISMATCH` | 0 | path exists but the bytes hash differently: content changed after the manifest |
 | `MOVED_SAME_CONTENT` | 6 | path was moved during the layout migration; bytes unchanged |
 | `MOVED_AND_CHANGED` | 0 | path was moved and the bytes also changed: two changes, both reported |
+| `RENAMED_SAME_CONTENT` | 0 | path and filename changed (e.g. digest-suffix dropped), matched uniquely by SHA-256 |
 | `AMBIGUOUS_BASENAME` | 0 | path is gone and more than one file now shares its basename; not resolved |
-| `UNRESOLVABLE_PATH` | 0 | path is gone and no file with its basename exists |
+| `UNRESOLVABLE_PATH` | 0 | path is gone and no file with its basename or SHA-256 exists |
 | `OUTSIDE_PAYLOAD` | 1 | entry never pointed inside the release payload |
 
-<details><summary>Moved entries</summary>
+<details><summary>Moved or renamed entries</summary>
 
 - `sigir2027_verified_v5/RELEASE_MANIFEST.json` -> `sigir2027_verified_v5/manifests/RELEASE_MANIFEST.json` (MOVED_SAME_CONTENT)
 - `sigir2027_verified_v5/embeddings/safe_passage_row_index.jsonl` -> `sigir2027_verified_v5/indexes/safe_passage_row_index.jsonl` (MOVED_SAME_CONTENT)

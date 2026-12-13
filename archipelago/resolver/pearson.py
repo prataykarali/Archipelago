@@ -269,7 +269,9 @@ def build_reader_url(book_or_uuid: dict[str, Any] | str, page: int = 1) -> str:
         base_url = _with_reader_version(matched_book["reader_base_url"])
     elif matched_book:
         b_id = matched_book.get("id")
-        sub_id = matched_book.get("subscription_id") or os.environ.get("PEARSON_SUBSCRIPTION_ID", "")
+        sub_id = matched_book.get("subscription_id") or os.environ.get(
+            "PEARSON_SUBSCRIPTION_ID", ""
+        )
         base_url = _reader_url(str(b_id), str(sub_id), book_type)
     else:
         raw_id = str(book_or_uuid or "").strip()
@@ -279,8 +281,6 @@ def build_reader_url(book_or_uuid: dict[str, Any] | str, page: int = 1) -> str:
         base_url = _reader_url(raw_id, str(sub_id), book_type)
 
     clean_base = re.sub(r"/page/\d+", "", base_url)
-    if book_type == "reflowable":
-        return clean_base
     if page and int(page) >= 1:
         return f"{clean_base}/page/{int(page)}"
     return clean_base

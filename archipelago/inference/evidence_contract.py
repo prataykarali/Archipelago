@@ -43,17 +43,57 @@ def verified_url(value: object) -> str:
     return ""
 
 
+@lru_cache(maxsize=1)
+def _known_hf_pdf_keys() -> frozenset[str]:
+    """Load verified HF dataset PDF paths and basenames from bundled manifests."""
+    import json
+
+    keys: set[str] = set()
+    manifest_path = REPO_ROOT / "data" / "catalogs" / "hf_dataset_manifest.json"
+    if manifest_path.is_file():
+        try:
+            data = json.loads(manifest_path.read_text(encoding="utf-8"))
+            for row in data.get("files") or []:
+                raw_p = row.get("path") if isinstance(row, dict) else row
+                p = str(raw_p or "").strip().lstrip("/")
+                if p:
+                    keys.add(p.lower())
+                    keys.add(Path(p).name.lower())
+        except Exception:
+            pass
+    hf_files_path = REPO_ROOT / "host_inference" / "fixtures" / "hf_files.json"
+    if hf_files_path.is_file():
+        try:
+            data = json.loads(hf_files_path.read_text(encoding="utf-8"))
+            files = (data.get("pdfs") or data.get("files")) if isinstance(data, dict) else data
+            for item in files or []:
+                raw_p = item.get("path") if isinstance(item, dict) else item
+                p = str(raw_p or "").strip().lstrip("/")
+                if p:
+                    keys.add(p.lower())
+                    keys.add(Path(p).name.lower())
+        except Exception:
+            pass
+    return frozenset(keys)
+
+
 def local_pdf_page(doc_id: str, page: object) -> str:
-    """Return a page-view link only for a present local PDF and real page."""
-    if not isinstance(page, int) or page < 1:
+    """Return a page-view link for a local PDF or verified HF catalog document."""
+    if isinstance(page, bool) or not isinstance(page, int) or page < 1:
         return ""
     relative = str(doc_id or "").removeprefix("pdfs/").lstrip("/")
+    if not relative or ".." in Path(relative).parts:
+        return ""
     path = (REPO_ROOT / "pdfs" / relative).resolve()
-    if not path.is_relative_to(REPO_ROOT / "pdfs") or not path.is_file():
-        return ""
-    if page > _pdf_page_count(path):
-        return ""
-    return f"/api/page-view?doc_id={quote(relative, safe='')}&page={page}#page={page}"
+    if path.is_relative_to(REPO_ROOT / "pdfs") and path.is_file():
+        if page > _pdf_page_count(path):
+            return ""
+        return f"/api/page-view?doc_id={quote(relative, safe='')}&page={page}#page={page}"
+    known = _known_hf_pdf_keys()
+    rel_low = relative.lower()
+    if rel_low in known or Path(relative).name.lower() in known:
+        return f"/api/page-view?doc_id={quote(relative, safe='')}&page={page}#page={page}"
+    return ""
 
 
 @lru_cache(maxsize=256)

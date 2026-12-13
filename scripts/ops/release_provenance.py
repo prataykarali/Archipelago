@@ -60,6 +60,30 @@ def release_identity(payload: Payload) -> dict[str, Any]:
     }
 
 
+def _discovered_extra(payload: Payload) -> dict[str, Any]:
+    """Count non-payload HF archive files and catalogue-only Pearson titles."""
+    archive_count: int | None = None
+    try:
+        root_files = payload.listing(prefix="archive")
+        archive_count = len(root_files)
+    except PayloadError:
+        archive_count = None
+
+    pearson_count: int | None = None
+    pearson_path = REPO_ROOT / "data" / "catalogs" / "pearson_bookshelf.json"
+    if pearson_path.is_file():
+        data = json.loads(pearson_path.read_text(encoding="utf-8"))
+        if isinstance(data, list):
+            pearson_count = len(data)
+        elif isinstance(data, dict):
+            books = data.get("books") or data.get("titles") or data.get("items")
+            pearson_count = len(books) if isinstance(books, list) else len(data)
+    return {
+        "archive_and_legacy_tree_files": archive_count,
+        "catalogue_only_pearson_titles": pearson_count,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out-dir", type=Path, required=True)
@@ -77,7 +101,8 @@ def main(argv: list[str] | None = None) -> int:
         "graph_revision": GRAPH_REVISION,
     }
     try:
-        provenance = build_provenance(release, payload)
+        discovered = _discovered_extra(payload)
+        provenance = build_provenance(release, payload, discovered_extra=discovered)
     except PayloadError as exc:
         print(f"UNKNOWN: {exc}")
         return 1

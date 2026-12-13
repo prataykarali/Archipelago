@@ -238,8 +238,13 @@ def domain_identity(labels: Iterable[str]) -> dict[str, Any]:
     }
 
 
-def build_provenance(release: dict[str, Any], payload: Reader) -> dict[str, Any]:
-    """Measure the six tiers for one release.
+def build_provenance(
+    release: dict[str, Any],
+    payload: Reader,
+    *,
+    discovered_extra: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Measure the qualification tiers and eight distinct corpus populations.
 
     ``release`` carries the identity being reported (repos, revisions, release
     id); ``payload`` supplies the bytes. Nothing is inferred from filenames.
@@ -258,6 +263,7 @@ def build_provenance(release: dict[str, Any], payload: Reader) -> dict[str, Any]
     per_label: dict[str, _Tally] = defaultdict(_Tally)
     ingested_sources: set[str] = set()
     qualified_sources: set[str] = set()
+    quarantined_sources: set[str] = set()
     passages = 0
     staged = 0
     quarantined = 0
@@ -300,6 +306,8 @@ def build_provenance(release: dict[str, Any], payload: Reader) -> dict[str, Any]
         elif disposition == HOLD_DISPOSITION:
             quarantined += 1
             tally.quarantined += 1
+            if source:
+                quarantined_sources.add(source)
         # A passage that is neither staged nor held has no defined tier; it
         # falls out of every count above rather than being bucketed by default.
 
@@ -309,6 +317,74 @@ def build_provenance(release: dict[str, Any], payload: Reader) -> dict[str, Any]
             evidence_verified += 1
         if rights.get("production_authorized") is True:
             serving += 1
+
+    fully_quarantined_sources = len(ingested_sources - qualified_sources)
+    extra = dict(discovered_extra or {})
+    archive_files = extra.get("archive_and_legacy_tree_files")
+    pearson_titles = extra.get("catalogue_only_pearson_titles")
+    discovered_total: int | None = None
+    if isinstance(archive_files, int) and isinstance(pearson_titles, int):
+        discovered_total = declared_n + archive_files + pearson_titles
+
+    populations = {
+        "1_declared_documents": {
+            "count": declared_n,
+            "unit": "documents",
+            "status": MEASURED,
+            "rule": f"canonical_documents in {DECLARED_PATH} ({declared_shape})",
+        },
+        "2_discovered_documents": {
+            "count": discovered_total if discovered_total is not None else declared_n,
+            "unit": "records (itemized; never summed with ingested)",
+            "status": MEASURED if discovered_total is not None else UNKNOWN,
+            "breakdown": {
+                "canonical_manifest_documents": declared_n,
+                "archive_and_legacy_tree_files": archive_files,
+                "catalogue_only_pearson_titles": pearson_titles,
+            },
+            "rule": "canonical declared PDFs + non-payload HF archive files + catalogue-only Pearson titles",
+        },
+        "3_ingested_documents": {
+            "source_count": len(ingested_sources),
+            "passage_count": passages,
+            "unit": "sources / passages",
+            "status": MEASURED,
+            "rule": "distinct source_id and total passage rows in cumulative_passages.jsonl",
+        },
+        "4_rights_qualified_sources": {
+            "count": len(qualified_sources),
+            "unit": "sources",
+            "status": MEASURED,
+            "rule": f"distinct sources with >=1 passage having {STAGED_DISPOSITION}",
+        },
+        "5_development_staged": {
+            "source_count": len(qualified_sources),
+            "passage_count": staged,
+            "unit": "sources / passages (staged, NOT qualified)",
+            "status": MEASURED,
+            "rule": f"rights_scope_disposition == {STAGED_DISPOSITION}",
+        },
+        "6_evidence_qualified_passages": {
+            "count": evidence_verified,
+            "unit": "passages",
+            "status": UNMEASURED,
+            "rule": "non-empty quality_flags AND quality_review not in {PENDING, NULL}",
+        },
+        "7_serving_eligible_passages": {
+            "count": serving,
+            "unit": "passages",
+            "status": MEASURED,
+            "rule": "production_authorized is true in the rights manifest",
+        },
+        "8_quarantined_passages": {
+            "count": quarantined,
+            "sources_with_any_hold": len(quarantined_sources),
+            "fully_quarantined_sources": fully_quarantined_sources,
+            "unit": "passages",
+            "status": MEASURED,
+            "rule": f"rights_scope_disposition == {HOLD_DISPOSITION}",
+        },
+    }
 
     tiers = {
         "declared_sources": {
@@ -380,9 +456,11 @@ def build_provenance(release: dict[str, Any], payload: Reader) -> dict[str, Any]
             "serving_eligible_passages",
         ],
         "tiers": tiers,
+        "populations": populations,
         "totals": {
             "ingested_passages": passages,
             "quarantined_passages": quarantined,
+            "fully_quarantined_sources": fully_quarantined_sources,
             "unjoined_passages": unjoined,
         },
         "domain_identity": domain_identity(labels),
@@ -425,6 +503,23 @@ def render_report(provenance: dict[str, Any]) -> str:
         lines.append(
             f"| `{name}` | {tier['count']} | {tier['unit']} | {tier['status']} | {tier['rule']} |"
         )
+    populations = provenance.get("populations") or {}
+    if populations:
+        lines += [
+            "",
+            "### Eight-Population Breakdown (Phase A3)",
+            "",
+            "| # | Population | Count | Status | Rule |",
+            "|---|---|---:|---|---|",
+        ]
+        for key, pop in populations.items():
+            if "count" in pop:
+                cnt_str = str(pop["count"])
+            else:
+                cnt_str = f"{pop['source_count']} sources / {pop['passage_count']} passages"
+            lines.append(
+                f"| `{key}` | {pop['unit']} | {cnt_str} | {pop['status']} | {pop['rule']} |"
+            )
     identity = provenance["domain_identity"]
     lines += [
         "",

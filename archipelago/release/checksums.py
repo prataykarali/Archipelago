@@ -22,6 +22,7 @@ MATCH = "MATCH"
 CONTENT_MISMATCH = "CONTENT_MISMATCH"
 MOVED_SAME_CONTENT = "MOVED_SAME_CONTENT"
 MOVED_AND_CHANGED = "MOVED_AND_CHANGED"
+RENAMED_SAME_CONTENT = "RENAMED_SAME_CONTENT"
 AMBIGUOUS_BASENAME = "AMBIGUOUS_BASENAME"
 UNRESOLVABLE_PATH = "UNRESOLVABLE_PATH"
 OUTSIDE_PAYLOAD = "OUTSIDE_PAYLOAD"
@@ -31,6 +32,7 @@ STATUS_ORDER = (
     CONTENT_MISMATCH,
     MOVED_SAME_CONTENT,
     MOVED_AND_CHANGED,
+    RENAMED_SAME_CONTENT,
     AMBIGUOUS_BASENAME,
     UNRESOLVABLE_PATH,
     OUTSIDE_PAYLOAD,
@@ -42,8 +44,11 @@ STATUS_EXPLANATION: dict[str, str] = {
     CONTENT_MISMATCH: "path exists but the bytes hash differently: content changed after the manifest",
     MOVED_SAME_CONTENT: "path was moved during the layout migration; bytes unchanged",
     MOVED_AND_CHANGED: "path was moved and the bytes also changed: two changes, both reported",
+    RENAMED_SAME_CONTENT: (
+        "path and filename changed (e.g. digest-suffix dropped), matched uniquely by SHA-256"
+    ),
     AMBIGUOUS_BASENAME: "path is gone and more than one file now shares its basename; not resolved",
-    UNRESOLVABLE_PATH: "path is gone and no file with its basename exists",
+    UNRESOLVABLE_PATH: "path is gone and no file with its basename or SHA-256 exists",
     OUTSIDE_PAYLOAD: "entry never pointed inside the release payload",
 }
 
@@ -87,8 +92,12 @@ def compare(
 ) -> dict[str, Any]:
     """Explain every difference between the shipped manifest and the bytes."""
     by_basename: dict[str, list[str]] = defaultdict(list)
-    for path in reconstructed:
+    by_sha256: dict[str, list[str]] = defaultdict(list)
+    for path, meta in reconstructed.items():
         by_basename[path.rsplit("/", 1)[-1]].append(path)
+        sha = str(meta.get("sha256") or "")
+        if sha:
+            by_sha256[sha].append(path)
 
     entries: list[dict[str, Any]] = []
     referenced: set[str] = set()
@@ -116,9 +125,17 @@ def compare(
                     if reconstructed[actual]["sha256"] == recorded
                     else MOVED_AND_CHANGED
                 )
-            else:
+            elif candidates:
                 actual = None
-                status = AMBIGUOUS_BASENAME if candidates else UNRESOLVABLE_PATH
+                status = AMBIGUOUS_BASENAME
+            else:
+                sha_matches = by_sha256.get(recorded, []) if recorded else []
+                if len(sha_matches) == 1:
+                    actual = sha_matches[0]
+                    status = RENAMED_SAME_CONTENT
+                else:
+                    actual = None
+                    status = UNRESOLVABLE_PATH
         record["status"] = status
         record["explanation"] = STATUS_EXPLANATION[status]
         if actual is not None:
@@ -139,7 +156,12 @@ def compare(
         "entries": entries,
         "not_in_previous_manifest": new_paths,
         "moved_entries": sorted(
-            e["path"] for e in entries if e["status"] in (MOVED_SAME_CONTENT, MOVED_AND_CHANGED)
+            e["path"]
+            for e in entries
+            if e["status"] in (MOVED_SAME_CONTENT, MOVED_AND_CHANGED, RENAMED_SAME_CONTENT)
+        ),
+        "renamed_entries": sorted(
+            e["path"] for e in entries if e["status"] == RENAMED_SAME_CONTENT
         ),
         "duplicate_basenames": duplicates,
         "hub_digest_disagreements": sorted(
@@ -175,9 +197,9 @@ def render_report(repo: str, revision: str, report: dict[str, Any]) -> str:
     for status in STATUS_ORDER:
         lines.append(f"| `{status}` | {counts.get(status, 0)} | {STATUS_EXPLANATION[status]} |")
     if report["moved_entries"]:
-        lines += ["", "<details><summary>Moved entries</summary>", ""]
+        lines += ["", "<details><summary>Moved or renamed entries</summary>", ""]
         for entry in report["entries"]:
-            if entry["status"] in (MOVED_SAME_CONTENT, MOVED_AND_CHANGED):
+            if entry["status"] in (MOVED_SAME_CONTENT, MOVED_AND_CHANGED, RENAMED_SAME_CONTENT):
                 lines.append(f"- `{entry['path']}` -> `{entry['actual_path']}` ({entry['status']})")
         lines += ["", "</details>"]
     if report["not_in_previous_manifest"]:

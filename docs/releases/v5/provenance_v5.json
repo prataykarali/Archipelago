@@ -62,9 +62,69 @@
       "status": "MEASURED"
     }
   },
+  "populations": {
+    "1_declared_documents": {
+      "count": 105,
+      "unit": "documents",
+      "status": "MEASURED",
+      "rule": "canonical_documents in sigir2027_verified_v5/manifests/corpus_manifest.json ('canonical_documents' list)"
+    },
+    "2_discovered_documents": {
+      "count": 548,
+      "unit": "records (itemized; never summed with ingested)",
+      "status": "MEASURED",
+      "breakdown": {
+        "canonical_manifest_documents": 105,
+        "archive_and_legacy_tree_files": 403,
+        "catalogue_only_pearson_titles": 40
+      },
+      "rule": "canonical declared PDFs + non-payload HF archive files + catalogue-only Pearson titles"
+    },
+    "3_ingested_documents": {
+      "source_count": 80,
+      "passage_count": 23352,
+      "unit": "sources / passages",
+      "status": "MEASURED",
+      "rule": "distinct source_id and total passage rows in cumulative_passages.jsonl"
+    },
+    "4_rights_qualified_sources": {
+      "count": 61,
+      "unit": "sources",
+      "status": "MEASURED",
+      "rule": "distinct sources with >=1 passage having CONDITIONAL_TEXT_SCOPE_REVIEW"
+    },
+    "5_development_staged": {
+      "source_count": 61,
+      "passage_count": 13504,
+      "unit": "sources / passages (staged, NOT qualified)",
+      "status": "MEASURED",
+      "rule": "rights_scope_disposition == CONDITIONAL_TEXT_SCOPE_REVIEW"
+    },
+    "6_evidence_qualified_passages": {
+      "count": 0,
+      "unit": "passages",
+      "status": "UNMEASURED",
+      "rule": "non-empty quality_flags AND quality_review not in {PENDING, NULL}"
+    },
+    "7_serving_eligible_passages": {
+      "count": 0,
+      "unit": "passages",
+      "status": "MEASURED",
+      "rule": "production_authorized is true in the rights manifest"
+    },
+    "8_quarantined_passages": {
+      "count": 9848,
+      "sources_with_any_hold": 20,
+      "fully_quarantined_sources": 19,
+      "unit": "passages",
+      "status": "MEASURED",
+      "rule": "rights_scope_disposition == HOLD"
+    }
+  },
   "totals": {
     "ingested_passages": 23352,
     "quarantined_passages": 9848,
+    "fully_quarantined_sources": 19,
     "unjoined_passages": 0
   },
   "domain_identity": {

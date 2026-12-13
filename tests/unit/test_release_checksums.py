@@ -132,3 +132,73 @@ def test_report_renders_every_status() -> None:
     text = checksums.render_report("Prataykarali/x", "abc123", report)
     for status in checksums.STATUS_ORDER:
         assert status in text
+
+
+def test_renamed_ledger_matches_uniquely_by_sha256() -> None:
+    previous = {
+        f"{P}/ledgers/fix01h_manifest_deadbeef.json": _meta("h-ledger"),
+        f"{P}/ledgers/ambig_deadbeef.json": _meta("h-dup"),
+    }
+    digests = {
+        f"{P}/manifests/fix01h_manifest.json": "h-ledger",
+        f"{P}/manifests/copy1.json": "h-dup",
+        f"{P}/manifests/copy2.json": "h-dup",
+    }
+    report = checksums.compare(previous, checksums.reconstruct(FakePayload(digests)), prefix=P)
+    by_path = {e["path"]: e for e in report["entries"]}
+    assert by_path[f"{P}/ledgers/fix01h_manifest_deadbeef.json"]["status"] == (
+        checksums.RENAMED_SAME_CONTENT
+    )
+    assert (
+        by_path[f"{P}/ledgers/fix01h_manifest_deadbeef.json"]["actual_path"]
+        == f"{P}/manifests/fix01h_manifest.json"
+    )
+    assert f"{P}/manifests/fix01h_manifest.json" not in report["not_in_previous_manifest"]
+    # Duplicate SHA-256 across two targets stays unresolvable, never guessed.
+    assert by_path[f"{P}/ledgers/ambig_deadbeef.json"]["status"] == checksums.UNRESOLVABLE_PATH
+
+
+def test_hf_release_verify_detects_outside_payload_doc_drift(monkeypatch: Any) -> None:
+    import hashlib
+    import json
+
+    from scripts.ops import hf_release_verify as verify
+
+    readme_old = b"old readme"
+    readme_new = b"updated readme"
+    payload_bytes = b'{"ok": true}'
+    sums = {
+        "README.md": {
+            "sha256": hashlib.sha256(readme_old).hexdigest(),
+            "size_bytes": len(readme_old),
+        },
+        f"{P}/a.json": {
+            "sha256": hashlib.sha256(payload_bytes).hexdigest(),
+            "size_bytes": len(payload_bytes),
+        },
+    }
+
+    v = verify.Verifier(token="tok", full=True)
+    monkeypatch.setattr(
+        v,
+        "fetch",
+        lambda repo, rev, path: {
+            f"{P}/manifests/SHA256SUMS.json": json.dumps(sums).encode(),
+            f"{P}/a.json": payload_bytes,
+            "README.md": readme_new,
+        }[path],
+    )
+    monkeypatch.setattr(
+        v,
+        "api_json",
+        lambda url: [{"type": "file", "path": f"{P}/a.json", "size": len(payload_bytes)}],
+    )
+    root_files = [
+        {"type": "file", "path": "README.md", "size": len(readme_new)},
+        {"type": "file", "path": f"{P}/a.json", "size": len(payload_bytes)},
+    ]
+    v.check_sums("Prataykarali/Library_books", "rev1", root_files)
+    by_check = {c["check"]: c for c in v.checks}
+    assert by_check["sha256sums"]["status"] == "PASS"
+    assert by_check["doc_drift"]["status"] == "UNKNOWN"
+    assert "README.md" in by_check["doc_drift"]["detail"]

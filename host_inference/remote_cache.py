@@ -120,7 +120,11 @@ def hydrate() -> dict[str, str]:
 
     if _production_mode():
         for name in target_files:
-            source_file = PACKAGED_CACHE / name if (PACKAGED_CACHE / name).is_file() else (ROOT / "fixtures" / name)
+            source_file = (
+                PACKAGED_CACHE / name
+                if (PACKAGED_CACHE / name).is_file()
+                else (ROOT / "fixtures" / name)
+            )
             target = CACHE / name
             if source_file.is_file() and not target.is_file():
                 target.write_bytes(source_file.read_bytes())
@@ -148,7 +152,7 @@ def pearson_page_url(book: dict, page: int | None = None) -> str:
     sub = str(book.get("subscription_id") or "").strip()
     sub_query = f"&subscriptionId={sub}" if sub else ""
     page_part = ""
-    if is_pdf and page is not None:
+    if page is not None:
         page_n = max(1, int(page))
         if book.get("page_count") and int(book["page_count"]) > 1:
             page_n = min(page_n, int(book["page_count"]))

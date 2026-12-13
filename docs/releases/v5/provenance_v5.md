@@ -11,6 +11,19 @@ release `460654496f423d88` · library `0bd19a9b115ddf76cb9d0a918243e5bf3a2603c7`
 | `evidence_qualified_passages` | 0 | passages | UNMEASURED | non-empty quality_flags AND a quality_review other than PENDING/NULL |
 | `serving_eligible_passages` | 0 | passages | MEASURED | production_authorized is true in the rights manifest |
 
+### Eight-Population Breakdown (Phase A3)
+
+| # | Population | Count | Status | Rule |
+|---|---|---:|---|---|
+| `1_declared_documents` | documents | 105 | MEASURED | canonical_documents in sigir2027_verified_v5/manifests/corpus_manifest.json ('canonical_documents' list) |
+| `2_discovered_documents` | records (itemized; never summed with ingested) | 548 | MEASURED | canonical declared PDFs + non-payload HF archive files + catalogue-only Pearson titles |
+| `3_ingested_documents` | sources / passages | 80 sources / 23352 passages | MEASURED | distinct source_id and total passage rows in cumulative_passages.jsonl |
+| `4_rights_qualified_sources` | sources | 61 | MEASURED | distinct sources with >=1 passage having CONDITIONAL_TEXT_SCOPE_REVIEW |
+| `5_development_staged` | sources / passages (staged, NOT qualified) | 61 sources / 13504 passages | MEASURED | rights_scope_disposition == CONDITIONAL_TEXT_SCOPE_REVIEW |
+| `6_evidence_qualified_passages` | passages | 0 | UNMEASURED | non-empty quality_flags AND quality_review not in {PENDING, NULL} |
+| `7_serving_eligible_passages` | passages | 0 | MEASURED | production_authorized is true in the rights manifest |
+| `8_quarantined_passages` | passages | 9848 | MEASURED | rights_scope_disposition == HOLD |
+
 Domains: 20 release labels against 12 canonical domains — 5 exact, 14 proposed aliases (unapproved), 1 with no canonical domain.
 
 Canonical domains with no release label: Automata Theory, Compiler Design, Information Security

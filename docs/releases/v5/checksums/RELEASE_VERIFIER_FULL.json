@@ -26,6 +26,12 @@
       "detail": "6/9 payload all files match (3 skipped, 2 resolved by basename (moved))"
     },
     {
+      "repo": "Prataykarali/Library_books",
+      "check": "doc_drift",
+      "status": "UNKNOWN",
+      "detail": "README checksum superseded after manifest: README.md"
+    },
+    {
       "repo": "Prataykarali/graphier",
       "check": "pinned_revision",
       "status": "PASS",
@@ -48,6 +54,12 @@
       "check": "sha256sums",
       "status": "PASS",
       "detail": "109/109 payload all files match (0 skipped, 6 resolved by basename (moved))"
+    },
+    {
+      "repo": "Prataykarali/graphier",
+      "check": "doc_drift",
+      "status": "UNKNOWN",
+      "detail": "README checksum superseded after manifest: README.md"
     },
     {
       "repo": "Prataykarali/Library_books",

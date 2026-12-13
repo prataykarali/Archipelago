@@ -70,6 +70,21 @@ class PayloadFile:
     git_oid: str | None = None
 
 
+def _resolve_hf_token(explicit: str | None) -> str | None:
+    if explicit and explicit.strip():
+        return explicit.strip()
+    env_tok = os.environ.get("HF_TOKEN", "").strip()
+    if env_tok:
+        return env_tok
+    try:
+        from huggingface_hub import get_token
+
+        cached = get_token()
+        return cached.strip() if isinstance(cached, str) and cached.strip() else None
+    except Exception:
+        return None
+
+
 class Payload:
     """A cached, read-only view of one repository at one pinned revision."""
 
@@ -82,7 +97,7 @@ class Payload:
     ) -> None:
         self.repo = repo
         self.revision = revision
-        self._token = token or os.environ.get("HF_TOKEN", "").strip() or None
+        self._token = _resolve_hf_token(token)
         self.cache_dir = Path(cache_dir) if cache_dir else default_cache_dir()
 
     # -- plumbing ---------------------------------------------------------

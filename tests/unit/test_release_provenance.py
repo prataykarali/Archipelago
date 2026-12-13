@@ -203,3 +203,33 @@ def test_release_label_mapping_matches_audit_exact_cases() -> None:
     identity = domain_identity(["Operating Systems", "Database Systems", "Computer Networks"])
     assert identity["exact_matches"] == 3
     assert identity["canonical_domains_with_no_release_label"]
+
+
+def test_eight_distinct_populations_reported() -> None:
+    payload = FakePayload(
+        documents=[{"doc": 1}, {"doc": 2}, {"doc": 3}],
+        passages=[
+            _passage("S1", "Operating Systems", "k1"),
+            _passage("S2", "Machine Learning", "k2"),
+        ],
+        rights=[
+            _rights("k1", STAGED_DISPOSITION),
+            _rights("k2", "HOLD"),
+        ],
+    )
+    prov = build_provenance(
+        _release(),
+        payload,
+        discovered_extra={"archive_and_legacy_tree_files": 10, "catalogue_only_pearson_titles": 40},
+    )
+    pops = prov["populations"]
+    assert len(pops) == 8
+    assert pops["1_declared_documents"]["count"] == 3
+    assert pops["2_discovered_documents"]["count"] == 53
+    assert pops["3_ingested_documents"]["source_count"] == 2
+    assert pops["4_rights_qualified_sources"]["count"] == 1
+    assert pops["5_development_staged"]["passage_count"] == 1
+    assert pops["6_evidence_qualified_passages"]["count"] == 0
+    assert pops["7_serving_eligible_passages"]["count"] == 0
+    assert pops["8_quarantined_passages"]["count"] == 1
+    assert pops["8_quarantined_passages"]["fully_quarantined_sources"] == 1

@@ -9,8 +9,9 @@
         "CONTENT_MISMATCH": 0,
         "MOVED_SAME_CONTENT": 2,
         "MOVED_AND_CHANGED": 0,
+        "RENAMED_SAME_CONTENT": 3,
         "AMBIGUOUS_BASENAME": 0,
-        "UNRESOLVABLE_PATH": 3,
+        "UNRESOLVABLE_PATH": 0,
         "OUTSIDE_PAYLOAD": 1
       },
       "entries": [
@@ -79,22 +80,28 @@
           "path": "sigir2027_verified_v5/ledgers/fix01h_passage_processing_manifest_df71639ef28821e2.json",
           "previous_sha256": "df71639ef28821e2329727d82d1042c2fa4cba3f5381fb65be81073262150130",
           "previous_size_bytes": 29060501,
-          "status": "UNRESOLVABLE_PATH",
-          "explanation": "path is gone and no file with its basename exists"
+          "status": "RENAMED_SAME_CONTENT",
+          "explanation": "path and filename changed (e.g. digest-suffix dropped), matched uniquely by SHA-256",
+          "actual_path": "sigir2027_verified_v5/manifests/fix01h_passage_processing_manifest.json",
+          "actual_sha256": "df71639ef28821e2329727d82d1042c2fa4cba3f5381fb65be81073262150130"
         },
         {
           "path": "sigir2027_verified_v5/ledgers/fix01h_source_processing_review_manifest_1d28c5b2882abb95.json",
           "previous_sha256": "1d28c5b2882abb950628c79dbb0290c572acec48a612350a46f2b03bbd8afbd1",
           "previous_size_bytes": 209322,
-          "status": "UNRESOLVABLE_PATH",
-          "explanation": "path is gone and no file with its basename exists"
+          "status": "RENAMED_SAME_CONTENT",
+          "explanation": "path and filename changed (e.g. digest-suffix dropped), matched uniquely by SHA-256",
+          "actual_path": "sigir2027_verified_v5/manifests/fix01h_source_processing_review_manifest.json",
+          "actual_sha256": "1d28c5b2882abb950628c79dbb0290c572acec48a612350a46f2b03bbd8afbd1"
         },
         {
           "path": "sigir2027_verified_v5/ledgers/unresolved_locator_exclusions_d8afeef93ae1e97e.json",
           "previous_sha256": "d8afeef93ae1e97e98a1c5948979f584fa00ec5634fb43be89672c2a553a36b2",
           "previous_size_bytes": 32429,
-          "status": "UNRESOLVABLE_PATH",
-          "explanation": "path is gone and no file with its basename exists"
+          "status": "RENAMED_SAME_CONTENT",
+          "explanation": "path and filename changed (e.g. digest-suffix dropped), matched uniquely by SHA-256",
+          "actual_path": "sigir2027_verified_v5/manifests/unresolved_locator_exclusions.json",
+          "actual_sha256": "d8afeef93ae1e97e98a1c5948979f584fa00ec5634fb43be89672c2a553a36b2"
         }
       ],
       "not_in_previous_manifest": [
@@ -205,14 +212,19 @@
         "sigir2027_verified_v5/documents/papers/Yao2022_ReAct.pdf",
         "sigir2027_verified_v5/manifests/SHA256SUMS.json",
         "sigir2027_verified_v5/manifests/corpus_manifest.json",
-        "sigir2027_verified_v5/manifests/fix01h_passage_processing_manifest.json",
-        "sigir2027_verified_v5/manifests/fix01h_source_processing_review_manifest.json",
-        "sigir2027_verified_v5/manifests/unresolved_locator_exclusions.json",
         "sigir2027_verified_v5/passages/cumulative_passages.jsonl"
       ],
       "moved_entries": [
         "sigir2027_verified_v5/RELEASE_MANIFEST.json",
-        "sigir2027_verified_v5/index/v5_safe_passages_metadata_only.jsonl"
+        "sigir2027_verified_v5/index/v5_safe_passages_metadata_only.jsonl",
+        "sigir2027_verified_v5/ledgers/fix01h_passage_processing_manifest_df71639ef28821e2.json",
+        "sigir2027_verified_v5/ledgers/fix01h_source_processing_review_manifest_1d28c5b2882abb95.json",
+        "sigir2027_verified_v5/ledgers/unresolved_locator_exclusions_d8afeef93ae1e97e.json"
+      ],
+      "renamed_entries": [
+        "sigir2027_verified_v5/ledgers/fix01h_passage_processing_manifest_df71639ef28821e2.json",
+        "sigir2027_verified_v5/ledgers/fix01h_source_processing_review_manifest_1d28c5b2882abb95.json",
+        "sigir2027_verified_v5/ledgers/unresolved_locator_exclusions_d8afeef93ae1e97e.json"
       ],
       "duplicate_basenames": {},
       "hub_digest_disagreements": [],
@@ -233,6 +245,7 @@
         "CONTENT_MISMATCH": 0,
         "MOVED_SAME_CONTENT": 6,
         "MOVED_AND_CHANGED": 0,
+        "RENAMED_SAME_CONTENT": 0,
         "AMBIGUOUS_BASENAME": 0,
         "UNRESOLVABLE_PATH": 0,
         "OUTSIDE_PAYLOAD": 1
@@ -1245,6 +1258,7 @@
         "sigir2027_verified_v5/ledgers/fix07_00_semantic_quarantine_ledger_67f5eadf654cb715.json",
         "sigir2027_verified_v5/ledgers/unresolved_locator_exclusions_d8afeef93ae1e97e.json"
       ],
+      "renamed_entries": [],
       "duplicate_basenames": {
         "__init__.py": [
           "sigir2027_verified_v5/okf/__init__.py",
@@ -1281,5 +1295,5 @@
       "reconstructed_manifest_sha256": "7caa8bdb70a21729ad597fd08f2329c1899586d1f9e690314ebcad4d373c0d0e"
     }
   ],
-  "cache_dir": "/tmp/kombai-1000/ddeaa5/hf_cache"
+  "cache_dir": "/tmp/archipelago_hf_payload"
 }
