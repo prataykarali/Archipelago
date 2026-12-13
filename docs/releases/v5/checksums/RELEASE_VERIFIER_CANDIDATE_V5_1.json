@@ -1,0 +1,65 @@
+{
+  "exit_code": 0,
+  "checks": [
+    {
+      "repo": "Prataykarali/Library_books",
+      "check": "pinned_main_intact",
+      "status": "PASS",
+      "detail": "main == 0bd19a9b115d"
+    },
+    {
+      "repo": "Prataykarali/Library_books",
+      "check": "candidate_revision",
+      "status": "PASS",
+      "detail": "1a6fb1f43f9f matches sigir2027-verified-v5-1"
+    },
+    {
+      "repo": "Prataykarali/Library_books",
+      "check": "tree",
+      "status": "PASS",
+      "detail": "529 files, 0.81 GB"
+    },
+    {
+      "repo": "Prataykarali/Library_books",
+      "check": "sha256sums",
+      "status": "PASS",
+      "detail": "116/116 payload all files match (0 skipped)"
+    },
+    {
+      "repo": "Prataykarali/graphier",
+      "check": "pinned_main_intact",
+      "status": "PASS",
+      "detail": "main == 3aa89d8875c9"
+    },
+    {
+      "repo": "Prataykarali/graphier",
+      "check": "candidate_revision",
+      "status": "PASS",
+      "detail": "57b2e7931541 matches sigir2027-verified-v5-1"
+    },
+    {
+      "repo": "Prataykarali/graphier",
+      "check": "tree",
+      "status": "PASS",
+      "detail": "543 files, 7.77 GB"
+    },
+    {
+      "repo": "Prataykarali/graphier",
+      "check": "sha256sums",
+      "status": "PASS",
+      "detail": "116/116 payload all files match (0 skipped)"
+    },
+    {
+      "repo": "Prataykarali/Library_books",
+      "check": "frozen_corpus",
+      "status": "PASS",
+      "detail": "sha256 matches, 23352 passages"
+    },
+    {
+      "repo": "Prataykarali/graphier",
+      "check": "embeddings",
+      "status": "PASS",
+      "detail": "matrix 13504x768 (<f4)"
+    }
+  ]
+}

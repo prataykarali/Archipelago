@@ -55,10 +55,6 @@
     "sha256": "91ed1b8ce94110048357b0d8c1f96a3ca227ceb1892ca9e9a50b33d3990b81d5",
     "size_bytes": 598
   },
-  "sigir2027_verified_v5/manifests/SHA256SUMS.json": {
-    "sha256": "855fea81497d93d31ba9283e88831c3ea67f71b8f2a14be9135e764b71d89f9f",
-    "size_bytes": 18805
-  },
   "sigir2027_verified_v5/manifests/fix01h_passage_processing_manifest_df71639ef28821e2.json": {
     "sha256": "df71639ef28821e2329727d82d1042c2fa4cba3f5381fb65be81073262150130",
     "size_bytes": 29060501

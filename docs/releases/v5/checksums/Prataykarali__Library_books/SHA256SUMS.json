@@ -443,10 +443,6 @@
     "sha256": "0c517ea618d7eddde33b5a13c41c628c15da638e246c59d4867dead989ac08a9",
     "size_bytes": 602
   },
-  "sigir2027_verified_v5/manifests/SHA256SUMS.json": {
-    "sha256": "6b223e70538503daa7e7b3852bcb3ecc5e1c5880249a31d29cbd3c1b8f10c27c",
-    "size_bytes": 1790
-  },
   "sigir2027_verified_v5/manifests/corpus_manifest.json": {
     "sha256": "bc96f9df286b2e7d7c44a3ec4961c615cf70c30af151bbc78e4080fe5fc6e7e1",
     "size_bytes": 47575

@@ -53,7 +53,7 @@
       "repo": "Prataykarali/graphier",
       "check": "sha256sums",
       "status": "PASS",
-      "detail": "109/109 payload all files match (0 skipped, 6 resolved by basename (moved))"
+      "detail": "107/109 payload all files match (2 skipped, 6 resolved by basename (moved))"
     },
     {
       "repo": "Prataykarali/graphier",

@@ -50,7 +50,7 @@ RESOLVE = "https://huggingface.co/datasets"
 # Stamped by sigir2027_verified_v5/audit/BIG_TEST_V2_VERIFIED_V5_REPORT.md
 EXPECTED_CORPUS_SHA256 = "902626255e9647212a0dd326d00b3da8a615d11bbf691a11cd0a66a93b0646e7"
 EXPECTED_EMBEDDING_SHAPE = (13504, 768)
-TIMEOUT = 120
+TIMEOUT = (15, 60)
 
 STATUS_ORDER = {"PASS": 0, "UNKNOWN": 1, "FAIL": 2}
 
@@ -64,11 +64,19 @@ class Verifier:
         library_revision: str = LIBRARY_REVISION,
         graph_revision: str = GRAPH_REVISION,
     ) -> None:
+        from requests.adapters import HTTPAdapter
+        from urllib3.util.retry import Retry
+
         self.token = token
         self.full = full
         self.library_revision = library_revision
         self.graph_revision = graph_revision
         self.checks: list[dict[str, Any]] = []
+        self.session = requests.Session()
+        retry = Retry(total=4, backoff_factor=1.0, status_forcelist=[429, 500, 502, 503, 504])
+        adapter = HTTPAdapter(max_retries=retry)
+        self.session.mount("https://", adapter)
+        self.session.mount("http://", adapter)
 
     # -- plumbing ---------------------------------------------------------
     @property
@@ -79,15 +87,25 @@ class Verifier:
         self.checks.append({"repo": repo, "check": check, "status": status, "detail": detail})
 
     def api_json(self, url: str) -> Any:
-        resp = requests.get(url, headers=self.headers, timeout=TIMEOUT)
+        resp = self.session.get(url, headers=self.headers, timeout=TIMEOUT)
         resp.raise_for_status()
         return resp.json()
 
     def fetch(self, repo: str, revision: str, path: str) -> bytes:
         url = f"{RESOLVE}/{repo}/resolve/{revision}/{path}"
-        resp = requests.get(url, headers=self.headers, timeout=TIMEOUT)
+        resp = self.session.get(url, headers=self.headers, timeout=TIMEOUT)
         resp.raise_for_status()
         return resp.content
+
+    def fetch_sha256(self, repo: str, revision: str, path: str) -> str:
+        url = f"{RESOLVE}/{repo}/resolve/{revision}/{path}"
+        digest = hashlib.sha256()
+        with self.session.get(url, headers=self.headers, stream=True, timeout=TIMEOUT) as resp:
+            resp.raise_for_status()
+            for chunk in resp.iter_content(chunk_size=1 << 20):
+                if chunk:
+                    digest.update(chunk)
+        return digest.hexdigest()
 
     # -- checks -----------------------------------------------------------
     def check_refs(self, repo: str, target: str, pinned: str) -> None:
@@ -245,7 +263,7 @@ class Verifier:
                 skipped += 1
                 continue
             try:
-                digest = hashlib.sha256(self.fetch(repo, pinned, actual)).hexdigest()
+                digest = self.fetch_sha256(repo, pinned, actual)
             except Exception:
                 skipped += 1
                 continue
@@ -312,7 +330,7 @@ class Verifier:
         path = "sigir2027_verified_v5/embeddings/arctic_v5_safe_passages.npy"
         url = f"{RESOLVE}/{GRAPH_REPO}/resolve/{pinned}/{path}"
         try:
-            resp = requests.get(
+            resp = self.session.get(
                 url, headers={**self.headers, "Range": "bytes=0-255"}, timeout=TIMEOUT
             )
             resp.raise_for_status()
@@ -364,11 +382,11 @@ class Verifier:
 
 
 def _print_table(checks: list[dict[str, Any]]) -> None:
-    print(f"{'STATUS':<8}{'REPO':<26}{'CHECK':<18}DETAIL")
-    print("-" * 96)
+    print(f"{'STATUS':<8}{'REPO':<26}{'CHECK':<22}DETAIL")
+    print("-" * 100)
     for c in checks:
         repo = c["repo"].replace("Prataykarali/", "")
-        print(f"{c['status']:<8}{repo:<26}{c['check']:<18}{c['detail']}")
+        print(f"{c['status']:<8}{repo:<26}{c['check']:<22}{c['detail']}")
 
 
 def _resolve_token() -> str | None:

@@ -179,14 +179,16 @@ def test_hf_release_verify_detects_outside_payload_doc_drift(monkeypatch: Any) -
     }
 
     v = verify.Verifier(token="tok", full=True)
+    files_map = {
+        f"{P}/manifests/SHA256SUMS.json": json.dumps(sums).encode(),
+        f"{P}/a.json": payload_bytes,
+        "README.md": readme_new,
+    }
+    monkeypatch.setattr(v, "fetch", lambda repo, rev, path: files_map[path])
     monkeypatch.setattr(
         v,
-        "fetch",
-        lambda repo, rev, path: {
-            f"{P}/manifests/SHA256SUMS.json": json.dumps(sums).encode(),
-            f"{P}/a.json": payload_bytes,
-            "README.md": readme_new,
-        }[path],
+        "fetch_sha256",
+        lambda repo, rev, path: hashlib.sha256(files_map[path]).hexdigest(),
     )
     monkeypatch.setattr(
         v,
