@@ -155,26 +155,34 @@ OPEN_CORPUS_TITLES: dict[str, str] = {
     "yao2022_react.pdf": (
         "ReAct: Synergizing Reasoning and Acting in Language Models (Yao et al., 2022)"
     ),
+    "sqlite_html_20261129.html": "SQLite Documentation & Index Internals",
+    "sqlite_html_20261129": "SQLite Documentation & Index Internals",
+    "sqlite.html": "SQLite Documentation & Index Internals",
 }
 
 _AUTHOR_YEAR_RE = re.compile(r"^([A-Za-z]+)(\d{4})[_\-\s]+(.+)$")
 _OSTEP_CHAPTER_RE = re.compile(r"^(\d{2})[_\-\s]+(.+)$")
+_SNAPSHOT_SUFFIX_RE = re.compile(r"(?:[_\-\s]+(?:html?|pdf|20\d{6}))+$", re.I)
 
 
 def clean_bibliographic_title(doc_id: str, raw_title: str = "") -> str:
     """Resolve a clean human-readable bibliographic title for ``doc_id``."""
     for candidate_id in (doc_id, raw_title):
         base = (candidate_id or "").strip().rsplit("/", 1)[-1].lower()
+        base_nosnap = _SNAPSHOT_SUFFIX_RE.sub("", base)
         if base in OPEN_CORPUS_TITLES:
             return OPEN_CORPUS_TITLES[base]
+        if base_nosnap in OPEN_CORPUS_TITLES:
+            return OPEN_CORPUS_TITLES[base_nosnap]
         if base and not base.endswith(".pdf") and f"{base}.pdf" in OPEN_CORPUS_TITLES:
             return OPEN_CORPUS_TITLES[f"{base}.pdf"]
 
     candidate = (raw_title or "").strip()
     if candidate and not candidate.lower().endswith(".pdf") and "_" not in candidate:
-        return candidate
+        return _SNAPSHOT_SUFFIX_RE.sub("", candidate).strip() or candidate
 
-    stem = re.sub(r"\.pdf$", "", (doc_id or raw_title or "Source").rsplit("/", 1)[-1], flags=re.I)
+    stem = re.sub(r"\.(?:pdf|html?|txt)$", "", (doc_id or raw_title or "Source").rsplit("/", 1)[-1], flags=re.I)
+    stem = _SNAPSHOT_SUFFIX_RE.sub("", stem).strip() or stem
     m_author = _AUTHOR_YEAR_RE.match(stem)
     if m_author:
         author, year, rest = m_author.group(1), m_author.group(2), m_author.group(3)

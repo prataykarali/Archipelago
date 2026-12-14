@@ -587,6 +587,16 @@ class Catalog:
                     "pdf_page_index": passage.get("pdf_page_index"),
                     "text_offset_start": passage.get("text_offset_start"),
                     "text_offset_end": passage.get("text_offset_end"),
+                    "start_char": (
+                        passage.get("start_char")
+                        if passage.get("start_char") is not None
+                        else passage.get("text_offset_start")
+                    ),
+                    "end_char": (
+                        passage.get("end_char")
+                        if passage.get("end_char") is not None
+                        else passage.get("text_offset_end")
+                    ),
                     "corpus_version": rec_version or detected_version or CORPUS_V2_ID,
                     "corpus_checksum_verified": bool(expected_sha and actual_sha == expected_sha),
                     "domain": str(passage.get("domain") or ""),
@@ -617,6 +627,11 @@ class Catalog:
             "corpus_version": detected_version or CORPUS_V2_ID,
         }
         self._retriever_cache = None
+
+    @property
+    def last_load_error(self) -> str:
+        """Return explicit corpus load error code when loading failed."""
+        return str(self.candidate_passages_info.get("error") or "")
 
     def match_hf(self, query: str) -> tuple[dict | None, int]:
         wanted = _tokens(query)

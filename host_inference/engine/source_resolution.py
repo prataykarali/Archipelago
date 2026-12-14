@@ -205,35 +205,45 @@ def resolve_source_target(
         hf_repo, hf_path = resolve_hf_source(raw_doc_id)
 
     if hf_path:
-        valid_page = (
-            int(page_number)
-            if isinstance(page_number, int) and not isinstance(page_number, bool) and page_number > 0
-            else None
-        )
-        combined = f"{canonical_doc_id} {hf_path}".lower()
-        is_textbook = any(marker in combined for marker in _OA_TEXTBOOK_MARKERS)
-        category = SOURCE_CAT_OA_TEXTBOOK if is_textbook else SOURCE_CAT_OA_PAPER
-        target_doc = canonical_doc_id or hf_path
-        url = f"/read?doc={quote(target_doc, safe='')}"
-        if valid_page:
-            url += f"&page={valid_page}"
-        return {
-            "source_category": category,
-            "source_type": "ingested_pdf",
-            "url": url,
-            "reader_url": url,
-            "external_url": "",
-            "page_number": valid_page,
-            "page_verified": bool(valid_page),
-            "reader_resolvable": True,
-            "is_pearson": False,
-            "book_id": "",
-            "book_type": "pdf",
-            "hf_repo": hf_repo,
-            "hf_path": hf_path,
-            "resolved_title": title,
-            "access_status": "Available (Open Access HF Reader)",
-        }
+        d14_override = lookup_d14_source(raw_doc_id) or lookup_d14_source(canonical_doc_id)
+        if not (raw_doc_id.startswith("d14_oa/") and d14_override and d14_override.get("is_approved_oa")):
+            valid_page = (
+                int(page_number)
+                if isinstance(page_number, int) and not isinstance(page_number, bool) and page_number > 0
+                else None
+            )
+            combined = f"{canonical_doc_id} {hf_path}".lower()
+            is_textbook = any(marker in combined for marker in _OA_TEXTBOOK_MARKERS)
+            category = SOURCE_CAT_OA_TEXTBOOK if is_textbook else SOURCE_CAT_OA_PAPER
+            target_doc = canonical_doc_id or hf_path
+            url = f"/read?doc={quote(target_doc, safe='')}"
+            if valid_page:
+                url += f"&page={valid_page}"
+            from .runtime_manifest import load_runtime_manifest
+
+            hf_ext = load_runtime_manifest().pinned_hf_resolve_url(
+                hf_repo,
+                hf_path,
+                page_number=valid_page,
+            )
+            return {
+                "source_category": category,
+                "source_type": "ingested_pdf",
+                "url": url,
+                "reader_url": url,
+                "external_url": hf_ext,
+                "hf_dataset_url": hf_ext,
+                "page_number": valid_page,
+                "page_verified": bool(valid_page),
+                "reader_resolvable": True,
+                "is_pearson": False,
+                "book_id": "",
+                "book_type": "pdf",
+                "hf_repo": hf_repo,
+                "hf_path": hf_path,
+                "resolved_title": title,
+                "access_status": "Available (Open Access HF Reader)",
+            }
 
     # Types A & B (D14 OA registry): Approved open-access PDFs, HTML textbooks, and IETF RFCs.
     d14_entry = lookup_d14_source(raw_doc_id) or lookup_d14_source(canonical_doc_id)

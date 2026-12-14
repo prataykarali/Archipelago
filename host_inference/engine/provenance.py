@@ -138,6 +138,7 @@ def format_canonical_title(doc_id: str, raw_title: str = "") -> str:
     title = clean_bibliographic_title(clean_doc, raw_title)
     if _RAW_FILENAME_EXT_RE.search(title):
         title = _RAW_FILENAME_EXT_RE.sub("", title)
+    title = re.sub(r"(?:[_\-\s]+(?:html?|20\d{6}))+$", "", title, flags=re.I)
     title = re.sub(r"\s{2,}", " ", title.replace("_", " ")).strip()
     return title or "Untitled Source"
 

@@ -28,7 +28,11 @@ def _has_valid_v5_locator(entry: dict[str, Any]) -> bool:
     passage_id = str(entry.get("passage_id") or "").strip()
     page = entry.get("page") or entry.get("page_number")
     start_char = entry.get("start_char")
+    if start_char is None:
+        start_char = entry.get("text_offset_start")
     end_char = entry.get("end_char")
+    if end_char is None:
+        end_char = entry.get("text_offset_end")
     if not source_id or not doc_sha or not passage_id:
         return False
     if not (isinstance(page, int) and not isinstance(page, bool) and page > 0):
@@ -91,6 +95,12 @@ def build_v4_catalog_citation(
         source_url if has_https_url else f"/api/page-view?doc_id={doc_id}&page={page or 1}"
     )
     locator = f", p. {page}" if page else f", {section}"
+    start_val = entry.get("start_char")
+    if start_val is None:
+        start_val = entry.get("text_offset_start")
+    end_val = entry.get("end_char")
+    if end_val is None:
+        end_val = entry.get("text_offset_end")
     citation: dict[str, Any] = {
         "label": f"[S{index}: {title}{locator}]",
         "evidence_id": f"S{index}",
@@ -106,8 +116,10 @@ def build_v4_catalog_citation(
         "doc_id": doc_id,
         "source_id": str(entry.get("source_id") or doc_id),
         "document_sha256": str(entry.get("document_sha256") or ""),
-        "start_char": entry.get("start_char"),
-        "end_char": entry.get("end_char"),
+        "start_char": start_val,
+        "end_char": end_val,
+        "text_offset_start": start_val,
+        "text_offset_end": end_val,
         "chunk_id": passage_id,
         "canonical_passage_id": f"{doc_id}::{passage_id}",
         "provenance_status": ("v5_exact_locator_verified" if is_v5 else "v4_manifest_passage_id"),

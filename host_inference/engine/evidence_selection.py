@@ -895,6 +895,22 @@ def _build_catalog_citation(
         "notice": "",
         "text_passage": passage_text,
         "passage": passage_text,
+        "passage_id": chunk_id or "",
+        "start_char": (
+            entry.get("start_char")
+            if entry.get("start_char") is not None
+            else entry.get("text_offset_start")
+        ),
+        "end_char": (
+            entry.get("end_char")
+            if entry.get("end_char") is not None
+            else entry.get("text_offset_end")
+        ),
+        "text_offset_start": entry.get("text_offset_start"),
+        "text_offset_end": entry.get("text_offset_end"),
+        "source_id": str(entry.get("source_id") or doc_id),
+        "hf_repo": str(resolved.get("hf_repo") or ""),
+        "hf_dataset_url": str(resolved.get("hf_dataset_url") or ""),
         "section": entry.get("section_title") or None,
         "domain": str(entry.get("domain") or ""),
         "corpus_version": str(entry.get("corpus_version") or ""),
@@ -938,13 +954,15 @@ def _hybrid_scores_by_index(
     )
     if not result.hits:
         return {}, result.method
-    max_sc = max((h.score for h in result.hits), default=1.0) or 1.0
+    # Avoid blind max_sc stretching on weak hits: normalize by max(max_sc, 1.5).
+    norm_denom = max(max((float(h.score) for h in result.hits), default=1.0), 1.5)
     id_to_idx = {id(p): idx for idx, p in enumerate(passages)}
     score_map: dict[int, float] = {}
     for hit in result.hits:
         idx = id_to_idx.get(id(hit.passage))
         if idx is not None:
-            score_map[idx] = (hit.score / max_sc) * HYBRID_RANK_WEIGHT
+            raw_norm = max(0.0, min(1.0, float(hit.score) / norm_denom))
+            score_map[idx] = raw_norm * HYBRID_RANK_WEIGHT
     return score_map, result.method
 
 
@@ -1077,6 +1095,7 @@ def select_catalog_passages(
 
         q_coverage = q_overlap / max(1, len(q_toks))
         single_term_ok = len(q_toks) == 1 and q_overlap == 1 and bool(query_domains & doc_domains)
+        require_phrase_for_hybrid = len(bigrams) >= 1 and len(q_toks) >= 2 and phrase_hits == 0 and q_overlap < 2
         has_distinctive_match = (
             phrase_hits >= 1
             or q_overlap >= CATALOG_MIN_DISTINCTIVE_TOKENS
@@ -1085,6 +1104,7 @@ def select_catalog_passages(
                 retrieval_method == "hybrid_bm25_dense_rrf"
                 and idx in hybrid_scores
                 and q_overlap >= 1
+                and not require_phrase_for_hybrid
             )
         )
         if not anchor_cid:
