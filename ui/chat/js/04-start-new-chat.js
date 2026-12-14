@@ -206,7 +206,7 @@ function getDocCollection(doc) {
         return 'library_pearson';
     }
     const libraryKeywords = [
-        'pearson', 'silberschatz', 'ramakrishnan', 'deisenroth', 'cormen', 'clrs', 'weiss',
+        'pearson', 'silberschatz', 'ramakrishnan', 'cormen', 'clrs', 'weiss',
         'bishop', 'pattern_recognition', 'predictive_analytics', 'data_science',
         'knowledge_representation', 'artificial_intelligence_a_new_synthesis',
         'database_system_concepts', 'database_management_systems', 'operating_system_concepts'

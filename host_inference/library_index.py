@@ -434,7 +434,8 @@ class Catalog:
             if not cache_path.is_file():
                 headers: dict[str, str] = {}
                 hf_token = os.environ.get("HF_TOKEN", "").strip()
-                if hf_token and parsed.netloc.lower().endswith("huggingface.co"):
+                host = (parsed.hostname or "").lower()
+                if hf_token and (host == "huggingface.co" or host.endswith(".huggingface.co")):
                     headers["Authorization"] = f"Bearer {hf_token}"
                 try:
                     resp = requests.get(

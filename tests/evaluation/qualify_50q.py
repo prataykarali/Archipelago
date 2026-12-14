@@ -80,6 +80,17 @@ def evaluate_qualification() -> dict[str, Any]:
     overlap_d10 = len(q50_norms & d10_norms)
     overlap_diag24 = len(q50_norms & diag24_norms)
 
+    # Also detect documented near-duplicate/entity overlaps (IDs audited) & production UI verbatim leaks
+    documented_near_overlaps = {
+        "day6_contaminated_ids": ["DAY6-22", "DAY6-24"],
+        "diag24_near_overlap_ids": ["DIAG24-08", "DIAG24-14"],
+    }
+    ui_sugg_path = REPO_ROOT / "host_inference" / "ui" / "js" / "22-welcome-suggestions.js"
+    ui_verbatim_leaks = 0
+    if ui_sugg_path.is_file():
+        ui_norm = _norm(ui_sugg_path.read_text(encoding="utf-8"))
+        ui_verbatim_leaks = sum(1 for q in q50_norms if q and q in ui_norm)
+
     has_gold_answer = sum(1 for item in q50 if isinstance(item, dict) and item.get("gold_answer"))
     has_gold_cites = sum(1 for item in q50 if isinstance(item, dict) and item.get("gold_citations"))
     supported_count = sum(1 for item in q50 if isinstance(item, dict) and item.get("is_supported"))
@@ -100,7 +111,16 @@ def evaluate_qualification() -> dict[str, Any]:
 
     gates = {
         "frozen_hashes_intact": hashes_ok,
-        "zero_diagnostic_leakage": (overlap_day6 + overlap_d10 + overlap_diag24) == 0,
+        "zero_diagnostic_leakage": (
+            overlap_day6
+            + overlap_d10
+            + overlap_diag24
+            + ui_verbatim_leaks
+            + len(documented_near_overlaps["day6_contaminated_ids"])
+            + len(documented_near_overlaps["diag24_near_overlap_ids"])
+        )
+        == 0,
+        "zero_ui_verbatim_leakage": ui_verbatim_leaks == 0,
         "v5_corpus_serving_eligible": serving_eligible_passages > 0,
         "human_gold_answers_complete": has_gold_answer == len(q50),
         "human_gold_citations_complete": has_gold_cites == len(q50),

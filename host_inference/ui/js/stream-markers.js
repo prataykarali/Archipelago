@@ -42,7 +42,33 @@ export function extractStreamStatusMarkers(text) {
         try {
             terminalMeta = JSON.parse(jsonStr);
             if (window && window._lastChatMetadata && terminalMeta) {
-                Object.assign(window._lastChatMetadata, terminalMeta);
+                const safeMetaKeys = [
+                    'request_id',
+                    'provider_status',
+                    'fallback_reason',
+                    'cache_status',
+                    'stream_status',
+                    'completion_status',
+                    'finish_reason',
+                    'claim_support_status',
+                    'epistemic_state',
+                    'math_validation_passed',
+                    'auth_ms',
+                    'query_resolution_ms',
+                    'retrieval_ms',
+                    'evidence_retrieval_ms',
+                    'reranking_ms',
+                    'provider_ttft_ms',
+                    'visible_ttft_ms',
+                    'ttft_visible_ms',
+                    'provider_stream_ms',
+                    'total_ms',
+                ];
+                for (const key of safeMetaKeys) {
+                    if (Object.prototype.hasOwnProperty.call(terminalMeta, key) && terminalMeta[key] !== undefined) {
+                        window._lastChatMetadata[key] = terminalMeta[key];
+                    }
+                }
                 const trace = (window._lastChatMetadata.trace && typeof window._lastChatMetadata.trace === 'object')
                     ? window._lastChatMetadata.trace
                     : (window._lastChatMetadata.trace = {});
@@ -70,7 +96,7 @@ export function extractStreamStatusMarkers(text) {
                         rootTimings[key] = terminalMeta[key];
                     }
                 }
-                for (const key of ['request_id', 'provider_status', 'fallback_reason', 'cache_status', 'stream_status', 'completion_status', 'finish_reason']) {
+                for (const key of ['request_id', 'provider_status', 'fallback_reason', 'cache_status', 'stream_status', 'completion_status', 'finish_reason', 'claim_support_status', 'epistemic_state', 'math_validation_passed']) {
                     if (Object.prototype.hasOwnProperty.call(terminalMeta, key) && terminalMeta[key] !== undefined) {
                         trace[key] = terminalMeta[key];
                     }

@@ -426,7 +426,11 @@ def register(app: Flask, ctx: AppContext) -> None:
                     and target_url.lower().endswith(".pdf")
                     and "#page=" not in target_url.lower()
                 ):
-                    target_url = f"{target_url}#page={raw_page}"
+                    validated_page, page_ok = _validate_page_number(
+                        raw_page, str(candidate.get("doc_id") or request.args.get("doc", ""))
+                    )
+                    if page_ok:
+                        target_url = f"{target_url}#page={validated_page}"
                 return redirect(target_url)
         return send_from_directory(UI, READER_PAGE_FILE)
 

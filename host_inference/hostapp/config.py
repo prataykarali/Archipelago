@@ -64,23 +64,26 @@ AUTH_RATE_MAX_PER_MIN = 20
 AUTH_RATE_MIN_GAP_SEC = 0.25
 RATE_WINDOW_SEC = 60.0
 
+_ENV_ALLOWED_ORIGINS = {
+    origin.strip()
+    for origin in os.getenv("ARCHIPELAGO_ALLOWED_ORIGINS", "").split(",")
+    if origin.strip()
+}
 ALLOWED_ORIGINS = frozenset(
-    {
-        "http://localhost:5152",
-        "http://127.0.0.1:5152",
-        "http://localhost:8080",
-        "http://127.0.0.1:8080",
-    }
+    (_ENV_ALLOWED_ORIGINS or {"https://archipelago-sigir.vercel.app"})
     if os.getenv("VERCEL")
-    else {
-        "https://archipelago.antideploy.com",
-        "https://archipelago-2.antideploy.com",
-        "https://archipelago3.antideploy.com",
-        "http://localhost:5152",
-        "http://127.0.0.1:5152",
-        "http://localhost:8080",
-        "http://127.0.0.1:8080",
-    }
+    else (
+        _ENV_ALLOWED_ORIGINS
+        | {
+            "https://archipelago.antideploy.com",
+            "https://archipelago-2.antideploy.com",
+            "https://archipelago3.antideploy.com",
+            "http://localhost:5152",
+            "http://127.0.0.1:5152",
+            "http://localhost:8080",
+            "http://127.0.0.1:8080",
+        }
+    )
 )
 
 AUTH_ROLES = frozenset({"student", "faculty", "librarian", "administrator"})

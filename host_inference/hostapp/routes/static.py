@@ -84,6 +84,28 @@ def _safe_file_under(base_dir: Path, filename: str) -> bool:
 def register(app: Flask, ctx: AppContext) -> None:
     """Register static routes on ``app``."""
 
+    @app.get("/robots.txt")
+    def robots_txt():
+        body = (
+            "User-agent: *\n"
+            "Allow: /\n"
+            "Allow: /library\n"
+            "Disallow: /login\n"
+            "Disallow: /chat\n"
+            "Disallow: /research\n"
+            "Disallow: /librarian\n"
+            "Disallow: /academic\n"
+            "Disallow: /analytics\n"
+            "Disallow: /api/\n"
+            "Disallow: /read\n"
+            "Disallow: /papers/\n"
+            "Disallow: /open/\n"
+        )
+        resp = make_response(body, 200)
+        resp.headers["Content-Type"] = "text/plain; charset=utf-8"
+        resp.headers["Cache-Control"] = f"public, max-age={STATIC_CACHE_MAX_AGE}"
+        return resp
+
     @app.get("/ui/assets/<path:filename>")
     @app.get("/assets/<path:filename>")
     def ui_assets(filename):

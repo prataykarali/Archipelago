@@ -11,7 +11,7 @@ const FALLBACK_SUGGESTED_QUESTIONS = [
     'Explain the main components of retrieval augmented generation (RAG).',
     'Compare TCP Reno and BBR congestion control in high-throughput networks.',
     'How does the Linux Completely Fair Scheduler choose processes to run?',
-    'How do compilers transform source code into machine instructions?',
+    'How do write-ahead logging protocols preserve durability during database recovery?',
     'Explain singular value decomposition and its relation to eigenvalues.',
     'What are the risks of branch prediction and speculative execution?',
     'How does base-and-bounds address translation protect process memory?',

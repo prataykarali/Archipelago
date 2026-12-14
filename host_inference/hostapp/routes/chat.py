@@ -655,6 +655,11 @@ def register(app: Flask, ctx: AppContext) -> None:
             # Citation prep lives inside try: a failure here must still emit framing, not hang.
             try:
                 payload = dict(prepared.get("payload") or {})
+                payload.setdefault("evidence_qualification_status", "legacy_bounded_candidate" if oa_only else "fixture_bounded")
+                payload.setdefault("graph_contribution", {"graph_used": False, "accepted_semantic_edges": 0})
+                payload.setdefault("graph_validation_state", {"v5_accepted_semantic_edges": 0, "graph_qualified": False})
+                payload.setdefault("limitations", ["V5 corpus has 0 serving-eligible passages and 0 accepted semantic edges."])
+                payload.setdefault("abstention_rationale", payload.get("policy_rationale"))
                 sanitized_initial = sanitize_citations(
                     payload.get("citations"), open_access_only=oa_only
                 )

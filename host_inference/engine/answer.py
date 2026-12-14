@@ -711,6 +711,17 @@ class Engine:
         payload["trace"]["response_mode"] = mode_val
         payload["trace"]["response_status"] = payload["response_status"]
         payload["trace"]["policy_priority"] = decision.rule_priority
+        payload.setdefault("evidence_qualification_status", "legacy_bounded_candidate" if self.catalog.candidate_passages_info.get("corpus_version") else "fixture_only")
+        payload.setdefault("graph_contribution", {"graph_used": False, "hops": int(payload["trace"].get("graph_hops") or 0), "accepted_semantic_edges": 0})
+        payload.setdefault("graph_validation_state", {"v5_accepted_semantic_edges": 0, "graph_qualified": False, "fixture_status": "PENDING_REVIEW"})
+        payload.setdefault(
+            "limitations",
+            [
+                "V5 corpus has 0 serving-eligible passages and 0 accepted semantic graph edges.",
+                "Runtime fixture graph contains unreviewed candidate edges.",
+            ],
+        )
+        payload.setdefault("abstention_rationale", decision.rationale if mode_val in (8, 11, 12) else None)
 
         return {
             "route": route,
@@ -1072,19 +1083,28 @@ class Engine:
         payload["logs"].append(
             {"step": selected["provider"], "status": "ok", "details": selected["model"]}
         )
+        _control_re = re.compile(r"\[(?:STREAM_META:[^\]]*|STREAM_START|STREAM_DONE|STREAM_(?:TRUNCATED|INCOMPLETE):[^\]]*|CLEAN|MODEL_REWRITE)\]")
+        def _scrub_stream_delta(chunk: str) -> str:
+            return _control_re.sub("", chunk) if "[" in chunk else chunk
+
         yield json.dumps(payload) + "\n[STREAM_START]\n"
-        streamed_chunks: list[str] = [first_token]
-        yielded_len = len(first_token)
-        yield first_token
+        first_clean = _scrub_stream_delta(first_token)
+        streamed_chunks: list[str] = [first_clean] if first_clean else []
+        yielded_len = len(first_clean)
+        if first_clean:
+            yield first_clean
         hit_stream_deadline = False
         if stream is not None:
             for tok in stream:
                 if time.perf_counter() >= deadline:
                     hit_stream_deadline = True
                     break
-                streamed_chunks.append(tok)
-                yielded_len += len(tok)
-                yield tok
+                tok_clean = _scrub_stream_delta(tok)
+                if not tok_clean:
+                    continue
+                streamed_chunks.append(tok_clean)
+                yielded_len += len(tok_clean)
+                yield tok_clean
         outcome = last_stream_outcome()
         mid_stream_err = last_provider_error()
         outcome_status = (
@@ -1219,19 +1239,20 @@ class Engine:
         """
         requested = inventory.extract_title(query)
         opac_holding = None
-        try:
-            from hostapp import koha_bridge  # type: ignore[import-not-found]
-        except ImportError:
+        if not is_open_access_profile():
             try:
-                from ..hostapp import koha_bridge  # type: ignore[import-not-found]
+                from hostapp import koha_bridge  # type: ignore[import-not-found]
             except ImportError:
-                koha_bridge = None
-        if koha_bridge is not None and hasattr(koha_bridge, "lookup_chat_library_holding"):
-            try:
-                opac_holding = koha_bridge.lookup_chat_library_holding(requested or query)
-            except Exception:
-                opac_holding = None
-        if isinstance(opac_holding, dict) and opac_holding.get("title"):
+                try:
+                    from ..hostapp import koha_bridge  # type: ignore[import-not-found]
+                except ImportError:
+                    koha_bridge = None
+            if koha_bridge is not None and hasattr(koha_bridge, "lookup_chat_library_holding"):
+                try:
+                    opac_holding = koha_bridge.lookup_chat_library_holding(requested or query)
+                except Exception:
+                    opac_holding = None
+        if not is_open_access_profile() and isinstance(opac_holding, dict) and opac_holding.get("title"):
             title = str(opac_holding.get("title") or requested)
             author = str(opac_holding.get("author") or "").strip()
             call_num = str(opac_holding.get("call_number") or "Check OPAC record").strip()

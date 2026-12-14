@@ -104,7 +104,7 @@ function _renderCitation(cite, index) {
                             <i class="fa-solid ${cat.icon} text-[8px]"></i>
                             <span>${cat.label}</span>
                         </span>
-                        ${page ? `<span class="text-[9px] text-amber-300 font-mono font-bold ml-auto px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/20">${page}</span>` : ''}
+                        ${page ? `<span class="text-[9px] text-amber-300 font-mono font-bold ml-auto px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/20">${_escHTML(page)}</span>` : ''}
                     </div>
                     <p class="text-xs font-bold text-gray-100 group-hover:text-white leading-snug">${_escHTML(title)}</p>
                     <div class="text-[10px] text-gray-400 mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5">

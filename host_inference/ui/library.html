@@ -617,18 +617,21 @@
 
 
       const tocContainer = document.getElementById('book-toc-list');
-      const tocItems = b.toc || [
-        { title: 'Chapter 1: Overview & Theoretical Foundations', page: 1 },
-        { title: 'Chapter 2: Methods & Analytical Formulation', page: 45 },
-        { title: 'Chapter 3: Experimental Evaluation', page: 92 },
-        { title: 'Chapter 4: Synthesis & Conclusions', page: 148 }
-      ];
-      tocContainer.innerHTML = tocItems.map(c => `
-        <div onclick="openChapterPage('${encodeURIComponent(b.id || b.pdf || '')}', ${c.page}, ${b.isPearson ? 'true' : 'false'})" class="flex items-center justify-between p-2 rounded bg-white/5 border border-white/5 hover:border-purple-500/30 hover:bg-white/10 transition-colors text-xs text-white/80 cursor-pointer group" title="Open Chapter (Page ${c.page})">
-          <span class="font-medium truncate pr-2 group-hover:text-purple-300 transition-colors">${c.title}</span>
-          <span class="font-mono text-purple-400/80 text-[10px] shrink-0 font-semibold">p. ${c.page} ↗</span>
-        </div>
-      `).join('');
+      const tocItems = Array.isArray(b.toc) ? b.toc : [];
+      if (tocItems.length === 0) {
+        tocContainer.innerHTML = '<div class="p-2.5 rounded bg-white/5 border border-white/10 text-xs text-white/60">Table of contents metadata is not indexed for this resource.</div>';
+      } else {
+        tocContainer.innerHTML = tocItems.map(c => {
+          const safeTitle = _esc(c.title || 'Section');
+          const safePage = Math.max(1, Number(c.page || 1));
+          const safeDoc = encodeURIComponent(b.id || b.pdf || '');
+          const isP = b.isPearson ? 'true' : 'false';
+          return `<div onclick="openChapterPage('${safeDoc}', ${safePage}, ${isP})" class="flex items-center justify-between p-2 rounded bg-white/5 border border-white/5 hover:border-purple-500/30 hover:bg-white/10 transition-colors text-xs text-white/80 cursor-pointer group" title="Open Chapter (Page ${safePage})">
+            <span class="font-medium truncate pr-2 group-hover:text-purple-300 transition-colors">${safeTitle}</span>
+            <span class="font-mono text-purple-400/80 text-[10px] shrink-0 font-semibold">p. ${safePage} ↗</span>
+          </div>`;
+        }).join('');
+      }
     }
 
     document.getElementById('book-prev-btn').onclick = () => {
@@ -672,11 +675,11 @@
       }
       tbody.innerHTML = items.map((h, i) => `
         <tr class="hover:bg-white/5 transition-colors">
-          <td class="p-3.5 font-medium text-white max-w-xs truncate">${i + 1}. ${h.title}</td>
-          <td class="p-3.5 text-white/70">${h.author || 'Unknown'}</td>
-          <td class="p-3.5 text-white/60">${h.publisher || 'Unknown'}</td>
-          <td class="p-3.5 font-mono text-blue-300 text-[11px]">${h.accession || 'N/A'}</td>
-          <td class="p-3.5 text-right font-bold ${h.available_copies > 0 ? 'text-emerald-400' : 'text-rose-400'}">${h.available_ratio || `${h.available_copies} / ${h.no_of_copies}`}</td>
+          <td class="p-3.5 font-medium text-white max-w-xs truncate">${i + 1}. ${_esc(h.title || '')}</td>
+          <td class="p-3.5 text-white/70">${_esc(h.author || 'Unknown')}</td>
+          <td class="p-3.5 text-white/60">${_esc(h.publisher || 'Unknown')}</td>
+          <td class="p-3.5 font-mono text-blue-300 text-[11px]">${_esc(h.accession || 'N/A')}</td>
+          <td class="p-3.5 text-right font-bold ${h.available_copies > 0 ? 'text-emerald-400' : 'text-rose-400'}">${_esc(h.available_ratio || `${Number(h.available_copies || 0)} / ${Number(h.no_of_copies || 0)}`)}</td>
         </tr>
       `).join('');
     }
@@ -711,11 +714,11 @@
       const tbody = document.getElementById('journals-table-body');
       tbody.innerHTML = items.slice(0, 200).map(j => `
         <tr class="hover:bg-white/5 transition-colors">
-          <td class="p-3 text-white font-medium">${j.title}</td>
-          <td class="p-3 text-white/70">${j.vol}</td>
-          <td class="p-3 text-white/50">${j.date || '—'}</td>
+          <td class="p-3 text-white font-medium">${_esc(j.title || '')}</td>
+          <td class="p-3 text-white/70">${_esc(j.vol || '')}</td>
+          <td class="p-3 text-white/50">${_esc(j.date || '—')}</td>
           <td class="p-3 text-right">
-            <span class="px-2 py-0.5 rounded text-[10px] font-mono ${j.status === 'Arrived' ? 'bg-emerald-500/20 text-emerald-300' : j.status === 'Late' ? 'bg-rose-500/20 text-rose-300' : 'bg-amber-500/20 text-amber-300'}">${j.status || 'Expected'}</span>
+            <span class="px-2 py-0.5 rounded text-[10px] font-mono ${j.status === 'Arrived' ? 'bg-emerald-500/20 text-emerald-300' : j.status === 'Late' ? 'bg-rose-500/20 text-rose-300' : 'bg-amber-500/20 text-amber-300'}">${_esc(j.status || 'Expected')}</span>
           </td>
         </tr>
       `).join('');
@@ -731,8 +734,8 @@
       const container = document.getElementById('subj-summary-cards');
       container.innerHTML = items.slice(0, 120).map(sc => `
         <div class="p-3 rounded-lg bg-black/40 border border-white/10">
-          <div class="text-xs text-white/80 font-medium truncate">${sc.subject}</div>
-          <div class="text-lg font-black text-purple-400 mt-1">${sc.total_titles}</div>
+          <div class="text-xs text-white/80 font-medium truncate">${_esc(sc.subject || '')}</div>
+          <div class="text-lg font-black text-purple-400 mt-1">${Number(sc.total_titles || 0)}</div>
         </div>
       `).join('');
     }
@@ -746,10 +749,10 @@
       const tbody = document.getElementById('subj-detail-table-body');
       tbody.innerHTML = items.slice(0, 200).map(st => `
         <tr class="hover:bg-white/5 transition-colors">
-          <td class="p-3 text-amber-300/80 font-mono text-[11px]">${st.subject}</td>
-          <td class="p-3 text-white font-medium">${st.title}</td>
-          <td class="p-3 text-white/60">${st.author || '—'}</td>
-          <td class="p-3 text-right text-white/50">${st.year || '—'}</td>
+          <td class="p-3 text-amber-300/80 font-mono text-[11px]">${_esc(st.subject || '')}</td>
+          <td class="p-3 text-white font-medium">${_esc(st.title || '')}</td>
+          <td class="p-3 text-white/60">${_esc(st.author || '—')}</td>
+          <td class="p-3 text-right text-white/50">${_esc(st.year || '—')}</td>
         </tr>
       `).join('');
     }
@@ -1052,9 +1055,9 @@
         }
         document.getElementById('jobs-list').innerHTML = jobs.slice(0, 10).map(j =>
           `<div style="padding: 0.3rem 0; border-bottom: 1px solid rgba(255,255,255,0.05);">
-            <span style="color: #a78bfa;">${j.job_id?.slice(0,8) || '?'}</span> —
-            <span>${j.source_filename || '?'}</span> —
-            <span style="color: ${j.status === 'complete' ? '#10b981' : j.status === 'failed' ? '#ef4444' : '#f59e0b'};">${j.status || '?'}</span>
+            <span style="color: #a78bfa;">${_esc(String(j.job_id || '?').slice(0,8))}</span> —
+            <span>${_esc(j.source_filename || '?')}</span> —
+            <span style="color: ${j.status === 'complete' ? '#10b981' : j.status === 'failed' ? '#ef4444' : '#f59e0b'};">${_esc(j.status || '?')}</span>
           </div>`
         ).join('');
       } catch (err) {

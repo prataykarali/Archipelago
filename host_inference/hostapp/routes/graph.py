@@ -6,7 +6,6 @@ than ever shipping the whole graph to the browser.
 
 from __future__ import annotations
 
-from collections import deque
 from pathlib import PurePosixPath
 import threading
 from typing import Any
@@ -139,6 +138,8 @@ def _edge_payload(graph: Any, source: str, target: str, relation: str) -> dict[s
         "target": target,
         "rel_label": relation,
         "source_ref": source_ref,
+        "validation_state": "candidate_unreviewed",
+        "human_verified": False,
     }
     if evidence:
         data["evidence"] = evidence
@@ -185,6 +186,8 @@ def _full_graph_payload(graph: Any) -> dict[str, Any]:
         },
         "corpus_source": getattr(graph, "corpus_source", "unknown"),
         "graph_version": getattr(graph, "graph_version", "unknown"),
+        "graph_qualified": False,
+        "accepted_semantic_edges": 0,
         "last_sync": getattr(graph, "last_sync", None),
     }
     with _GRAPH_CACHE_LOCK:
@@ -212,7 +215,7 @@ def register(app: Flask, ctx: AppContext) -> None:
             if item["data"]["source"] in ids and item["data"]["target"] in ids
         ]
         edges = sorted(candidates, key=lambda row: row["data"]["id"])[:GRAPH_HUB_EDGE_LIMIT]
-        return jsonify({"nodes": nodes, "edges": edges, "counts": payload["counts"]})
+        return jsonify({"nodes": nodes, "edges": edges, "counts": payload["counts"], "graph_qualified": False, "accepted_semantic_edges": 0})
 
     @app.get("/api/research/graph/full")  # type: ignore[misc]
     def graph_full() -> ResponseReturnValue:
@@ -284,6 +287,8 @@ def register(app: Flask, ctx: AppContext) -> None:
                 "corpus_source": payload["corpus_source"],
                 "offset": offset,
                 "graph_version": payload["graph_version"],
+                "graph_qualified": False,
+                "accepted_semantic_edges": 0,
                 "last_sync": payload["last_sync"],
                 "next_offset": offset + size if offset + size < len(nodes) else None,
                 "matched_total": len(nodes),
@@ -341,4 +346,4 @@ def register(app: Flask, ctx: AppContext) -> None:
                 continue
             seen_edges.add(key)
             edges.append(_edge_payload(graph, source, target, relation))
-        return jsonify({"target_id": target_id, "nodes": nodes, "edges": edges})
+        return jsonify({"target_id": target_id, "nodes": nodes, "edges": edges, "graph_qualified": False, "accepted_semantic_edges": 0})
