@@ -2,9 +2,9 @@ name: Archipelago CI
 
 on:
   push:
-    branches: [main, develop, sigir/vercel-layout-v1]
+    branches: [main, develop, sigir, blue]
   pull_request:
-    branches: [main, develop, sigir/vercel-layout-v1]
+    branches: [main, develop, sigir, blue]
 
 concurrency:
   group: ci-${{ github.ref }}
