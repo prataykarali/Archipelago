@@ -230,8 +230,14 @@ class CacheService:
         return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
     def generate_cache_key(self, norm_query: str) -> str:
-        """Versioned cache key incorporating graph, library, model, and prompt versions."""
-        raw = f"{norm_query}:{self.graph_version}:{self.library_version}:{self.model_version}:{self.prompt_version}"
+        """Versioned cache key incorporating runtime manifest, graph, library, model, and prompt versions."""
+        try:
+            from engine.runtime_manifest import load_runtime_manifest
+
+            mf_ver = ":".join(load_runtime_manifest().cache_version_tuple())
+        except Exception:
+            mf_ver = "manifest_unknown"
+        raw = f"{norm_query}:{mf_ver}:{self.graph_version}:{self.library_version}:{self.model_version}:{self.prompt_version}"
         return self.hash_str(raw)
 
     def build_versioned_key(
@@ -246,15 +252,22 @@ class CacheService:
         reply_detail: str = "standard",
         template_id: str = "",
     ) -> str:
-        """Build a strictly versioned, tenant-isolated cache key."""
+        """Build a strictly versioned, tenant-isolated, manifest-bound cache key."""
         norm_query = self.normalize_query(query)
         if not norm_query:
             return ""
+        try:
+            from engine.runtime_manifest import load_runtime_manifest
+
+            mf_tuple = "|".join(load_runtime_manifest().cache_version_tuple())
+        except Exception:
+            mf_tuple = "manifest_unknown"
         raw = "|".join(
             [
                 norm_query,
                 tenant_scope or "public",
                 access_profile or "open_access",
+                mf_tuple,
                 graph_version or self.graph_version,
                 corpus_version or self.library_version,
                 release_sha or "unknown",
@@ -266,9 +279,11 @@ class CacheService:
         )
         return self.hash_str(raw)
 
-    def get_versioned_entry(self, cache_key: str) -> dict[str, Any] | None:
-        """Read a versioned, tenant-isolated entry from the in-memory response cache."""
-        if not cache_key:
+    def get_versioned_entry(
+        self, cache_key: str, *, fresh_run: bool = False
+    ) -> dict[str, Any] | None:
+        """Read a versioned, tenant-isolated entry unless ``fresh_run`` bypasses cache."""
+        if not cache_key or fresh_run:
             return None
         now = time.time()
         with self._lock:
@@ -278,6 +293,24 @@ class CacheService:
                 entry["last_hit_at"] = datetime.now(UTC).isoformat()
                 return dict(entry)
         return None
+
+    def invalidate_user_entries(self, tenant_scope: str = "") -> int:
+        """Invalidate cached responses for ``tenant_scope`` (or all response entries if empty)."""
+        removed = 0
+        with self._lock:
+            if not tenant_scope:
+                removed = len(self._mem_response)
+                self._mem_response.clear()
+                return removed
+            victim_keys = [
+                k
+                for k, v in self._mem_response.items()
+                if isinstance(v, dict) and v.get("tenant_scope") == tenant_scope
+            ]
+            for k in victim_keys:
+                del self._mem_response[k]
+                removed += 1
+        return removed
 
     def set_versioned_entry(
         self,

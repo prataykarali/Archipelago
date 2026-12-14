@@ -2,6 +2,7 @@
 const MARKER_TAIL_GUARD = 512;
 const STREAM_STATUS_RE = /\[(STREAM_TRUNCATED|STREAM_INCOMPLETE):([a-zA-Z0-9_-]+)\]/g;
 const STREAM_META_RE = /\[STREAM_META:(\{[^\n]*\})\]/g;
+const STAGE_EVENT_RE = /\[STAGE_EVENT:(\{[^\n]*\})\]/g;
 
 /**
  * Split ``incoming`` into a safe-to-consume prefix and a trailing guard slice
@@ -107,6 +108,20 @@ export function extractStreamStatusMarkers(text) {
             }
         } catch (_err) {
             // Ignore malformed terminal metadata frame
+        }
+        return '';
+    });
+    cleaned = cleaned.replace(STAGE_EVENT_RE, (_m, evJson) => {
+        try {
+            const ev = JSON.parse(evJson);
+            if (window && window._lastChatMetadata) {
+                if (!Array.isArray(window._lastChatMetadata.stage_events)) {
+                    window._lastChatMetadata.stage_events = [];
+                }
+                window._lastChatMetadata.stage_events.push(ev);
+            }
+        } catch (_err) {
+            // Ignore malformed stage event frame
         }
         return '';
     });

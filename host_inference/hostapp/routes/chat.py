@@ -448,8 +448,10 @@ def register(app: Flask, ctx: AppContext) -> None:
             else f"open:{access_profile}"
         )
         effective_detail = str(reply_detail or "standard")
+        fresh_run = bool(body.get("fresh_run") or body.get("bypass_cache"))
         cache_eligible = (
             not history
+            and not fresh_run
             and getattr(ctx, "cache_service", None) is not None
             and callable(getattr(ctx.cache_service, "build_versioned_key", None))
         )
@@ -478,7 +480,7 @@ def register(app: Flask, ctx: AppContext) -> None:
         )
 
         if cache_key and callable(getattr(ctx.cache_service, "get_versioned_entry", None)):
-            cached = ctx.cache_service.get_versioned_entry(cache_key)
+            cached = ctx.cache_service.get_versioned_entry(cache_key, fresh_run=fresh_run)
             if (
                 isinstance(cached, dict)
                 and cached.get("text")
@@ -586,7 +588,9 @@ def register(app: Flask, ctx: AppContext) -> None:
         ctx.cache_metrics.record_request()
         ctx.cache_metrics.record_miss()
         cache_status_label = (
-            "miss" if cache_key else ("bypass_history" if history else "miss_no_reuse")
+            "fresh_bypass"
+            if fresh_run
+            else ("miss" if cache_key else ("bypass_history" if history else "miss_no_reuse"))
         )
 
         logger = current_app.logger
@@ -691,11 +695,14 @@ def register(app: Flask, ctx: AppContext) -> None:
                     annotate_trace(payload, timing=payload["stage_timings_ms"])
                     payload["trace"]["evidence_backed"] = payload["evidence_backed"]
                     yield json.dumps(payload) + STREAM_MARKER
+                    for st_name in ("I1_interpret_plan", "I2_retrieve", "I6_qualify", "I7_sufficiency", "I8_synthesize"):
+                        yield f"\n[STAGE_EVENT:{json.dumps({'stage': st_name, 'status': 'done', 'request_id': request_id})}]\n"
                     clean_text, _removed = validate_response_citations(
                         str(prepared.get("text") or ""),
                         canonical_citations,
                     )
                     yield clean_text
+                    yield f"\n[STAGE_EVENT:{json.dumps({'stage': 'I9_verify', 'status': 'done', 'request_id': request_id})}]\n"
                     total_now = round((time.perf_counter() - t_req_start) * 1000, 1)
                     yield (
                         "\n[STREAM_META:"
@@ -807,8 +814,19 @@ def register(app: Flask, ctx: AppContext) -> None:
                                 annotate_trace(meta, timing=meta["stage_timings_ms"])
                                 meta["trace"]["evidence_backed"] = evidence_backed
                                 captured_meta = dict(meta)
-                            yield json.dumps(meta) + STREAM_MARKER + rest
+                            yield json.dumps(meta) + STREAM_MARKER
+                            for st_name in (
+                                "I1_interpret_plan",
+                                "I2_retrieve",
+                                "I6_qualify",
+                                "I7_sufficiency",
+                                "I8_synthesize",
+                            ):
+                                yield (
+                                    f"\n[STAGE_EVENT:{json.dumps({'stage': st_name, 'status': 'done', 'request_id': request_id})}]\n"
+                                )
                             if rest:
+                                yield rest
                                 captured_prose.append(rest)
                             continue
                         if "[STREAM_META:" in chunk:
@@ -904,8 +922,37 @@ def register(app: Flask, ctx: AppContext) -> None:
                         if full_text:
                             ctx.cache_service.set_versioned_entry(
                                 cache_key,
-                                {"metadata": captured_meta, "text": full_text},
+                                {
+                                    "tenant_scope": tenant_scope,
+                                    "metadata": captured_meta,
+                                    "text": full_text,
+                                },
                             )
+                yield f"\n[STAGE_EVENT:{json.dumps({'stage': 'I9_verify', 'status': 'done', 'request_id': request_id})}]\n"
+                import os as _os
+
+                audit_path = _os.environ.get("ARCHIPELAGO_AUDIT_LOG_PATH", "").strip()
+                if audit_path:
+                    try:
+                        from engine.stages.verify_audit import scrub_secrets
+
+                        with open(audit_path, "a", encoding="utf-8") as fh:
+                            fh.write(
+                                json.dumps(
+                                    scrub_secrets(
+                                        {
+                                            "request_id": request_id,
+                                            "query": query,
+                                            "cache_status": cache_status_label,
+                                            "release_sha": release_sha,
+                                        }
+                                    ),
+                                    sort_keys=True,
+                                )
+                                + "\n"
+                            )
+                    except OSError:
+                        pass
                 yield "\n[STREAM_DONE]\n"
             except Exception as exc:
                 logger.error("Chat stream error: %s", exc)
