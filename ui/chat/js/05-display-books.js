@@ -186,6 +186,7 @@ function displayBooks() {
                 year: doc.year || 2025,
                 pdf: hasPdf ? doc.pdf : null,
                 open_url: doc.open_url || '',
+                hf_url: doc.hf_url || '',
                 is_pearson: Boolean(doc.is_pearson || doc.collection === 'library_pearson'),
                 book_type: doc.book_type || 'pdf',
                 page_verified: Boolean(doc.page_verified),
@@ -248,6 +249,7 @@ async function renderBookStack() {
                         book_type: doc.book_type || 'pdf',
                         page_verified: Boolean(doc.page_verified),
                         open_url: doc.open_url || '',
+                        hf_url: doc.hf_url || '',
                         pdf: doc.pdf || '',
                         topics: doc.topics || [],
                         pages: []

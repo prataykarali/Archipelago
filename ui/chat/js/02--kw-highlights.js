@@ -179,32 +179,32 @@ import { state } from './00-state.js';
         }).catch(() => {});
         }
 
-        const HF_DATASET_BASE = 'https://huggingface.co/datasets/Prataykarali/Library_books/blob/b0561c76a4c5a7a8cb1fe3bd91b389280d504cbd';
+        const HF_DATASET_BASE = 'https://huggingface.co/datasets/Prataykarali/Library_books/blob/0bd19a9b115ddf76cb9d0a918243e5bf3a2603c7';
 
         const HF_CANONICAL_DOCS = {
-            'deisenroth_math_for_ml.pdf': 'textbooks/Deisenroth_Math_For_ML.pdf',
-            'deisenroth_math_for_ml': 'textbooks/Deisenroth_Math_For_ML.pdf',
-            'book_math_for_machine_learning_2020': 'textbooks/Deisenroth_Math_For_ML.pdf',
-            'math_for_ml': 'textbooks/Deisenroth_Math_For_ML.pdf',
-            'attention_is_all_you_need': 'papers/Vaswani2017_Attention_Is_All_You_Need.pdf',
-            'vaswani2017_attention_is_all_you_need.pdf': 'papers/Vaswani2017_Attention_Is_All_You_Need.pdf',
-            'paper_attention_is_all_you_need_2017': 'papers/Vaswani2017_Attention_Is_All_You_Need.pdf',
-            'bert_paper': 'papers/Devlin2018_BERT.pdf',
-            'devlin2018_bert.pdf': 'papers/Devlin2018_BERT.pdf',
-            'hu2021_lora.pdf': 'papers/Hu2021_LoRA.pdf',
-            'lora_paper': 'papers/Hu2021_LoRA.pdf',
-            'dettmers2023_qlora.pdf': 'papers/Dettmers2023_QLoRA.pdf',
-            'lewis2020_rag.pdf': 'papers/Lewis2020_RAG.pdf',
-            'rag_paper': 'papers/Lewis2020_RAG.pdf',
-            'edge2024_graphrag.pdf': 'papers/Edge2024_GraphRAG.pdf',
-            'graphrag_ms': 'papers/Edge2024_GraphRAG.pdf',
-            'goodfellow2014_gan.pdf': 'papers/Goodfellow2014_GAN.pdf',
-            'deep_learning_goodfellow': 'papers/Goodfellow2014_GAN.pdf',
-            'paper_goodfellow_2014_gan': 'papers/Goodfellow2014_GAN.pdf',
-            'kwon2023_vllm.pdf': 'papers/Kwon2023_vLLM.pdf',
-            'brown2020_gpt3.pdf': 'papers/Brown2020_GPT3.pdf',
-            'bahdanau2014_attention.pdf': 'papers/Bahdanau2014_Attention.pdf',
-            'hochreiter1997_lstm.pdf': 'papers/Hochreiter1997_LSTM.pdf',
+            'deisenroth_math_for_ml.pdf': 'sigir2027_verified_v5/documents/books/Deisenroth_Math_For_ML.pdf',
+            'deisenroth_math_for_ml': 'sigir2027_verified_v5/documents/books/Deisenroth_Math_For_ML.pdf',
+            'book_math_for_machine_learning_2020': 'sigir2027_verified_v5/documents/books/Deisenroth_Math_For_ML.pdf',
+            'math_for_ml': 'sigir2027_verified_v5/documents/books/Deisenroth_Math_For_ML.pdf',
+            'attention_is_all_you_need': 'sigir2027_verified_v5/documents/papers/Vaswani2017_Attention_Is_All_You_Need.pdf',
+            'vaswani2017_attention_is_all_you_need.pdf': 'sigir2027_verified_v5/documents/papers/Vaswani2017_Attention_Is_All_You_Need.pdf',
+            'paper_attention_is_all_you_need_2017': 'sigir2027_verified_v5/documents/papers/Vaswani2017_Attention_Is_All_You_Need.pdf',
+            'bert_paper': 'sigir2027_verified_v5/documents/papers/Devlin2018_BERT.pdf',
+            'devlin2018_bert.pdf': 'sigir2027_verified_v5/documents/papers/Devlin2018_BERT.pdf',
+            'hu2021_lora.pdf': 'sigir2027_verified_v5/documents/papers/Hu2021_LoRA.pdf',
+            'lora_paper': 'sigir2027_verified_v5/documents/papers/Hu2021_LoRA.pdf',
+            'dettmers2023_qlora.pdf': 'sigir2027_verified_v5/documents/papers/Dettmers2023_QLoRA.pdf',
+            'lewis2020_rag.pdf': 'sigir2027_verified_v5/documents/papers/Lewis2020_RAG.pdf',
+            'rag_paper': 'sigir2027_verified_v5/documents/papers/Lewis2020_RAG.pdf',
+            'edge2024_graphrag.pdf': 'sigir2027_verified_v5/documents/papers/Edge2024_GraphRAG.pdf',
+            'graphrag_ms': 'sigir2027_verified_v5/documents/papers/Edge2024_GraphRAG.pdf',
+            'goodfellow2014_gan.pdf': 'sigir2027_verified_v5/documents/papers/Goodfellow2014_GAN.pdf',
+            'deep_learning_goodfellow': 'sigir2027_verified_v5/documents/papers/Goodfellow2014_GAN.pdf',
+            'paper_goodfellow_2014_gan': 'sigir2027_verified_v5/documents/papers/Goodfellow2014_GAN.pdf',
+            'kwon2023_vllm.pdf': 'sigir2027_verified_v5/documents/papers/Kwon2023_vLLM.pdf',
+            'brown2020_gpt3.pdf': 'sigir2027_verified_v5/documents/papers/Brown2020_GPT3.pdf',
+            'bahdanau2014_attention.pdf': 'sigir2027_verified_v5/documents/papers/Bahdanau2014_Attention.pdf',
+            'hochreiter1997_lstm.pdf': 'sigir2027_verified_v5/documents/papers/Hochreiter1997_LSTM.pdf',
         };
 
         function getPearsonBookEntry(identifier) {
@@ -337,7 +337,7 @@ import { state } from './00-state.js';
                 canonicalDoc = HF_CANONICAL_DOCS[baseName];
             } else if (HF_CANONICAL_DOCS[cleanDoc.toLowerCase()]) {
                 canonicalDoc = HF_CANONICAL_DOCS[cleanDoc.toLowerCase()];
-            } else if (!canonicalDoc.startsWith('papers/') && !canonicalDoc.startsWith('textbooks/') && !canonicalDoc.startsWith('archipelago-books-cs/') && !canonicalDoc.startsWith('books/')) {
+            } else if (!canonicalDoc.startsWith('papers/') && !canonicalDoc.startsWith('textbooks/') && !canonicalDoc.startsWith('archipelago-books-cs/') && !canonicalDoc.startsWith('books/') && !canonicalDoc.startsWith('sigir2027_verified_v5/')) {
                 canonicalDoc = '';
             }
 

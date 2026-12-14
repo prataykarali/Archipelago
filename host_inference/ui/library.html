@@ -679,6 +679,8 @@
         const bookId = book.id || book.pearson_book_id || book.isbn || '';
         const page = Math.max(1, Number(book.page || book.page_number || 1));
         window.open(`/open/${encodeURIComponent(bookId)}?page=${page}`, '_blank', 'noopener,noreferrer');
+      } else if (book.open_url && /^https?:\/\//i.test(book.open_url)) {
+        window.open(book.open_url, '_blank', 'noopener,noreferrer');
       } else {
         const bookId = book.id || book.pdf || book.title || '';
         const page = Math.max(1, Number(book.page || book.page_number || 1));

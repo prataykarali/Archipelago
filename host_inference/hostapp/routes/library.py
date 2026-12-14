@@ -10,8 +10,10 @@ from __future__ import annotations
 from engine.access_profile import (
     active_access_profile,
     d14_canonical_oa_url,
+    is_d14_excluded_commercial,
     is_institutional_card,
     is_open_access_profile,
+    is_restricted_artifact_path,
     load_d14_source_registry,
 )
 from engine.provenance import (
@@ -28,7 +30,8 @@ from engine.provenance import (
     resolve_page_provenance,
 )
 from flask import Flask, current_app, jsonify, request
-from library_index import hf_title, load_hf_paths, paper_url
+from hf_revision import GRAPH_REPO, GRAPH_REVISION, LIBRARY_REPO
+from library_index import hf_blob_url, hf_title, load_hf_paths, paper_url
 from library_inventory import inventory_stats, load_inventory
 from library_registry import (
     eligible_pearson_entries,
@@ -100,16 +103,33 @@ def _catalog_document_domain(title_or_path: str, domain_hint: str = "") -> str:
     """Map any library document onto one of the 12 canonical CS/AI domains."""
     title_low = (title_or_path or "").lower()
     combined = f"{title_low} {(domain_hint or '').lower()}"
-    if any(k in title_low for k in ("ostep", "operating system", "paging", "virtual memory")):
+    if any(
+        k in title_low
+        for k in (
+            "ostep",
+            "operating system",
+            "paging",
+            "virtual memory",
+            "distributed-systems",
+            "distributed systems",
+            "da2020",
+        )
+    ):
         return "os"
     if any(
         k in title_low
-        for k in ("database", "dbms", "sql", "web technology", "web development", "html5")
+        for k in ("database", "dbms", "sql", "sqlite", "web technology", "web development", "html5")
     ):
         return "dbms"
-    if any(k in title_low for k in ("algorithm", "data structure", "programming in c")):
+    if any(
+        k in title_low
+        for k in ("algorithm", "data structure", "programming in c", "ods-pseudocode", "pseudocode")
+    ):
         return "dsa"
-    if any(k in title_low for k in ("cryptography", "network security", "constitutionalai")):
+    if any(
+        k in title_low
+        for k in ("cryptography", "network security", "constitutionalai", "security", "owasp")
+    ):
         return "sec"
     if any(
         k in title_low
@@ -118,19 +138,35 @@ def _catalog_document_domain(title_or_path: str, domain_hint: str = "") -> str:
         return "net"
     if any(k in title_low for k in ("compiler", "outlines", "willard2023")):
         return "cmp"
-    if any(k in combined for k in ("automata", "formal language", "turing")):
+    if any(k in combined for k in ("automata", "formal language", "turing", "computab")):
         return "aut"
-    if any(k in title_low for k in ("probability", "statistics", "kingma2013", "ho2020")):
+    if any(
+        k in title_low
+        for k in ("probability", "statistics", "openintro-statistics", "kingma2013", "ho2020")
+    ):
         return "prob"
     if any(
         k in title_low
-        for k in ("deisenroth", "math", "signal processing", "image processing", "quantitative")
+        for k in (
+            "deisenroth",
+            "math",
+            "linalg",
+            "comb-2017",
+            "dmoi3",
+            "mcs-2018",
+            "optimization",
+            "signal processing",
+            "image processing",
+            "quantitative",
+        )
     ):
         return "math"
     if any(
         k in title_low
         for k in (
             "software engineering",
+            "se-lifecycle",
+            "twelve_factor",
             "computer fundamentals",
             "objective english",
             "general knowledge",
@@ -177,6 +213,18 @@ def _catalog_document_domain(title_or_path: str, domain_hint: str = "") -> str:
             "nlp",
             "computer vision",
             "reinforcement",
+            "automl",
+            "metalearning",
+            "gat",
+            "gcn",
+            "react",
+            "chainofthought",
+            "dpo",
+            "alexnet",
+            "resnet",
+            "detection",
+            "segmentation",
+            "ntcir",
             "ai_ml",
             "aiml",
             "backpropagation",
@@ -253,33 +301,69 @@ def register(app: Flask, ctx: AppContext) -> None:
                         for p in manifest["hf_paths"]
                         if str(p).startswith("sigir2027_verified_v5/documents/")
                     ]
-            if open_only:
-                manifest["ebook_shelf"] = [
-                    item for item in manifest["ebook_shelf"] if not is_institutional_card(item)
-                ]
-            for item in manifest["ebook_shelf"]:
-                if isinstance(item, dict) and isinstance(item.get("toc"), list):
-                    titles = {str(t.get("title") or "") for t in item["toc"] if isinstance(t, dict)}
-                    if titles and titles.issubset(placeholder_titles):
-                        item["toc"] = [
-                            {"title": "TOC not indexed (catalogue-only metadata)", "page": None}
-                        ]
-            manifest["holdings"] = [] if open_only else rows
-            manifest["holdings_stats"] = inventory_stats([] if open_only else rows)
-            manifest["holdings_status"] = "open_access_excluded" if open_only else holdings_status
-            manifest["access_profile"] = active_access_profile()
-            manifest["open_access_only"] = open_only
-            if opac and not open_only:
-                manifest["opac_daily"] = opac.get("opac_daily")
-                manifest["koha_source_updated_at"] = opac.get("source_updated_at")
-                manifest["koha_stale"] = opac.get("stale")
-            return jsonify(manifest)
+                if open_only:
+                    manifest["ebook_shelf"] = [
+                        item for item in manifest["ebook_shelf"] if not is_institutional_card(item)
+                    ]
+                for item in manifest["ebook_shelf"]:
+                    if isinstance(item, dict) and isinstance(item.get("toc"), list):
+                        titles = {
+                            str(t.get("title") or "") for t in item["toc"] if isinstance(t, dict)
+                        }
+                        if titles and titles.issubset(placeholder_titles):
+                            item["toc"] = [
+                                {"title": "TOC not indexed (catalogue-only metadata)", "page": None}
+                            ]
+                manifest["holdings"] = [] if open_only else rows
+                manifest["holdings_stats"] = inventory_stats([] if open_only else rows)
+                manifest["holdings_status"] = (
+                    "open_access_excluded" if open_only else holdings_status
+                )
+                manifest["access_profile"] = active_access_profile()
+                manifest["open_access_only"] = open_only
+                if opac and not open_only:
+                    manifest["opac_daily"] = opac.get("opac_daily")
+                    manifest["koha_source_updated_at"] = opac.get("source_updated_at")
+                    manifest["koha_stale"] = opac.get("stale")
+                return jsonify(manifest)
 
         ebooks = [] if open_only else [public_book(book) for book in load_books()]
+        candidate = active_passages(getattr(getattr(ctx, "engine", None), "catalog", None))
+        seen_hf_shelf: set[str] = set()
+        if candidate is not None:
+            info = ctx.engine.catalog.candidate_passages_info
+            for cand_doc in catalog_payload(
+                candidate, str(info["corpus_version"]), str(info["sha256"])
+            ).get("documents", []):
+                doc_id = str(cand_doc.get("id") or "")
+                if not doc_id:
+                    continue
+                seen_hf_shelf.add(doc_id.rsplit("/", 1)[-1].lower())
+                item = dict(DATASET_BOOK)
+                item.update(
+                    {
+                        "id": doc_id,
+                        "title": cand_doc.get("title") or doc_id,
+                        "author": cand_doc.get("authors") or CATALOG_AUTHOR,
+                        "domain": cand_doc.get("dom_label") or "Open Access",
+                        "open_url": cand_doc.get("open_url") or cand_doc.get("source_url") or "",
+                        "desc": cand_doc.get("attribution_notice")
+                        or "Verified open-access passage source.",
+                        "evidence_state": cand_doc.get("evidence_state")
+                        or EVIDENCE_STATE_AVAILABLE_FULL_TEXT,
+                    }
+                )
+                ebooks.append(item)
+
+        hf_paths = sorted(
+            load_hf_paths(),
+            key=lambda p: (0 if "/" in p else 1, p.lower()),
+        )
         # §4: the shelf must match the catalog's dedupe, otherwise the same file
         # appears in one surface and not the other (basename collisions).
-        seen_hf_shelf: set[str] = set()
-        for path in load_hf_paths():
+        for path in hf_paths:
+            if "librarian_uploads/" in path.lower():
+                continue
             _shelf_base = path.rsplit("/", 1)[-1].lower()
             if _shelf_base in seen_hf_shelf:
                 continue
@@ -291,8 +375,13 @@ def register(app: Flask, ctx: AppContext) -> None:
                 {
                     "id": path,
                     "title": format_canonical_title(path, hf_title(path)),
-                    "domain": _dataset_domain(path),
+                    "author": CATALOG_AUTHOR,
+                    "domain": _DOMAIN_LABELS.get(
+                        _catalog_document_domain(path), _dataset_domain(path)
+                    ),
+                    "isPaper": _dataset_domain(path) == "Paper",
                     "open_url": paper_url(path, 1),
+                    "hf_url": hf_blob_url(LIBRARY_REPO, path),
                     "reader_base_url": paper_url(path, 1),
                     "evidence_state": EVIDENCE_STATE_AVAILABLE_FULL_TEXT,
                     "evidence_state_label": EVIDENCE_STATE_LABELS[
@@ -303,6 +392,20 @@ def register(app: Flask, ctx: AppContext) -> None:
                 }
             )
             ebooks.append(item)
+        ebooks.append(
+            {
+                **DATASET_BOOK,
+                "id": f"dataset:{GRAPH_REPO}",
+                "title": "Archipelago OKF & Concept Graph Dataset (Prataykarali/graphier)",
+                "author": f"Hugging Face Dataset ({GRAPH_REPO})",
+                "domain": "Graph & Knowledge Dataset",
+                "isPaper": False,
+                "open_url": f"https://huggingface.co/datasets/{GRAPH_REPO}/tree/{GRAPH_REVISION}",
+                "hf_url": f"https://huggingface.co/datasets/{GRAPH_REPO}/tree/{GRAPH_REVISION}",
+                "desc": f"Pinned academic concept & candidate graph dataset ({GRAPH_REVISION[:12]}).",
+                "toc": [{"title": "Browse HF graphier repository", "page": 1}],
+            }
+        )
         # Same closed-world rule as /api/catalog/all (§3, §4): the Library page must show the
         # identical dataset-backed collection, not a second, unfiltered one.
         if not open_only:
@@ -311,11 +414,14 @@ def register(app: Flask, ctx: AppContext) -> None:
                 item
                 for item in ebooks
                 if (
-                    pearson_eligibility(
-                        {"isbn": item.get("isbn"), "id": item.get("id")}, inventory
-                    )[0]
-                    if item.get("isbn")
-                    else is_dataset_pdf(item.get("id"), inventory)
+                    str(item.get("id") or "").startswith(("dataset:", "sigir2027_verified_v5/"))
+                    or (
+                        pearson_eligibility(
+                            {"isbn": item.get("isbn"), "id": item.get("id")}, inventory
+                        )[0]
+                        if item.get("isbn")
+                        else is_dataset_pdf(item.get("id"), inventory)
+                    )
                 )
             ]
         return jsonify(
@@ -323,10 +429,13 @@ def register(app: Flask, ctx: AppContext) -> None:
                 "access_profile": active_access_profile(),
                 "open_access_only": open_only,
                 "ebook_shelf": ebooks,
+                "hf_paths": [p for p in hf_paths if "librarian_uploads/" not in p.lower()],
+                "hf_library_repo": LIBRARY_REPO,
+                "hf_graphier_repo": GRAPH_REPO,
                 "ebook_stats": (
-                    f"{len(ebooks)} open-access documents"
+                    f"{len(ebooks)} open-access HF books, papers & datasets"
                     if open_only
-                    else f"{len(ebooks)} institutional e-books · passwords are not shown"
+                    else f"{len(ebooks)} institutional & open-access resources"
                 ),
                 "holdings": [] if open_only else rows,
                 "holdings_stats": inventory_stats([] if open_only else rows),
@@ -396,13 +505,113 @@ def register(app: Flask, ctx: AppContext) -> None:
 
     @app.get("/api/catalog/all")
     def catalog_all():
-        candidate = active_passages(getattr(ctx.engine, "catalog", None))
+        open_only = is_open_access_profile()
+        candidate = active_passages(getattr(getattr(ctx, "engine", None), "catalog", None))
         if candidate is not None:
             info = ctx.engine.catalog.candidate_passages_info
-            return jsonify(
-                catalog_payload(candidate, str(info["corpus_version"]), str(info["sha256"]))
+            base_payload = catalog_payload(
+                candidate, str(info["corpus_version"]), str(info["sha256"])
             )
-        open_only = is_open_access_profile()
+            docs = list(base_payload.get("documents") or [])
+            seen_ids = {str(d.get("id") or "") for d in docs}
+            seen_basenames = {
+                str(d.get("id") or "").rsplit("/", 1)[-1].lower() for d in docs if d.get("id")
+            }
+            for path in sorted(load_hf_paths(), key=lambda p: (0 if "/" in p else 1, p.lower())):
+                if "librarian_uploads/" in path.lower():
+                    continue
+                if open_only and (
+                    is_restricted_artifact_path(path) or is_d14_excluded_commercial(path)
+                ):
+                    continue
+                base = path.rsplit("/", 1)[-1].lower()
+                if path in seen_ids or base in seen_basenames:
+                    continue
+                seen_ids.add(path)
+                seen_basenames.add(base)
+                is_textbook = (
+                    "ostep" in path.lower()
+                    or "deisenroth" in path.lower()
+                    or "books/" in path.lower()
+                    or "textbooks/" in path.lower()
+                )
+                dom_key = _catalog_document_domain(path)
+                ostep = ostep_chapter_info(path) or {}
+                page_prov = resolve_page_provenance(path, 1)
+                docs.append(
+                    {
+                        "id": path,
+                        "title": format_canonical_title(path, hf_title(path)),
+                        "authors": CATALOG_AUTHOR,
+                        "year": CATALOG_YEAR,
+                        "cat": "textbook" if is_textbook else "paper",
+                        "dom": dom_key,
+                        "dom_label": _DOMAIN_LABELS.get(dom_key, "UNKNOWN"),
+                        "collection": "open_source",
+                        "is_pearson": False,
+                        "book_type": "pdf",
+                        "page_verified": False,
+                        "source_category": (
+                            "oa_full_text_textbook" if is_textbook else "oa_research_paper"
+                        ),
+                        "source_kind": SOURCE_KIND_VERIFIED_FULL_TEXT,
+                        "source_kind_label": SOURCE_KIND_LABELS[SOURCE_KIND_VERIFIED_FULL_TEXT],
+                        "evidence_state": EVIDENCE_STATE_AVAILABLE_FULL_TEXT,
+                        "evidence_state_label": EVIDENCE_STATE_LABELS[
+                            EVIDENCE_STATE_AVAILABLE_FULL_TEXT
+                        ],
+                        "clickable": True,
+                        "page_offset": page_prov["page_offset"],
+                        "open_url": paper_url(path, 1),
+                        "hf_url": hf_blob_url(LIBRARY_REPO, path),
+                        "pdf": path,
+                        "topics": ["Open Textbook" if is_textbook else "Open Research Paper"],
+                        **ostep,
+                    }
+                )
+            docs.append(
+                {
+                    "id": f"dataset:{GRAPH_REPO}",
+                    "title": f"Graphier Concept & Graph Dataset ({GRAPH_REPO})",
+                    "authors": f"Hugging Face Dataset ({GRAPH_REPO})",
+                    "year": CATALOG_YEAR,
+                    "cat": "reference",
+                    "dom": "ai",
+                    "dom_label": _DOMAIN_LABELS["ai"],
+                    "collection": "open_source",
+                    "is_pearson": False,
+                    "book_type": "dataset",
+                    "page_verified": False,
+                    "source_category": "hf_dataset_repository",
+                    "source_kind": "hf_dataset_repository",
+                    "source_kind_label": "Hugging Face Dataset Repository",
+                    "evidence_state": EVIDENCE_STATE_AVAILABLE_FULL_TEXT,
+                    "evidence_state_label": EVIDENCE_STATE_LABELS[
+                        EVIDENCE_STATE_AVAILABLE_FULL_TEXT
+                    ],
+                    "clickable": True,
+                    "open_url": f"https://huggingface.co/datasets/{GRAPH_REPO}/tree/{GRAPH_REVISION}",
+                    "hf_url": f"https://huggingface.co/datasets/{GRAPH_REPO}/tree/{GRAPH_REVISION}",
+                    "pdf": "",
+                    "topics": ["Knowledge Graph", "HF graphier"],
+                }
+            )
+            domain_counts = {key: 0 for key, _ in CANONICAL_DOMAINS}
+            for d in docs:
+                dk = d.get("dom") or "unknown"
+                if dk in domain_counts:
+                    domain_counts[dk] += 1
+            base_payload["documents"] = docs
+            base_payload["total"] = len(docs)
+            base_payload["access_profile"] = active_access_profile()
+            base_payload["open_access_only"] = open_only
+            base_payload["hf_library_repo"] = LIBRARY_REPO
+            base_payload["hf_graphier_repo"] = GRAPH_REPO
+            base_payload["domains"] = [
+                {"key": key, "label": label, "count": domain_counts[key]}
+                for key, label in CANONICAL_DOMAINS
+            ]
+            return jsonify(base_payload)
         docs = []
         existing = set()
         for book in [] if open_only else load_books():
@@ -586,6 +795,35 @@ def register(app: Flask, ctx: AppContext) -> None:
                     continue
                 kept.append(d)
             docs = kept
+
+        if open_only:
+            docs.append(
+                {
+                    "id": f"dataset:{GRAPH_REPO}",
+                    "title": f"Graphier Concept & Graph Dataset ({GRAPH_REPO})",
+                    "authors": f"Hugging Face Dataset ({GRAPH_REPO})",
+                    "year": CATALOG_YEAR,
+                    "cat": "reference",
+                    "dom": "ai",
+                    "dom_label": _DOMAIN_LABELS["ai"],
+                    "collection": "open_source",
+                    "is_pearson": False,
+                    "book_type": "dataset",
+                    "page_verified": False,
+                    "source_category": "hf_dataset_repository",
+                    "source_kind": "hf_dataset_repository",
+                    "source_kind_label": "Hugging Face Dataset Repository",
+                    "evidence_state": EVIDENCE_STATE_AVAILABLE_FULL_TEXT,
+                    "evidence_state_label": EVIDENCE_STATE_LABELS[
+                        EVIDENCE_STATE_AVAILABLE_FULL_TEXT
+                    ],
+                    "clickable": True,
+                    "open_url": f"https://huggingface.co/datasets/{GRAPH_REPO}/tree/{GRAPH_REVISION}",
+                    "hf_url": f"https://huggingface.co/datasets/{GRAPH_REPO}/tree/{GRAPH_REVISION}",
+                    "pdf": "",
+                    "topics": ["Knowledge Graph", "HF graphier"],
+                }
+            )
 
         domain_counts = {key: 0 for key, _ in CANONICAL_DOMAINS}
         for d in docs:

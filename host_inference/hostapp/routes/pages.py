@@ -17,7 +17,6 @@ from flask import (
     jsonify,
     make_response,
     redirect,
-    render_template_string,
     send_from_directory,
 )
 
@@ -27,7 +26,7 @@ from ..page_fragments import assembled_page
 from ..research_pages import PAGE_DETAILS, render_research_page
 from ..runtime_state import runtime_release_sha
 from ..security import is_safe_redirect_target
-from .candidate_corpus import active_passages, catalog_payload
+from .candidate_corpus import active_passages
 from .ingest import _worker_available
 
 GRAPH_PAGE_FILE = "graph.html"
@@ -92,23 +91,13 @@ def register(app: Flask, ctx: AppContext) -> None:
     @app.get("/library")
     @app.get("/library/")
     def library_page():
-        candidate = active_passages(getattr(ctx.engine, "catalog", None))
-        if candidate is not None:
-            if ctx.auth.required() and ctx.auth.principal()[0] is None:
-                return redirect("/login?next=/library")
-            info = ctx.engine.catalog.candidate_passages_info
-            payload = catalog_payload(candidate, str(info["corpus_version"]), str(info["sha256"]))
-            response = make_response(
-                render_template_string(
-                    (UI / "candidate_library.html").read_text(encoding="utf-8"),
-                    catalog=payload,
-                )
-            )
-            response.headers["Cache-Control"] = "private, no-store"
-            return response
-        # The catalogue details page is a public entry point even when chat
-        # sessions are required elsewhere in the deployment.
-        return assembled_page(UI, PAGE_FILES["library"])
+        candidate = active_passages(getattr(getattr(ctx, "engine", None), "catalog", None))
+        if candidate is not None and ctx.auth.required() and ctx.auth.principal()[0] is None:
+            return redirect("/login?next=/library")
+        resp = make_response(assembled_page(UI, PAGE_FILES["library"]))
+        if candidate is not None or ctx.auth.required():
+            resp.headers["Cache-Control"] = "private, no-store"
+        return resp
 
     @app.get("/login")
     def login_page():

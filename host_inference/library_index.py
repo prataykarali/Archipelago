@@ -174,6 +174,16 @@ def _fetch_hf_repo_pdfs(repo: str, token: str) -> list[str]:
         return []
 
 
+def hf_blob_url(repo: str, path: str) -> str:
+    """Return pinned Hugging Face dataset blob URL for a verified file path."""
+    from hf_revision import dataset_revision
+
+    clean_repo = (repo or DEFAULT_LIBRARY_REPO).strip() or DEFAULT_LIBRARY_REPO
+    clean_path = (path or "").strip().lstrip("/")
+    rev = dataset_revision(clean_repo)
+    return f"https://huggingface.co/datasets/{clean_repo}/blob/{rev}/{quote(clean_path, safe='/')}"
+
+
 def _load_hf_repo_map() -> tuple[list[str], dict[str, str]]:
     """Return ``(all_paths, path_to_repo)`` merged across Library_books and graphier."""
     global _HF_PATHS_CACHE
@@ -192,17 +202,44 @@ def _load_hf_repo_map() -> tuple[list[str], dict[str, str]]:
     token = os.environ.get("HF_TOKEN", "").strip()
 
     path_to_repo: dict[str, str] = {}
+    manifest_paths: list[str] = []
     try:
         from remote_cache import load_library_manifest
 
-        paths = load_library_manifest().get("hf_paths", [])
-        if isinstance(paths, list):
-            for p in paths:
+        raw_paths = load_library_manifest().get("hf_paths", [])
+        if isinstance(raw_paths, list):
+            manifest_paths = [
+                str(p).strip().lstrip("/")
+                for p in raw_paths
+                if str(p).strip().lower().endswith(".pdf")
+            ]
+    except Exception:
+        manifest_paths = []
+
+    # Preserve explicit structured test overrides while replacing stale bare-filename manifests
+    # with the verified pinned V5 path index from fixtures/hf_v5_files.json.
+    has_explicit_structured_manifest = bool(manifest_paths) and all(
+        "/" in sp for sp in manifest_paths
+    )
+    v5_index_path = HERE / "fixtures" / "hf_v5_files.json"
+    if not has_explicit_structured_manifest and v5_index_path.is_file():
+        try:
+            v5_payload = json.loads(v5_index_path.read_text(encoding="utf-8"))
+            v5_repo = str(v5_payload.get("library_repo") or lib_repo).strip() or lib_repo
+            for p in v5_payload.get("library_pdfs") or []:
                 sp = str(p).strip().lstrip("/")
                 if sp.lower().endswith(".pdf"):
-                    path_to_repo[sp] = lib_repo
-    except Exception:
-        pass
+                    path_to_repo[sp] = v5_repo
+        except (OSError, json.JSONDecodeError):
+            pass
+
+    v5_basenames = {p.rsplit("/", 1)[-1].lower() for p in path_to_repo}
+    for sp in manifest_paths:
+        base = sp.rsplit("/", 1)[-1].lower()
+        if path_to_repo and ("/" not in sp or base in v5_basenames):
+            continue
+        if sp not in path_to_repo:
+            path_to_repo[sp] = lib_repo
 
     if not path_to_repo:
         cache_path = HERE / "cache" / "hf_files.json"

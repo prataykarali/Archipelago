@@ -267,14 +267,16 @@ def _resolve_reader_target(
         )
 
     mapped = _hf_doc_path(doc_id) or doc_id
-    verified_hf = resolve_hf_path(mapped) or resolve_hf_path(doc_id)
+    matched_repo, verified_hf = resolve_hf_source(mapped)
+    if not verified_hf:
+        matched_repo, verified_hf = resolve_hf_source(doc_id)
     if (
         not verified_hf
         and d14_entry is not None
         and d14_entry["is_approved_oa"]
         and d14_entry["source_format"] == "pdf"
     ):
-        verified_hf = d14_entry["doc_id"]
+        matched_repo, verified_hf = HF_REPO_NAME, d14_entry["doc_id"]
     if not verified_hf or not verified_hf.lower().endswith(".pdf"):
         return (
             None,
@@ -296,6 +298,12 @@ def _resolve_reader_target(
     page_prov = resolve_page_provenance(verified_hf, page, raw_printed)
     ostep = ostep_chapter_info(verified_hf) or {}
     clean_doc = verified_hf.lstrip("/").removeprefix("papers/").lstrip("/")
+    active_repo = matched_repo or HF_REPO_NAME
+    active_rev = dataset_revision(active_repo)
+    hf_blob = (
+        f"https://huggingface.co/datasets/{active_repo}/blob/{active_rev}/"
+        f"{quote(verified_hf.lstrip('/'), safe='/')}"
+    )
     target = f"/read?doc={quote(doc_id, safe='')}&page={page}#page={page}"
     payload = {
         "id": doc_id,
@@ -312,8 +320,9 @@ def _resolve_reader_target(
         "page_valid": page_valid,
         "page_count": page_prov.get("known_page_count"),
         "pdf_url": f"/papers/{clean_doc}",
+        "hf_url": hf_blob,
         "url": target,
-        "doc_revision": dataset_revision(HF_REPO_NAME),
+        "doc_revision": active_rev,
         "pdf_available": True,
         "reader_resolvable": True,
         "clickable": True,
@@ -342,7 +351,7 @@ def register(app: Flask, ctx: AppContext) -> None:
     """Register reader routes on ``app``."""
 
     def candidate_reader(doc_id: str):
-        passages = active_passages(getattr(ctx.engine, "catalog", None))
+        passages = active_passages(getattr(getattr(ctx, "engine", None), "catalog", None))
         if passages is None:
             return None
         passage = next((row for row in passages if row["doc_id"] == doc_id), None)
@@ -405,14 +414,18 @@ def register(app: Flask, ctx: AppContext) -> None:
     def read_page(subpath: str = ""):
         """Serve the full PDF reader interface."""
         del subpath
-        if active_passages(getattr(ctx.engine, "catalog", None)) is not None:
+        if active_passages(getattr(getattr(ctx, "engine", None), "catalog", None)) is not None:
             candidate = candidate_reader(request.args.get("doc", ""))
             if isinstance(candidate, tuple):
                 return candidate
             if isinstance(candidate, dict) and candidate.get("url"):
                 target_url = str(candidate["url"])
                 raw_page = request.args.get("page")
-                if raw_page and target_url.lower().endswith(".pdf") and "#page=" not in target_url.lower():
+                if (
+                    raw_page
+                    and target_url.lower().endswith(".pdf")
+                    and "#page=" not in target_url.lower()
+                ):
                     target_url = f"{target_url}#page={raw_page}"
                 return redirect(target_url)
         return send_from_directory(UI, READER_PAGE_FILE)

@@ -182,3 +182,44 @@ def test_frozen_evaluation_and_okf_artifacts_unchanged():
         assert path.is_file(), f"Missing frozen file: {rel_path}"
         actual_sha = hashlib.sha256(path.read_bytes()).hexdigest()
         assert actual_sha == expected_sha, f"Frozen artifact modified: {rel_path}"
+
+
+def test_hf_v5_catalog_and_exact_redirect_contracts(monkeypatch):
+    import library_index
+
+    monkeypatch.setattr(library_index, "_HF_PATHS_CACHE", (0.0, [], {}))
+    repo, resolved = library_index.resolve_hf_source("Vaswani2017_Attention_Is_All_You_Need.pdf")
+    assert repo == "Prataykarali/Library_books"
+    assert (
+        resolved
+        == "sigir2027_verified_v5/documents/papers/Vaswani2017_Attention_Is_All_You_Need.pdf"
+    )
+
+    repo_b, resolved_b = library_index.resolve_hf_source("Deisenroth_Math_For_ML.pdf")
+    assert repo_b == "Prataykarali/Library_books"
+    assert resolved_b == "sigir2027_verified_v5/documents/books/Deisenroth_Math_For_ML.pdf"
+
+    monkeypatch.setenv("ARCHIPELAGO_AUTH_REQUIRED", "0")
+    monkeypatch.setenv("ARCHIPELAGO_ACCESS_PROFILE", "open_access")
+    hosted_app = create_hosted_app()
+    hosted_app.config["TESTING"] = True
+    with hosted_app.test_client() as client:
+        cat_resp = client.get("/api/catalog/all")
+        assert cat_resp.status_code == 200
+        cat_data = cat_resp.get_json()
+        assert cat_data["total"] >= 100
+        v5_docs = [
+            d
+            for d in cat_data["documents"]
+            if str(d.get("id") or "").startswith("sigir2027_verified_v5/documents/")
+        ]
+        assert len(v5_docs) == 105
+        assert any("graphier" in str(d.get("id") or "") for d in cat_data["documents"])
+        assert all(not d.get("is_pearson") for d in cat_data["documents"])
+
+        lib_resp = client.get("/api/library/data")
+        assert lib_resp.status_code == 200
+        lib_data = lib_resp.get_json()
+        assert len(lib_data.get("ebook_shelf") or []) >= 106
+        assert len(lib_data.get("hf_paths") or []) == 105
+        assert "/read?doc=sigir2027_verified_v5" in str(v5_docs[0].get("open_url") or "")
