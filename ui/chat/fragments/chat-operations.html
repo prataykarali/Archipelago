@@ -139,16 +139,16 @@ Inspector
                     class="px-2 py-1 rounded-lg bg-accentPurple/20 hover:bg-accentPurple/35 text-accentPurple border border-accentPurple/40 text-[10px] font-bold flex items-center gap-1 transition-all"
                     aria-expanded="false" aria-controls="all-domains-drawer" title="Browse all 12 academic domains">
                     <i class="fa-solid fa-layer-group text-[9px]"></i>
-                    <span>Domains (12 + Unassigned)</span>
+                    <span>Domains (10 + Unassigned)</span>
                     <i id="all-domains-chevron" class="fa-solid fa-chevron-down text-[8px] transition-transform"></i>
                 </button>
                 <span id="books-count" class="text-xs text-gray-400 font-mono"></span>
             </div>
         </div>
-        <!-- Interactive All Domains (12 + Unassigned) Drawer -->
-        <div id="all-domains-drawer" class="hidden p-2 rounded-xl bg-slate-900/90 border border-accentPurple/30 space-y-1.5" role="region" aria-label="All 12 academic domains and unassigned buckets">
+        <!-- Interactive All Domains (10 + Unassigned) Drawer -->
+        <div id="all-domains-drawer" class="hidden p-2 rounded-xl bg-slate-900/90 border border-accentPurple/30 space-y-1.5" role="region" aria-label="Active academic domains and unassigned buckets">
             <div class="flex items-center justify-between px-1 pb-1 border-b border-white/10">
-                <span class="text-[10px] font-extrabold uppercase tracking-wider text-accentPurple">Browse All 12 Canonical + Unassigned</span>
+                <span class="text-[10px] font-extrabold uppercase tracking-wider text-accentPurple">Browse Active Domains + Unassigned</span>
                 <button type="button" id="all-domains-reset-btn" data-filter="all" class="text-[10px] text-gray-400 hover:text-white font-semibold">Show All</button>
             </div>
             <div id="all-domains-list" class="grid grid-cols-1 gap-1 max-h-56 overflow-y-auto pr-0.5"></div>
@@ -163,10 +163,8 @@ Inspector
             <button type="button" data-filter="math" class="px-2 py-1 rounded bg-white/5 text-gray-400 hover:text-gray-200 transition-all">Math</button>
             <button type="button" data-filter="prob" class="px-2 py-1 rounded bg-white/5 text-gray-400 hover:text-gray-200 transition-all">Prob</button>
             <button type="button" data-filter="cmp" class="px-2 py-1 rounded bg-white/5 text-gray-400 hover:text-gray-200 transition-all">Compilers</button>
-            <button type="button" data-filter="aut" class="px-2 py-1 rounded bg-white/5 text-gray-400 hover:text-gray-200 transition-all">Automata</button>
             <button type="button" data-filter="sec" class="px-2 py-1 rounded bg-white/5 text-gray-400 hover:text-gray-200 transition-all">Security</button>
             <button type="button" data-filter="se" class="px-2 py-1 rounded bg-white/5 text-gray-400 hover:text-gray-200 transition-all">SE</button>
-            <button type="button" data-filter="coa" class="px-2 py-1 rounded bg-white/5 text-gray-400 hover:text-gray-200 transition-all">COA</button>
             <button type="button" data-filter="distributed_systems" class="px-2 py-1 rounded bg-amber-500/10 text-amber-300 border border-amber-400/25 hover:text-amber-200 transition-all" title="Isolated pending owner Decision B">DistSys*</button>
         </div>
         <div id="type-filter" class="flex gap-1.5 p-1 bg-white/5 border border-white/10 rounded-lg text-[11px] font-bold mt-1">

@@ -183,13 +183,11 @@ const DOM_SECTIONS = [
     { key: 'dsa', label: 'Data Structures & Algorithms', btn: '/ui/assets/settings_btn.png', color: 'text-orange-300 border-orange-400/30 bg-orange-400/10' },
     { key: 'net', label: 'Computer Networks', btn: '/ui/assets/network_btn.png', color: 'text-sky-300 border-sky-400/30 bg-sky-400/10' },
     { key: 'cmp', label: 'Compilers & Languages', btn: '/ui/assets/flash_card_btn.png', color: 'text-fuchsia-300 border-fuchsia-400/30 bg-fuchsia-400/10' },
-    { key: 'aut', label: 'Automata & Computation', btn: '/ui/assets/graph_btn.png', color: 'text-violet-300 border-violet-400/30 bg-violet-400/10' },
     { key: 'math', label: 'Mathematics for Computing', btn: '/ui/assets/settings_btn.png', color: 'text-purple-300 border-purple-400/30 bg-purple-400/10' },
     { key: 'prob', label: 'Probability & Statistics', btn: '/ui/assets/flash_card_btn.png', color: 'text-pink-400 border-pink-400/30 bg-pink-400/10' },
     { key: 'sec', label: 'Information Security', btn: '/ui/assets/search_btn.png', color: 'text-rose-400 border-rose-400/30 bg-rose-400/10' },
     { key: 'ai', label: 'AI & Machine Learning', btn: '/ui/assets/brain_btn2.png', color: 'text-cyan-300 border-cyan-400/30 bg-cyan-400/10' },
-    { key: 'se', label: 'Software Engineering', btn: '/ui/assets/library_btn.png', color: 'text-teal-300 border-teal-400/30 bg-teal-400/10' },
-    { key: 'coa', label: 'Computer Architecture', btn: '/ui/assets/note_btn2.png', color: 'text-yellow-300 border-yellow-400/30 bg-yellow-400/10' }
+    { key: 'se', label: 'Software Engineering', btn: '/ui/assets/library_btn.png', color: 'text-teal-300 border-teal-400/30 bg-teal-400/10' }
 ];
 
 function getDocCollection(doc) {

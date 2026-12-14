@@ -245,7 +245,7 @@
             <button id="book-prev-btn" class="p-2 rounded-lg bg-white/10 border border-white/20 hover:bg-white/20 text-white transition-colors">
               <i data-lucide="chevron-left" class="w-5 h-5"></i>
             </button>
-            <span id="book-counter" class="text-xs font-mono text-white/70 px-1 min-w-[65px] text-center">Book 1 of 46</span>
+            <span id="book-counter" class="text-xs font-mono text-white/70 px-1 min-w-[65px] text-center">Loading shelf...</span>
             <button id="book-next-btn" class="p-2 rounded-lg bg-white/10 border border-white/20 hover:bg-white/20 text-white transition-colors">
               <i data-lucide="chevron-right" class="w-5 h-5"></i>
             </button>
@@ -265,13 +265,13 @@
           <div class="lg:col-span-5 flex flex-col justify-between h-[440px] p-6 rounded-xl bg-black/40 border border-white/10 backdrop-blur-md">
             <div>
               <div class="flex items-center gap-2 mb-2">
-                <span id="book-domain-badge" class="px-2 py-0.5 rounded text-[10px] font-mono bg-blue-500/20 text-blue-300">CS & AI</span>
-                <span id="book-type-badge" class="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-500/20 text-emerald-300">PDF Document</span>
+                <span id="book-domain-badge" class="px-2 py-0.5 rounded text-[10px] font-mono bg-blue-500/20 text-blue-300">Open Access</span>
+                <span id="book-type-badge" class="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-500/20 text-emerald-300">Loading...</span>
               </div>
-              <h3 id="book-title" class="text-xl md:text-2xl font-bold text-white mb-1 leading-snug">Artificial Intelligence: A New Synthesis</h3>
-              <p id="book-author" class="text-xs font-mono text-white/60 mb-3">Nils J. Nilsson (1998)</p>
+              <h3 id="book-title" class="text-xl md:text-2xl font-bold text-white mb-1 leading-snug">Loading open-access collection...</h3>
+              <p id="book-author" class="text-xs font-mono text-white/60 mb-3">Connecting to Library_books catalog...</p>
               <p id="book-desc" class="text-xs text-white/80 leading-relaxed mb-4 max-h-[80px] overflow-y-auto custom-scrollbar pr-2">
-                Foundational text on agent architectures, state-space search, logic, probabilistic reasoning, and neural networks.
+                Fetching open-access textbooks, arXiv papers, and Hugging Face Library_books metadata.
               </p>
 
               <div class="flex items-center justify-between text-xs font-mono text-white/50 uppercase mb-2">
@@ -644,33 +644,42 @@
       }
     }
 
-    document.getElementById('book-prev-btn').onclick = () => {
-      if (filteredEbooks.length === 0) return;
-      currentBookIndex = (currentBookIndex - 1 + filteredEbooks.length) % filteredEbooks.length;
-      if (window.LibraryShowcase3D) window.LibraryShowcase3D.selectBookIndex(currentBookIndex);
-    };
+    const bookPrevBtn = document.getElementById('book-prev-btn');
+    if (bookPrevBtn) {
+      bookPrevBtn.onclick = () => {
+        if (filteredEbooks.length === 0) return;
+        currentBookIndex = (currentBookIndex - 1 + filteredEbooks.length) % filteredEbooks.length;
+        if (window.LibraryShowcase3D) window.LibraryShowcase3D.selectBookIndex(currentBookIndex);
+      };
+    }
 
-    document.getElementById('book-next-btn').onclick = () => {
-      if (filteredEbooks.length === 0) return;
-      currentBookIndex = (currentBookIndex + 1) % filteredEbooks.length;
-      if (window.LibraryShowcase3D) window.LibraryShowcase3D.selectBookIndex(currentBookIndex);
-    };
+    const bookNextBtn = document.getElementById('book-next-btn');
+    if (bookNextBtn) {
+      bookNextBtn.onclick = () => {
+        if (filteredEbooks.length === 0) return;
+        currentBookIndex = (currentBookIndex + 1) % filteredEbooks.length;
+        if (window.LibraryShowcase3D) window.LibraryShowcase3D.selectBookIndex(currentBookIndex);
+      };
+    }
 
-    document.getElementById('ebook-search-input').oninput = (e) => {
-      const q = e.target.value.toLowerCase().trim();
-      if (!q) {
-        filteredEbooks = [...allEbooks];
-      } else {
-        filteredEbooks = allEbooks.filter(b =>
-          (b.title && b.title.toLowerCase().includes(q)) ||
-          (b.author && b.author.toLowerCase().includes(q)) ||
-          (b.domain && b.domain.toLowerCase().includes(q))
-        );
-      }
-      currentBookIndex = 0;
-      if (window.LibraryShowcase3D) window.LibraryShowcase3D.setBooks(filteredEbooks);
-      renderBookDetails(0, false);
-    };
+    const ebookSearchInput = document.getElementById('ebook-search-input');
+    if (ebookSearchInput) {
+      ebookSearchInput.oninput = (e) => {
+        const q = e.target.value.toLowerCase().trim();
+        if (!q) {
+          filteredEbooks = [...allEbooks];
+        } else {
+          filteredEbooks = allEbooks.filter(b =>
+            (b.title && b.title.toLowerCase().includes(q)) ||
+            (b.author && b.author.toLowerCase().includes(q)) ||
+            (b.domain && b.domain.toLowerCase().includes(q))
+          );
+        }
+        currentBookIndex = 0;
+        if (window.LibraryShowcase3D) window.LibraryShowcase3D.setBooks(filteredEbooks);
+        renderBookDetails(0, false);
+      };
+    }
 
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') close3DView();
@@ -679,6 +688,7 @@
     // Holdings Table Render & Search
     function renderHoldingsTable(items) {
       const tbody = document.getElementById('holdings-table-body');
+      if (!tbody) return;
       if (!items || items.length === 0) {
         tbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-white/40">No matching holdings records found.</td></tr>`;
         return;
@@ -694,22 +704,26 @@
       `).join('');
     }
 
-    document.getElementById('holdings-search-input').oninput = (e) => {
-      const q = e.target.value.toLowerCase().trim();
-      const filtered = holdingsData.filter(h =>
-        (h.title && h.title.toLowerCase().includes(q)) ||
-        (h.author && h.author.toLowerCase().includes(q)) ||
-        (h.publisher && h.publisher.toLowerCase().includes(q)) ||
-        (h.accession && h.accession.toLowerCase().includes(q))
-      );
-      renderHoldingsTable(filtered);
-    };
+    const holdingsSearchInput = document.getElementById('holdings-search-input');
+    if (holdingsSearchInput) {
+      holdingsSearchInput.oninput = (e) => {
+        const q = e.target.value.toLowerCase().trim();
+        const filtered = holdingsData.filter(h =>
+          (h.title && h.title.toLowerCase().includes(q)) ||
+          (h.author && h.author.toLowerCase().includes(q)) ||
+          (h.publisher && h.publisher.toLowerCase().includes(q)) ||
+          (h.accession && h.accession.toLowerCase().includes(q))
+        );
+        renderHoldingsTable(filtered);
+      };
+    }
 
     // Supplementary Datasets Tabs
     function switchTab(tabKey) {
       ['journals', 'subj-counts', 'subj-titles'].forEach(k => {
         const btn = document.getElementById(`tab-btn-${k}`);
         const content = document.getElementById(`tab-content-${k}`);
+        if (!btn || !content) return;
         if (k === tabKey) {
           btn.className = 'px-3 py-1.5 rounded text-xs font-mono bg-blue-600 text-white font-semibold';
           content.classList.remove('hidden');
@@ -722,6 +736,7 @@
 
     function renderJournals(items) {
       const tbody = document.getElementById('journals-table-body');
+      if (!tbody) return;
       tbody.innerHTML = items.slice(0, 200).map(j => `
         <tr class="hover:bg-white/5 transition-colors">
           <td class="p-3 text-white font-medium">${_esc(j.title || '')}</td>
@@ -734,14 +749,18 @@
       `).join('');
     }
 
-    document.getElementById('journals-search').oninput = (e) => {
-      const q = e.target.value.toLowerCase().trim();
-      const filtered = journalsData.filter(j => j.title.toLowerCase().includes(q) || j.vol.toLowerCase().includes(q));
-      renderJournals(filtered);
-    };
+    const journalsSearchEl = document.getElementById('journals-search');
+    if (journalsSearchEl) {
+      journalsSearchEl.oninput = (e) => {
+        const q = e.target.value.toLowerCase().trim();
+        const filtered = journalsData.filter(j => j.title.toLowerCase().includes(q) || j.vol.toLowerCase().includes(q));
+        renderJournals(filtered);
+      };
+    }
 
     function renderSubjCounts(items) {
       const container = document.getElementById('subj-summary-cards');
+      if (!container) return;
       container.innerHTML = items.slice(0, 120).map(sc => `
         <div class="p-3 rounded-lg bg-black/40 border border-white/10">
           <div class="text-xs text-white/80 font-medium truncate">${_esc(sc.subject || '')}</div>
@@ -750,13 +769,17 @@
       `).join('');
     }
 
-    document.getElementById('subj-summary-search').oninput = (e) => {
-      const q = e.target.value.toLowerCase().trim();
-      renderSubjCounts(subjCountsData.filter(sc => sc.subject.toLowerCase().includes(q)));
-    };
+    const subjSummarySearchEl = document.getElementById('subj-summary-search');
+    if (subjSummarySearchEl) {
+      subjSummarySearchEl.oninput = (e) => {
+        const q = e.target.value.toLowerCase().trim();
+        renderSubjCounts(subjCountsData.filter(sc => sc.subject.toLowerCase().includes(q)));
+      };
+    }
 
     function renderSubjTitles(items) {
       const tbody = document.getElementById('subj-detail-table-body');
+      if (!tbody) return;
       tbody.innerHTML = items.slice(0, 200).map(st => `
         <tr class="hover:bg-white/5 transition-colors">
           <td class="p-3 text-amber-300/80 font-mono text-[11px]">${_esc(st.subject || '')}</td>
@@ -767,16 +790,20 @@
       `).join('');
     }
 
-    document.getElementById('subj-detail-search').oninput = (e) => {
-      const q = e.target.value.toLowerCase().trim();
-      renderSubjTitles(subjTitlesData.filter(st => st.title.toLowerCase().includes(q) || st.subject.toLowerCase().includes(q) || st.author.toLowerCase().includes(q)));
-    };
+    const subjDetailSearchEl = document.getElementById('subj-detail-search');
+    if (subjDetailSearchEl) {
+      subjDetailSearchEl.oninput = (e) => {
+        const q = e.target.value.toLowerCase().trim();
+        renderSubjTitles(subjTitlesData.filter(st => st.title.toLowerCase().includes(q) || st.subject.toLowerCase().includes(q) || st.author.toLowerCase().includes(q)));
+      };
+    }
 
     function renderDomainCards(domains) {
       const container = document.getElementById('oa-domain-cards');
       const select = document.getElementById('oa-domain-filter');
       if (!container) return;
-      container.innerHTML = (domains || []).map(dom => `
+      const visibleDomains = (domains || []).filter(d => d && d.key !== 'aut' && d.key !== 'coa');
+      container.innerHTML = visibleDomains.map(dom => `
         <button type="button" data-domain-key="${_esc(dom.key)}" class="p-4 rounded-xl bg-black/40 border ${selectedOaDomain === dom.key ? 'border-purple-400 bg-purple-950/30' : 'border-white/10'} hover:border-purple-400/60 text-left transition-all cursor-pointer">
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-semibold text-white">${_esc(dom.label)}</span>
@@ -796,7 +823,7 @@
         });
       });
       if (select && select.options.length <= 1) {
-        (domains || []).forEach(dom => {
+        visibleDomains.forEach(dom => {
           const opt = document.createElement('option');
           opt.value = dom.key;
           opt.textContent = `${dom.label} (${dom.count})`;
@@ -905,12 +932,19 @@
           filterAndRenderOaCatalog();
         }
 
-        // Init 3D Showcase Engine
-        if (window.LibraryShowcase3D && filteredEbooks.length > 0) {
-          window.LibraryShowcase3D.init('library-3d-shelf', filteredEbooks, (book, idx, total, isOpen) => {
-            currentBookIndex = idx;
-            renderBookDetails(idx, isOpen);
-          });
+        // Init 3D Showcase Engine (with once-on-load fallback if deferred Three.js is still finishing)
+        const _bootShowcase3D = () => {
+          if (window.LibraryShowcase3D && window.THREE && filteredEbooks.length > 0) {
+            window.LibraryShowcase3D.init('library-3d-shelf', filteredEbooks, (book, idx, total, isOpen) => {
+              currentBookIndex = idx;
+              renderBookDetails(idx, isOpen);
+            });
+            return true;
+          }
+          return false;
+        };
+        if (!_bootShowcase3D()) {
+          window.addEventListener('load', () => { _bootShowcase3D(); }, { once: true });
         }
 
         if (filteredEbooks.length > 0) renderBookDetails(0, false);

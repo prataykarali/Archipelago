@@ -209,3 +209,34 @@ def test_inspector_graph_tab_initial_details_and_nonblocking_auth_bridge() -> No
     assert install_idx < ready_idx
     assert "await loadSupabaseCreateClient()" not in bridge_js
     assert "void loadSupabaseCreateClient().then(" in bridge_js
+
+
+def test_coa_automata_removed_and_library_3d_showcase_safely_boots() -> None:
+    ops_html = (ROOT / "host_inference/ui/fragments/chat-operations.html").read_text(encoding="utf-8")
+    assert 'data-filter="aut"' not in ops_html
+    assert 'data-filter="coa"' not in ops_html
+
+    chat_js = (ROOT / "host_inference/ui/js/04-start-new-chat.js").read_text(encoding="utf-8")
+    dom_section_block = chat_js.split("const DOM_SECTIONS = [")[1].split("];")[0]
+    assert "key: 'aut'" not in dom_section_block
+    assert "key: 'coa'" not in dom_section_block
+
+    library_html = (ROOT / "host_inference/ui/library.html").read_text(encoding="utf-8")
+    for removed_id in ("journals-search", "subj-summary-search", "subj-detail-search"):
+        assert f"document.getElementById('{removed_id}').oninput" not in library_html
+    assert "d.key !== 'aut' && d.key !== 'coa'" in library_html
+    assert "Artificial Intelligence: A New Synthesis" not in library_html
+
+    showcase_js = (ROOT / "host_inference/ui/library_showcase_3d.js").read_text(encoding="utf-8")
+    for symbol in (
+        "window.LibraryShowcase3D",
+        "PMREMGenerator",
+        "ACESFilmicToneMapping",
+        "sRGBEncoding",
+        "ensureBookInstance",
+        "setBooks",
+        "selectBookIndex",
+        "openBook",
+        "closeBook",
+    ):
+        assert symbol in showcase_js
