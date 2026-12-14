@@ -1,0 +1,27 @@
+population,raw_domain_label,registry_rows,ingested_sources,registry_passage_count,canonical_mapping_status
+V5_registry_123_rows,Artificial Intelligence,2,2,265,PENDING_OWNER_DECISION_B
+V5_registry_123_rows,Computer Architecture,6,6,754,PENDING_OWNER_DECISION_B
+V5_registry_123_rows,Computer Networks,8,8,2427,PENDING_OWNER_DECISION_B
+V5_registry_123_rows,Computer Vision,5,5,558,PENDING_OWNER_DECISION_B
+V5_registry_123_rows,DSA_Discrete_Mathematics,10,10,531,PENDING_OWNER_DECISION_B
+V5_registry_123_rows,Database Systems,7,7,538,PENDING_OWNER_DECISION_B
+V5_registry_123_rows,Deep Learning,2,2,148,PENDING_OWNER_DECISION_B
+V5_registry_123_rows,Distributed Systems,3,3,1607,PENDING_OWNER_DECISION_B
+V5_registry_123_rows,Information Retrieval,4,4,789,PENDING_OWNER_DECISION_B
+V5_registry_123_rows,Linear Algebra,4,4,1676,PENDING_OWNER_DECISION_B
+V5_registry_123_rows,Machine Learning,3,3,2085,PENDING_OWNER_DECISION_B
+V5_registry_123_rows,Natural Language Processing,2,2,128,PENDING_OWNER_DECISION_B
+V5_registry_123_rows,Operating Systems,4,4,1811,PENDING_OWNER_DECISION_B
+V5_registry_123_rows,Optimization,4,4,1383,PENDING_OWNER_DECISION_B
+V5_registry_123_rows,Probability,3,3,226,PENDING_OWNER_DECISION_B
+V5_registry_123_rows,Software Engineering,4,4,1379,PENDING_OWNER_DECISION_B
+V5_registry_123_rows,Statistics,4,4,1595,PENDING_OWNER_DECISION_B
+V5_registry_123_rows,UNASSIGNED,43,0,0,PENDING_OWNER_DECISION_B
+V5_registry_123_rows,algorithms,1,1,1116,PENDING_OWNER_DECISION_B
+V5_registry_123_rows,data_structures,1,1,538,PENDING_OWNER_DECISION_B
+V5_registry_123_rows,discrete_mathematics,3,3,3798,PENDING_OWNER_DECISION_B
+legacy_corpus_v4_3_homepage(passages),AI & Machine Learning,,,24,legacy; 0/7 docs overlap V5
+legacy_corpus_v4_3_homepage(passages),Database Systems,,,294,legacy; 0/7 docs overlap V5
+legacy_corpus_v4_3_homepage(passages),Information Security,,,7,legacy; 0/7 docs overlap V5
+legacy_corpus_v4_3_homepage(passages),Operating Systems,,,33,legacy; 0/7 docs overlap V5
+legacy_corpus_v4_3_homepage(passages),Software Engineering,,,6,legacy; 0/7 docs overlap V5
