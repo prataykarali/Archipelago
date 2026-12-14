@@ -1,0 +1,129 @@
+{
+  "schema_version": "human_testing_readiness_receipt_v1",
+  "generated_at_utc": "2026-12-14T06:25:56Z",
+  "branch": "sigir/vercel-layout-v1",
+  "rollback_tag": "phase4-pre-start",
+  "overall_human_testing_status": "CONDITIONALLY_READY",
+  "scientific_claim_readiness": "NOT_READY",
+  "handover_sha256": {
+    "HUMAN_TESTING_HANDOVER.md": "dd7474fc14df6e9d6e016d25c5b59fe5ad09a9d2746b34d318ad079e026da7ad",
+    "HUMAN_TESTING_PROTOCOL.md": "3ec101a13418602fdcf3022ac225639004c783caa5c32130c93aedff716a4477",
+    "HUMAN_TESTING_ANNOTATION_GUIDE.md": "969e4eebc33bd42ca11173a15ef67eb4f80421e80857372058932bd633931d22",
+    "HUMAN_TESTING_QUERY_SET.csv": "426a644c2f85d73d910afde96959a7b4dfb2139de252c16e4eeaefd42f60163a",
+    "HUMAN_TESTING_GRAPH_SET.csv": "9b30a462ac3f9d87a1a3c8a28e908841c8c4fb6a7c38666a0990a09f047ea7a7",
+    "HUMAN_TESTING_SOURCE_EVIDENCE.csv": "bc5a0d694a73dfbd3e5201538f42441518321db22acaae7a7f5c476c5194c6e5",
+    "HUMAN_TESTING_ADJUDICATION_TEMPLATE.csv": "70dc07ef3800944beac4d7feffb586f5fe2ce8af1e493cdc6717c56ea6f75e90",
+    "HUMAN_TESTING_BLINDING_MANIFEST.json": "4bc966d0b835c1fa0b6f882a5c5406f6b8627ddcb76110971e7bd04e1236cf2e",
+    "HUMAN_TESTING_LIMITATIONS.md": "224b2dadf2971c676affdecc471041dbf665f6a5ee8a6e9a0a25d5fa39ce98ac"
+  },
+  "frozen_instrument_sha256": {
+    "day6_golden_36q": "50166f16de00deefe5defeaab0a9e9e8e86d48e9557bffa7164d59a1cfe5c7a3",
+    "d10_original_36q": "c10a7da52aabf8e31ceb167b6bb856155065170e2a48a12d54dfec50be7e7f99",
+    "diag24": "c796d8f450c62e0fadccb63e99a8e457abc58434ccaab0f215f722335e51b4ae",
+    "protected_50q": "9e39430942b4f00d34911848cbe61a96532c29ffaee76f0d82ce69496f71103a",
+    "protected_50q_passage_qrels": "b3e55ab147907940c6cd90ea5273284558037363066c4cfdd199efa0743bc8a2",
+    "protected_50q_qrels_tsv": "ffb36798d9340f7d4cb122d65afd2dec55811e6650754a397d91a90751c968a1",
+    "okf_graph_v1": "9818ac0e8fd30e2e94afef67677267c0dfde09e9b87e83be7a582cd8bae42f76",
+    "okf_graph_v2_d14": "4f6861e6131cbccd7f60fa811492b20cba77fd1012acc7aecb9607f63c5c35ac",
+    "okf_graph_metadata_v4_3": "939cc30a68cb0d0aed6e0ad0f69e29af0d7943ac263ad2f74c349e15dbaaefed"
+  },
+  "authoritative_passages_jsonl_sha256": "902626255e9647212a0dd326d00b3da8a615d11bbf691a11cd0a66a93b0646e7",
+  "acceptance_criteria_15": [
+    {
+      "id": 1,
+      "criterion": "Corpus integrity (23,352 unchanged)",
+      "status": "PASS",
+      "evidence": "SHA-256 902626255e964721... verified unchanged"
+    },
+    {
+      "id": 2,
+      "criterion": "Identity recovery (exact SHA proposals only)",
+      "status": "PASS",
+      "evidence": "10,044 exact-SHA candidates isolated in PHASE4_IDENTITY_RECONCILIATION.csv; 0 guessed"
+    },
+    {
+      "id": 3,
+      "criterion": "Unmatched passages (7,856 retained unresolved)",
+      "status": "PASS",
+      "evidence": "2,864 edition drift + 4,992 unmanifested kept explicitly unresolved"
+    },
+    {
+      "id": 4,
+      "criterion": "Attribution (evidence-backed only)",
+      "status": "PASS",
+      "evidence": "191 recovered fields in PHASE4_ATTRIBUTION_RECOVERY.csv; unverified fields kept null"
+    },
+    {
+      "id": 5,
+      "criterion": "Rights (no unauthorized hold removal)",
+      "status": "PASS",
+      "evidence": "All 19 rights holds & 43 declared-only holds preserved"
+    },
+    {
+      "id": 6,
+      "criterion": "Domain mapping (no silent default / decision pending)",
+      "status": "BLOCKED",
+      "evidence": "Normalized reversible table ready; awaits Owner Decision B for Distributed Systems, IR, Statistics, DSA_DM"
+    },
+    {
+      "id": 7,
+      "criterion": "Graph evidence (1,728 & 2,832 witness checks)",
+      "status": "PASS",
+      "evidence": "1,728/1,728 primary & 2,832/2,832 total witness IDs resolved via fix05cd"
+    },
+    {
+      "id": 8,
+      "criterion": "Graph qualification (human annotation & adjudication)",
+      "status": "NOT TESTED",
+      "evidence": "864 blinded package & IAA script ready; REV-A/REV-B/ADJ-2026 review not yet executed"
+    },
+    {
+      "id": 9,
+      "criterion": "Frozen instruments (all 9 hashes unchanged)",
+      "status": "PASS",
+      "evidence": "All 9 SHA-256 digests match byte-for-byte"
+    },
+    {
+      "id": 10,
+      "criterion": "Evaluation (human gold & leakage documented)",
+      "status": "NOT TESTED",
+      "evidence": "92-query blinded pack & leakage firewall ready; human gold review not yet executed"
+    },
+    {
+      "id": 11,
+      "criterion": "API (authenticated research endpoints tested)",
+      "status": "NOT TESTED",
+      "evidence": "/api/research/* verified 200 live; /api/catalog/all returns 401 unauth; live auth /api/chat not run"
+    },
+    {
+      "id": 12,
+      "criterion": "UI (traceable to backend / gating on Decision B)",
+      "status": "BLOCKED",
+      "evidence": "Q45 leak & XSS fixed locally; hard-coded 6 inspector chips & live deploy gated on Decision B / Stop Gate 6"
+    },
+    {
+      "id": 13,
+      "criterion": "Reproducibility (commands execute cleanly)",
+      "status": "PASS",
+      "evidence": "--check-only, validate-handover, ruff, & 86 pytest cases passed locally"
+    },
+    {
+      "id": 14,
+      "criterion": "Security (no secrets/PII, stream/XSS hardened)",
+      "status": "PASS",
+      "evidence": "0 PII/credentials printed; critical stream & Q45 fixes landed; non-blocking CSP/CSRF documented"
+    },
+    {
+      "id": 15,
+      "criterion": "Human handover (reviewers can execute independently)",
+      "status": "PASS",
+      "evidence": "All 10 handover files complete with blank blinded CSVs & metrics CLI"
+    }
+  ],
+  "automated_checks": {
+    "ruff": "PASS",
+    "pytest_9_suites": "86 passed, 0 failed",
+    "validate_handover": "PASS",
+    "keploy": "NOT_INSTALLED_IN_ENV"
+  }
+}
