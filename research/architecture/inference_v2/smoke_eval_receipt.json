@@ -1,0 +1,131 @@
+{
+  "cases": [
+    {
+      "correct": true,
+      "expected_state": "SUFFICIENT",
+      "lexical_entailment_score": 0.7857,
+      "observed_state": "SUFFICIENT",
+      "query_id": "SYN-01",
+      "template_id": "T2",
+      "verified_hops": 0
+    },
+    {
+      "correct": true,
+      "expected_state": "PARTIAL",
+      "lexical_entailment_score": 0.3548,
+      "observed_state": "PARTIAL",
+      "query_id": "SYN-02",
+      "template_id": "T8",
+      "verified_hops": 0
+    },
+    {
+      "correct": true,
+      "expected_state": "INSUFFICIENT",
+      "lexical_entailment_score": 0.0,
+      "observed_state": "INSUFFICIENT",
+      "query_id": "SYN-03",
+      "template_id": "OP-1",
+      "verified_hops": 0
+    },
+    {
+      "correct": true,
+      "expected_state": "CONFLICTED",
+      "lexical_entailment_score": 0.5581,
+      "observed_state": "CONFLICTED",
+      "query_id": "SYN-04",
+      "template_id": "OP-3",
+      "verified_hops": 0
+    },
+    {
+      "correct": true,
+      "expected_state": "UNVERIFIABLE",
+      "lexical_entailment_score": 0.0,
+      "observed_state": "UNVERIFIABLE",
+      "query_id": "SYN-05",
+      "template_id": "OP-1",
+      "verified_hops": 0
+    },
+    {
+      "correct": true,
+      "expected_state": "RETRIEVAL_ERROR",
+      "lexical_entailment_score": 0.0,
+      "observed_state": "RETRIEVAL_ERROR",
+      "query_id": "SYN-06",
+      "template_id": "OP-4",
+      "verified_hops": 0
+    }
+  ],
+  "dataset_tier": "SYNTHETIC_TEST_FIXTURE_ONLY",
+  "entailment_method": "lexical_entailment_proxy_v1",
+  "grounding_selective_qa": {
+    "aurc": 0.0,
+    "coverage": 0.333333,
+    "ece": 0.133333,
+    "entailment_method": "lexical_entailment_proxy_v1",
+    "human_verified": false,
+    "mean_lexical_entailment_proxy": 0.2831,
+    "risk_coverage_curve": [
+      {
+        "coverage": 0.166667,
+        "risk": 0.0
+      },
+      {
+        "coverage": 0.333333,
+        "risk": 0.0
+      },
+      {
+        "coverage": 0.5,
+        "risk": 0.0
+      },
+      {
+        "coverage": 0.666667,
+        "risk": 0.0
+      },
+      {
+        "coverage": 0.833333,
+        "risk": 0.0
+      },
+      {
+        "coverage": 1.0,
+        "risk": 0.0
+      }
+    ],
+    "selective_risk": 0.0,
+    "total": 6
+  },
+  "human_verified": false,
+  "ir_metrics": {
+    "k": 3,
+    "mean_ndcg@3": 0.75,
+    "mean_recall@3": 0.75,
+    "mrr": 0.75,
+    "per_query": [
+      {
+        "mrr": 1.0,
+        "ndcg@3": 1.0,
+        "query_id": "SYN-01",
+        "recall@3": 1.0
+      },
+      {
+        "mrr": 1.0,
+        "ndcg@3": 1.0,
+        "query_id": "SYN-02",
+        "recall@3": 1.0
+      },
+      {
+        "mrr": 1.0,
+        "ndcg@3": 1.0,
+        "query_id": "SYN-04",
+        "recall@3": 1.0
+      },
+      {
+        "mrr": 0.0,
+        "ndcg@3": 0.0,
+        "query_id": "SYN-05",
+        "recall@3": 0.0
+      }
+    ],
+    "query_count": 4
+  },
+  "protected_50q_accessed": false
+}
