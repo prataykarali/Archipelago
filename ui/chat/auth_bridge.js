@@ -70,7 +70,25 @@ function writeCachedMe(principal) {
   } catch (_) {}
 }
 
+function purgeStaleSupabaseLocalStorage() {
+  try {
+    if (typeof localStorage === "undefined") return;
+    const keysToRemove = [];
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const k = localStorage.key(i);
+      if (k && (/^sb-.*-auth-token/i.test(k) || k === "supabase.auth.token")) {
+        keysToRemove.push(k);
+      }
+    }
+    for (const k of keysToRemove) {
+      localStorage.removeItem(k);
+    }
+  } catch (_) {}
+}
+
 function clearVisibleAuthenticatedUi() {
+  cachedAccessToken = "";
+  purgeStaleSupabaseLocalStorage();
   window.archipelagoUserId = null;
   lastVerifiedSessionAt = 0;
   lastVerifiedPrincipal = null;
@@ -419,18 +437,20 @@ async function addAccessToken(supabase, input, init = {}) {
   if (apiUrl.pathname === "/api/readiness" && !headers.has("X-Background-Poll")) {
     headers.set("X-Background-Poll", "1");
   }
-  if (!headers.has("Authorization") && cachedAccessToken) {
-    headers.set("Authorization", `Bearer ${cachedAccessToken}`);
-  } else if (!headers.has("Authorization") && supabase) {
-    try {
-      const { data } = await supabase.auth.getSession();
-      if (data.session?.access_token) {
-        cachedAccessToken = data.session.access_token;
-        headers.set("Authorization", `Bearer ${cachedAccessToken}`);
-      }
-    } catch (_) {}
+  if (!csrfCookie) {
+    if (!headers.has("Authorization") && cachedAccessToken) {
+      headers.set("Authorization", `Bearer ${cachedAccessToken}`);
+    } else if (!headers.has("Authorization") && supabase) {
+      try {
+        const { data } = await supabase.auth.getSession();
+        if (data.session?.access_token) {
+          cachedAccessToken = data.session.access_token;
+          headers.set("Authorization", `Bearer ${cachedAccessToken}`);
+        }
+      } catch (_) {}
+    }
   }
-  return { ...init, headers };
+  return { ...init, credentials: init.credentials || "same-origin", headers };
 }
 
 const _ORIGINAL_FETCH = window.fetch.bind(window);
@@ -468,20 +488,15 @@ window.fetch = async (input, init) => {
 };
 
 window.archipelagoAuthReady = (async () => {
+  purgeStaleSupabaseLocalStorage();
   const config = await loadConfig();
   if (config.configured) {
     void loadSupabaseCreateClient().then((createClient) => {
       if (!createClient || loadedSupabaseClient) return;
       const supabase = createClient(config.url, config.publishableKey, {
-        auth: { persistSession: true, autoRefreshToken: true },
+        auth: { persistSession: false, autoRefreshToken: false },
       });
       loadedSupabaseClient = supabase;
-      supabase.auth.onAuthStateChange((_event, session) => {
-        cachedAccessToken = session?.access_token || "";
-      });
-      supabase.auth.getSession().then(({ data }) => {
-        cachedAccessToken = data?.session?.access_token || "";
-      }).catch(() => {});
     }).catch(() => {});
   }
   return { config, get supabase() { return loadedSupabaseClient; } };

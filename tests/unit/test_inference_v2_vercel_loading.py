@@ -252,3 +252,94 @@ def test_coa_automata_removed_and_library_3d_showcase_safely_boots() -> None:
         "closeBook",
     ):
         assert symbol in showcase_js
+
+
+def test_auth_guard_falls_back_to_valid_cookie_when_bearer_header_is_stale(monkeypatch) -> None:
+    monkeypatch.setenv("ARCHIPELAGO_AUTH_REQUIRED", "1")
+    monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
+    monkeypatch.setenv("SUPABASE_PUBLISHABLE_KEY", "public-test-key")
+    monkeypatch.setattr(security.time, "time", lambda: 500.0)
+    monkeypatch.setattr(security, "hosted_runtime", lambda: False)
+
+    stale_bearer = _build_jwt(exp=100)  # expired header token
+    valid_cookie = _build_jwt(exp=999_999_9999)
+
+    class _FakeResp:
+        def __init__(self, status_code: int, payload):
+            self.status_code = status_code
+            self._payload = payload
+
+        def json(self):
+            return self._payload
+
+    def fake_requests_get(url: str, headers=None, **kwargs):
+        auth_hdr = (headers or {}).get("Authorization", "")
+        if url.endswith("/auth/v1/user"):
+            if stale_bearer in auth_hdr:
+                return _FakeResp(401, {"error": "expired"})
+            if valid_cookie in auth_hdr:
+                return _FakeResp(200, {"id": "11111111-1111-1111-1111-111111111111"})
+            return _FakeResp(401, {})
+        if url.endswith("/rest/v1/profiles"):
+            return _FakeResp(200, [{"username": "sigirguest", "role": "student"}])
+        raise AssertionError(f"Unexpected GET {url}")
+
+    monkeypatch.setattr(security.requests, "get", fake_requests_get)
+
+    guard = security.AuthGuard()
+    app = Flask(__name__)
+
+    # On /api/chat, expired Authorization falls back cleanly to valid archipelago_token cookie.
+    with app.test_request_context(
+        "/api/chat",
+        method="POST",
+        headers={
+            "Authorization": f"Bearer {stale_bearer}",
+            "Cookie": f"archipelago_token={valid_cookie}",
+        },
+    ):
+        principal, err = guard.principal()
+    assert err is None
+    assert principal is not None
+    assert principal["username"] == "sigirguest"
+    assert principal["token"] == valid_cookie
+
+    # On POST /api/auth/session, never fall back to an existing cookie if Authorization failed.
+    with app.test_request_context(
+        "/api/auth/session",
+        method="POST",
+        headers={
+            "Authorization": f"Bearer {stale_bearer}",
+            "Cookie": f"archipelago_token={valid_cookie}",
+        },
+    ):
+        principal_reg, err_reg = guard.principal()
+    assert principal_reg is None
+    assert err_reg is not None
+
+    # When both header and cookie are expired, fail closed.
+    with app.test_request_context(
+        "/api/auth/me",
+        method="GET",
+        headers={
+            "Authorization": f"Bearer {stale_bearer}",
+            "Cookie": f"archipelago_token={stale_bearer}",
+        },
+    ):
+        principal_both, err_both = guard.principal()
+    assert principal_both is None
+    assert security.auth_failure_code(err_both) == "jwt_expired"
+
+
+def test_frontend_auth_purges_stale_supabase_storage_and_avoids_stale_bearer() -> None:
+    bridge_js = (ROOT / "host_inference/ui/auth_bridge.js").read_text(encoding="utf-8")
+    assert "function purgeStaleSupabaseLocalStorage()" in bridge_js
+    assert "persistSession: false, autoRefreshToken: false" in bridge_js
+    assert 'credentials: init.credentials || "same-origin"' in bridge_js
+    assert "if (!csrfCookie) {" in bridge_js
+
+    for rel in ("host_inference/ui/login.html", "host_inference/ui/landing.html"):
+        html = (ROOT / rel).read_text(encoding="utf-8")
+        assert "/^sb-.*-auth-token/i.test(k)" in html
+        assert "localStorage.removeItem(k);" in html
+

@@ -343,6 +343,14 @@
           credentials: "same-origin",
         });
         if (!sessResp.ok) throw new Error("Could not establish session.");
+        try {
+          for (let i = localStorage.length - 1; i >= 0; i -= 1) {
+            const k = localStorage.key(i);
+            if (k && (/^sb-.*-auth-token/i.test(k) || k === "supabase.auth.token")) {
+              localStorage.removeItem(k);
+            }
+          }
+        } catch (_) {}
 
         window.location.assign(sanitizeLandingTarget(targetDestination));
       } catch (err) {

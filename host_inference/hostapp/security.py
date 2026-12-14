@@ -482,11 +482,17 @@ class AuthGuard:
         key = os.getenv("SUPABASE_PUBLISHABLE_KEY", "").strip()
         return url, key
 
-    def _bearer_token(self) -> str:
+    def _header_bearer_token(self) -> str:
         header = request.headers.get("Authorization", "")
         if header.startswith("Bearer "):
             return header.removeprefix("Bearer ").strip()
+        return ""
+
+    def _cookie_session_token(self) -> str:
         return request.cookies.get("archipelago_token", "").strip()
+
+    def _bearer_token(self) -> str:
+        return self._header_bearer_token() or self._cookie_session_token()
 
     def _hosted_principal(self, token: str, url: str, key: str) -> tuple[dict | None, str | None]:
         """Verify identity and atomically check shared session state on every request."""
@@ -625,9 +631,23 @@ class AuthGuard:
         url, key = self.supabase()
         if not url or not key:
             return None, "Supabase Auth is not configured."
-        token = self._bearer_token()
-        if not token:
-            return None, "A Supabase session is required."
+        header_token = self._header_bearer_token()
+        cookie_token = self._cookie_session_token()
+        if header_token:
+            principal, err = self._resolve_token(header_token, url, key)
+            if principal is not None:
+                return principal, None
+            is_session_register = request.path == "/api/auth/session" and request.method == "POST"
+            if cookie_token and cookie_token != header_token and not is_session_register:
+                cookie_principal, _cookie_err = self._resolve_token(cookie_token, url, key)
+                if cookie_principal is not None:
+                    return cookie_principal, None
+            return None, err
+        if cookie_token:
+            return self._resolve_token(cookie_token, url, key)
+        return None, "A Supabase session is required."
+
+    def _resolve_token(self, token: str, url: str, key: str) -> tuple[dict | None, str | None]:
         if _is_rejected_jwt_or_token(token):
             return None, "Your Supabase session could not be verified."
         if _is_expired_jwt(token):

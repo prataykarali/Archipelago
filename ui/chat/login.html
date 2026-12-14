@@ -228,18 +228,13 @@
         }
         try {
           sessionStorage.setItem("archipelago_me_cache_v1", JSON.stringify({ ts: Date.now(), principal: verified }));
-        } catch (_) {}
-        // Non-blocking background sync into Supabase JS client if loaded
-        if (window.archipelagoAuthReady) {
-          Promise.resolve(window.archipelagoAuthReady).then(({ supabase }) => {
-            if (supabase && tokenData.refresh_token) {
-              supabase.auth.setSession({
-                access_token: tokenData.access_token,
-                refresh_token: tokenData.refresh_token,
-              }).catch(() => {});
+          for (let i = localStorage.length - 1; i >= 0; i -= 1) {
+            const k = localStorage.key(i);
+            if (k && (/^sb-.*-auth-token/i.test(k) || k === "supabase.auth.token")) {
+              localStorage.removeItem(k);
             }
-          }).catch(() => {});
-        }
+          }
+        } catch (_) {}
         window.location.replace(destinationForRole(verified.role, config));
       } catch (error) {
         if (error?.name === "AbortError") {
