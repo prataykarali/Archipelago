@@ -226,6 +226,18 @@ def test_coa_automata_removed_and_library_3d_showcase_safely_boots() -> None:
         assert f"document.getElementById('{removed_id}').oninput" not in library_html
     assert "d.key !== 'aut' && d.key !== 'coa'" in library_html
     assert "Artificial Intelligence: A New Synthesis" not in library_html
+    assert 'id="library-bg-video"' in library_html
+    assert 'preload="metadata"' in library_html
+    assert "const _mountLibraryAuth = () => {" in library_html
+    assert "window.addEventListener('DOMContentLoaded', _mountLibraryAuth);" in library_html
+
+    import re as _re
+
+    ids_in_dom = set(_re.findall(r'\bid=["\']([^"\']+)["\']', library_html))
+    unguarded_ids = set(
+        _re.findall(r"document\.getElementById\(['\"]([^'\"]+)['\"]\)\.(?!\?)[A-Za-z_]+", library_html)
+    )
+    assert unguarded_ids <= ids_in_dom, f"Unguarded missing DOM IDs: {sorted(unguarded_ids - ids_in_dom)}"
 
     showcase_js = (ROOT / "host_inference/ui/library_showcase_3d.js").read_text(encoding="utf-8")
     for symbol in (

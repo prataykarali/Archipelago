@@ -130,7 +130,7 @@
       muted
       playsinline
       webkit-playsinline
-      preload="auto"
+      preload="metadata"
       class="w-full h-full object-cover opacity-80"
     ></video>
     <!-- Soft Vignette Gradient -->
@@ -463,16 +463,23 @@
       _initLucideIcons();
     }
 
-    // Authenticate user session as student, faculty, librarian, or admin
-    window.archipelagoAuthReady?.then(async ({ config, supabase }) => {
-      if (config && config.required) {
-        const session = await window.archipelagoRequireSession();
-        if (!session) return;
-      }
-      if (window.archipelagoMountNavigation) {
-        window.archipelagoMountNavigation();
-      }
-    });
+    // Authenticate user session after module auth_bridge.js initializes archipelagoAuthReady
+    const _mountLibraryAuth = () => {
+      window.archipelagoAuthReady?.then(async ({ config, supabase }) => {
+        if (config && config.required) {
+          const session = await window.archipelagoRequireSession();
+          if (!session) return;
+        }
+        if (window.archipelagoMountNavigation) {
+          window.archipelagoMountNavigation();
+        }
+      });
+    };
+    if (document.readyState === 'loading') {
+      window.addEventListener('DOMContentLoaded', _mountLibraryAuth);
+    } else {
+      _mountLibraryAuth();
+    }
 
     let allEbooks = [];
     let filteredEbooks = [];
@@ -629,7 +636,17 @@
       const tocContainer = document.getElementById('book-toc-list');
       const tocItems = Array.isArray(b.toc) ? b.toc : [];
       if (tocItems.length === 0) {
-        tocContainer.innerHTML = '<div class="p-2.5 rounded bg-white/5 border border-white/10 text-xs text-white/60">Table of contents metadata is not indexed for this resource.</div>';
+        const licenseVal = _esc(b.license || (b.isPearson ? 'Institutional / Licensed' : 'Open Access'));
+        const v5Status = _esc(b.quarantine_bucket || b.evidence_state_label || (b.serving_eligible ? 'SERVING_ELIGIBLE' : 'UNQUALIFIED'));
+        const ingStatus = _esc(b.ingestion_status || 'Cataloged');
+        const passCount = Number(b.passage_count || 0).toLocaleString();
+        tocContainer.innerHTML = [
+          `<div class="flex items-center justify-between p-2 rounded bg-white/5 border border-white/5 text-xs text-white/80"><span class="text-white/55">Licence</span><span class="font-mono text-cyan-300 text-[11px]">${licenseVal}</span></div>`,
+          `<div class="flex items-center justify-between p-2 rounded bg-white/5 border border-white/5 text-xs text-white/80"><span class="text-white/55">V5 Qualification</span><span class="font-mono text-amber-300 text-[11px]">${v5Status}</span></div>`,
+          `<div class="flex items-center justify-between p-2 rounded bg-white/5 border border-white/5 text-xs text-white/80"><span class="text-white/55">Ingestion Status</span><span class="font-mono text-white/80 text-[11px]">${ingStatus}</span></div>`,
+          `<div class="flex items-center justify-between p-2 rounded bg-white/5 border border-white/5 text-xs text-white/80"><span class="text-white/55">Candidate Passages</span><span class="font-mono text-emerald-300 text-[11px]">${passCount}</span></div>`,
+          '<div class="text-[10px] font-mono text-white/45 pt-1">Chapter TOC not indexed for this resource.</div>',
+        ].join('');
       } else {
         tocContainer.innerHTML = tocItems.map(c => {
           const safeTitle = _esc(c.title || 'Section');
@@ -992,6 +1009,16 @@
 
       } catch (err) {
         console.error('Failed to load library data payload:', err);
+        const scopeEl = document.getElementById('oa-scope-notice');
+        if (scopeEl) {
+          scopeEl.innerHTML = '<strong class="text-rose-300 block mb-1">Unable to load library catalog payload.</strong>Please hard-refresh this page (<code>Ctrl+Shift+R</code>) or check <code>/api/library/data</code>.';
+        }
+        const catSummary = document.getElementById('oa-catalog-summary');
+        if (catSummary) catSummary.textContent = 'Failed to load open-access catalogue — please reload the page.';
+        const titleEl = document.getElementById('book-title');
+        if (titleEl && titleEl.innerText.includes('Loading')) {
+          titleEl.innerText = 'Unable to load shelf items — please refresh';
+        }
       }
     }
 
