@@ -408,14 +408,67 @@ def _attach_v5_metadata(item: dict[str, Any]) -> dict[str, Any]:
     return item
 
 
+def _unmanifested_dev_rows() -> list[dict[str, Any]]:
+    """Verified metadata rows for the 18 ingested-but-unmanifested V5 sources.
+
+    Matches PHASE3_SOURCE_RECONCILIATION.csv & PHASE4_ATTRIBUTION_RECOVERY.csv:
+    15 LIPIcs articles with verified Dagstuhl DOI URLs (7 net, 5 coa, 3 os) plus
+    3 conditional textbooks without invented URLs (``aut`` remains 0).
+    """
+    specs = (
+        ("PETERSON-DAVIE-NETWORKS-V61", "Computer Networks", "", "net", 1814, "", "textbook"),
+        ("ANGELOPOULOU-CORG-2022", "Computer Organization", "", "coa", 309, "", "textbook"),
+        ("HAILPERIN-OSM-REV131", "Operating Systems and Middleware", "", "os", 1529, "", "textbook"),
+        ("LIPICS-DISC-2025-38", "Compact Routing Schemes in Undirected and Directed Graphs", "Kadria, Avi; Roditty, Liam", "net", 79, "https://doi.org/10.4230/lipics.disc.2025.38", "paper"),
+        ("LIPICS-ECRTS-2024-16", "Analysis of TSN Time-Aware Shapers Using Schedule Abstraction Graphs", "Bril, Reinder J.; Meratnia, Nirvana; Nelissen, Geoffrey; Srinivasan, Srinidhi", "net", 97, "https://doi.org/10.4230/lipics.ecrts.2024.16", "paper"),
+        ("LIPICS-ECRTS-2025-10", "LoRaHART: Hardware-Aware Real-Time Scheduling for LoRa", "Easwaran, Arvind; Gamage, Amalinda; Kumar, Niraj; Sahoo, Soumya Ranjan", "net", 114, "https://doi.org/10.4230/lipics.ecrts.2025.10", "paper"),
+        ("LIPICS-OPODIS-2024-38", "Efficient Algorithms for Demand-Aware Networks and a Connection to Virtual Network Embedding", "Figiel, Aleksander; Korhonen, Janne H.; Olver, Neil; Schmid, Stefan", "net", 90, "https://doi.org/10.4230/lipics.opodis.2024.38", "paper"),
+        ("LIPICS-OPODIS-2025-20", "Fast Rerouting Against Dynamic Failures: 2-Resilience via Ear-Decomposition and Planarity", "Dai, Wenkai; Foerster, Klaus-Tycho; Schmid, Stefan", "net", 92, "https://doi.org/10.4230/lipics.opodis.2025.20", "paper"),
+        ("LIPICS-OPODIS-2025-28", "Demand-Aware Small-World Networks on Clustered Demands", "Avin, Chen; Elsaesser, Robert; Figiel, Aleksander; Melnyk, Darya; Schmid, Stefan", "net", 72, "https://doi.org/10.4230/lipics.opodis.2025.28", "paper"),
+        ("LIPICS-OPODIS-2025-31", "Fast Re-Routing in Networks: On the Complexity of Perfect Resilience", "Bentert, Matthias; Ceylan, Esra; Huebner, Valentin; Schmid, Stefan; Srba, Jiri", "net", 69, "https://doi.org/10.4230/lipics.opodis.2025.31", "paper"),
+        ("LIPICS-ECRTS-2025-11", "Bounding the WCET of a GPU Thread Block with a Multi-Phase Representation of Warps Execution", "Carle, Thomas; Jeanmougin, Louison; Rochange, Christine", "coa", 103, "https://doi.org/10.4230/lipics.ecrts.2025.11", "paper"),
+        ("LIPICS-ECRTS-2025-12", "Real-Time System Evaluation Techniques: A Systematic Mapping Study", "Altmeyer, Sebastian; Unte, Tilmann L.", "coa", 73, "https://doi.org/10.4230/lipics.ecrts.2025.12", "paper"),
+        ("LIPICS-ECRTS-2025-2", "Multi-Objective Memory Bandwidth Regulation and Cache Partitioning for Multicore Real-Time Systems", "Bastoni, Andrea; Caccamo, Marco; Kloda, Tomasz; Pellizzoni, Rodolfo; Roy, Debayan; Sun, Binqi; Theile, Mirco; Wei, Zhihang", "coa", 81, "https://doi.org/10.4230/lipics.ecrts.2025.2", "paper"),
+        ("LIPICS-ECRTS-2025-8", "On Real-Time Guarantees in Intel SGX and TDX", "Felber, Pascal; Goettel, Christian; Kozhaya, David; Menetrey, James; Schiavoni, Valerio; Yuhala, Peterson", "coa", 88, "https://doi.org/10.4230/lipics.ecrts.2025.8", "paper"),
+        ("LIPICS-ECRTS-2026-14", "WCET Analysis of HLS-Generated Processors Using Abstract Interpretation", "Derrien, Steven; Feuilletin, Thomas; Leothaud, Dylan; Puaut, Isabelle; Rokicki, Simon", "coa", 76, "https://doi.org/10.4230/lipics.ecrts.2026.14", "paper"),
+        ("LIPICS-ECRTS-2025-15", "Analysis of EDF for Real-Time Multiprocessor Systems with Resource Sharing", "Agrawal, Kunal; Baruah, Sanjoy; Fineman, Jeremy T.; Marchetti-Spaccamela, Alberto; Zhao, Jinhao", "os", 104, "https://doi.org/10.4230/lipics.ecrts.2025.15", "paper"),
+        ("LIPICS-ECRTS-2025-3", "Enabling Containerisation of Distributed Applications with Real-Time Constraints", "Abeni, Luca; Basten, Twan; Biondi, Alessandro; Casini, Daniel; Geilen, Marc; Marinoni, Mauro; Nasri, Mitra; Samimi, Nasim", "os", 105, "https://doi.org/10.4230/lipics.ecrts.2025.3", "paper"),
+        ("LIPICS-ECRTS-2026-18", "DAAT-MCS: A Framework to Deploy, Analyse, and Auto-Tune Interference Mitigation Techniques in Mixed-Criticality Systems", "Costa, Diogo; Pinto, Sandro", "os", 97, "https://doi.org/10.4230/lipics.ecrts.2026.18", "paper"),
+    )
+    return [
+        {
+            "id": sid,
+            "source_id": sid,
+            "title": title,
+            "author": author or "Attribution pending owner review",
+            "dom": dom,
+            "dom_label": _domain_label_for(dom),
+            "raw_domain": "unmanifested_v5",
+            "source_type": stype,
+            "license": "CC-BY-4.0" if sid != "HAILPERIN-OSM-REV131" else "CC-BY-SA-3.0",
+            "ingestion_status": "INGESTED_UNMANIFESTED",
+            "passage_count": pcount,
+            "quarantine_bucket": "UNMANIFESTED_DEV_CANDIDATE",
+            "serving_eligible": False,
+            "open_url": doi_url,
+            "hf_url": "",
+        }
+        for sid, title, author, dom, pcount, doi_url, stype in specs
+    ]
+
+
 def _open_access_catalog_rows(shelf: list[dict[str, Any]]) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
+    seen_sids: set[str] = set()
     for item in shelf:
         _attach_v5_metadata(item)
+        sid = str(item.get("source_id") or "")
+        if sid:
+            seen_sids.add(sid)
         rows.append(
             {
                 "id": item.get("id") or "",
-                "source_id": item.get("source_id") or "",
+                "source_id": sid,
                 "title": item.get("title") or "",
                 "author": item.get("author") or item.get("authors") or CATALOG_AUTHOR,
                 "dom": item.get("dom") or "unknown",
@@ -435,6 +488,9 @@ def _open_access_catalog_rows(shelf: list[dict[str, Any]]) -> list[dict[str, Any
                 "hf_url": item.get("hf_url") or "",
             }
         )
+    for row in _unmanifested_dev_rows():
+        if row["source_id"] not in seen_sids:
+            rows.append(row)
     return rows
 
 

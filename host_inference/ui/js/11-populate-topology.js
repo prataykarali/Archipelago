@@ -40,7 +40,17 @@ import { buildArrowMarkerDefs, buildDeduplicatedTopology, clearStaleInspectorSta
             };
 
             if (placeholder) placeholder.classList.add('hidden');
-            if (view) view.classList.remove('hidden');
+            if (view) {
+                view.classList.remove('hidden');
+                view.setAttribute('data-fixture-caveat', 'UNVERIFIED FIXTURE — UI NAVIGATION ONLY — 0 V5 ACCEPTED SEMANTIC EDGES');
+                if (!view.querySelector('[data-testid="fixture-graph-caveat"]')) {
+                    const caveat = document.createElement('div');
+                    caveat.setAttribute('data-testid', 'fixture-graph-caveat');
+                    caveat.className = 'mb-2 px-2.5 py-1 rounded bg-amber-950/60 border border-amber-500/30 text-[10px] font-mono text-amber-200';
+                    caveat.textContent = 'UNVERIFIED FIXTURE — UI NAVIGATION ONLY — 0 V5 ACCEPTED SEMANTIC EDGES';
+                    view.prepend(caveat);
+                }
+            }
             if (bottomMapContainer) {
                 bottomMapContainer.classList.add('hidden');
                 bottomMapContainer.classList.remove('is-visible');

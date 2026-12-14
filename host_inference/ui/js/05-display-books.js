@@ -94,9 +94,30 @@ function displayBooks() {
 
     container.innerHTML = '';
 
-    // Render Query-Connected Literature Section if metadata citations exist
+    // Render Query-Connected Literature Section if metadata citations exist (deduped by source)
     const qMeta = state.currentQueryMetadata;
-    const citations = (qMeta && Array.isArray(qMeta.citations)) ? qMeta.citations : [];
+    const rawCitations = (qMeta && Array.isArray(qMeta.citations)) ? qMeta.citations : [];
+    const normalizeDisplayTitle = (c) => {
+        const t = String(c.doc_title || c.title || (c.doc_id ? c.doc_id.split('/').pop() : '') || 'Cited Resource').trim();
+        if (/^sqlite[_\s]+html[_\s]+20\d{6}/i.test(t) || /^sqlite[_\s]*html$/i.test(t)) {
+            return 'SQLite Documentation & Index Internals';
+        }
+        return t;
+    };
+    const dedupMap = new Map();
+    rawCitations.forEach((cite) => {
+        if (!cite || typeof cite !== 'object') return;
+        const cleanTitle = normalizeDisplayTitle(cite);
+        const key = String(cite.doc_id || cleanTitle).trim().toLowerCase();
+        const rawPage = Number(cite.page_number || cite.printed_page);
+        const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : null;
+        if (!dedupMap.has(key)) {
+            dedupMap.set(key, { ...cite, _displayTitle: cleanTitle, _pages: page ? [page] : [] });
+        } else if (page && !dedupMap.get(key)._pages.includes(page)) {
+            dedupMap.get(key)._pages.push(page);
+        }
+    });
+    const citations = Array.from(dedupMap.values());
     if (citations.length > 0) {
         const querySec = document.createElement('div');
         querySec.className = "mb-4 p-3 rounded-2xl bg-accentPurple/10 border border-accentPurple/30 space-y-2.5";
@@ -111,13 +132,15 @@ function displayBooks() {
         const qList = document.createElement('div');
         qList.className = "space-y-2";
         citations.forEach(cite => {
-            const title = cite.doc_title || cite.title || (cite.doc_id ? cite.doc_id.split('/').pop() : 'Cited Resource');
-            const rawPage = Number(cite.page_number || cite.printed_page);
-            const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : null;
+            const title = cite._displayTitle || normalizeDisplayTitle(cite);
+            const page = (cite._pages && cite._pages.length) ? cite._pages[0] : null;
+            const pageBadge = (cite._pages && cite._pages.length > 1)
+                ? `pp. ${cite._pages.slice(0, 3).join(', ')}`
+                : (page ? `p. ${page}` : '');
             const isPearson = Boolean(cite.is_pearson || cite.source_category === 'pearson_catalogue_only' || (cite.url && String(cite.url).startsWith('/open/')));
             const isTocOnly = cite.source_category === 'toc_index_only_textbook' || cite.source_type === 'toc_index_only';
-            const isResolvable = cite.reader_resolvable !== false && !cite.withdrawn && Boolean(cite.url || cite.reader_url);
-            const openUrl = isResolvable ? (cite.url || cite.reader_url || '') : '';
+            const isResolvable = cite.reader_resolvable !== false && !cite.withdrawn && Boolean(cite.url || cite.reader_url || cite.external_url || cite.hf_dataset_url);
+            const openUrl = isResolvable ? (cite.url || cite.reader_url || cite.external_url || cite.hf_dataset_url || '') : '';
             const shelfLoc = cite.shelf || (cite.call_number ? `Shelf: ${cite.call_number}` : (cite.location || null));
 
             const actionHtml = openUrl
@@ -133,7 +156,7 @@ function displayBooks() {
                     <div class="font-bold text-gray-100 hover:text-white flex-1 leading-snug">
                         ${escapeHTML(title)}
                     </div>
-                    ${page && !isPearson ? `<span class="text-[10px] px-2 py-0.5 rounded font-mono font-bold bg-amber-400/20 text-amber-300 border border-amber-400/30 shrink-0">p. ${page}</span>` : ''}
+                    ${pageBadge && !isPearson ? `<span class="text-[10px] px-2 py-0.5 rounded font-mono font-bold bg-amber-400/20 text-amber-300 border border-amber-400/30 shrink-0">${escapeHTML(pageBadge)}</span>` : ''}
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5 pt-1 text-[10px]">
                     ${actionHtml}

@@ -140,6 +140,41 @@ function _renderCitation(cite, index) {
         </div>`;
 }
 
+function _renderRelevantResourcesTable(citations) {
+    if (!citations.length) return '';
+    const rows = citations.map((c, i) => {
+        const rawTitle = c.doc_title || c.title || (c.doc_id ? c.doc_id.split('/').pop() : 'Cited Source');
+        const title = /^sqlite[_\s]+html[_\s]+20\d{6}/i.test(rawTitle) ? 'SQLite Documentation & Index Internals' : rawTitle;
+        const pageSec = c.page_number || c.page ? `p. ${c.page_number || c.page}` : (c.section || '—');
+        const evId = c.evidence_id || `S${i + 1}`;
+        const srcRef = c.source_id || c.doc_id || '—';
+        const tier = c.corpus_tier || (String(c.corpus_version || '').startsWith('corpus_v5') ? 'V5_DEV_STAGED_ONLY' : 'LEGACY_ACTIVE_V4');
+        const elig = c.citation_verified ? 'Retrieved (Unassessed)' : (c.verification_status || 'Metadata Only');
+        return `<tr class="border-t border-slate-700/50 text-[10px]">
+            <td class="py-1 pr-2 text-slate-200 font-medium">${_escHTML(title)}</td>
+            <td class="py-1 pr-2 font-mono text-amber-300">${_escHTML(String(pageSec))}</td>
+            <td class="py-1 pr-2 font-mono text-purple-300">${_escHTML(evId)}</td>
+            <td class="py-1 pr-2 font-mono text-slate-400">${_escHTML(String(srcRef).slice(0, 24))}</td>
+            <td class="py-1 pr-2 font-mono text-slate-300">${_escHTML(tier)}</td>
+            <td class="py-1 text-slate-300">${_escHTML(elig)}</td>
+        </tr>`;
+    }).join('');
+    return `
+        <details class="mb-3 rounded-xl border border-slate-700/60 bg-slate-900/60 p-2.5" open>
+            <summary class="cursor-pointer text-[10px] font-bold uppercase tracking-wider text-purple-300">Relevant Resources (${citations.length})</summary>
+            <div class="overflow-x-auto mt-2">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="text-[9px] uppercase text-slate-400">
+                            <th class="pb-1 pr-2">Title</th><th class="pb-1 pr-2">Page/Section</th><th class="pb-1 pr-2">Evidence ID</th><th class="pb-1 pr-2">Source</th><th class="pb-1 pr-2">Corpus Tier</th><th class="pb-1">Eligibility</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                </table>
+            </div>
+        </details>`;
+}
+
 function populateEvidence(citations) {
     const container = document.getElementById('inspector-evidence-list');
     if (!container) return;
@@ -148,7 +183,16 @@ function populateEvidence(citations) {
         container.innerHTML = '<div class="p-4 rounded-xl bg-slate-800/40 border border-slate-700/50 text-center text-xs text-gray-400 italic">No source evidence retrieved for this query.</div>';
         return;
     }
-    container.innerHTML = validCites.map((c, i) => _renderCitation(c, i)).join('');
+    const seen = new Map();
+    const deduped = [];
+    validCites.forEach((c) => {
+        const key = `${String(c.doc_id || c.doc_title || c.title || '').toLowerCase()}::${c.page_number || c.page || ''}::${String(c.chunk_id || c.passage_id || '')}`;
+        if (!seen.has(key)) {
+            seen.set(key, true);
+            deduped.push(c);
+        }
+    });
+    container.innerHTML = _renderRelevantResourcesTable(deduped) + deduped.map((c, i) => _renderCitation(c, i)).join('');
 }
 
 // ── Trace tab ────────────────────────────────────────────────────────────────

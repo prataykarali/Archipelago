@@ -158,25 +158,33 @@ function normalizeSuggestionsPayload(payload) {
     };
 }
 
-function pickShuffledQuestions(pool, count = VISIBLE_SUGGESTION_COUNT, previous = []) {
+function pickShuffledQuestions(pool, count = VISIBLE_SUGGESTION_COUNT, previous = [], seed = null) {
     const cleanPool = Array.isArray(pool) ? pool.filter((q) => typeof q === 'string' && q.trim()) : [];
-    const targetCount = Math.max(MIN_SUGGESTION_COUNT, Math.min(VISIBLE_SUGGESTION_COUNT, cleanPool.length));
-    if (cleanPool.length <= targetCount) return cleanPool.slice();
+    if (!cleanPool.length) return [];
+    if (cleanPool.length === 1) return [cleanPool[0]];
+    const targetCount = Math.min(cleanPool.length, Math.max(MIN_SUGGESTION_COUNT, Number(count) || VISIBLE_SUGGESTION_COUNT));
 
     const prevSet = new Set((previous || []).map((q) => String(q).toLowerCase()));
     const fresh = cleanPool.filter((q) => !prevSet.has(q.toLowerCase()));
     const rest = cleanPool.filter((q) => prevSet.has(q.toLowerCase()));
 
+    let stateSeed = Number.isFinite(Number(seed)) && seed !== null ? (Number(seed) >>> 0) || 1 : null;
+    const nextRand = () => {
+        if (stateSeed === null) return Math.random();
+        stateSeed = (stateSeed * 1664525 + 1013904223) >>> 0;
+        return stateSeed / 4294967296;
+    };
+
     const shuffleArr = (arr) => {
         const copy = arr.slice();
         for (let i = copy.length - 1; i > 0; i -= 1) {
-            const j = Math.floor(Math.random() * (i + 1));
+            const j = Math.floor(nextRand() * (i + 1));
             [copy[i], copy[j]] = [copy[j], copy[i]];
         }
         return copy;
     };
 
-    const ordered = [...shuffleArr(fresh), ...shuffleArr(rest)];
+    const ordered = fresh.length ? [...shuffleArr(fresh), ...shuffleArr(rest)] : shuffleArr(cleanPool);
     return ordered.slice(0, targetCount);
 }
 

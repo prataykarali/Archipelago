@@ -27,7 +27,8 @@ import { drawHorizontalSVG } from './19-draw-horizontal-svg.js';
             const cardWrapper = zone;
 
             const anchorLabel = _nodeLabel(anchor) || 'Concept Node';
-            const anchorSummary = _nodeSummary(anchor) || 'Knowledge graph node topology and OKF relationship dependencies.';
+            const anchorSummary = _nodeSummary(anchor) || 'UNVERIFIED FIXTURE — UI NAVIGATION ONLY — 0 V5 ACCEPTED SEMANTIC EDGES.';
+            const fixtureCaveatBanner = 'UNVERIFIED FIXTURE — UI NAVIGATION ONLY — 0 V5 ACCEPTED SEMANTIC EDGES';
             const formatConceptList = (items, maxCount = 3) => {
                 if (!items || !items.length) return 'None indexed';
                 const names = items.slice(0, maxCount).map(_nodeLabel);
@@ -68,6 +69,7 @@ import { drawHorizontalSVG } from './19-draw-horizontal-svg.js';
                         </div>
                         <div class="text-[10px] font-mono text-[#52796f]">3 hops. Zero files opened.</div>
                     </div>
+                    <div class="px-3 py-1 bg-amber-950/60 border-b border-amber-500/30 text-[10px] font-mono text-amber-200" data-testid="fixture-graph-caveat">${fixtureCaveatBanner}</div>
                     <!-- Header toggle bar -->
                     <button onclick="toggleHorizontalGraphCard('${cardId}')" type="button" class="w-full px-4 py-2.5 flex items-center justify-between bg-black/40 hover:bg-white/5 text-xs font-bold text-[#00ffa3] transition-all border-b border-[#0d3829] group cursor-pointer">
                         <div class="flex items-center gap-2.5 min-w-0">

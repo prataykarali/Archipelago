@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
+import random
 import re
 from typing import Any
 
@@ -33,6 +34,13 @@ QUESTIONS = (
     "What is SQLite write-ahead logging?",
     "How does virtual memory address translation work?",
     "How should encryption keys be managed?",
+    "How does scaled dot-product attention compute context weights?",
+    "Why does multi-version concurrency control prevent read locks in PostgreSQL?",
+    "How does SQLite recover committed pages after a crash using the WAL file?",
+    "What is the role of the translation lookaside buffer during paging?",
+    "How does CPU scheduling balance turnaround time and response time?",
+    "What cryptographic properties distinguish symmetric ciphers from asymmetric signatures?",
+    "How do modular interfaces reduce coupling in software architecture?",
 )
 
 
@@ -133,11 +141,21 @@ def corpus_transparency_summary(graph: Any = None, legacy_version: str = "", leg
 
 
 def suggestions_payload(
-    passages: list[dict[str, Any]], version: str, sha256: str, graph: Any
+    passages: list[dict[str, Any]],
+    version: str,
+    sha256: str,
+    graph: Any,
+    *,
+    seed: int | None = None,
+    count: int = 5,
 ) -> dict:
-    """Show only evidenced domains and bounded development questions."""
+    """Show only evidenced domains and deterministic-shuffled bounded dev questions."""
     counts = Counter(p["domain"] for p in passages)
     doc_count = len({p["doc_id"] for p in passages})
+    pool = list(QUESTIONS)
+    if seed is not None:
+        random.Random(seed).shuffle(pool)
+    selected_questions = pool[: max(0, min(count, len(pool)))] if seed is not None else pool
     return {
         "corpus_version": version,
         "corpus_sha256": sha256,
@@ -159,7 +177,7 @@ def suggestions_payload(
             legacy_docs=doc_count,
             legacy_passages=len(passages),
         ),
-        "suggested_questions": list(QUESTIONS),
+        "suggested_questions": selected_questions,
         "evidence_scope": (
             f"{len(counts)} domains with {len(passages)} legacy bounded passages "
             "(V5: 23,352 candidate passages, 0 serving-eligible, 0 accepted semantic edges)"
