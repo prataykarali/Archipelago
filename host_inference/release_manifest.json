@@ -1,8 +1,8 @@
 {
   "schema_version": "2026.12-stabilization-v1",
-  "generated_at_utc": "2026-12-14T16:13:22.091366+00:00",
-  "git_branch": "sigir/vercel-layout-v1",
-  "git_commit_sha": "57aa2d74f0ce1cd4f1b7413a7616aafd648ec780",
+  "generated_at_utc": "2026-12-14T16:16:35.762187+00:00",
+  "git_branch": "sigir",
+  "git_commit_sha": "884325cc1245cd9ebbba269b579565bce50bfd6a",
   "frontend_build_sha": "e1a8c5266d3ef293154de13c94e61ed23a158cd3",
   "backend_release_sha": "bec9a3075aaa8c936640962843673e6db6af68a0",
   "corpus_release_id": "460654496f423d88",
