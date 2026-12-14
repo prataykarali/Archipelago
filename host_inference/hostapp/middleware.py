@@ -334,6 +334,10 @@ def register_middleware(app: Flask, ctx: AppContext) -> None:
             existing_cc = response.headers.get("Cache-Control", "")
             if not existing_cc or ("no-store" not in existing_cc and "public" not in existing_cc):
                 response.headers["Cache-Control"] = "private, no-store"
+            response.headers["CDN-Cache-Control"] = "no-store"
+            response.headers["Surrogate-Control"] = "no-store"
+        if request.path.startswith(("/api/", "/chat", "/login", "/research", "/academic", "/librarian", "/analytics")):
+            response.headers.setdefault("X-Robots-Tag", "noindex, nofollow")
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "SAMEORIGIN"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"

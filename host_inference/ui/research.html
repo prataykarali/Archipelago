@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
   <title>Research Workspace — Archipelago</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -40,9 +41,9 @@
       <div>
         <p class="eyebrow">RESEARCH INTELLIGENCE <span aria-hidden="true">/</span> ARCHIPELAGO</p>
         <h1 id="page-title">Explore knowledge.<br><em>Follow the evidence.</em></h1>
-        <p class="intro-copy">Browse every indexed domain, follow two source pipelines, inspect cited papers and explore focused concept neighborhoods.</p>
+        <p class="intro-copy">Browse indexed diagnostic fixture domains (V5 currently has 0 serving-eligible passages and 0 accepted semantic edges), inspect cited papers and explore concept neighborhoods.</p>
       </div>
-      <div class="scope-note"><span class="scope-dot" aria-hidden="true"></span><strong>Library concept graph</strong><span>Curated annotations are saved by library staff.</span></div>
+      <div class="scope-note"><span class="scope-dot" aria-hidden="true"></span><strong>Diagnostic fixture graph (PENDING_REVIEW)</strong><span>0 accepted semantic V5 edges.</span></div>
     </section>
 
     <div class="workspace-tabs" role="tablist" aria-label="Research workspace views">
@@ -73,7 +74,7 @@
       <section id="pipeline" class="research-section" aria-labelledby="pipeline-heading">
         <p class="eyebrow">03 / PIPELINE</p><h2 id="pipeline-heading">Two paths into the repository</h2>
         <div class="flow-grid">
-          <article class="flow-card"><span>CHANNEL A · CAMPUS</span><h3>College knowledge</h3><p>UEM and IEM pages, syllabi and publications. Verified catalogue records are needed before a title is marked as a holding.</p><ol><li>Discover approved pages</li><li>Extract and review text</li><li>Save linked campus records</li><li>Connect concepts and citations</li></ol><strong><span id="campus-flow-count">—</span> pages saved</strong></article>
+          <article class="flow-card"><span>CHANNEL A · REPOSITORIES</span><h3>Open-Access Books &amp; Feeds</h3><p>Approved open-access syllabi, textbooks, and Hugging Face dataset records with SHA-256 verification and citation gating.</p><ol><li>Discover approved pages</li><li>Extract and review text</li><li>Save provenance records</li><li>Connect concepts and citations</li></ol><strong><span id="campus-flow-count">—</span> pages saved</strong></article>
           <article class="flow-card"><span>CHANNEL B · SCHOLARLY</span><h3>Research literature</h3><p>Scholarly API results are normalized by DOI and linked to their original source. Abstracts become evidence when supplied.</p><ol><li>Search research indexes</li><li>Normalize identifiers</li><li>Save metadata and abstracts</li><li>Link evidence to replies</li></ol><strong><span id="research-flow-count">—</span> papers saved</strong></article>
         </div>
         <p>These are stored-record counts, not unverified search results. <button type="button" class="text-action" data-tab-jump="intake">Open live intake →</button></p>
@@ -137,12 +138,12 @@
     </div>
     <div id="pane-intake" role="tabpanel" aria-labelledby="tab-intake" data-pane="intake" hidden>
     <section class="intake-workspace" aria-labelledby="intake-heading">
-      <div class="intake-heading"><div><p class="eyebrow">04–05 / LIVE SOURCE INTAKE</p><h2 id="intake-heading">Papers and campus pages</h2><p>Search research topics and save approved UEM/IEM pages with links to the original sources.</p></div><div id="intake-count" class="intake-count">Loading records…</div></div>
+      <div class="intake-heading"><div><p class="eyebrow">04–05 / LIVE SOURCE INTAKE</p><h2 id="intake-heading">Papers and open-access pages</h2><p>Search research topics and save verified open-access source pages with links to the original sources.</p></div><div id="intake-count" class="intake-count">Loading records…</div></div>
       <div class="intake-grid">
         <section id="papers"><form id="paper-form" class="intake-card"><span class="card-icon" aria-hidden="true">↗</span><h3>Research papers</h3><p>Discover and save papers in any subject, from medicine to literature to computing.</p><label for="paper-topic">Topic or question</label><div class="intake-input-row"><input id="paper-topic" required minlength="3" maxlength="160" placeholder="e.g. distributed database consistency"><button type="submit">Fetch papers</button></div><p id="paper-status" role="status">Ready to search scholarly indexes.</p><div id="provider-status" class="provider-status"></div></form></section>
-        <section id="college"><form id="college-form" class="intake-card"><span class="card-icon college-icon" aria-hidden="true">⌂</span><h3>College sites</h3><p>Save readable content from approved IEM and UEM pages, linked to the original URL.</p><label for="college-url">Official page URL</label><div class="intake-input-row"><input id="college-url" type="url" required placeholder="https://uem.edu.in/…"><button type="submit">Ingest page</button></div><p id="college-status" role="status">Available to librarians and administrators.</p><div class="college-presets"><button type="button" data-url="https://uem.edu.in/uem-kolkata/syllabus/">UEM syllabus</button><button type="button" data-url="https://iem.edu.in/publications-2026/">IEM publications</button></div></form></section>
+        <section id="college"><form id="college-form" class="intake-card"><span class="card-icon college-icon" aria-hidden="true">⌂</span><h3>Open-Access Sources</h3><p>Save readable content from approved open-access academic pages, linked to the original URL.</p><label for="college-url">Official page URL</label><div class="intake-input-row"><input id="college-url" type="url" required placeholder="https://arxiv.org/…"><button type="submit">Ingest page</button></div><p id="college-status" role="status">Available to librarians and administrators.</p><div class="college-presets"><button type="button" data-url="https://huggingface.co/datasets/Prataykarali/Library_books">HF Library_books</button><button type="button" data-url="https://huggingface.co/datasets/Prataykarali/graphier">HF graphier</button></div></form></section>
       </div>
-      <div class="records-head"><h3>Recently ingested sources</h3><div class="record-filters"><button type="button" data-kind="all" class="active">All</button><button type="button" data-kind="paper">Papers</button><button type="button" data-kind="institutional_page">College pages</button></div></div>
+      <div class="records-head"><h3>Recently ingested sources</h3><div class="record-filters"><button type="button" data-kind="all" class="active">All</button><button type="button" data-kind="paper">Papers</button><button type="button" data-kind="institutional_page">Source pages</button></div></div>
       <div id="intake-records" class="intake-records" aria-live="polite"></div>
     </section>
     </div>

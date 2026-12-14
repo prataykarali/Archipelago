@@ -20,8 +20,6 @@ from .multi_hop_concepts import (
 )
 from .source_conflicts import opposing_papers
 
-
-
 _MULTI_RELATION = re.compile(
     r"\b(relate[sd]?\s+to|relationship\s+between|how\s+does\s+.+\s+(contribute|lead|affect|enable)|"
     r"compare|versus|differ\s+between|prerequisite|before\s+learning|chain|through|why\s+does)\b",
@@ -80,6 +78,8 @@ def verify_path_evidence(graph, path: list[RelationshipEdge]) -> list[dict[str, 
                 "is_reverse": getattr(edge, "is_reverse", False),
                 "edge_verified": bool(supporting),
                 "evidence_status": "graph_edge_verified" if supporting else "graph_edge_unverified",
+                "human_verified": False,
+                "validation_state": "candidate_unreviewed",
                 "doc_ids": supporting,
             }
         )

@@ -554,6 +554,8 @@ class Catalog:
                 continue
             try:
                 passage = json.loads(line)
+                if passage.get("quarantined") is True or passage.get("suppressed") is True:
+                    continue
                 doc_id = str(passage["doc_id"])
                 page = int(passage.get("page_number") or 0)
                 text = str(passage["text"])
@@ -575,6 +577,8 @@ class Catalog:
                     "concept_id": primary_cid,
                     "concept_ids": list(concept_ids) if isinstance(concept_ids, list) else [],
                     "doc_id": doc_id,
+                    "source_id": str(passage.get("source_id") or ""),
+                    "document_sha256": str(passage.get("document_sha256") or ""),
                     "page": page,
                     "text": text,
                     "tokens": _tokens(text),

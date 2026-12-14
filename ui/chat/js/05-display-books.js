@@ -7,12 +7,18 @@ import { escapeHTML } from './01--hide-welcome-with-transitio.js';
 import { API_HOST } from './00-current-origin.js';
 import { applyCorpusProfileUi } from './22-welcome-suggestions.js';
 
+const UNASSIGNED_DOMAINS = [
+    { key: 'distributed_systems', label: 'Distributed Systems (Unassigned)', btn: '/ui/assets/note_btn2.png' },
+    { key: 'unknown', label: 'Unknown / Unmapped', btn: '/ui/assets/note_btn2.png' },
+];
+
 function renderAllDomainsDrawer(allDocs) {
     const listEl = document.getElementById('all-domains-list');
     if (!listEl) return;
 
+    const allSections = [...DOM_SECTIONS, ...UNASSIGNED_DOMAINS];
     const counts = {};
-    DOM_SECTIONS.forEach(sec => { counts[sec.key] = 0; });
+    allSections.forEach(sec => { counts[sec.key] = 0; });
     const openAccessOnly = Boolean(typeof window !== 'undefined' && window.ARCHIPELAGO_OPEN_ACCESS_ONLY);
     allDocs.forEach(doc => {
         const col = getDocCollection(doc);
@@ -28,7 +34,7 @@ function renderAllDomainsDrawer(allDocs) {
     });
 
     listEl.innerHTML = '';
-    DOM_SECTIONS.forEach(sec => {
+    allSections.forEach(sec => {
         const count = counts[sec.key] || 0;
         const active = state.currentFilter === sec.key;
         const btn = document.createElement('button');
@@ -148,7 +154,7 @@ function displayBooks() {
         querySec.appendChild(qList);
         container.appendChild(querySec);
     }
-    DOM_SECTIONS.forEach(sec => {
+    [...DOM_SECTIONS, ...UNASSIGNED_DOMAINS].forEach(sec => {
         const secEntries = entries.filter(d => d.dom === sec.key);
         if (!secEntries.length) return;
 

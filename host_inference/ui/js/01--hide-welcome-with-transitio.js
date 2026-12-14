@@ -294,13 +294,13 @@ import { citationPageUrl, citationTitle, getResponseCitations } from './02--kw-h
         function sanitizeMarkdown(html) {
             const template = document.createElement('template');
             template.innerHTML = html;
-            // Remove dangerous tags (including svg/animate active payloads) before KaTeX runs, but KEEP safe <a> anchors
-            template.content.querySelectorAll('script, style, iframe, object, embed, svg, animate, set').forEach(node => node.remove());
+            // Remove dangerous tags (including form/img/math/template/svg) before KaTeX runs, keeping safe <a> anchors
+            template.content.querySelectorAll('script, style, iframe, object, embed, svg, animate, set, form, button, math, template, meta, link, img').forEach(node => node.remove());
             template.content.querySelectorAll('*').forEach(node => {
                 [...node.attributes].forEach(attribute => {
                     const name = attribute.name.toLowerCase();
                     const value = attribute.value.trim().toLowerCase();
-                    if (name.startsWith('on')) node.removeAttribute(attribute.name);
+                    if (name.startsWith('on') || name === 'style' || name === 'formaction') node.removeAttribute(attribute.name);
                     if (name === 'href' && value.startsWith('javascript:')) node.removeAttribute(attribute.name);
                 });
             });
@@ -452,6 +452,9 @@ import { citationPageUrl, citationTitle, getResponseCitations } from './02--kw-h
                             { left: '\\(', right: '\\)', display: false },
                         ],
                         output: 'html',
+                        trust: false,
+                        maxExpand: 200,
+                        maxSize: 10,
                         throwOnError: false,
                     });
                 } catch (err) {
