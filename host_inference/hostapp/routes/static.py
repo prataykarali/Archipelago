@@ -8,11 +8,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from flask import Flask, jsonify, make_response, send_from_directory
+from engine.access_profile import is_open_access_profile
+from flask import Flask, jsonify, make_response, redirect, send_from_directory
 
-from ..config import ASSET, UI
+from ..config import ASSET, AUTH_GATED_PAGES, UI
 from ..context import AppContext
 from ..page_fragments import assembled_page
+from ..security import is_safe_redirect_target
 
 API_PREFIX = "api/"
 STATIC_CACHE_MAX_AGE = 300
@@ -47,6 +49,8 @@ _BLOCKED_NAMES = frozenset(
         "requirements.txt",
     }
 )
+_OPEN_ACCESS_BLOCKED_ASSETS = frozenset({"iem-logo.png", "uem-logo.png"})
+_STATIC_AUTH_HTML = AUTH_GATED_PAGES | {"index.html", "academic_graph.html", "librarian.html"}
 
 
 def _is_blocked_static_path(filename: str) -> bool:
@@ -85,6 +89,8 @@ def register(app: Flask, ctx: AppContext) -> None:
     def ui_assets(filename):
         if _is_blocked_static_path(filename):
             return jsonify({"error": "not_found"}), 404
+        if is_open_access_profile() and filename.rsplit("/", 1)[-1].lower() in _OPEN_ACCESS_BLOCKED_ASSETS:
+            return jsonify({"error": "not_found"}), 404
         if _safe_file_under(ASSET, filename):
             resp = send_from_directory(ASSET, filename)
             resp.headers["Cache-Control"] = f"public, max-age={STATIC_CACHE_MAX_AGE}"
@@ -99,6 +105,15 @@ def register(app: Flask, ctx: AppContext) -> None:
     def static_files(filename):
         if _is_blocked_static_path(filename):
             return jsonify({"error": "not_found"}), 404
+        lower_name = filename.lower()
+        stem_name = lower_name.removesuffix(".html")
+        if (lower_name in _STATIC_AUTH_HTML or stem_name in _STATIC_AUTH_HTML) and ctx.auth.required():
+            principal, _error = ctx.auth.principal()
+            if principal is None:
+                next_path = f"/{filename}"
+                if not is_safe_redirect_target(next_path):
+                    next_path = "/chat"
+                return redirect(f"/login?next={next_path}")
         if filename in {"index.html", "library.html"}:
             resp = make_response(assembled_page(UI, filename))
             resp.headers["Cache-Control"] = "private, no-store"

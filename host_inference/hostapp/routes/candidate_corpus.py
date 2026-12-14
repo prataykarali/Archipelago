@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-import re
 from collections import Counter
+import re
 from typing import Any
 
 VERSION_PREFIX = "corpus_v4_3_"
@@ -95,29 +95,73 @@ def catalog_payload(passages: list[dict[str, Any]], version: str, sha256: str) -
     }
 
 
+def corpus_transparency_summary(graph: Any = None, legacy_version: str = "", legacy_docs: int = 0, legacy_passages: int = 0) -> dict[str, Any]:
+    """Return explicit multi-tier corpus & graph eligibility counts without conflating populations."""
+    graph_nodes = len(getattr(graph, "nodes", {}) or {})
+    return {
+        "legacy_candidate_corpus": {
+            "version": legacy_version or "corpus_v4_3_minimum_retest_candidate",
+            "documents": legacy_docs,
+            "passages": legacy_passages,
+            "status": "LEGACY_BOUNDED_CANDIDATE",
+        },
+        "v5_candidate_corpus": {
+            "release_id": "460654496f423d88",
+            "declared_pdfs": 105,
+            "ingested_sources": 80,
+            "candidate_passages": 23352,
+            "dev_staged_passages": 13504,
+            "quarantined_passages": 9848,
+        },
+        "rights_qualified_sources": 61,
+        "evidence_qualified_passages": 0,
+        "serving_eligible_passages": 0,
+        "accepted_semantic_edges": 0,
+        "isolated_fixture_graph": {
+            "version": getattr(graph, "graph_artifact_version", "graph_v2_d14"),
+            "concepts": graph_nodes,
+            "active_edges": 1766,
+            "human_verified_edges": 0,
+        },
+        "notice": (
+            f"Active chat retrieval uses {legacy_passages} legacy bounded passages across "
+            f"{legacy_docs} documents. The V5 corpus (23,352 candidate passages / 80 ingested "
+            "sources / 105 declared PDFs) currently has 0 evidence-qualified passages, "
+            "0 serving-eligible passages, and 0 accepted semantic graph edges."
+        ),
+    }
+
+
 def suggestions_payload(
     passages: list[dict[str, Any]], version: str, sha256: str, graph: Any
 ) -> dict:
     """Show only evidenced domains and bounded development questions."""
     counts = Counter(p["domain"] for p in passages)
+    doc_count = len({p["doc_id"] for p in passages})
     return {
         "corpus_version": version,
         "corpus_sha256": sha256,
         "graph_version": getattr(graph, "graph_artifact_version", "unknown"),
         "graph_sha256": getattr(graph, "graph_sha256", ""),
         "total_concepts": len(getattr(graph, "nodes", {})),
-        "total_open_docs": len({p["doc_id"] for p in passages}),
+        "total_open_docs": doc_count,
         "knowledge_areas": [
             {
-                "label": f"{domain} — {count} records",
+                "label": f"{domain} — {count} legacy passages",
                 "passage_count": count,
                 "coverage_tier": "bounded_full_text",
             }
             for domain, count in sorted(counts.items())
         ],
+        "corpus_transparency": corpus_transparency_summary(
+            graph=graph,
+            legacy_version=version,
+            legacy_docs=doc_count,
+            legacy_passages=len(passages),
+        ),
         "suggested_questions": list(QUESTIONS),
         "evidence_scope": (
-            f"{len(counts)} domains with verified corpus records; "
-            "graph concepts outside this scope remain unsupported"
+            f"{len(counts)} domains with {len(passages)} legacy bounded passages "
+            "(V5: 23,352 candidate passages, 0 serving-eligible, 0 accepted semantic edges)"
         ),
     }

@@ -301,6 +301,7 @@ def resolve_hf_source(value: str) -> tuple[str, str]:
     candidates = (
         f"sigir2027_verified_v5/documents/papers/{base}",
         f"sigir2027_verified_v5/documents/books/{base}",
+        f"sigir2027_verified_v5/documents/books/ostep_three_easy_pieces/{base}",
         raw.removeprefix("papers/"),
         f"papers/{base}",
         f"books/papers/{base}",

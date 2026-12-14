@@ -24,6 +24,8 @@ import logging
 import re
 from typing import Any
 
+from .access_profile import is_open_access_profile
+
 logger = logging.getLogger(__name__)
 
 # A title mention is worth querying the catalogue when it has at least this many
@@ -267,7 +269,13 @@ def _render_barcodes(raw: Any) -> str:
 
 def no_record_reply(title: str) -> str:
     """Honest reply when the catalogue holds nothing matching."""
-    return NO_RECORD_TEMPLATE.format(title=title.strip() or "That title")
+    clean_title = title.strip() or "That title"
+    if is_open_access_profile():
+        return (
+            f"**{clean_title}.** No verified open-access passage or catalog record "
+            "matches this title in the active research corpus."
+        )
+    return NO_RECORD_TEMPLATE.format(title=clean_title)
 
 
 __all__ = [

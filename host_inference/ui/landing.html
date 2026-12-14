@@ -114,7 +114,7 @@
         Built for the curious
       </h2>
       <p id="landing-promise-sub" class="mx-auto mt-3 max-w-md text-center text-xs leading-relaxed text-white/85 sm:text-sm" style="text-shadow: 0 2px 8px rgba(0,0,0,0.95); min-height: 2.2rem;">
-        Your campus AI/ML co-pilot for deep questions, sharp sources, and quiet focus.
+        An evidence-grounded academic IR and knowledge-navigation research system.
       </p>
       <script>
         (function () {
@@ -171,31 +171,30 @@
       </div>
     </section>
 
-    <!-- Institutional Portals & Repositories Bar -->
+    <!-- Open-Access Research Repositories Bar -->
     <section aria-labelledby="institution-links-title" class="mx-auto mt-12 w-full max-w-3xl px-2 md:mt-16">
       <h2 id="institution-links-title" class="mb-3 text-center text-[10px] uppercase tracking-[0.25em] text-white/40 font-mono">
-        Institutional Portals &amp; Repositories
+        Open-Access Research Repositories &amp; Datasets
       </h2>
       <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
-        <a href="https://iemcrp.com/" target="_blank" rel="noopener noreferrer" class="liquid-glass rounded-lg px-3.5 py-1.5 text-xs text-white/70 no-underline hover:text-white hover:bg-white/10 transition-colors">
-          IEMCRP ↗
+        <a href="https://huggingface.co/datasets/Prataykarali/Library_books" target="_blank" rel="noopener noreferrer" class="liquid-glass rounded-lg px-3.5 py-1.5 text-xs text-white/70 no-underline hover:text-white hover:bg-white/10 transition-colors">
+          HF Library_books ↗
         </a>
-        <a href="https://uemk-opac.l2c2.co.in/" target="_blank" rel="noopener noreferrer" class="liquid-glass rounded-lg px-3.5 py-1.5 text-xs text-white/70 no-underline hover:text-white hover:bg-white/10 transition-colors">
-          UEMK OPAC ↗
+        <a href="https://huggingface.co/datasets/Prataykarali/graphier" target="_blank" rel="noopener noreferrer" class="liquid-glass rounded-lg px-3.5 py-1.5 text-xs text-white/70 no-underline hover:text-white hover:bg-white/10 transition-colors">
+          HF graphier ↗
         </a>
-        <a href="https://ieeexplore.ieee.org/" target="_blank" rel="noopener noreferrer" class="liquid-glass rounded-lg px-3.5 py-1.5 text-xs text-white/70 no-underline hover:text-white hover:bg-white/10 transition-colors">
-          IEEE Xplore ↗
+        <a href="https://arxiv.org/" target="_blank" rel="noopener noreferrer" class="liquid-glass rounded-lg px-3.5 py-1.5 text-xs text-white/70 no-underline hover:text-white hover:bg-white/10 transition-colors">
+          arXiv ↗
         </a>
-        <a href="https://ebooks.elibrary.in.pearson.com/" target="_blank" rel="noopener noreferrer" class="liquid-glass rounded-lg px-3.5 py-1.5 text-xs text-white/70 no-underline hover:text-white hover:bg-white/10 transition-colors">
-          Pearson eLibrary ↗
+        <a href="https://aclanthology.org/" target="_blank" rel="noopener noreferrer" class="liquid-glass rounded-lg px-3.5 py-1.5 text-xs text-white/70 no-underline hover:text-white hover:bg-white/10 transition-colors">
+          ACL Anthology ↗
         </a>
-        <a href="https://indianjournals.com/" target="_blank" rel="noopener noreferrer" class="liquid-glass rounded-lg px-3.5 py-1.5 text-xs text-white/70 no-underline hover:text-white hover:bg-white/10 transition-colors">
-          Indian Journals ↗
+        <a href="https://openalex.org/" target="_blank" rel="noopener noreferrer" class="liquid-glass rounded-lg px-3.5 py-1.5 text-xs text-white/70 no-underline hover:text-white hover:bg-white/10 transition-colors">
+          OpenAlex ↗
         </a>
-      </div>
-      <div class="mt-5 flex items-center justify-center gap-3" aria-label="Institutional partners">
-        <img src="/assets/iem-logo.png" alt="Institute of Engineering and Management" class="h-12 w-auto rounded bg-white p-1" loading="lazy">
-        <img src="/assets/uem-logo.png" alt="University of Engineering and Management" class="h-12 w-auto rounded bg-white p-1" loading="lazy">
+        <a href="/api/research/health" target="_blank" rel="noopener noreferrer" class="liquid-glass rounded-lg px-3.5 py-1.5 text-xs text-white/70 no-underline hover:text-white hover:bg-white/10 transition-colors">
+          Research Health ↗
+        </a>
       </div>
     </section>
   </main>
@@ -204,7 +203,7 @@
     <p class="text-xs text-white/40"><span aria-hidden="true">△</span> Archipelago — Islands of insight, connected.</p>
     <details class="mx-auto mt-2 max-w-xl px-4 text-[11px] text-white/45">
       <summary class="cursor-pointer hover:text-white/75">Privacy Policy, Data Usage &amp; Terms</summary>
-      <p class="mt-1.5 leading-relaxed">Archipelago collects your institutional username, role, chat history, and saved research queries to provide academic discovery. Data is processed via Supabase Auth, scholarly providers (OpenAlex, Crossref, Semantic Scholar, arXiv), and the Archipelago AI gateway. No advertising or third-party tracking cookies are used. You may clear local chat and research history at any time from your session or request account deletion via the IEM/UEM Library Administrator.</p>
+      <p class="mt-1.5 leading-relaxed">Archipelago collects your account username, role, chat history, and saved research queries to provide academic discovery. Data is processed via Supabase Auth, scholarly providers (OpenAlex, Crossref, Semantic Scholar, arXiv), and the Archipelago AI gateway. No advertising or third-party tracking cookies are used. You may clear local chat and research history at any time from your session or request account deletion via the Archipelago Research Administrator.</p>
     </details>
   </footer>
 
@@ -234,7 +233,7 @@
 
         <div>
           <label class="block text-[11px] font-mono text-white/60 mb-1 uppercase">Username or Email</label>
-          <input type="text" id="modal-username" required placeholder="12024002028038 or user@uem.edu.in" class="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-white/20 text-white text-xs focus:outline-none focus:border-purple-400 placeholder-white/30" />
+          <input type="text" id="modal-username" required placeholder="sigirguest or username" class="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-white/20 text-white text-xs focus:outline-none focus:border-purple-400 placeholder-white/30" />
         </div>
 
         <div>

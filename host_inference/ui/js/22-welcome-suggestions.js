@@ -20,6 +20,7 @@ const FALLBACK_SUGGESTED_QUESTIONS = [
 
 const _welcomeState = {
     areas: [],
+    transparency: null,
     pool: FALLBACK_SUGGESTED_QUESTIONS.slice(),
     shown: [],
     shuffleCount: 0,
@@ -149,6 +150,9 @@ function normalizeSuggestionsPayload(payload) {
 
     return {
         areas,
+        transparency: payload?.corpus_transparency && typeof payload.corpus_transparency === 'object'
+            ? payload.corpus_transparency
+            : null,
         questions: questions.length ? questions : FALLBACK_SUGGESTED_QUESTIONS.slice(),
         openAccess,
     };
@@ -176,7 +180,29 @@ function pickShuffledQuestions(pool, count = VISIBLE_SUGGESTION_COUNT, previous 
     return ordered.slice(0, targetCount);
 }
 
-function renderWelcomeSuggestionsCard(areas, questions) {
+function _renderCorpusTransparencyHtml(transparency) {
+    if (!transparency || typeof transparency !== 'object') return '';
+    const leg = transparency.legacy_candidate_corpus || {};
+    const v5 = transparency.v5_candidate_corpus || {};
+    const eq = Number(transparency.evidence_qualified_passages ?? 0);
+    const se = Number(transparency.serving_eligible_passages ?? 0);
+    const ge = Number(transparency.accepted_semantic_edges ?? 0);
+    return `
+        <div class="welcome-corpus-scope mt-3 rounded-xl border border-white/10 bg-black/30 p-3 text-left text-[11px] text-slate-300 leading-relaxed" data-testid="welcome-corpus-transparency">
+            <div class="font-mono text-[10px] uppercase tracking-wider text-purple-300 mb-1.5">Research Corpus &amp; Eligibility Scope</div>
+            <div class="flex flex-wrap gap-1.5 font-mono text-[10px] mb-1.5">
+                <span class="px-2 py-0.5 rounded bg-slate-800 border border-slate-600/60 text-slate-200">Legacy Active: ${_escapeText(leg.passages ?? 364)}p / ${_escapeText(leg.documents ?? 7)} docs</span>
+                <span class="px-2 py-0.5 rounded bg-violet-950/70 border border-violet-500/40 text-violet-200">V5 Candidate: ${_escapeText(v5.candidate_passages ?? 23352)}p / ${_escapeText(v5.declared_pdfs ?? 105)} PDFs</span>
+                <span class="px-2 py-0.5 rounded bg-amber-950/70 border border-amber-500/40 text-amber-200">Evidence-Qualified: ${_escapeText(eq)}</span>
+                <span class="px-2 py-0.5 rounded bg-rose-950/70 border border-rose-500/40 text-rose-200">Serving-Eligible: ${_escapeText(se)}</span>
+                <span class="px-2 py-0.5 rounded bg-rose-950/70 border border-rose-500/40 text-rose-200">Accepted Graph Edges: ${_escapeText(ge)}</span>
+            </div>
+            <p class="text-[10px] text-slate-400">${_escapeText(transparency.notice || '')}</p>
+        </div>
+    `;
+}
+
+function renderWelcomeSuggestionsCard(areas, questions, transparency = _welcomeState.transparency) {
     if (typeof document === 'undefined') return null;
     const host = document.getElementById('welcome-suggestions-card');
     if (!host) return null;
@@ -205,12 +231,15 @@ function renderWelcomeSuggestionsCard(areas, questions) {
         `)
         .join('');
 
+    const transparencyHtml = _renderCorpusTransparencyHtml(transparency);
+
     host.innerHTML = `
         <div class="welcome-card-section">
-            <div class="welcome-card-eyebrow">Available knowledge areas</div>
+            <div class="welcome-card-eyebrow">Available knowledge areas (active index)</div>
             <ol class="welcome-areas-list" aria-label="Available knowledge areas">
                 ${areasHtml}
             </ol>
+            ${transparencyHtml}
         </div>
         <hr class="welcome-card-divider" aria-hidden="true">
         <div class="welcome-card-section">
@@ -262,9 +291,10 @@ async function shuffleWelcomeSuggestions() {
                 applyCorpusProfileUi(payload);
                 const norm = normalizeSuggestionsPayload(payload);
                 _welcomeState.areas = norm.areas;
+                _welcomeState.transparency = norm.transparency;
                 _welcomeState.pool = norm.questions;
                 const picked = pickShuffledQuestions(norm.questions, VISIBLE_SUGGESTION_COUNT, _welcomeState.shown);
-                renderWelcomeSuggestionsCard(_welcomeState.areas, picked);
+                renderWelcomeSuggestionsCard(_welcomeState.areas, picked, _welcomeState.transparency);
                 return;
             }
         }
@@ -295,9 +325,10 @@ async function loadWelcomeSuggestions() {
         applyCorpusProfileUi(payload);
         const norm = normalizeSuggestionsPayload(payload);
         _welcomeState.areas = norm.areas;
+        _welcomeState.transparency = norm.transparency;
         _welcomeState.pool = norm.questions;
         const picked = norm.questions.slice(0, VISIBLE_SUGGESTION_COUNT);
-        renderWelcomeSuggestionsCard(_welcomeState.areas, picked);
+        renderWelcomeSuggestionsCard(_welcomeState.areas, picked, _welcomeState.transparency);
     } catch (_) {
         // Graceful client fallback already rendered
     }

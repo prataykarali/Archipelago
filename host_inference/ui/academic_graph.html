@@ -133,9 +133,9 @@
         <p class="mt-5 text-xs leading-5 text-[#CBD5E1]">The graph reads the indexed Archipelago corpus. Librarians can save source-backed annotations for concepts.</p>
       </aside>
     </div>
-    <section id="library-details" class="mx-auto max-w-7xl px-4 py-10 sm:px-5" aria-labelledby="koha-title">
+    <section id="library-details" class="mx-auto max-w-7xl px-4 py-10 sm:px-5" aria-labelledby="koha-title" hidden>
       <p class="text-xs font-bold uppercase tracking-[.22em] text-[#A78BFA]">Academic atlas / library details</p>
-      <h2 id="koha-title" class="mt-2 text-3xl font-bold text-[#F1F5F9]">Koha catalogue exports</h2>
+      <h2 id="koha-title" class="mt-2 text-3xl font-bold text-[#F1F5F9]">Institutional catalogue exports</h2>
       <p id="koha-status" role="status" class="mt-2 text-sm text-[#CBD5E1]">Checking the latest authorized export…</p>
       <section class="mt-6 rounded-2xl border border-slate-700 bg-[#1E293B] p-5" aria-labelledby="daily-opac-title">
         <h3 id="daily-opac-title" class="text-lg font-semibold text-[#F1F5F9]">Daily OPAC updates</h3>
@@ -145,7 +145,7 @@
         <ul id="daily-opac-arrivals" class="mt-2 grid gap-2 text-sm text-[#CBD5E1] md:grid-cols-2"></ul>
       </section>
       <section class="mt-6 rounded-2xl border border-slate-700 bg-[#1E293B] p-5" aria-labelledby="live-opac-title">
-        <h3 id="live-opac-title" class="text-lg font-semibold text-[#F1F5F9]">Search the live UEM catalogue</h3>
+        <h3 id="live-opac-title" class="text-lg font-semibold text-[#F1F5F9]">Search the live institutional catalogue</h3>
         <p class="mt-1 text-xs text-[#CBD5E1]">Checks public OPAC records when you search. Results show the source and retrieval time; no books are ingested.</p>
         <form id="live-opac-form" class="mt-4 flex flex-wrap gap-2">
           <label for="live-opac-query" class="sr-only">Book title, author, or ISBN</label>
@@ -157,7 +157,7 @@
       </section>
       <div id="koha-counts" class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"></div>
       <section class="mt-6 rounded-2xl border border-slate-700 bg-[#1E293B] p-5" aria-labelledby="repository-title">
-        <h3 id="repository-title" class="text-lg font-semibold text-[#F1F5F9]">UEM repository updates</h3>
+        <h3 id="repository-title" class="text-lg font-semibold text-[#F1F5F9]">Institutional repository updates</h3>
         <p class="mt-1 text-xs text-[#CBD5E1]">Public item links from the institutional repository feed. Files are not ingested automatically.</p>
         <ul id="repository-candidates" class="mt-3 space-y-2 text-sm text-[#CBD5E1]"></ul>
       </section>
@@ -859,6 +859,13 @@
     });
 
     window.addEventListener('load', async () => {
+      fetch('/api/research/version', { cache: 'no-store' })
+        .then(r => r.ok ? r.json() : null)
+        .then(v => {
+          const libSec = document.getElementById('library-details');
+          if (libSec && v && v.open_access_only === false) libSec.hidden = false;
+        })
+        .catch(() => {});
       const { config } = await window.archipelagoAuthReady;
       if (config?.required) {
         const principal = await window.archipelagoAuthorizePage(['faculty', 'librarian', 'administrator']);
