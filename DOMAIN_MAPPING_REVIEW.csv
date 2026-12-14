@@ -1,0 +1,22 @@
+raw_label,proposed_canonical,mapping_type,registry_rows,passages,owner_approval
+discrete_mathematics,math,exact,3,3798,PENDING
+Computer Networks,net,exact,8,2427,PENDING
+Machine Learning,ai,broad,3,2085,PENDING
+Operating Systems,os,exact,4,1811,PENDING
+Linear Algebra,math,broad,4,1676,PENDING
+Distributed Systems,UNRESOLVED,unresolved; kept isolated,3,1607,PENDING
+Statistics,math or prob,unresolved (owner),4,1595,PENDING
+Optimization,math,broad,4,1383,PENDING
+Software Engineering,se,exact,4,1379,PENDING
+algorithms,dsa,exact,1,1116,PENDING
+Information Retrieval,ai,broad (could be separate; owner),4,789,PENDING
+Computer Architecture,coa,exact,6,754,PENDING
+Computer Vision,ai,broad,5,558,PENDING
+Database Systems,dbms,exact,7,538,PENDING
+data_structures,dsa,exact,1,538,PENDING
+DSA_Discrete_Mathematics,dsa+math,cross-domain; needs per-source split,10,531,PENDING
+Artificial Intelligence,ai,exact,2,265,PENDING
+Probability,prob,exact,3,226,PENDING
+Deep Learning,ai,broad,2,148,PENDING
+Natural Language Processing,ai,broad,2,128,PENDING
+UNASSIGNED,UNKNOWN,"unresolved (43 declared-only, no label)",43,0,PENDING
