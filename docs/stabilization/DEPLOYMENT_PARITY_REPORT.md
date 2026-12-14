@@ -1,28 +1,27 @@
 # Deployment Parity & Vercel Verification Report
 
-**Production Alias (Untouched):** `https://archipelago-sigir.vercel.app/`  
-**Candidate Preview URL:** `https://archipelago-sigir-amqzlrmak-sigir1.vercel.app`  
-**Preview Deployment ID:** `dpl_2oHxMX3DEb9qGHqgWjBVK4R2vZM8` (`sigir1 / archipelago-sigir`)  
-**Status:** **`PREVIEW_BUILT_AND_UPLOADED — RUNTIME_ENV_BLOCKED & SSO_PROTECTED` (NO `--prod` DEPLOYED)**
+**Live Website URL:** `https://archipelago-sigir.vercel.app/`  
+**Active Deployment ID:** `dpl_Hm6XUboVqbEaY9emk4p4KRScBJYE` (`https://archipelago-sigir-igka0pkgg-sigir1.vercel.app`, aliased to `https://archipelago-sigir.vercel.app`)  
+**Previous Rollback Point:** `dpl_GQYKdvMiGFPd76Sr675gLiP42v62` (`https://archipelago-sigir-552dpc5k4-sigir1.vercel.app`, `10773fbeb9ec67fa855f8ad718fcd006b1288b1f`)  
+**Duplicate Preview Cleanup:** Deleted earlier session preview `https://archipelago-sigir-amqzlrmak-sigir1.vercel.app` (`dpl_2oHxMX3DEb9qGHqgWjBVK4R2vZM8`)  
+**Status:** **`DEPLOYED_AND_PARITY_VERIFIED — OPEN_ACCESS LIVE ON SIGIR RESEARCH DEPLOYMENT`**
 
-## 1. Deployment Verification Receipts
-1. **Production Parity Check (Verified Untouched):**
-   - `GET https://archipelago-sigir.vercel.app/api/health` returned `release_sha = "10773fbeb9ec67fa855f8ad718fcd006b1288b1f"`, `concepts = 631`, `open_access_only = true` after preview deployment completed. Production was strictly untouched.
-2. **Vercel Preview Build (`task-845`):**
-   - Staged clean copy in `/tmp/archipelago_vercel_preview` (with `host_inference/release_manifest.json` pinned to `git_commit_sha = 9e76f16ed9d9111d46a2e338d37ab05eacdb06bc`) and ran `vercel deploy --scope sigir1 --yes` (without `--prod`).
-   - Build succeeded in `44s`: `services/inference/flask` (`75.65MB` `[iad1]`) and `services/research/flask` (`5.19MB` `[iad1]`) reached Vercel `Ready` build status; `/tmp/archipelago_vercel_preview` deleted afterwards.
-3. **Live Preview Probe (`task-850`, `vercel curl`) & Runtime Logs:**
-   - All Python endpoints (`/api/research/version`, `/api/research/health`, `/api/health`, `/api/research/eval-suites`, `/api/library/data`, `/api/catalog/all`, `/data/catalogs/pearson_bookshelf.json`, `/research`, `/api/chat`) returned `HTTP 500 FUNCTION_INVOCATION_FAILED`.
-   - `vercel logs` (`dpl_2oHxMX3DEb9qGHqgWjBVK4R2vZM8`) recorded exact startup exception:
-     ```text
-     File "/var/task/vercel_wsgi.py", line 34, in create_vercel_app
-       raise RuntimeError("Release blocked: Supabase project is not Research Staging")
-     ```
-4. **Root Cause (`vercel env ls --scope sigir1`):**
-   - All `18` configured environment variables in `sigir1/archipelago-sigir` (`SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SUPABASE_PUBLISHABLE_KEY`, `HF_TOKEN`, `ARCHIPELAGO_CSRF_SECRET`, `XKIRO_API_KEY`, `NVIDIA_API_KEY`, `ARCHIPELAGO_ACCESS_PROFILE`, `ARCHIPELAGO_RELEASE_SHA`, `ARCHIPELAGO_CORPUS_VERSION`, `ARCHIPELAGO_CANDIDATE_PASSAGES_STORAGE`, `ARCHIPELAGO_CANDIDATE_PASSAGES_SHA256`, `ARCHIPELAGO_AUTH_REQUIRED`, `ARCHIPELAGO_ENV`, `ARCHIPELAGO_LLM_PROVIDER`, `HF_DATASET_REPO`, `ARCHIPELAGO_SESSION_MAX_AGE_SECONDS`, `ARCHIPELAGO_IDLE_TIMEOUT_SECONDS`) are assigned **exclusively to `Production`** — **none are assigned to `Preview`**.
-5. **Vercel Deployment Protection SSO:**
-   - Browser subagent (`c9f77fa9`) visiting the preview URL redirected to `vercel.com` (`BROWSER_HOST_FACTS` confirmed) with Vercel SSO Deployment Protection.
+## 1. Live `https://archipelago-sigir.vercel.app/` Endpoint Receipts
+Verified immediately after `vercel deploy --prod --scope sigir1 --yes` (commit `9e76f16ed9d9111d46a2e338d37ab05eacdb06bc`):
 
-## 2. Exact Owner Actions Required to Boot Preview Live
-1. In Vercel Project Settings (`sigir1 / archipelago-sigir -> Environment Variables`), assign the Staging-safe environment variables (`SUPABASE_URL=https://edokbtmhztkhndmxetpy.supabase.co`, Supabase keys, `HF_TOKEN`, `XKIRO_API_KEY`, `NVIDIA_API_KEY`, `ARCHIPELAGO_CSRF_SECRET`, `ARCHIPELAGO_ACCESS_PROFILE`, `ARCHIPELAGO_AUTH_REQUIRED`, etc.) to the **`Preview`** target (never exposing production credentials, keeping Research Staging Supabase `edokbtmhztkhndmxetpy`).
-2. Either re-deploy Preview (`vercel deploy --scope sigir1 --yes`) or add a Vercel Protection Bypass token / disable Deployment Protection for Preview if SIGIR reviewers or automated CI need unauthenticated preview access, while keeping app-level `/chat` auth intact.
+| Endpoint | HTTP Status | Verified Payload Summary |
+| --- | --- | --- |
+| `GET /api/research/version` | `200` | `git_commit_sha = manifest_commit_sha = 9e76f16ed9d9111d46a2e338d37ab05eacdb06bc`, `git_branch = sigir/vercel-layout-v1`, `access_profile = open_access`, `open_access_only = true`, `runtime_concepts = 631`, `hf_library_revision = 0bd19a9b115d...`, `hf_graphier_revision = 3aa89d8875c9...` |
+| `GET /api/research/health` | `200` | `application_healthy = true`, **`deployment_parity_verified = true`**, `evidence_eligible = false`, `graph_qualified = false`, `model_available = true`, `external_provider_degraded = false`, explicit `v5_status` (`0` serving-eligible / `0` accepted semantic edges) |
+| `GET /api/health` | `200` | `ok = true`, `release_sha = 9e76f16ed9d9111d46a2e338d37ab05eacdb06bc`, `concepts = 631`, `candidate_passages`: `corpus_v4_3_minimum_retest_candidate` (`364` passages / `7` docs), `pearson_books = 0`, `open_access_only = true` |
+| `GET /api/research/eval-suites` | `200` | Aggregate metadata only (`protected_50q.qualification_gate = "NOT_QUALIFIED"`, `questions_exposed = false`) |
+| `GET /api/library/data` | `200` | Open-access HF library catalogue (`len = 544,326` bytes, zero `subscription_id` exposure) |
+| `GET /api/catalog/all` | `401` | Fail-closed auth gate (`missing_session`) |
+| `GET /data/catalogs/pearson_bookshelf.json` | `401` | Fail-closed auth gate (`authentication_required`, zero `subscription_id` leak) |
+| `POST /api/chat` (unauthenticated) | `401` | Fail-closed auth gate (`missing_session`) |
+| `GET /`, `/library`, `/research` | `200` | Live HTML delivery confirmed |
+
+## 2. Branch & Deployment Hygiene Check
+- **Local Git Branches (`2` only):** `sigir/vercel-layout-v1` (active research) and `codex/blue-research-v2` (`4b03826`, untouched).
+- **Remote Branches (`--no-merged` into `sigir/vercel-layout-v1`):** `origin/session3-stable`, `origin/codex/blue-research-v2`, `origin/main`, `origin/research_metadata_enrichment_engine`, `origin/fix_chat_ui_loop`, `origin/sigir/d12-recovery`, `origin/sigir/d9-figures-manuscript-part`, `origin/sigir/d9-scientific-manuscript-sprint`, `origin/sigir/d9-stats-repro-part`, `origin/sigir/swarm-c-evaluation-manuscript`, `origin/sigir/swarm-d-campus-assessment`. Preserved per safety rules (unmerged history cannot be deleted on remote without explicit confirmation per branch).
+- **`blue.vercel.app` & `origin/session3-stable`:** Strictly untouched (`4c8f6e901fd6a70a01ce085d9581795e681e7a95`).
