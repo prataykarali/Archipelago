@@ -56,7 +56,10 @@ STREAM_MIME = "text/plain; charset=utf-8"
 STREAM_MARKER = "\n[STREAM_START]\n"
 STREAM_DONE_MARKER = "[STREAM_DONE]"
 TELEMETRY_NO_CONTENT = 204
-CHAT_REQUEST_DEADLINE_SECONDS = 45.0
+# Must stay below the client hard cap (STREAM_HARD_TIMEOUT_MS) so the server, not
+# the browser, decides where a long stream stops: a deadline cut yields an
+# explicit STREAM_INCOMPLETE frame, while a client abort silently drops the tail.
+CHAT_REQUEST_DEADLINE_SECONDS = 70.0
 
 
 def _sanitize_history(raw_history: object) -> list[dict[str, str]]:

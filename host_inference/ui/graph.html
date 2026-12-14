@@ -118,6 +118,10 @@
     let cy;
     let currentTarget = '';
     let currentMaxNodes = 20;
+    // Hops requested from /api/graph/subgraph. The server clamps this to its own
+    // ceiling; keeping it here lets "Expand" walk further out instead of only
+    // padding the same ball with more neighbours.
+    let currentDepth = 3;
     let globalOffset = 0;
     let globalMode = false;
     let activeSelection = null;
@@ -423,7 +427,7 @@
       const anchor = data.nodes.find(item => item.data.id === anchorId)?.data;
       const sourceDocuments = overview ? [] : (anchor?.source_documents || []);
       currentTarget = overview ? '' : anchorId;
-      expandBtn.hidden = overview || !currentTarget || currentMaxNodes >= 100;
+      expandBtn.hidden = overview || !currentTarget || (currentMaxNodes >= 100 && currentDepth >= 5);
 
       cy = cytoscape({
         container: document.getElementById('graph'),
@@ -525,11 +529,12 @@
     async function loadGraph(params, recordHistory = true) {
       globalMode = false;
       currentMaxNodes = Number(params.max_nodes || currentMaxNodes || 20);
-      if (recordHistory) pushHistory({ mode: 'subgraph', params: { ...params, max_nodes: String(currentMaxNodes) } });
+      currentDepth = Number(params.depth || currentDepth || 3);
+      if (recordHistory) pushHistory({ mode: 'subgraph', params: { ...params, max_nodes: String(currentMaxNodes), depth: String(currentDepth) } });
       document.getElementById('page-prev').hidden = true;
       document.getElementById('page-next').hidden = true;
       status.textContent = 'Loading connected concepts…';
-      const response = await fetch('/api/graph/subgraph?' + new URLSearchParams({ ...params, max_nodes: String(currentMaxNodes) }), { cache: 'no-store' });
+      const response = await fetch('/api/graph/subgraph?' + new URLSearchParams({ ...params, max_nodes: String(currentMaxNodes), depth: String(currentDepth) }), { cache: 'no-store' });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || 'Could not load this graph neighborhood.');
       renderGraph(data);
@@ -569,6 +574,7 @@
     document.getElementById('search-form').addEventListener('submit', event => {
       event.preventDefault();
       currentMaxNodes = 20;
+      currentDepth = 3;
       if (globalMode) loadGlobal(0).catch(showError);
       else loadGraph({ q: queryInput.value.trim(), max_nodes: '20' }).catch(showError);
     });
@@ -591,8 +597,12 @@
     });
     expandBtn.addEventListener('click', () => {
       if (!currentTarget) return;
+      // Hops first, then breadth: each click now reaches concepts further from the
+      // anchor, which is what makes a longer chain visible, rather than spending
+      // the whole node budget on immediate neighbours.
+      currentDepth = Math.min(5, currentDepth + 1);
       currentMaxNodes = Math.min(100, currentMaxNodes + 15);
-      loadGraph({ target_id: currentTarget, max_nodes: String(currentMaxNodes) }, false).catch(showError);
+      loadGraph({ target_id: currentTarget, max_nodes: String(currentMaxNodes), depth: String(currentDepth) }, false).catch(showError);
     });
     document.getElementById('zoom-in').addEventListener('click', () => cy?.zoom({ level: Math.min(cy.maxZoom(), cy.zoom() * 1.25), renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 } }));
     document.getElementById('zoom-out').addEventListener('click', () => cy?.zoom({ level: Math.max(cy.minZoom(), cy.zoom() / 1.25), renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 } }));

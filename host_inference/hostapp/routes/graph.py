@@ -19,7 +19,8 @@ from ..context import AppContext
 MAX_NODES_DEFAULT = 30
 MAX_NODES_CEILING = 100
 MAX_NODES_FLOOR = 2
-GRAPH_DEPTH = 2
+GRAPH_DEPTH = 3
+GRAPH_MAX_DEPTH = 5
 SUMMARY_CHAR_LIMIT = 600
 DEFAULT_KIND = "concept"
 MAX_PUBLIC_SUMMARY_CHARS = 600
@@ -341,6 +342,10 @@ def register(app: Flask, ctx: AppContext) -> None:
             )
         except (TypeError, ValueError):
             max_nodes = MAX_NODES_DEFAULT
+        try:
+            max_depth = max(1, min(GRAPH_MAX_DEPTH, int(request.args.get("depth") or GRAPH_DEPTH)))
+        except (TypeError, ValueError):
+            max_depth = GRAPH_DEPTH
 
         selected = [target_id]
         selected_set = {target_id}
@@ -348,7 +353,7 @@ def register(app: Flask, ctx: AppContext) -> None:
         queue = [(target_id, 0)]
         while queue and len(selected) < max_nodes:
             current, depth = queue.pop(0)
-            if depth >= GRAPH_DEPTH:
+            if depth >= max_depth:
                 continue
             neighbors = [
                 (current, neighbor, relation) for relation, neighbor in graph.out.get(current, [])

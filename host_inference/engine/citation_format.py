@@ -235,6 +235,10 @@ def _validate_reader_url(
     parsed = urlparse(safe)
     if parsed.scheme == "https" and parsed.netloc:
         valid_page = _resolve_requested_page(record.get("page_number"), record, doc_id)
+        # An external PDF without a page fragment opens at page 1, so the cited page
+        # would be unreachable from the link. Anchor it when the page is in bounds.
+        if valid_page is not None and not parsed.fragment:
+            return f"{safe}#page={valid_page}", valid_page, True
         return safe, valid_page, True
 
     return "", None, False
@@ -345,6 +349,10 @@ def _mark_non_clickable(
         "follow_up_eligible": False,
     })
     item.pop("open_url", None)
+    # A page is cleared only here, where the source cannot be opened at all. The
+    # reason is deliberate: for a metadata-only, unavailable or institutional-licensed
+    # record the page is not verifiable, and asserting one would imply access that the
+    # caller does not have. Clickable records keep their page via the URL builders.
     _attach_page_provenance(item, None)
     return item
 

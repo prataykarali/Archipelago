@@ -55,14 +55,16 @@
             }).join('\n');
         }
 
-const CHAT_RESPONSE_TIMEOUT_MS = 55000;
+const CHAT_RESPONSE_TIMEOUT_MS = 75000;
 
-        // Stream watchdogs: pre-header first-byte budget (25s), inter-chunk idle gap (14s), and wall-clock cap (55s).
-        const STREAM_FIRST_BYTE_TIMEOUT_MS = 25000;
+        // Stream watchdogs: pre-header first-byte budget (35s), inter-chunk idle gap (25s), and wall-clock cap (75s).
+        // The wall-clock cap sits above the server's 70s deadline in chat.py so the server
+        // always gets to emit its own terminal frame instead of being cut off by the browser.
+        const STREAM_FIRST_BYTE_TIMEOUT_MS = 35000;
 
-        const STREAM_IDLE_TIMEOUT_MS = 14000;
+        const STREAM_IDLE_TIMEOUT_MS = 25000;
 
-        const STREAM_HARD_TIMEOUT_MS = 55000;
+        const STREAM_HARD_TIMEOUT_MS = 75000;
 
         // Cap history sent to the API so long chats stay under request size limits.
         const MAX_HISTORY_TURNS_SENT = 12;

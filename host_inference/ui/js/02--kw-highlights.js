@@ -321,9 +321,11 @@ import { state } from './00-state.js';
                 return `/open/${encodeURIComponent(bId)}${usePage ? `?page=${verifiedPage}` : ''}`;
             }
 
-            // 3. Saved research URLs are document-level unless a real page was verified.
+            // 3. Saved research URLs carry a page anchor when a page was verified.
+            // Without the fragment a reader opens page 1 instead of the cited page.
             if (typeof directUrl === 'string' && directUrl.startsWith('https://')) {
-                return directUrl;
+                if (!verifiedPage || directUrl.includes('#')) return directUrl;
+                return `${directUrl}#page=${verifiedPage}`;
             }
 
             // 4. Hugging Face dataset mapping

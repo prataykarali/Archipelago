@@ -1,5 +1,5 @@
-// §8: keep the separate sources panel out of the chat surface entirely.
-const SEPARATE_SOURCES_PANEL_ENABLED = false;
+// §8: sources are rendered under the answer card as a titled, page-linked list.
+const SEPARATE_SOURCES_PANEL_ENABLED = true;
 // Auto-split from ui/chat/index.html — 03-wrap-library-inventory-secti.js
 // Feature module 4 of 22.
 import { state } from './00-state.js';
