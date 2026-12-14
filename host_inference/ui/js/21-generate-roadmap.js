@@ -52,7 +52,7 @@ import { renderChatHistory } from './20--compact-history.js';
                 // Render the roadmap stages
                 const caveatBanner = document.createElement('div');
                 caveatBanner.setAttribute('data-testid', 'fixture-roadmap-caveat');
-                caveatBanner.className = 'mb-3 px-3 py-2 rounded-lg bg-amber-950/60 border border-amber-500/35 text-[11px] font-mono text-amber-200';
+                caveatBanner.className = 'mb-3 px-3 py-2 rounded-lg bg-slate-900/75 border border-slate-700/60 text-[11px] font-mono text-slate-400';
                 caveatBanner.textContent = 'UNVERIFIED FIXTURE — UI NAVIGATION ONLY — 0 V5 ACCEPTED SEMANTIC EDGES';
                 content.appendChild(caveatBanner);
                 data.stages.forEach((stage, idx) => {

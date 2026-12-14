@@ -16,7 +16,7 @@ import { postChatRequest } from './08-send-request.js';
 import { handleStreamError } from './08-stream-error.js';
 import { resetChatUi } from './08-stream-cleanup.js';
 import { applyCorpusProfileUi } from './22-welcome-suggestions.js';
-import { renderEvidenceExportBar, renderFollowUpChips } from './23-followups-export.js';
+import { isDiagnosticExportAllowed, renderEvidenceExportBar, renderFollowUpChips } from './23-followups-export.js';
 
 // Upper bound on the pre-send session check. Without it a slow auth round-trip
 // leaves the composer in the 'Checking session...' state with an armed abort
@@ -178,6 +178,7 @@ const PRE_SEND_AUTH_TIMEOUT_MS = 8000;
                 state.activeScrollHandler = checkUserScroll;
             }
 
+            const requestStartPerf = performance.now();
             try {
                 const response = await postChatRequest(inputVal, state.currentAbortController.signal, { synthesis: true });
                 // Response headers arrived — tighten watchdog to inter-chunk idle timeout.
@@ -269,12 +270,20 @@ const PRE_SEND_AUTH_TIMEOUT_MS = 8000;
                         if (firstFinalize && typeof _addChatBubbleEffects === 'function') {
                             _addChatBubbleEffects(msgEl);
                         }
-                        // Insert Grounding Status Badge above the message text
-                        if (window._lastChatMetadata?.trace && typeof window.renderGroundingBadge === 'function') {
+                        // Insert or refresh Grounding Status Badge above the message text
+                        const _meta = window._lastChatMetadata;
+                        if (_meta?.trace && typeof window.renderGroundingBadge === 'function') {
+                            if (!_meta.trace.stage_timings_ms) _meta.trace.stage_timings_ms = {};
+                            if (_meta.trace.stage_timings_ms.total_ms == null) {
+                                _meta.trace.stage_timings_ms.total_ms = Math.max(1, Math.round(performance.now() - requestStartPerf));
+                            }
                             const badgeWrapId = `grounding-badge-${assistantMsgId}`;
-                            if (!document.getElementById(badgeWrapId)) {
-                                const badgeHtml = window.renderGroundingBadge(window._lastChatMetadata.trace, window._lastChatMetadata);
-                                if (badgeHtml) {
+                            const badgeHtml = window.renderGroundingBadge(_meta.trace, _meta);
+                            const existingWrap = document.getElementById(badgeWrapId);
+                            if (badgeHtml) {
+                                if (existingWrap) {
+                                    existingWrap.innerHTML = badgeHtml;
+                                } else {
                                     const wrap = document.createElement('div');
                                     wrap.id = badgeWrapId;
                                     wrap.innerHTML = badgeHtml;
@@ -282,16 +291,26 @@ const PRE_SEND_AUTH_TIMEOUT_MS = 8000;
                                 }
                             }
                         }
-                        appendEvidenceRail(msgEl, window._lastChatMetadata);
-                        wrapLibraryInventorySection(msgEl, window._lastChatMetadata);
-                        if (finalText && finalText.trim()) {
-                            renderEvidenceExportBar(msgEl, assistantMsgId, { query: inputVal, answerText: finalText, metadata: window._lastChatMetadata });
+                        appendEvidenceRail(msgEl, _meta);
+                        wrapLibraryInventorySection(msgEl, _meta);
+                        const streamStatusNow = String(_meta?.trace?.stream_status || _meta?.stream_status || '');
+                        const isIncompleteStream = ['incomplete_stream', 'truncated_token_limit', 'stream_error', 'timed_out'].includes(streamStatusNow);
+                        const isRestrictedOrInsufficient = _meta?.route === 'RESEARCH_RESTRICTED' || _meta?.response_status === 'INSUFFICIENT';
+                        if (finalText && finalText.trim() && isDiagnosticExportAllowed() && _meta?.route !== 'RESEARCH_RESTRICTED') {
+                            renderEvidenceExportBar(msgEl, assistantMsgId, { query: inputVal, answerText: finalText, metadata: _meta });
                         }
-                        if (window._lastChatMetadata) renderFollowUpChips(msgEl, assistantMsgId, window._lastChatMetadata);
+                        if (_meta && !isRestrictedOrInsufficient && !isIncompleteStream) {
+                            renderFollowUpChips(msgEl, assistantMsgId, _meta);
+                        }
                     }
                     if (window._lastChatMetadata) {
+                        if (typeof window.populateInspector === 'function') {
+                            window.populateInspector(window._lastChatMetadata);
+                        }
                         if (firstFinalize && typeof updateBookStackForQuery === 'function') updateBookStackForQuery(window._lastChatMetadata);
-                        if (typeof renderQuizSectionCard === 'function' && window._lastChatMetadata.anchor_concept) renderQuizSectionCard(assistantMsgId, window._lastChatMetadata);
+                        if (typeof renderQuizSectionCard === 'function' && window._lastChatMetadata.anchor_concept) {
+                            renderQuizSectionCard(assistantMsgId, window._lastChatMetadata, inputVal);
+                        }
                     }
                 };
 
@@ -309,12 +328,17 @@ const PRE_SEND_AUTH_TIMEOUT_MS = 8000;
 
                 const consumeTextChunk = (rawChunk) => {
                     if (!rawChunk || thisQuerySequence !== state.currentQuerySequence) return;
-                    const { cleaned, streamStatus, streamReason } = extractStreamStatusMarkers(rawChunk);
-                    if (streamStatus && window._lastChatMetadata?.trace) {
-                        window._lastChatMetadata.trace.stream_status = streamStatus;
+                    const { cleaned, streamStatus, streamReason, terminalMeta } = extractStreamStatusMarkers(rawChunk);
+                    if ((streamStatus || terminalMeta) && window._lastChatMetadata?.trace) {
+                        if (streamStatus) window._lastChatMetadata.trace.stream_status = streamStatus;
                         if (streamReason) window._lastChatMetadata.trace.stream_reason = streamReason;
                         if (typeof window.populateInspector === 'function') {
                             window.populateInspector(window._lastChatMetadata);
+                        }
+                        const badgeWrap = document.getElementById(`grounding-badge-${assistantMsgId}`);
+                        if (badgeWrap && typeof window.renderGroundingBadge === 'function') {
+                            const refreshed = window.renderGroundingBadge(window._lastChatMetadata.trace, window._lastChatMetadata);
+                            if (refreshed) badgeWrap.innerHTML = refreshed;
                         }
                     }
                     let rest = cleaned;

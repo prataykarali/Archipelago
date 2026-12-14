@@ -285,6 +285,25 @@ function downloadEvidenceBundle(bundle, format = 'json') {
     return true;
 }
 
+function isDiagnosticExportAllowed() {
+    if (typeof window === 'undefined') return false;
+    try {
+        const params = new URLSearchParams(window.location?.search || '');
+        if (params.get('diagnostic') === '1') return true;
+    } catch (_) {}
+    let role = String(window.archipelagoPrincipalRole || '').toLowerCase();
+    if (!role) {
+        try {
+            const raw = window.sessionStorage?.getItem('archipelago_me_cache_v1');
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                role = String(parsed?.principal?.role || '').toLowerCase();
+            }
+        } catch (_) {}
+    }
+    return ['faculty', 'librarian', 'administrator'].includes(role);
+}
+
 function renderEvidenceExportBar(msgEl, assistantMsgId, { query = '', answerText = '', metadata = null } = {}) {
     if (!msgEl || typeof document === 'undefined') return null;
     const barId = `evidence-export-bar-${assistantMsgId}`;
@@ -328,6 +347,7 @@ export {
     downloadEvidenceBundle,
     extractFollowUpQuestions,
     formatEvidenceMarkdown,
+    isDiagnosticExportAllowed,
     renderEvidenceExportBar,
     renderFollowUpChips,
     sanitizeEvidenceValue,

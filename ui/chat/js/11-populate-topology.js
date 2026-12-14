@@ -43,10 +43,11 @@ import { buildArrowMarkerDefs, buildDeduplicatedTopology, clearStaleInspectorSta
             if (view) {
                 view.classList.remove('hidden');
                 view.setAttribute('data-fixture-caveat', 'UNVERIFIED FIXTURE — UI NAVIGATION ONLY — 0 V5 ACCEPTED SEMANTIC EDGES');
-                if (!view.querySelector('[data-testid="fixture-graph-caveat"]')) {
+                const paneHasCaveat = Boolean(document.querySelector('#inspector-pane-graph [data-testid="fixture-inspector-graph-caveat"]'));
+                if (!paneHasCaveat && !view.querySelector('[data-testid="fixture-graph-caveat"]')) {
                     const caveat = document.createElement('div');
                     caveat.setAttribute('data-testid', 'fixture-graph-caveat');
-                    caveat.className = 'mb-2 px-2.5 py-1 rounded bg-amber-950/60 border border-amber-500/30 text-[10px] font-mono text-amber-200';
+                    caveat.className = 'mb-2 px-2.5 py-1 rounded bg-slate-900/75 border border-slate-700/60 text-[10px] font-mono text-slate-400';
                     caveat.textContent = 'UNVERIFIED FIXTURE — UI NAVIGATION ONLY — 0 V5 ACCEPTED SEMANTIC EDGES';
                     view.prepend(caveat);
                 }
@@ -86,7 +87,7 @@ import { buildArrowMarkerDefs, buildDeduplicatedTopology, clearStaleInspectorSta
                     <linearGradient id="grad-anchor-${sid}" x1="0%" y1="0%" x2="100%" y2="100%">
                         <stop offset="0%" stop-color="#c4b5fd"/><stop offset="100%" stop-color="#8b5cf6"/>
                     </linearGradient>
-                    ${buildArrowMarkerDefs(sid, { size: large ? 9 : 8, prereqColor: '#c084fc', unlockColor: '#22d3ee', relatedColor: '#fbbf24' })}
+                    ${buildArrowMarkerDefs(sid, { size: large ? 9 : 8, prereqColor: '#c084fc', unlockColor: '#22d3ee', relatedColor: '#818cf8' })}
                 `;
                 svgElement.appendChild(defs);
 
@@ -107,7 +108,7 @@ import { buildArrowMarkerDefs, buildDeduplicatedTopology, clearStaleInspectorSta
                     anchor:  { fill: `url(#grad-anchor-${sid})`, stroke: '#c4b5fd', glow: '#8b5cf6', edge: '#22d3ee' },
                     prereq:  { fill: 'rgba(168,85,247,0.35)', stroke: '#c084fc', glow: '#a855f7', edge: '#c084fc' },
                     unlock:  { fill: 'rgba(6,182,212,0.35)', stroke: '#22d3ee', glow: '#06b6d4', edge: '#22d3ee' },
-                    related: { fill: 'rgba(245,158,11,0.28)', stroke: '#fbbf24', glow: '#f59e0b', edge: '#fbbf24' }
+                    related: { fill: 'rgba(99,102,241,0.24)', stroke: '#818cf8', glow: '#6366f1', edge: '#818cf8' }
                 };
 
                 const anchorRadius = large ? 18 : 14;
@@ -435,11 +436,17 @@ import { buildArrowMarkerDefs, buildDeduplicatedTopology, clearStaleInspectorSta
             return zone;
         }
 
-        function renderQuizSectionCard(msgId, metadata) {
+        const EXPLICIT_ROADMAP_QUERY_RE = /\b(roadmap|learning\s+path|study\s+plan|quiz\s+me|diagnostic\s+quiz|test\s+my\s+mastery|practice\s+questions?)\b/i;
+
+        function renderQuizSectionCard(msgId, metadata, queryText = '') {
             if (!metadata || !metadata.anchor_concept) return;
             const route = (metadata.routing && metadata.routing.route) || metadata.contract || '';
             const isResearchGraph = route === 'RESEARCH_EVIDENCE' || Boolean(metadata.graph_mode === 'research' || metadata.research_run_id);
             if (isResearchGraph) return;
+            if (metadata.response_status === 'INSUFFICIENT' || route === 'RESEARCH_RESTRICTED') return;
+            const asksRoadmap = metadata.learning_path_requested === true
+                || EXPLICIT_ROADMAP_QUERY_RE.test(String(queryText || metadata.query || ''));
+            if (!asksRoadmap) return;
 
             const zone = getOrCreateQuizZone(msgId);
             if (!zone) return;

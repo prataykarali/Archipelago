@@ -136,6 +136,10 @@ def _withdrawn_notice(sources: list) -> str:
 
 
 _RESEARCH_STAFF_ROLES = frozenset({"faculty", "librarian", "administrator"})
+_EXPLICIT_RESEARCH_WORKSPACE_RE = re.compile(
+    r"\b(?:my\s+research\s+(?:collection|runs?|monitors?)|saved\s+runs?|topic\s+monitors?|research\s+intelligence(?:\s+collections?)?)\b",
+    re.I,
+)
 
 
 def _research_run_reply(body: dict, query: str, history: object) -> str | None:
@@ -148,9 +152,16 @@ def _research_run_reply(body: dict, query: str, history: object) -> str | None:
         r"\b(books?|library|opac|koha|holdings?|catalog)\b", query, re.I
     ):
         return None
-    if not run_id_arg and not is_research_request(query, True):
-        return None
-    if str(principal.get("role") or "").lower() not in _RESEARCH_STAFF_ROLES:
+    role = str(principal.get("role") or "").lower()
+    is_staff = role in _RESEARCH_STAFF_ROLES
+    if not is_staff:
+        explicit_staff_workspace_ask = bool(
+            run_id_arg
+            or is_research_request(query, False)
+            or _EXPLICIT_RESEARCH_WORKSPACE_RE.search(query)
+        )
+        if not explicit_staff_workspace_ask:
+            return None
         denied_payload = {
             "route": "RESEARCH_RESTRICTED",
             "contract": "GUARDRAIL_INTERCEPT",
@@ -163,6 +174,8 @@ def _research_run_reply(body: dict, query: str, history: object) -> str | None:
             "concepts, OPAC book availability, journal issue counts, and college publications."
         )
         return json.dumps(denied_payload) + STREAM_MARKER + denied_text + "\n[STREAM_DONE]\n"
+    if not run_id_arg and not is_research_request(query, True):
+        return None
     try:
         from archipelago.scholarly.intelligence.storage import hosted_store
 

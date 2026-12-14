@@ -61,8 +61,10 @@ function readCachedMe(maxAgeMs = POST_LOGIN_ME_CACHE_MS) {
 function writeCachedMe(principal) {
   try {
     if (principal && principal.authenticated) {
+      window.archipelagoPrincipalRole = String(principal.role || "").toLowerCase();
       sessionStorage.setItem(AUTH_ME_CACHE_KEY, JSON.stringify({ ts: Date.now(), principal }));
     } else {
+      window.archipelagoPrincipalRole = "";
       sessionStorage.removeItem(AUTH_ME_CACHE_KEY);
     }
   } catch (_) {}

@@ -7,8 +7,8 @@ const TAB_IDS = ['books', 'graph', 'trace'];
 const BADGE_COLORS = {
     verified: { bg: 'bg-emerald-500/20', border: 'border-emerald-400/40', text: 'text-emerald-300', dot: 'bg-emerald-400' },
     passage_matched: { bg: 'bg-emerald-500/20', border: 'border-emerald-400/40', text: 'text-emerald-300', dot: 'bg-emerald-400' },
-    partial:  { bg: 'bg-amber-500/20',   border: 'border-amber-400/40',   text: 'text-amber-300',   dot: 'bg-amber-400'   },
-    partial_grounding: { bg: 'bg-amber-500/20', border: 'border-amber-400/40', text: 'text-amber-300', dot: 'bg-amber-400' },
+    partial:  { bg: 'bg-indigo-500/20',  border: 'border-indigo-400/40',  text: 'text-indigo-200',  dot: 'bg-indigo-400'  },
+    partial_grounding: { bg: 'bg-indigo-500/20', border: 'border-indigo-400/40', text: 'text-indigo-200', dot: 'bg-indigo-400' },
     general:  { bg: 'bg-sky-500/20',      border: 'border-sky-400/40',     text: 'text-sky-300',     dot: 'bg-sky-400'     },
     unmatched:{ bg: 'bg-slate-500/20',    border: 'border-slate-500/40',   text: 'text-slate-300',   dot: 'bg-slate-400'   },
     no_graph_match: { bg: 'bg-slate-500/20', border: 'border-slate-500/40', text: 'text-slate-300', dot: 'bg-slate-400' },
@@ -39,13 +39,13 @@ function switchInspectorTab(tabId) {
 function _sourceCategory(cite) {
     const kind = normalizeSourceKind(cite);
     if (kind === 'metadata_only_record') {
-        return { label: 'Metadata-Only Record', icon: 'fa-tag', color: 'text-amber-300', badgeCls: 'bg-amber-500/20 border-amber-400/40 text-amber-200', kind };
+        return { label: 'Metadata-Only Record', icon: 'fa-tag', color: 'text-slate-300', badgeCls: 'bg-slate-500/20 border-slate-400/40 text-slate-200', kind };
     }
     if (kind === 'unavailable_document') {
         return { label: 'Unavailable Document', icon: 'fa-file-circle-xmark', color: 'text-rose-300', badgeCls: 'bg-rose-500/20 border-rose-400/40 text-rose-200', kind };
     }
     if (kind === 'institutional_licensed') {
-        return { label: 'Institutional Licensed', icon: 'fa-building-columns', color: 'text-amber-400', badgeCls: 'bg-amber-500/20 border-amber-500/35 text-amber-300', kind };
+        return { label: 'Institutional Licensed', icon: 'fa-building-columns', color: 'text-indigo-300', badgeCls: 'bg-indigo-500/20 border-indigo-400/35 text-indigo-200', kind };
     }
     if (kind === 'verified_full_text_passage') {
         return { label: 'Verified Full-Text Record', icon: 'fa-circle-check', color: 'text-emerald-300', badgeCls: 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200', kind };
@@ -53,7 +53,7 @@ function _sourceCategory(cite) {
     const cat = (cite.source_category || cite.category || cite.type || '').toLowerCase();
     const isPearson = Boolean(cite.is_pearson || cite.subscription_id || (cite.book_id && !isNaN(Number(cite.book_id))));
     if (isPearson || cat.includes('library') || cat.includes('pearson') || cat.includes('restricted')) {
-        return { label: 'Restricted Library Holding', icon: 'fa-building-columns', color: 'text-amber-400', badgeCls: 'bg-amber-500/20 border-amber-500/35 text-amber-300', kind: 'institutional_licensed' };
+        return { label: 'Restricted Library Holding', icon: 'fa-building-columns', color: 'text-indigo-300', badgeCls: 'bg-indigo-500/20 border-indigo-400/35 text-indigo-200', kind: 'institutional_licensed' };
     }
     if (cat.includes('graph') || cat.includes('okf')) {
         return { label: 'Indexed Graph Reference', icon: 'fa-diagram-project', color: 'text-accentPurple', badgeCls: 'bg-accentPurple/20 border-accentPurple/35 text-accentPurple', kind: '' };
@@ -104,7 +104,7 @@ function _renderCitation(cite, index) {
                             <i class="fa-solid ${cat.icon} text-[8px]"></i>
                             <span>${cat.label}</span>
                         </span>
-                        ${page ? `<span class="text-[9px] text-amber-300 font-mono font-bold ml-auto px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/20">${_escHTML(page)}</span>` : ''}
+                        ${page ? `<span class="text-[9px] text-cyan-300 font-mono font-bold ml-auto px-1.5 py-0.5 rounded bg-cyan-500/10 border border-cyan-500/20">${_escHTML(page)}</span>` : ''}
                     </div>
                     <p class="text-xs font-bold text-gray-100 group-hover:text-white leading-snug">${_escHTML(title)}</p>
                     <div class="text-[10px] text-gray-400 mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5">
@@ -152,7 +152,7 @@ function _renderRelevantResourcesTable(citations) {
         const elig = c.citation_verified ? 'Retrieved (Unassessed)' : (c.verification_status || 'Metadata Only');
         return `<tr class="border-t border-slate-700/50 text-[10px]">
             <td class="py-1 pr-2 text-slate-200 font-medium">${_escHTML(title)}</td>
-            <td class="py-1 pr-2 font-mono text-amber-300">${_escHTML(String(pageSec))}</td>
+            <td class="py-1 pr-2 font-mono text-cyan-300">${_escHTML(String(pageSec))}</td>
             <td class="py-1 pr-2 font-mono text-purple-300">${_escHTML(evId)}</td>
             <td class="py-1 pr-2 font-mono text-slate-400">${_escHTML(String(srcRef).slice(0, 24))}</td>
             <td class="py-1 pr-2 font-mono text-slate-300">${_escHTML(tier)}</td>
@@ -220,11 +220,11 @@ function populateTrace(trace) {
             '  </div>',
             '  <div class="flex items-center justify-between gap-2 border-b border-white/5 pb-1.5">',
             '    <span class="text-slate-400">V5 Candidate Corpus</span>',
-            '    <span class="font-mono text-amber-300">23,352 records (0 serving-eligible)</span>',
+            '    <span class="font-mono text-indigo-300">23,352 records (0 serving-eligible)</span>',
             '  </div>',
             '  <div class="flex items-center justify-between gap-2 border-b border-white/5 pb-1.5">',
             '    <span class="text-slate-400">V5 Semantic Graph</span>',
-            '    <span class="font-mono text-amber-300">0 accepted edges</span>',
+            '    <span class="font-mono text-slate-300">0 accepted edges</span>',
             '  </div>',
             '  <div class="flex items-center justify-between gap-2">',
             '    <span class="text-slate-400">Pipeline Status</span>',
@@ -235,18 +235,23 @@ function populateTrace(trace) {
         return;
     }
     const latencyStr = trace.stage_timings_ms?.total_ms != null ? `${trace.stage_timings_ms.total_ms} ms` : 'Pending completion';
-    const passagesStr = `${trace.grounded_passages || 0} cited corpus record${(trace.grounded_passages || 0) === 1 ? '' : 's'}`;
-    const hopsStr = `${trace.graph_hops || 0} hop${(trace.graph_hops || 0) === 1 ? '' : 's'}`;
+    const isStreamIncomplete = ['incomplete_stream', 'truncated_token_limit', 'stream_error', 'timed_out'].includes(String(trace.stream_status || ''));
+    const effectiveCitedCount = (isStreamIncomplete || trace.evidence_backed === false) ? 0 : (trace.grounded_passages || 0);
+    const passagesStr = isStreamIncomplete
+        ? '0 validated records (unvalidated partial stream)'
+        : `${effectiveCitedCount} cited corpus record${effectiveCitedCount === 1 ? '' : 's'}`;
+    const hopsCount = trace.graph_hops || 0;
+    const hopsStr = `${hopsCount} hop${hopsCount === 1 ? '' : 's'}${hopsCount > 0 ? ' (0 V5 accepted)' : ''}`;
 
     const rows = [
         _traceRow('Routed Intent', trace.intent || 'GENERAL_EXPLANATION', 'fa-route', 'text-accentPurple'),
         _traceRow('Resolved Concept', trace.concept_label || trace.concept_id || 'None (Fallback)', 'fa-circle-nodes', 'text-accentCyan'),
-        _traceRow('Graph Hops', hopsStr, 'fa-arrows-split-up-and-left', 'text-amber-400'),
+        _traceRow('Fixture Nav Hops', hopsStr, 'fa-arrows-split-up-and-left', 'text-indigo-300'),
         _traceRow('Retrieval Mode', trace.retrieval_mode || 'Unknown', 'fa-magnifying-glass-chart', 'text-accentPink'),
         _traceRow('Generation Mode', trace.synthesis_mode || 'Unknown', 'fa-wand-magic-sparkles', 'text-emerald-400'),
         _traceRow('Execution Provider', trace.provider || 'Unknown', 'fa-microchip', 'text-emerald-400'),
-        ...(trace.provider_error ? [_traceRow('Provider Failure', trace.provider_error, 'fa-triangle-exclamation', 'text-amber-400')] : []),
-        ...(trace.stream_status ? [_traceRow('Stream Status', trace.stream_status, 'fa-wave-square', 'text-amber-400')] : []),
+        ...(trace.provider_error ? [_traceRow('Provider Failure', trace.provider_error, 'fa-triangle-exclamation', 'text-rose-400')] : []),
+        ...(trace.stream_status ? [_traceRow('Stream Status', trace.stream_status, 'fa-wave-square', isStreamIncomplete ? 'text-rose-400' : 'text-emerald-400')] : []),
         _traceRow('Model', trace.model || 'None', 'fa-robot', 'text-emerald-400'),
         _traceRow('Response Cache', trace.cache_status || 'Unknown', 'fa-box-archive', 'text-sky-400'),
         _traceRow('Release / Graph', `${trace.release_sha || 'Unknown'} / ${trace.graph_revision || 'Unknown'}`, 'fa-code-commit', 'text-slate-300'),
@@ -255,11 +260,11 @@ function populateTrace(trace) {
         _traceRow('Retrieval Time', trace.stage_timings_ms?.evidence_retrieval_ms != null ? `${trace.stage_timings_ms.evidence_retrieval_ms} ms` : 'Not reported', 'fa-magnifying-glass', 'text-slate-300'),
         _traceRow('Provider TTFT', trace.stage_timings_ms?.provider_ttft_ms != null ? `${trace.stage_timings_ms.provider_ttft_ms} ms` : 'Not reported', 'fa-stopwatch', 'text-slate-300'),
         _traceRow('Template', trace.template_id ? `${trace.template_id} (${trace.template_influenced ? 'used' : 'not used'})` : 'None', 'fa-file-lines', 'text-slate-300'),
-        _traceRow('Evidence Coverage', passagesStr, 'fa-file-lines', 'text-sky-400'),
-        _traceRow('Measured Latency', latencyStr, 'fa-stopwatch', 'text-amber-300'),
+        _traceRow('Evidence Coverage', passagesStr, 'fa-file-lines', isStreamIncomplete ? 'text-rose-300' : 'text-sky-400'),
+        _traceRow('Measured Latency', latencyStr, 'fa-stopwatch', 'text-slate-300'),
         _traceRow('Evidence Provenance', trace.provenance_status || 'Unknown', 'fa-shield-halved', 'text-emerald-400'),
-        _traceRow('Claim Support', trace.claim_support_status || 'Not assessed', 'fa-circle-question', 'text-amber-300'),
-        _traceRow('Reader Page', trace.reader_page_verified ? 'Automatically checked' : 'Not checked', 'fa-book-open', 'text-amber-300'),
+        _traceRow('Claim Support', trace.claim_support_status || 'Not assessed', 'fa-circle-question', isStreamIncomplete ? 'text-rose-300' : 'text-slate-300'),
+        _traceRow('Reader Page', trace.reader_page_verified ? 'Automatically checked' : 'Not checked', 'fa-book-open', 'text-slate-300'),
     ];
     container.innerHTML = `<div class="p-3 rounded-xl bg-slate-800/60 border border-slate-700/60 flex flex-col">${rows.join('')}</div>`;
 }
@@ -327,8 +332,9 @@ function renderGroundingBadge(trace, metadata = null) {
     } else {
         parts.push('Evidence-Backed');
     }
-    if (passages > 0 && isEvidenceBacked) parts.push(`${passages} cited record${passages > 1 ? 's' : ''}`);
-    if (hops > 0) parts.push(`${hops} graph hop${hops > 1 ? 's' : ''}`);
+    const isStreamErrorStatus = Boolean(trace.stream_status && streamStatusLabels[trace.stream_status]);
+    if (passages > 0 && isEvidenceBacked && !isStreamErrorStatus) parts.push(`${passages} cited record${passages > 1 ? 's' : ''}`);
+    if (hops > 0 && !isStreamErrorStatus) parts.push(`${hops} fixture hop${hops > 1 ? 's' : ''}`);
     if (latency) parts.push(latency);
 
     return `<div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg ${c.bg} border ${c.border} text-[10px] font-mono font-bold ${c.text} mb-2 w-fit select-none shadow-sm" data-evidence-backed="${isEvidenceBacked ? 'true' : 'false'}" title="${_escHTML(trace.grounding_badge || parts[0] || '')}">

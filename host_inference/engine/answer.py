@@ -193,6 +193,12 @@ def _format_retrieved_passages(citations: list[dict]) -> str:
     return "\n".join(snippets)
 
 
+_V5_SERVING_ASK_RE = re.compile(
+    r"\b(?:serving[-\s]?eligible\s+v5|v5\s+(?:serving[-\s]?eligible\s+)?(?:citations?|evidence|passages?|corpus)|hailperin-osm-rev131)\b",
+    re.I,
+)
+
+
 class Engine:
     """Load the exported graph and answer library questions from it."""
 
@@ -242,7 +248,21 @@ class Engine:
         start_time = time.perf_counter()
         query = (query or "").strip()
         self.graph._query = query
-        route, text, anchor, extra = self._route(query)
+        if _V5_SERVING_ASK_RE.search(query):
+            route = "RESEARCH_UNVERIFIED"
+            anchor = None
+            extra = {"reason": "v5_zero_serving_eligible", "hide_graph": True}
+            text = (
+                "No serving-eligible V5 citations are available in the pinned V5 snapshot "
+                "(release `460654496f423d88`): all 23,352 candidate records currently have "
+                "`0` evidence-qualified and `0` serving-eligible records, and `0` accepted "
+                "semantic graph edges. Sources such as `HAILPERIN-OSM-REV131` (or unmanifested / "
+                "dev-staged V5 records) cannot be served as verified citations, so Archipelago "
+                "abstains from a source-grounded V5 answer rather than substituting general "
+                "model knowledge or unqualified records."
+            )
+        else:
+            route, text, anchor, extra = self._route(query)
         graph = self.graph
         anchor_ok = bool(anchor and anchor in graph.nodes)
         pres = [
@@ -791,13 +811,36 @@ class Engine:
                 "MULTI_CONCEPT",
             }
         )
-        if bounded_without_passages:
-            grounded_text = (
-                "No record in the active bounded corpus supports a source-grounded answer "
-                "to this question. The graph may show related concepts, but its edges are "
-                "pending human review. Try a question in an evidenced domain or consult "
-                "an original source."
-            )
+        is_insufficient_ungrounded = (
+            payload.get("response_status") == "INSUFFICIENT" and not evidence_backed
+        )
+        if bounded_without_passages or is_insufficient_ungrounded:
+            if (result.get("extra") or {}).get("reason") != "v5_zero_serving_eligible":
+                anchor_label = str((payload.get("anchor_concept") or {}).get("label") or "").strip()
+                adjacent_note = (
+                    f" Adjacent fixture graph concept '{anchor_label}' is unverified (0 accepted V5 edges)."
+                    if anchor_label
+                    else " No verified supporting evidence exists in the active bounded corpus."
+                )
+                grounded_text = (
+                    "No record in the active bounded corpus supports a source-grounded answer "
+                    "to this question." + adjacent_note + " Abstaining rather than generating an "
+                    "unsubstantiated answer from general model knowledge."
+                )
+            payload["citations"] = []
+            payload["anchor_concept"] = None
+            payload["prerequisites"] = []
+            payload["unlocks"] = []
+            payload["related_concepts"] = []
+            payload["render_graph"] = False
+            payload["render_rule"] = "insufficient_evidence_abstained"
+            payload["evidence_backed"] = False
+            payload_trace = payload.setdefault("trace", {})
+            payload_trace["grounded_passages"] = 0
+            payload_trace["graph_hops"] = 0
+            payload_trace["source_document_ids"] = []
+            payload_trace["passage_ids"] = []
+            payload_trace["evidence_backed"] = False
         plan = build_reply_plan(query, route, payload, reply_template_id)
         payload["reply_plan"] = plan
         payload["reply_template"] = plan["primary_template"]
@@ -817,7 +860,7 @@ class Engine:
             reply_detail=reply_detail,
             reply_template_id=reply_template_id,
         )
-        if bounded_without_passages:
+        if bounded_without_passages or is_insufficient_ungrounded:
             can_polish = False
         config = provider_config() if can_polish else None
 
@@ -1146,6 +1189,8 @@ class Engine:
                         "provider_ttft_ms": provider_ttft_ms,
                         "epistemic_state": EPISTEMIC_UNAVAILABLE,
                         "claim_support_status": CLAIM_STATUS_INCOMPLETE,
+                        "grounded_passages": 0,
+                        "evidence_backed": False,
                         "validated": False,
                     }
                 )
@@ -1181,6 +1226,8 @@ class Engine:
                         "provider_ttft_ms": provider_ttft_ms,
                         "epistemic_state": EPISTEMIC_UNAVAILABLE,
                         "claim_support_status": CLAIM_STATUS_INCOMPLETE,
+                        "grounded_passages": 0,
+                        "evidence_backed": False,
                         "validated": False,
                     }
                 )

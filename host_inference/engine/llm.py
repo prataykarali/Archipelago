@@ -33,7 +33,7 @@ from .reply_templates import reply_template_guidance
 logger = logging.getLogger(__name__)
 _last_error_local = threading.local()
 
-_NORMAL_FINISH_REASONS = frozenset({"stop", "end_turn", "complete"})
+_NORMAL_FINISH_REASONS = frozenset({"stop", "end_turn", "end_of_turn", "complete", "completed", "eos", "stop_sequence"})
 _TRUNCATED_FINISH_REASONS = frozenset({"length", "max_tokens"})
 _ERROR_FINISH_REASONS = frozenset({"error", "content_filter"})
 SSE_CHUNK_BYTES: int | None = None
@@ -628,7 +628,12 @@ def stream_completion(
                 chunk = json.loads(data_part)
                 choice = (chunk.get("choices") or [{}])[0]
                 if isinstance(choice, dict):
-                    fr = choice.get("finish_reason")
+                    fr = (
+                        choice.get("finish_reason")
+                        or choice.get("stop_reason")
+                        or chunk.get("finish_reason")
+                        or chunk.get("stop_reason")
+                    )
                     if isinstance(fr, str) and fr.strip():
                         finish_reason = fr.strip().lower()
                     delta = (choice.get("delta") or {}).get("content") or ""

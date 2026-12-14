@@ -22,12 +22,12 @@ FIND = re.compile(
 ORDINALS = {"first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5, "last": -1}
 COLLECTION = re.compile(
     r"\b(collected|these (works|papers)|this (research )?collection|my (research )?(collection|runs?|monitors?)|"
+    r"saved\s+runs?|topic\s+monitors?|research\s+intelligence(?:\s+collections?)?|"
     r"that paper|the (first|second|third|fourth|fifth|last) paper|"
     r"(?:last|latest|recent|saved|previous)\s+(?:\d+\s+)?(?:research\s+)?(?:papers?|runs?|searches?|monitors?)|"
-    r"that author|the author|authors?|h-index|i10|journals?|conferences?|"
-    r"venues?|citation relationships?|cit(?:es|ations?)|export|excel|workbook|spreadsheet|"
-    r"new papers|topic monitors?|monitoring|arxiv|dblp|openaire|datacite|opencitations|pubmed|europe pmc|"
-    r"duplicat(?:ed|es))\b",
+    r"that author|citation relationships?|"
+    r"export\b.*\b(excel|xlsx|workbook|spreadsheet)|"
+    r"new papers|duplicat(?:ed|es))\b",
     re.I,
 )
 RESEARCH_WORDS = re.compile(

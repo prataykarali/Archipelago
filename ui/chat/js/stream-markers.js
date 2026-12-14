@@ -54,6 +54,8 @@ export function extractStreamStatusMarkers(text) {
                     'claim_support_status',
                     'epistemic_state',
                     'math_validation_passed',
+                    'grounded_passages',
+                    'evidence_backed',
                     'auth_ms',
                     'query_resolution_ms',
                     'retrieval_ms',
@@ -97,7 +99,7 @@ export function extractStreamStatusMarkers(text) {
                         rootTimings[key] = terminalMeta[key];
                     }
                 }
-                for (const key of ['request_id', 'provider_status', 'fallback_reason', 'cache_status', 'stream_status', 'completion_status', 'finish_reason', 'claim_support_status', 'epistemic_state', 'math_validation_passed']) {
+                for (const key of ['request_id', 'provider_status', 'fallback_reason', 'cache_status', 'stream_status', 'completion_status', 'finish_reason', 'claim_support_status', 'epistemic_state', 'math_validation_passed', 'grounded_passages', 'evidence_backed']) {
                     if (Object.prototype.hasOwnProperty.call(terminalMeta, key) && terminalMeta[key] !== undefined) {
                         trace[key] = terminalMeta[key];
                     }

@@ -1012,7 +1012,11 @@ def select_catalog_passages(
     dc_toks = _distinctive_tokens(f"{anchor_cid.replace('_', ' ')} {concept_label}")
     q_toks = dq_toks if dq_toks else set(tokens(query))
     c_toks = dc_toks if dc_toks else set(tokens(f"{anchor_cid.replace('_', ' ')} {concept_label}"))
+    non_anchor_toks = q_toks - c_toks
     bigrams = list(dict.fromkeys(_query_bigrams(query) + _query_bigrams(concept_label)))
+    non_anchor_bigrams = [
+        bg for bg in _query_bigrams(query) if not all(w in c_toks for w in bg.split())
+    ]
     if not (q_toks or c_toks or bigrams):
         return []
 
@@ -1130,7 +1134,19 @@ def select_catalog_passages(
             else:
                 sufficient = has_distinctive_match
         else:
-            sufficient = has_distinctive_match
+            if len(non_anchor_toks) >= 3:
+                non_anchor_overlap = len(non_anchor_toks & doc_tokens)
+                non_anchor_phrase_hits = sum(
+                    1 for bg in non_anchor_bigrams if bg in doc_lower
+                )
+                min_non_anchor = max(2, int(len(non_anchor_toks) * 0.25))
+                sufficient = has_distinctive_match and (
+                    non_anchor_phrase_hits >= 1
+                    or non_anchor_overlap >= min_non_anchor
+                    or q_coverage >= 0.30
+                )
+            else:
+                sufficient = has_distinctive_match
 
         if score >= CATALOG_MIN_SCORE and has_distinctive_match and sufficient:
             scored.append((score, entry))
