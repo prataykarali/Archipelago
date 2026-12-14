@@ -8,6 +8,7 @@ import logging
 import os
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse as _urlparse
 
 from .hf_enumerate import enumerate_hf_resources as _enumerate_hf_resources
 
@@ -192,19 +193,27 @@ def verify_hf_repo_file(
     if base_lower in HF_CANONICAL_PATHS or lower_name in HF_CANONICAL_PATHS:
         return True
 
-    # Check local files under pdfs/ or cache
+    # Check local files under pdfs/ or cache using basename + containment guards
     from pathlib import Path
 
+    if ".." in clean_name or "\x00" in clean_name:
+        return False
     base_dir = Path(__file__).resolve().parents[2]
-    candidate = base_dir / "pdfs" / clean_name
-    if candidate.is_file():
+    pdfs_root = (base_dir / "pdfs").resolve()
+    safe_base = Path(clean_name).name
+    if not safe_base or safe_base in {".", ".."}:
+        return False
+    candidate = (pdfs_root / safe_base).resolve()
+    if candidate.is_relative_to(pdfs_root) and candidate.is_file():
         return True
-    for p in (base_dir / "pdfs").glob(f"**/{base_lower}"):
-        if p.is_file():
-            return True
+    if pdfs_root.is_dir():
+        for p in pdfs_root.glob(f"**/{base_lower}"):
+            if p.resolve().is_relative_to(pdfs_root) and p.is_file():
+                return True
 
-    cache_dir = Path.home() / ".cache" / "archipelago" / "library_books" / clean_name
-    return bool(cache_dir.is_file())
+    cache_root = (Path.home() / ".cache" / "archipelago" / "library_books").resolve()
+    cache_candidate = (cache_root / safe_base).resolve()
+    return bool(cache_candidate.is_relative_to(cache_root) and cache_candidate.is_file())
 
 
 def enumerate_hf_resources(
@@ -263,6 +272,21 @@ def resolve_huggingface_url(
             if "@" in p_repo:
                 p_repo, p_rev = p_repo.split("@", 1)
 
+            if (
+                not rel_path
+                or ".." in rel_path.split("/")
+                or ".." in p_repo
+                or ".." in p_rev
+                or any(ch in p_rev for ch in ("?", "#", " ", "\t", "\n"))
+            ):
+                return {
+                    "working": False,
+                    "status": "invalid",
+                    "url": None,
+                    "source": "huggingface",
+                    "error": "Invalid hf:// URI path or revision.",
+                }
+
             blob_url = f"https://huggingface.co/{p_type}s/{p_repo}/blob/{p_rev}/{rel_path}"
             raw_resolve_url = (
                 f"https://huggingface.co/{p_type}s/{p_repo}/resolve/{p_rev}/{rel_path}"
@@ -291,8 +315,19 @@ def resolve_huggingface_url(
                 "error": None if exists else f"File not found in HF repo {p_repo}: {rel_path}",
             }
 
-        if "huggingface.co" in input_str:
-            clean_input = input_str
+        parsed_hf = (
+            _urlparse(input_str.strip()) if input_str.startswith(("http://", "https://")) else None
+        )
+        if (
+            parsed_hf
+            and parsed_hf.scheme == "https"
+            and parsed_hf.hostname
+            in {
+                "huggingface.co",
+                "www.huggingface.co",
+            }
+        ):
+            clean_input = input_str.strip()
             blob_url = clean_input.replace("/resolve/", "/blob/")
             raw_resolve_url = clean_input.replace("/blob/", "/resolve/")
             extracted_filename = filename or clean_input.split("/")[-1]

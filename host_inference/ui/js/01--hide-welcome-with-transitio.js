@@ -294,13 +294,13 @@ import { citationPageUrl, citationTitle, getResponseCitations } from './02--kw-h
         function sanitizeMarkdown(html) {
             const template = document.createElement('template');
             template.innerHTML = html;
-            // Remove dangerous tags but KEEP <a> anchors (curriculum #page=N PDF links)
-            template.content.querySelectorAll('script, style, iframe, object, embed').forEach(node => node.remove());
+            // Remove dangerous tags (including svg/animate active payloads) before KaTeX runs, but KEEP safe <a> anchors
+            template.content.querySelectorAll('script, style, iframe, object, embed, svg, animate, set').forEach(node => node.remove());
             template.content.querySelectorAll('*').forEach(node => {
                 [...node.attributes].forEach(attribute => {
                     const name = attribute.name.toLowerCase();
                     const value = attribute.value.trim().toLowerCase();
-                    if (name.startsWith('on') && !node.classList.contains('inline-cite-btn')) node.removeAttribute(attribute.name);
+                    if (name.startsWith('on')) node.removeAttribute(attribute.name);
                     if (name === 'href' && value.startsWith('javascript:')) node.removeAttribute(attribute.name);
                 });
             });
@@ -380,10 +380,10 @@ import { citationPageUrl, citationTitle, getResponseCitations } from './02--kw-h
             }
             // Strip trailing incomplete bracket citation markers during live streaming (e.g. "[S", "[S1", "[S1:")
             processedText = processedText.replace(/\[(?:S|P)\d*:?[^\]]*$/i, '');
-            // Convert numeric citations [1], [2] to clickable evidence links
+            // Convert numeric citations [1], [2] to clickable evidence links (delegated click avoids inline onclick XSS surface)
             processedText = processedText.replace(/\[(\d+)\]/g, (match, num) => {
                 const idx = parseInt(num, 10) - 1;
-                return `<button type="button" class="inline-cite-btn px-1.5 py-0.5 mx-0.5 rounded bg-accentPurple/20 hover:bg-accentPurple/40 text-accentPurple border border-accentPurple/30 text-[10px] font-bold cursor-pointer transition-all" onclick="if(typeof window.scrollToEvidence==='function') window.scrollToEvidence(${idx})" title="View citation ${num} in Inspector">[${num}]</button>`;
+                return `<button type="button" class="inline-cite-btn px-1.5 py-0.5 mx-0.5 rounded bg-accentPurple/20 hover:bg-accentPurple/40 text-accentPurple border border-accentPurple/30 text-[10px] font-bold cursor-pointer transition-all" data-cite-idx="${idx}" title="View citation ${num} in Inspector">[${num}]</button>`;
             });
             // Clean up spaces / soft hyphens / weird mid-word en-dashes from model output.
             // CRITICAL: never collapse newlines — that destroys markdown structure.
@@ -457,6 +457,15 @@ import { citationPageUrl, citationTitle, getResponseCitations } from './02--kw-h
                 } catch (err) {
                     console.warn('KaTeX render failed:', err);
                 }
+            }
+            if (typeof document !== 'undefined' && !window.__archipelagoCiteDelegated) {
+                window.__archipelagoCiteDelegated = true;
+                document.addEventListener('click', (ev) => {
+                    const btn = ev.target && ev.target.closest ? ev.target.closest('.inline-cite-btn[data-cite-idx]') : null;
+                    if (btn && typeof window.scrollToEvidence === 'function') {
+                        window.scrollToEvidence(Number(btn.dataset.citeIdx));
+                    }
+                });
             }
         }
 

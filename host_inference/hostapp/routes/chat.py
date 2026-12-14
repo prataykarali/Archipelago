@@ -750,6 +750,7 @@ def register(app: Flask, ctx: AppContext) -> None:
                     captured_meta: dict | None = None
                     captured_prose: list[str] = []
                     terminal_stream_status = "complete"
+                    cite_tail = ""
                     for chunk in stream_iter:
                         if STREAM_MARKER in chunk:
                             head, rest = chunk.split(STREAM_MARKER, 1)
@@ -806,6 +807,15 @@ def register(app: Flask, ctx: AppContext) -> None:
                                 captured_prose.append(rest)
                             continue
                         if "[STREAM_META:" in chunk:
+                            if cite_tail:
+                                if "[" in cite_tail and active_citations is not None:
+                                    cite_tail, _removed = validate_response_citations(
+                                        cite_tail, active_citations
+                                    )
+                                if cite_tail:
+                                    captured_prose.append(cite_tail)
+                                    yield cite_tail
+                                cite_tail = ""
                             try:
                                 prefix, tail = chunk.split("[STREAM_META:", 1)
                                 json_str, suffix = tail.split("]", 1)
@@ -850,10 +860,33 @@ def register(app: Flask, ctx: AppContext) -> None:
                             ttft_ms = round((time.perf_counter() - t_req_start) * 1000, 1)
                         if ttft_visible_ms is None and chunk.strip():
                             ttft_visible_ms = round((time.perf_counter() - t_req_start) * 1000, 1)
-                        if "[" in chunk and active_citations is not None:
-                            chunk, _removed = validate_response_citations(chunk, active_citations)
-                        captured_prose.append(chunk)
-                        yield chunk
+                        if active_citations is not None:
+                            combined = cite_tail + chunk
+                            cite_tail = ""
+                            last_open = combined.rfind("[")
+                            if (
+                                last_open != -1
+                                and "]" not in combined[last_open:]
+                                and len(combined) - last_open <= 64
+                            ):
+                                cite_tail = combined[last_open:]
+                                combined = combined[:last_open]
+                            chunk = combined
+                            if chunk and "[" in chunk:
+                                chunk, _removed = validate_response_citations(
+                                    chunk, active_citations
+                                )
+                        if chunk:
+                            captured_prose.append(chunk)
+                            yield chunk
+                    if cite_tail:
+                        if "[" in cite_tail and active_citations is not None:
+                            cite_tail, _removed = validate_response_citations(
+                                cite_tail, active_citations
+                            )
+                        if cite_tail:
+                            captured_prose.append(cite_tail)
+                            yield cite_tail
                     if (
                         cache_key
                         and terminal_stream_status == "complete"
@@ -871,7 +904,7 @@ def register(app: Flask, ctx: AppContext) -> None:
                 yield "\n[STREAM_DONE]\n"
             except Exception as exc:
                 logger.error("Chat stream error: %s", exc)
-                yield "\n\nAn unexpected error occurred during synthesis. Please retry your question."
+                yield "[STREAM_INCOMPLETE:internal_error]\n\nAn unexpected error occurred during synthesis. Please retry your question."
                 yield "\n[STREAM_DONE]\n"
             finally:
                 t_end = time.perf_counter()

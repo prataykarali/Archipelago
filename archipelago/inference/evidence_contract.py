@@ -188,5 +188,6 @@ def retain_observations(records: list[Mapping[str, Any]]) -> list[dict[str, Any]
         if key in seen:
             continue
         seen.add(key)
-        kept.append({**raw, **normalized})
+        # Normalized canonical fields take precedence over raw, excluding untrusted unknown keys.
+        kept.append(dict(normalized))
     return kept

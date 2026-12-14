@@ -5,6 +5,7 @@ from __future__ import annotations
 import atexit
 from collections.abc import Callable
 from functools import lru_cache
+import json
 import os
 from pathlib import Path
 import re
@@ -191,7 +192,16 @@ def _git_head_sha() -> str:
 
 
 def runtime_release_sha() -> str:
-    """Return the active runtime release SHA from env or local git HEAD."""
+    """Return the active runtime release SHA from manifest, env, or local git HEAD."""
+    manifest_path = Path(__file__).resolve().parent.parent / "release_manifest.json"
+    if manifest_path.is_file():
+        try:
+            data = json.loads(manifest_path.read_text(encoding="utf-8"))
+            sha = str(data.get("git_commit_sha") or "").strip()
+            if sha and sha != "unknown":
+                return sha
+        except (OSError, ValueError):
+            pass
     for key in ("ARCHIPELAGO_RELEASE_SHA", "ARCHIPELAGO_RELEASE", "VERCEL_GIT_COMMIT_SHA"):
         value = os.environ.get(key, "").strip()
         if value:

@@ -19,7 +19,7 @@
       "functions": {
         "app.py": {
           "maxDuration": 300,
-          "excludeFiles": "{.env,.env.*,**/.env,**/.env.*,**/__pycache__/**,**/*.pyc,AUDIT.md,**/AUDIT.md,**/*.bak*,**/*.stripped_backup*}"
+          "excludeFiles": "{.git/**,.env,.env.*,**/.env,**/.env.*,**/__pycache__/**,**/*.pyc,AUDIT.md,**/AUDIT.md,**/*.bak*,**/*.stripped_backup*,**/*.sqlite3}"
         }
       },
       "bindings": [

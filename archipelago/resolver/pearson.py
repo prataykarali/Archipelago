@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime
 import json
 import logging
+import os
 from pathlib import Path
 import re
 from typing import Any
@@ -21,9 +22,10 @@ _PEARSON_CATALOG_CACHE: list[dict[str, Any]] | None = None
 def _reader_url(book_id: str, subscription_id: str, book_type: str = "pdf") -> str:
     """Build a Pearson reader URL with one valid query string and book fragment."""
     viewer = "index.html" if book_type.lower() == "reflowable" else "pdfviewer.html"
+    sub_part = f"&subscriptionId={subscription_id}" if subscription_id else ""
     return (
         f"https://ebooks.elibrary.in.pearson.com/wr/{viewer}"
-        f"?version={PEARSON_READER_VERSION}&subscriptionId={subscription_id}#book/{book_id}"
+        f"?version={PEARSON_READER_VERSION}{sub_part}#book/{book_id}"
     )
 
 
@@ -157,19 +159,26 @@ def resolve_pearson_url(
 ) -> dict[str, Any]:
     """Resolve a Pearson eLibrary textbook using catalog metadata to an external reader destination."""
 
-    # 1. Direct URL check
-    if existing_url and "pearson.com" in existing_url and "http" in existing_url:
-        now_iso = datetime.datetime.now(datetime.UTC).isoformat()
-        return {
-            "working": True,
-            "url": existing_url,
-            "canonical_url": existing_url,
-            "source": "pearson",
-            "verified": True,
-            "status": "authenticated",
-            "last_verified": now_iso,
-            "target_blank": True,
-        }
+    # 1. Direct URL check (strict scheme + host validation)
+    if existing_url:
+        from urllib.parse import urlparse as _urlparse
+
+        parsed_existing = _urlparse(existing_url.strip())
+        host_existing = (parsed_existing.hostname or "").lower()
+        if parsed_existing.scheme == "https" and (
+            host_existing == "pearson.com" or host_existing.endswith(".pearson.com")
+        ):
+            now_iso = datetime.datetime.now(datetime.UTC).isoformat()
+            return {
+                "working": True,
+                "url": existing_url.strip(),
+                "canonical_url": existing_url.strip(),
+                "source": "pearson",
+                "verified": True,
+                "status": "authenticated",
+                "last_verified": now_iso,
+                "target_blank": True,
+            }
 
     catalog = _load_pearson_catalog()
     matched_book = _fuzzy_match_book(catalog, book_id, title, isbn)
@@ -181,7 +190,7 @@ def resolve_pearson_url(
         sub_id = (
             matched_book.get("subscription_id")
             or subscription_id
-            or "debf3e10-c27c-469a-a2aa-8a30c919db91"
+            or os.getenv("PEARSON_SUBSCRIPTION_ID", "").strip()
         )
         r_url = matched_book.get("reader_base_url")
         book_type = matched_book.get("book_type", "pdf")

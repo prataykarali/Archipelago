@@ -384,15 +384,14 @@ def register(app: Flask, ctx: AppContext) -> None:
 
     @app.get("/data/catalogs/pearson_bookshelf.json")
     def pearson_manifest():
-        """Resolver manifest for Pearson navigation, pre-filtered by the closed-world rule.
-
-        ``ui/js/02--kw-highlights.js`` builds ``state.PEARSON_BOOK_CATALOG`` from this path
-        to map a catalogue id / ISBN / slug onto a reader URL. The path was never routed,
-        so every page load 404'd and the map stayed empty. Serving the raw shelf would
-        reintroduce entries the catalogue endpoints exclude (§3), so this returns exactly
-        the rows that pass OD-2 Option C.
-        """
-        entries = eligible_pearson_entries()
+        """Resolver manifest for Pearson navigation, pre-filtered by the closed-world rule."""
+        if ctx.auth.required():
+            principal, _error = ctx.auth.principal()
+            if principal is None:
+                return jsonify({"error": "authentication_required"}), 401
+        if is_open_access_profile():
+            return jsonify({"error": "not_found"}), 404
+        entries = [public_book(entry) for entry in eligible_pearson_entries()]
         return jsonify({"books": entries, "total": len(entries)})
 
     @app.get("/api/catalog/all")

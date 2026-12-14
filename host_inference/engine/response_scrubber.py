@@ -97,20 +97,28 @@ def scrub(
             text=text,
             outcome=ScrubOutcome.UNREPAIRABLE,
             removed=(),
-            reasons=(f"{uncited_claims} uncited claim(s); repair would require inventing a source",),
+            reasons=(
+                f"{uncited_claims} uncited claim(s); repair would require inventing a source",
+            ),
         )
 
     known = {str(doc_id) for doc_id in known_doc_ids}
     kept: list[dict[str, Any]] = []
+    removed_eids: set[str] = set()
     for citation in citations:
         doc_id = str(citation.get("doc_id") or citation.get("id") or "")
         if doc_id and doc_id not in known:
             removed.append(doc_id)
+            eid = str(citation.get("evidence_id") or "").strip()
+            if eid:
+                removed_eids.add(eid)
             continue
         kept.append(citation)
 
     if removed:
         reasons.append(f"removed {len(removed)} citation(s) outside the closed registry")
+    for eid in removed_eids:
+        text = re.sub(rf"\[{re.escape(eid)}(?::[^\]]*)?\]", "", text)
 
     scrubbed, jargon_hits = _rewrite(text, protected_titles)
     if jargon_hits:

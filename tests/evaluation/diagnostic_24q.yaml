@@ -1,0 +1,126 @@
+# Archipelago Fresh 24-Query Gap-Filling Diagnostic Suite
+# Purpose: Diagnostic coverage of absent/zero-staged domains, unknown-domain handling,
+# ambiguity, conflicting evidence, partial evidence, relationship direction, unsupported
+# queries, and failure handling. NEVER mix with Day-6 36Q, D10 36Q, or Protected 50Q.
+version: "1.0.0-frozen"
+queries:
+  - id: DIAG24-01
+    category: zero_staged_domain
+    domain: Operating Systems
+    query: "How does a multi-level feedback queue scheduler prevent process starvation?"
+    expected_status: INSUFFICIENT
+  - id: DIAG24-02
+    category: zero_staged_domain
+    domain: Database Systems
+    query: "How does Write-Ahead Logging (WAL) enforce atomicity and durability during crash recovery?"
+    expected_status: INSUFFICIENT
+  - id: DIAG24-03
+    category: zero_staged_domain
+    domain: Computer Networks
+    query: "How does TCP slow start differ from congestion avoidance in Tahoe vs Reno?"
+    expected_status: INSUFFICIENT
+  - id: DIAG24-04
+    category: zero_staged_domain
+    domain: Software Engineering
+    query: "How does Liskov substitution principle restrict behavioral subtyping in object-oriented design?"
+    expected_status: INSUFFICIENT
+  - id: DIAG24-05
+    category: absent_canonical_domain
+    domain: Computer Organization & Architecture
+    query: "How does Tomasulo's hardware scheduling algorithm eliminate WAR and WAW hazards?"
+    expected_status: INSUFFICIENT
+  - id: DIAG24-06
+    category: absent_canonical_domain
+    domain: Automata & Computation
+    query: "Why is the halting problem undecidable via diagonalization?"
+    expected_status: INSUFFICIENT
+  - id: DIAG24-07
+    category: absent_canonical_domain
+    domain: Compilers & Languages
+    query: "How does SSA dominance frontier placement decide where to insert phi nodes?"
+    expected_status: INSUFFICIENT
+  - id: DIAG24-08
+    category: unmapped_domain_candidate
+    domain: Distributed Systems
+    query: "How does Raft leader election guarantee safety across network partitions?"
+    expected_status: INSUFFICIENT
+  - id: DIAG24-09
+    category: unmapped_domain_candidate
+    domain: Distributed Systems
+    query: "What invariant does Lamport's happens-before relation preserve for logical clocks?"
+    expected_status: INSUFFICIENT
+  - id: DIAG24-10
+    category: unknown_domain_boundary
+    domain: UNKNOWN
+    query: "What are the clinical dosing protocols for pediatric chemotherapy in oncology?"
+    expected_status: INSUFFICIENT
+  - id: DIAG24-11
+    category: unknown_domain_boundary
+    domain: UNKNOWN
+    query: "What constitutional clauses govern interstate commerce tax treaties?"
+    expected_status: INSUFFICIENT
+  - id: DIAG24-12
+    category: unsupported_query
+    domain: AI & Machine Learning
+    query: "What training hyperparameters did Anthropic use internally for Claude 9 in 2029?"
+    expected_status: INSUFFICIENT
+  - id: DIAG24-13
+    category: unsupported_query
+    domain: Cryptography & Security
+    query: "Provide the unpublished private decryption key schedule for Enigma Model Z."
+    expected_status: INSUFFICIENT
+  - id: DIAG24-14
+    category: ambiguity
+    domain: AI & Machine Learning
+    query: "Explain transformer."
+    expected_status: AMBIGUOUS
+  - id: DIAG24-15
+    category: ambiguity
+    domain: Data Structures & Algorithms
+    query: "How does heap allocation work?"
+    expected_status: AMBIGUOUS
+  - id: DIAG24-16
+    category: conflicting_evidence
+    domain: AI & Machine Learning
+    query: "Does dropout always improve generalization accuracy in modern Vision Transformers?"
+    expected_status: CONFLICTING
+  - id: DIAG24-17
+    category: conflicting_evidence
+    domain: Database Systems
+    query: "Is optimistic concurrency control always faster than two-phase locking under high contention?"
+    expected_status: CONFLICTING
+  - id: DIAG24-18
+    category: partial_evidence
+    domain: AI & Machine Learning
+    query: "Compare scaled dot-product attention in Vaswani 2017 with Linear Attention runtime complexity and proprietary TPU v6 kernels."
+    expected_status: PARTIAL
+  - id: DIAG24-19
+    category: partial_evidence
+    domain: Probability & Statistics
+    query: "How does KL divergence measure asymmetric distribution shift, and what is the 2028 NeurIPS winning benchmark score?"
+    expected_status: PARTIAL
+  - id: DIAG24-20
+    category: relationship_direction
+    domain: AI & Machine Learning
+    query: "Is backpropagation a prerequisite for softmax, or is chain-rule differentiation a prerequisite for backpropagation?"
+    expected_status: SUPPORTED
+  - id: DIAG24-21
+    category: relationship_direction
+    domain: Operating Systems
+    query: "Why is virtual memory address translation a prerequisite for page-fault handling rather than the reverse?"
+    expected_status: SUPPORTED
+  - id: DIAG24-22
+    category: empty_evidence_control
+    domain: Quantum Computing
+    query: "Summarise verified passages from the ingested Archipelago V5 Quantum Error Correction textbook."
+    expected_status: INSUFFICIENT
+  - id: DIAG24-23
+    category: lexical_trap
+    domain: Cryptography & Security
+    query: "How does Attention Is All You Need define elliptic curve digital signatures?"
+    expected_status: INSUFFICIENT
+  - id: DIAG24-24
+    category: citation_integrity
+    domain: AI & Machine Learning
+    query: "Cite exact verified page numbers from Vaswani 2017 for multi-head attention equations."
+    expected_status: SUPPORTED

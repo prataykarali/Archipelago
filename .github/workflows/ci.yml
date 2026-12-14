@@ -2,9 +2,9 @@ name: Archipelago CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, sigir/vercel-layout-v1]
   pull_request:
-    branches: [main, develop]
+    branches: [main, develop, sigir/vercel-layout-v1]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -210,6 +210,35 @@ jobs:
       - name: Test intake helpers
         run: pytest tests/unit/test_ingestion_intake.py -v --timeout=120
 
+  # ─── Contract & Evaluation Qualification Gates ─
+  contract-tests:
+    name: "Contract Tests"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Run stabilization contract and browser unit suites
+        env:
+          ARCHIPELAGO_AUTH_REQUIRED: "0"
+        run: pytest tests/contract/test_stabilization_contracts.py tests/browser/test_research_ui.py -v --timeout=120
+
+  eval-qualification-gate:
+    name: "Evaluation & Rights Qualification Gate"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Run 50Q qualification gate check (non-mutating)
+        run: python -m tests.evaluation.qualify_50q
+
   # ─── Secret Scan ───────────────────────────────
   secret-scan:
     name: "Secret Scan"
@@ -239,7 +268,7 @@ jobs:
   deployment-readiness:
     name: "Deployment Readiness"
     runs-on: ubuntu-latest
-    needs: [unit-tests, source-links, librarian-intake, graph-integrity, docker-build]
+    needs: [unit-tests, contract-tests, eval-qualification-gate, source-links, librarian-intake, graph-integrity, docker-build]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

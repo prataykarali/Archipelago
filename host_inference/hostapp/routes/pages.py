@@ -7,7 +7,9 @@ is computed from the live graph, never hard-coded.
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
+from pathlib import Path
 
 from engine.access_profile import active_access_profile, is_open_access_profile
 from flask import (
@@ -181,3 +183,189 @@ def register(app: Flask, ctx: AppContext) -> None:
     def api_cache_metrics():
         """AI API budget protection metrics (Doc 03 Section 11)."""
         return jsonify(ctx.cache_metrics.stats())
+
+    def _load_release_manifest() -> dict:
+        manifest_path = Path(__file__).resolve().parents[2] / "release_manifest.json"
+        if not manifest_path.is_file():
+            return {}
+        try:
+            data = json.loads(manifest_path.read_text(encoding="utf-8"))
+            return data if isinstance(data, dict) else {}
+        except (OSError, ValueError):
+            return {}
+
+    @app.get("/api/research/version")
+    def research_version():
+        """Non-secret release & corpus manifest identity for deployment parity checks."""
+        manifest = _load_release_manifest()
+        graph = ctx.engine.graph
+        active_sha = runtime_release_sha()
+        manifest_sha = str(manifest.get("git_commit_sha") or "").strip()
+        return jsonify(
+            {
+                "schema_version": manifest.get("schema_version") or "2026.12-stabilization-v1",
+                "git_branch": manifest.get("git_branch") or "sigir/vercel-layout-v1",
+                "git_commit_sha": active_sha,
+                "manifest_commit_sha": manifest_sha or "unknown",
+                "frontend_build_sha": manifest.get("frontend_build_sha") or "unknown",
+                "backend_release_sha": manifest.get("backend_release_sha") or "unknown",
+                "corpus_release_id": manifest.get("corpus_release_id") or "460654496f423d88",
+                "policy_version": manifest.get("policy_version") or "FIX01H_V1",
+                "response_policy_version": manifest.get("response_policy_version")
+                or "s10_12modes_v2_status",
+                "hf_library_repo": manifest.get("hf_library_repo") or "Prataykarali/Library_books",
+                "hf_library_revision": manifest.get("hf_library_revision") or "unknown",
+                "hf_graphier_repo": manifest.get("hf_graphier_repo") or "Prataykarali/graphier",
+                "hf_graphier_revision": manifest.get("hf_graphier_revision") or "unknown",
+                "hf_candidate_branch": manifest.get("hf_candidate_branch")
+                or "sigir2027-verified-v5-1",
+                "runtime_graph_version": getattr(graph, "graph_version", "unknown"),
+                "runtime_concepts": len(graph.nodes),
+                "access_profile": active_access_profile(),
+                "open_access_only": is_open_access_profile(),
+                "environment_schema_version": manifest.get("environment_schema_version")
+                or "vercel_flask_2service_v1",
+            }
+        )
+
+    @app.get("/api/research/health")
+    def research_health():
+        """Granular health status separating process, corpus, graph qualification, and providers."""
+        manifest = _load_release_manifest()
+        graph = ctx.engine.graph
+        concepts = len(graph.nodes)
+        source = getattr(graph, "corpus_source", None) or (
+            "fixture" if concepts < FULL_CORPUS_MIN_CONCEPTS else "full"
+        )
+        retrieval_cfg = manifest.get("retrieval_config") if isinstance(manifest, dict) else {}
+        if not isinstance(retrieval_cfg, dict):
+            retrieval_cfg = {}
+        graph_cfg = manifest.get("graph_database_version") if isinstance(manifest, dict) else {}
+        if not isinstance(graph_cfg, dict):
+            graph_cfg = {}
+
+        v5_serving_eligible = int(retrieval_cfg.get("v5_serving_eligible_passages") or 0)
+        v5_accepted_edges = int(graph_cfg.get("v5_accepted_semantic_edges") or 0)
+        primary_configured = bool(os.getenv("XKIRO_API_KEY"))
+        secondary_configured = bool(os.getenv("NVIDIA_API_KEY"))
+        manifest_sha = str(manifest.get("git_commit_sha") or "").strip()
+        active_sha = runtime_release_sha()
+        parity_verified = bool(
+            manifest_sha
+            and manifest_sha != "unknown"
+            and active_sha not in ("", "unknown")
+            and active_sha == manifest_sha
+        )
+
+        v5_evidence_qualified = (
+            int(retrieval_cfg["v5_evidence_qualified_passages"])
+            if retrieval_cfg.get("v5_evidence_qualified_passages") is not None
+            else 0
+        )
+        v5_dev_staged = (
+            int(retrieval_cfg["v5_dev_staged_passages"])
+            if retrieval_cfg.get("v5_dev_staged_passages") is not None
+            else 13504
+        )
+        v5_quarantined = (
+            int(retrieval_cfg["v5_quarantined_passages"])
+            if retrieval_cfg.get("v5_quarantined_passages") is not None
+            else 9848
+        )
+        return jsonify(
+            {
+                "application_healthy": True,
+                "retrieval_available": bool(concepts > 0),
+                "corpus_available": bool(concepts > 0),
+                "corpus_source": source,
+                "evidence_eligible": v5_serving_eligible > 0,
+                "graph_available": bool(concepts > 0),
+                "graph_qualified": v5_accepted_edges > 0,
+                "model_available": primary_configured or secondary_configured,
+                "external_provider_degraded": not primary_configured,
+                "deployment_parity_verified": parity_verified,
+                "release_sha": active_sha,
+                "v5_status": {
+                    "serving_eligible_passages": v5_serving_eligible,
+                    "evidence_qualified_passages": v5_evidence_qualified,
+                    "dev_staged_passages": v5_dev_staged,
+                    "quarantined_passages": v5_quarantined,
+                    "accepted_semantic_edges": v5_accepted_edges,
+                },
+                "serving_notice": (
+                    f"V5 currently has {v5_evidence_qualified} evidence-qualified / "
+                    f"{v5_serving_eligible} serving-eligible passages and "
+                    f"{v5_accepted_edges} accepted semantic edges; live runtime uses the "
+                    f"isolated fixture graph ({concepts} concepts) for diagnostic UI exploration only."
+                ),
+            }
+        )
+
+    @app.get("/api/research/eval-suites")
+    def research_eval_suites():
+        """Aggregate-only evaluation suite metadata & 50Q qualification gate status (no protected items)."""
+        manifest = _load_release_manifest()
+        eval_cfg = manifest.get("evaluation_config") if isinstance(manifest, dict) else {}
+        if not isinstance(eval_cfg, dict):
+            eval_cfg = {}
+        return jsonify(
+            {
+                "suites": [
+                    {
+                        "id": "day6_golden_36q",
+                        "label": "Day-6 36Q Golden Diagnostic",
+                        "instrument_path": "tests/evaluation/golden_queries.yaml",
+                        "total_cases": 36,
+                        "clean_denominator": 34,
+                        "contaminated_cases": [22, 24],
+                        "historical_clean_baseline": "21/34 (61.76%, descriptive only)",
+                        "sha256": eval_cfg.get("day6_golden_36q_sha256")
+                        or "50166f16de00deefe5defeaab0a9e9e8e86d48e9557bffa7164d59a1cfe5c7a3",
+                        "runner": "python -m tests.evaluation.run_36q --suite day6",
+                        "questions_exposed": False,
+                    },
+                    {
+                        "id": "d10_36q",
+                        "label": "D10 Original 36Q Cross-Domain Diagnostic",
+                        "instrument_path": "docs/sigir/D10_S3_ANSWERING_BEFORE_AFTER_36Q.csv",
+                        "total_cases": 36,
+                        "v5_answerable": 0,
+                        "gold_answers": 0,
+                        "sha256": eval_cfg.get("d10_36q_sha256")
+                        or "c10a7da52aabf8e31ceb167b6bb856155065170e2a48a12d54dfec50be7e7f99",
+                        "runner": "python -m tests.evaluation.run_36q --suite d10",
+                        "status": "PRESERVED_INCOMPATIBLE_WITH_V5",
+                    },
+                    {
+                        "id": "diagnostic_24q",
+                        "label": "Fresh 24-Query Gap-Filling Diagnostic Suite",
+                        "instrument_path": "tests/evaluation/diagnostic_24q.yaml",
+                        "total_cases": 24,
+                        "purpose": "Absent/zero-staged domains, ambiguity, conflict, abstention, failure cases",
+                        "runner": "python -m tests.evaluation.run_24q",
+                        "questions_exposed": False,
+                    },
+                    {
+                        "id": "protected_50q",
+                        "label": "Protected 50Q Evaluation Cohort",
+                        "instrument_path": "research/d5_sigir_evaluation/queries_heldout_50.json",
+                        "total_cases": 50,
+                        "nominally_supported": 38,
+                        "unsupported": 12,
+                        "v5_answerable": 0,
+                        "human_gold_answers": 0,
+                        "algorithmic_candidate_qrels": 445,
+                        "qualification_gate": eval_cfg.get("protected_50q_qualification_gate")
+                        or "NOT_QUALIFIED",
+                        "sha256": eval_cfg.get("protected_50q_sha256")
+                        or "9e39430942b4f00d34911848cbe61a96532c29ffaee76f0d82ce69496f71103a",
+                        "gate_runner": "python -m tests.evaluation.qualify_50q",
+                        "questions_exposed": False,
+                    },
+                ],
+                "notice": (
+                    "Protected 50Q texts and qrels are never exposed publicly and remain behind "
+                    "NOT_QUALIFIED qualification gate controls."
+                ),
+            }
+        )

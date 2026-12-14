@@ -296,9 +296,9 @@ def _resolve_pdf_url(doc_id: str) -> tuple[str, bool]:
     encoded = "/".join(quote(seg, safe="") for seg in doc_id.split("/"))
     url = f"{pdf_base.rstrip('/')}/pdfs/{encoded}" if pdf_base else f"/pdfs/{encoded}"
     try:
-        pdf_dir = Path(getattr(st, "PDF_DIR", Path("pdfs")))
-        local = pdf_dir / doc_id
-        avail = local.is_file()
+        pdf_root = Path(getattr(st, "PDF_DIR", Path("pdfs"))).resolve()
+        local = (pdf_root / doc_id).resolve()
+        avail = local.is_relative_to(pdf_root) and local.is_file()
     except Exception:
         avail = False
     return url, avail

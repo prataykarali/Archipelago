@@ -112,7 +112,8 @@ def render_citation_from_payload(payload):
     """
     record = evidence_record(payload)
     eid = record.get("evidence_id") or "S?"
-    title = record.get("title") or record.get("doc_id") or "Source"
+    raw_title = str(record.get("title") or record.get("doc_id") or "Source")
+    title = raw_title.replace("[", "(").replace("]", ")")
     if isinstance(payload, dict) and (
         payload.get("citation_verified") is False or payload.get("reader_resolvable") is False
     ):

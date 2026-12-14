@@ -42,7 +42,10 @@ import { renderChatHistory } from './20--compact-history.js';
                 loading.classList.remove('flex');
                 loading.classList.add('hidden');
                 if (!res.ok || data.error) {
-                    content.innerHTML = `<div class="p-4 bg-rose-500/20 text-rose-300 rounded-lg text-sm">${data.error || 'Failed to generate roadmap'}</div>`;
+                    const errDiv = document.createElement('div');
+                    errDiv.className = 'p-4 bg-rose-500/20 text-rose-300 rounded-lg text-sm';
+                    errDiv.textContent = String(data.error || 'Failed to generate roadmap');
+                    content.appendChild(errDiv);
                     return;
                 }
                 
@@ -227,7 +230,7 @@ import { renderChatHistory } from './20--compact-history.js';
                 const match = targetUrl.match(/#book\/([^/]+)(?:\/page\/(\d+))?/);
                 const destination = match ? `/open/${encodeURIComponent(match[1])}?page=${match[2] || 1}` : targetUrl;
                 window.open(destination, '_blank', 'noopener,noreferrer');
-            } else {
+            } else if (/^(https?:\/\/|\/(?!\/))/i.test(href)) {
                 window.open(href, '_blank', 'noopener,noreferrer');
             }
         });

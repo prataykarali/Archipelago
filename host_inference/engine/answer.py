@@ -681,8 +681,24 @@ class Engine:
         ]
         scrubbed = scrub(text, payload["citations"], known_ids, protected_titles=protected)
         text = scrubbed.text
+        if scrubbed.removed:
+            removed_set = set(scrubbed.removed)
+            payload["citations"] = [
+                c
+                for c in payload.get("citations", [])
+                if str(c.get("doc_id") or c.get("id") or "") not in removed_set
+            ]
 
-        payload["response_mode"] = int(decision.mode)
+        mode_val = int(decision.mode)
+        status_map = {
+            8: "INSUFFICIENT",
+            9: "PARTIAL",
+            10: "CONFLICTING",
+            11: "INSUFFICIENT",
+            12: "AMBIGUOUS",
+        }
+        payload["response_mode"] = mode_val
+        payload["response_status"] = status_map.get(mode_val, "SUPPORTED")
         payload["response_mode_title"] = mode_title(decision.mode)
         payload["response_template_id"] = template_id_for(decision.mode)
         payload["policy_priority"] = decision.rule_priority
@@ -692,7 +708,8 @@ class Engine:
             "removed": list(scrubbed.removed),
             "reasons": list(scrubbed.reasons),
         }
-        payload["trace"]["response_mode"] = int(decision.mode)
+        payload["trace"]["response_mode"] = mode_val
+        payload["trace"]["response_status"] = payload["response_status"]
         payload["trace"]["policy_priority"] = decision.rule_priority
 
         return {

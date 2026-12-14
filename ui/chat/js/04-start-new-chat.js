@@ -237,7 +237,8 @@ function getCategory(docId, titleOrDomain) {
     if (lower.includes('deisenroth') || lower.includes('math') || lower.includes('signal processing') || lower.includes('image processing') || lower.includes('quantitative')) return 'math';
     if (lower.includes('software engineering') || lower.includes('computer fundamentals') || lower.includes('objective english') || lower.includes('general knowledge')) return 'se';
     if (lower.includes('computer system architecture') || lower.includes('computer organization') || lower.includes('digital logic') || lower.includes('digital design') || lower.includes('microcontroller') || lower.includes('electronic devices') || lower.includes('electrical engineering') || lower.includes('op-amps')) return 'coa';
-    return 'ai';
+    if (lower.includes('artificial intelligence') || lower.includes('machine learning') || lower.includes('deep learning') || lower.includes('neural') || lower.includes('transformer') || lower.includes('retrieval')) return 'ai';
+    return 'unknown';
 }
 
 function setActiveDomainFilter(filterKey) {

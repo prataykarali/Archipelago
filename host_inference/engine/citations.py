@@ -31,7 +31,7 @@ SYNTHESIS_MODES = frozenset(
         "provider_unavailable_fallback",
     }
 )
-_CITATION_TAG_RE = re.compile(r"\[([SP]\d+)\]")
+_CITATION_TAG_RE = re.compile(r"\[([SP]\d+)(?::[^\]]*)?\]")
 _SAFE_INTERNAL_PREFIXES = (
     "/read?",
     "/api/page-view?",
@@ -81,7 +81,9 @@ def assign_canonical_citations(citations: list[dict[str, Any]] | None) -> list[d
         item = dict(raw)
         doc_id = str(item.get("doc_id") or "").strip()
         raw_title = str(item.get("doc_title") or item.get("title") or "").strip()
-        clean_title = format_canonical_title(doc_id, raw_title) if (doc_id or raw_title) else "Source"
+        clean_title = (
+            format_canonical_title(doc_id, raw_title) if (doc_id or raw_title) else "Source"
+        )
         item["doc_title"] = clean_title
         if "title" in item or not item.get("title"):
             item["title"] = clean_title
@@ -128,7 +130,9 @@ def assign_canonical_citations(citations: list[dict[str, Any]] | None) -> list[d
                 item["external_url"] = ""
 
         page = item.get("page_number")
-        valid_page = page if isinstance(page, int) and not isinstance(page, bool) and page > 0 else None
+        valid_page = (
+            page if isinstance(page, int) and not isinstance(page, bool) and page > 0 else None
+        )
         if ev_state in {EVIDENCE_STATE_UNAVAILABLE, EVIDENCE_STATE_METADATA_ONLY}:
             valid_page = None
         prov = resolve_page_provenance(doc_id, valid_page, item.get("printed_page"))
@@ -188,7 +192,9 @@ def infer_synthesis_mode(
         mode = source.get("synthesis_mode")
         if isinstance(mode, str) and mode in SYNTHESIS_MODES:
             return mode
-    provider = str((payload or {}).get("provider") or (prepared or {}).get("provider") or "").casefold()
+    provider = str(
+        (payload or {}).get("provider") or (prepared or {}).get("provider") or ""
+    ).casefold()
     if "xkiro" in provider:
         return "xkiro_synthesis"
     if "nvidia" in provider:
