@@ -3,15 +3,20 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Library Details — Archipelago Central Repository</title>
+  <title>Library Details — Archipelago Open-Access Research Repository</title>
+  <meta name="description" content="Browse the 105 declared V5 open-access PDFs, Hugging Face Library_books and graphier datasets, and live corpus eligibility counts.">
+  <link rel="canonical" href="https://archipelago-sigir.vercel.app/library">
+  <meta property="og:title" content="Library Details — Archipelago Open-Access Repository">
+  <meta property="og:description" content="Searchable V5 open-access catalog with exact HF links, reader provenance, and serving-eligibility status.">
+  <meta property="og:type" content="website">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-  <script src="https://unpkg.com/lucide@latest"></script>
-  <script src="/library_showcase_3d.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script defer src="https://unpkg.com/lucide@1.79.0"></script>
+  <script defer src="/library_showcase_3d.js"></script>
   <script type="module" src="/auth_bridge.js"></script>
   <style>
     body {
@@ -137,11 +142,9 @@
     <div class="flex items-center gap-6 overflow-x-auto text-xs font-mono tracking-wider text-white/70">
       <a href="#sec-overview" class="hover:text-white transition-colors">01 OVERVIEW</a>
       <a href="#sec-ebook" class="hover:text-white transition-colors">02 E-BOOK SHELF</a>
-      <a href="#sec-access" class="hover:text-white transition-colors">04 ACCESS</a>
-      <a href="#sec-portals" class="hover:text-white transition-colors">05 DIGITAL PORTALS</a>
-      <a href="#sec-holdings" class="hover:text-white transition-colors">08 HOLDINGS</a>
-      <a href="#sec-auth" class="hover:text-white transition-colors text-amber-400">AUTH ROLES</a>
-      <a href="#sec-ods-reports" class="hover:text-white transition-colors text-blue-400">ODS REPORTS</a>
+      <a href="#sec-oa-domains" class="hover:text-white transition-colors">03 DOMAINS</a>
+      <a href="#sec-oa-catalog" class="hover:text-white transition-colors">04 OPEN CATALOG</a>
+      <a href="#sec-portals" class="hover:text-white transition-colors">05 REPOSITORIES</a>
     </div>
 
     <div class="flex items-center gap-3 flex-shrink-0">
@@ -159,18 +162,43 @@
 
     <!-- SECTION 01 · OVERVIEW -->
     <section id="sec-overview" class="scroll-mt-20">
-      <div class="glass-card rounded-2xl p-6 md:p-10">
-        <div class="text-xs font-mono tracking-widest text-white/50 uppercase mb-1">&mdash; SECTION 01 &middot; OVERVIEW</div>
-        <div class="text-xs font-mono tracking-wider text-blue-400 uppercase mb-2">CURRENT LIBRARY DATA</div>
-        <h1 class="text-3xl md:text-5xl font-black text-white tracking-tight mb-4">Library details</h1>
+      <div class="glass-card rounded-2xl p-6 md:p-10 space-y-6">
+        <div>
+          <div class="text-xs font-mono tracking-widest text-white/50 uppercase mb-1">&mdash; SECTION 01 &middot; OVERVIEW</div>
+          <div class="text-xs font-mono tracking-wider text-blue-400 uppercase mb-2">OPEN-ACCESS RESEARCH INVENTORY</div>
+          <h1 class="text-3xl md:text-5xl font-black text-white tracking-tight mb-4">Library details</h1>
 
-        <p class="text-sm md:text-base text-white/80 max-w-3xl leading-relaxed mb-6">
-          Snapshot of institutional data already on hand while curated hardcopy, e-book, and reference lists are prepared. Passwords are not shown here — ask library staff or use institutional portals.
-        </p>
+          <p class="text-sm md:text-base text-white/80 max-w-3xl leading-relaxed">
+            Open-access academic corpus explorer backed by pinned Hugging Face repositories (<code>Prataykarali/Library_books</code> and <code>Prataykarali/graphier</code>) and the active diagnostic retrieval index. Candidate, quarantined, and evidence-qualified tiers are reported separately so no unverified record is mistaken for validated evidence.
+          </p>
+        </div>
 
-        <div class="scope-box p-4 rounded-lg text-xs text-white/70 leading-relaxed">
-          <strong class="text-white block mb-1">What this section represents:</strong>
-          Entry point and scope note — what data you’ll find below and what is intentionally omitted (credentials, live OPAC sync).
+        <div id="oa-overview-stats" class="grid grid-cols-2 md:grid-cols-5 gap-3">
+          <div class="p-4 rounded-xl bg-black/40 border border-white/10">
+            <div class="text-2xl md:text-3xl font-black text-white" id="stat-v5-pdfs">105</div>
+            <div class="text-[10px] font-mono text-white/50 uppercase tracking-wider mt-1">V5 HF PDFs (33 Books / 72 Papers)</div>
+          </div>
+          <div class="p-4 rounded-xl bg-black/40 border border-white/10">
+            <div class="text-2xl md:text-3xl font-black text-cyan-300" id="stat-legacy-bounded">364</div>
+            <div class="text-[10px] font-mono text-cyan-200/70 uppercase tracking-wider mt-1">Legacy Active Passages (7 Docs)</div>
+          </div>
+          <div class="p-4 rounded-xl bg-black/40 border border-violet-500/30">
+            <div class="text-2xl md:text-3xl font-black text-violet-300" id="stat-v5-passages">23,352</div>
+            <div class="text-[10px] font-mono text-violet-200/70 uppercase tracking-wider mt-1">V5 Candidate (13,504 Staged / 9,848 Quar.)</div>
+          </div>
+          <div class="p-4 rounded-xl bg-amber-950/30 border border-amber-500/30">
+            <div class="text-2xl md:text-3xl font-black text-amber-300" id="stat-serving-eligible">0</div>
+            <div class="text-[10px] font-mono text-amber-200/70 uppercase tracking-wider mt-1">Evidence / Serving Eligible</div>
+          </div>
+          <div class="p-4 rounded-xl bg-rose-950/30 border border-rose-500/30">
+            <div class="text-2xl md:text-3xl font-black text-rose-300" id="stat-accepted-edges">0</div>
+            <div class="text-[10px] font-mono text-rose-200/70 uppercase tracking-wider mt-1">Accepted V5 Semantic Edges</div>
+          </div>
+        </div>
+
+        <div class="scope-box p-4 rounded-lg text-xs text-white/70 leading-relaxed" id="oa-scope-notice">
+          <strong class="text-white block mb-1">Provenance &amp; Eligibility Notice:</strong>
+          Loading pinned repository revisions and corpus qualification state...
         </div>
       </div>
     </section>
@@ -181,14 +209,14 @@
         <div class="flex flex-col md:flex-row md:items-center justify-between border-b border-white/10 pb-4 gap-4">
           <div>
             <div class="text-xs font-mono tracking-widest text-emerald-400 uppercase">&mdash; SECTION 02 &middot; E-BOOK SHELF</div>
-            <h2 class="text-2xl md:text-4xl font-bold text-white mt-1">Browse the e-book shelves</h2>
+            <h2 class="text-2xl md:text-4xl font-bold text-white mt-1">Browse the open-access shelves</h2>
             <p class="text-xs md:text-sm text-white/70 mt-1">
-              Interactive shelf of e-books only — open PDFs, free online texts, and Pearson institutional titles. Hardcopy stays in the catalogue tables below.
+              Interactive 3D shelf of open-access textbooks, research papers, bounded diagnostic readings, and Hugging Face dataset repositories.
             </p>
           </div>
           <div class="px-4 py-2 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-mono flex items-center gap-2 self-start md:self-auto">
             <i data-lucide="book-open" class="w-4 h-4"></i>
-            <span id="ebook-stats-pill">46 titles &middot; 33 with PDF &middot; 40 Pearson (read from library)</span>
+            <span id="ebook-stats-pill">Loading open-access catalogue...</span>
           </div>
         </div>
 
@@ -259,9 +287,13 @@
                 <i data-lucide="external-link" class="w-4 h-4"></i>
                 <span id="book-action-text">Open PDF Reader</span>
               </button>
-              <button id="copy-creds-btn" class="w-full py-2 px-3 rounded-lg bg-white/10 border border-white/20 text-white font-mono text-[11px] hover:bg-white/20 transition-colors flex items-center justify-center gap-2">
+              <a id="book-hf-link" href="#" target="_blank" rel="noopener noreferrer" class="hidden w-full py-2 px-3 rounded-lg bg-white/10 border border-white/20 text-white font-mono text-[11px] hover:bg-white/20 transition-colors items-center justify-center gap-2 no-underline">
+                <i data-lucide="database" class="w-3.5 h-3.5 text-cyan-300"></i>
+                <span>View on Hugging Face Dataset ↗</span>
+              </a>
+              <button id="copy-creds-btn" class="hidden w-full py-2 px-3 rounded-lg bg-white/10 border border-white/20 text-white font-mono text-[11px] hover:bg-white/20 transition-colors flex items-center justify-center gap-2">
                 <i data-lucide="key" class="w-3.5 h-3.5 text-amber-400"></i>
-                Copy Pearson Staff Credentials
+                Institutional Access Info
               </button>
             </div>
           </div>
@@ -269,272 +301,129 @@
       </div>
     </section>
 
-    <!-- SECTION 04 · ACCESS -->
-    <section id="sec-access" class="scroll-mt-20">
+    <!-- SECTION 03 · CANONICAL DOMAINS -->
+    <section id="sec-oa-domains" class="scroll-mt-20">
       <div class="glass-card rounded-2xl p-6 md:p-10 space-y-6">
         <div>
-          <div class="text-xs font-mono tracking-widest text-amber-400 uppercase">&mdash; SECTION 04 &middot; ACCESS</div>
-          <h2 class="text-2xl md:text-4xl font-bold text-white mt-1">Hours & services</h2>
-        </div>
-
-        <div class="scope-box p-4 rounded-lg text-xs text-white/70 leading-relaxed">
-          <strong class="text-white block mb-1">What this section represents:</strong>
-          Operating hours, issue/return rules, and the public OPAC link for searching.
-        </div>
-
-        <!-- Access Cards Grid -->
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div class="p-5 rounded-xl bg-black/40 border border-white/10 flex flex-col justify-between">
-            <div>
-              <span class="text-[10px] font-mono tracking-widest text-white/50 uppercase">ACCESS</span>
-              <h4 class="text-lg font-bold text-white mt-1">24 &times; 7 &times; 365</h4>
-              <p class="text-xs text-white/70 mt-2">Open 24 &times; 7 &times; 365 (including nights and breaks).</p>
-            </div>
-          </div>
-
-          <div class="p-5 rounded-xl bg-black/40 border border-white/10 flex flex-col justify-between">
-            <div>
-              <span class="text-[10px] font-mono tracking-widest text-white/50 uppercase">WEEKDAYS</span>
-              <h4 class="text-lg font-bold text-white mt-1">Full Services</h4>
-              <p class="text-xs text-white/70 mt-2">Full services including book issue and return.</p>
-            </div>
-          </div>
-
-          <div class="p-5 rounded-xl bg-black/40 border border-white/10 flex flex-col justify-between">
-            <div>
-              <span class="text-[10px] font-mono tracking-widest text-white/50 uppercase">WEEKENDS</span>
-              <h4 class="text-lg font-bold text-white mt-1">Reading Only</h4>
-              <p class="text-xs text-white/70 mt-2">Open for reading; book issue/return not available.</p>
-            </div>
-          </div>
-
-          <div class="p-5 rounded-xl bg-gradient-to-br from-blue-900/40 to-purple-900/40 border border-blue-500/30 flex flex-col justify-between">
-            <div>
-              <span class="text-[10px] font-mono tracking-widest text-blue-300 uppercase">OPAC</span>
-              <h4 class="text-lg font-bold text-white mt-1">Library OPAC</h4>
-              <a href="http://uemk-opac.l2c2.co.in" target="_blank" class="text-xs font-mono text-blue-400 hover:underline block mt-2 break-all">
-                uemk-opac.l2c2.co.in &rarr;
-              </a>
-            </div>
-          </div>
-        </div>
-
-        <div class="text-[11px] font-mono text-white/40 pt-2 border-t border-white/5">
-          Source: library hours poster &middot; coded in library_schedules.
-        </div>
-      </div>
-    </section>
-
-    <!-- SECTION 05 · DIGITAL PORTALS -->
-    <section id="sec-portals" class="scroll-mt-20">
-      <div class="glass-card rounded-2xl p-6 md:p-10 space-y-6">
-        <div>
-          <div class="text-xs font-mono tracking-widest text-cyan-400 uppercase">&mdash; SECTION 05 &middot; DIGITAL PORTALS</div>
-          <h2 class="text-2xl md:text-4xl font-bold text-white mt-1">E-resources (portals)</h2>
+          <div class="text-xs font-mono tracking-widest text-purple-400 uppercase">&mdash; SECTION 03 &middot; DOMAIN COVERAGE</div>
+          <h2 class="text-2xl md:text-4xl font-bold text-white mt-1">Canonical domain distribution</h2>
           <p class="text-xs md:text-sm text-white/70 mt-1">
-            Institutional access via Central Library. Credentials are staff-managed — not listed on this page.
+            Document counts across the 12 canonical CS/AI domains, plus explicit isolation for unassigned labels (e.g., Distributed Systems pending Decision B). Click any card to filter the open catalog below.
           </p>
         </div>
-
-        <div class="scope-box p-4 rounded-lg text-xs text-white/70 leading-relaxed">
-          <strong class="text-white block mb-1">What this section represents:</strong>
-          Quick links to licensed databases and the library catalogue — names and URLs only.
-        </div>
-
-        <!-- Portal Cards Grid -->
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-
-          <a href="http://uemk-opac.l2c2.co.in" target="_blank" class="p-5 rounded-xl bg-black/40 border border-white/10 hover:border-blue-500/50 hover:bg-black/60 transition-all group text-decoration-none">
-            <div class="flex items-center justify-between mb-3">
-              <span class="text-xs font-mono text-blue-400 font-semibold">Catalogue</span>
-              <i data-lucide="external-link" class="w-4 h-4 text-white/40 group-hover:text-white transition-colors"></i>
-            </div>
-            <h4 class="text-base font-bold text-white">Library OPAC</h4>
-            <span class="text-xs font-mono text-white/50 block mt-1">uemk-opac.l2c2.co.in</span>
-          </a>
-
-          <a href="https://ndl.iitkgp.ac.in" target="_blank" class="p-5 rounded-xl bg-black/40 border border-white/10 hover:border-emerald-500/50 hover:bg-black/60 transition-all group text-decoration-none">
-            <div class="flex items-center justify-between mb-3">
-              <span class="text-xs font-mono text-emerald-400 font-semibold">ndl.iitkgp.ac.in</span>
-              <i data-lucide="external-link" class="w-4 h-4 text-white/40 group-hover:text-white transition-colors"></i>
-            </div>
-            <h4 class="text-base font-bold text-white">NDLI</h4>
-            <span class="text-xs font-mono text-white/50 block mt-1">National Digital Library of India</span>
-          </a>
-
-          <a href="https://ieeexplore.ieee.org" target="_blank" class="p-5 rounded-xl bg-black/40 border border-white/10 hover:border-purple-500/50 hover:bg-black/60 transition-all group text-decoration-none">
-            <div class="flex items-center justify-between mb-3">
-              <span class="text-xs font-mono text-purple-400 font-semibold">ieeexplore.ieee.org</span>
-              <i data-lucide="external-link" class="w-4 h-4 text-white/40 group-hover:text-white transition-colors"></i>
-            </div>
-            <h4 class="text-base font-bold text-white">IEEE Xplore</h4>
-            <span class="text-xs font-mono text-white/50 block mt-1">IEEE Digital Library Portal</span>
-          </a>
-
-          <a href="https://www.sciencedirect.com" target="_blank" class="p-5 rounded-xl bg-black/40 border border-white/10 hover:border-amber-500/50 hover:bg-black/60 transition-all group text-decoration-none">
-            <div class="flex items-center justify-between mb-3">
-              <span class="text-xs font-mono text-amber-400 font-semibold">sciencedirect.com</span>
-              <i data-lucide="external-link" class="w-4 h-4 text-white/40 group-hover:text-white transition-colors"></i>
-            </div>
-            <h4 class="text-base font-bold text-white">Scopus / ScienceDirect</h4>
-            <span class="text-xs font-mono text-white/50 block mt-1">Elsevier Scientific Holdings</span>
-          </a>
-
-          <a href="https://link.springer.com" target="_blank" class="p-5 rounded-xl bg-black/40 border border-white/10 hover:border-rose-500/50 hover:bg-black/60 transition-all group text-decoration-none">
-            <div class="flex items-center justify-between mb-3">
-              <span class="text-xs font-mono text-rose-400 font-semibold">link.springer.com</span>
-              <i data-lucide="external-link" class="w-4 h-4 text-white/40 group-hover:text-white transition-colors"></i>
-            </div>
-            <h4 class="text-base font-bold text-white">Springer Link</h4>
-            <span class="text-xs font-mono text-white/50 block mt-1">Springer Nature Publishing</span>
-          </a>
-
-          <div onclick="openPearsonModal()" class="p-5 rounded-xl bg-gradient-to-br from-amber-950/60 to-black border border-amber-500/40 hover:border-amber-400 cursor-pointer transition-all group">
-            <div class="flex items-center justify-between mb-3">
-              <span class="text-xs font-mono text-amber-300 font-semibold">elibrary.in.pearson.com</span>
-              <i data-lucide="key" class="w-4 h-4 text-amber-400 group-hover:scale-110 transition-transform"></i>
-            </div>
-            <h4 class="text-base font-bold text-white">Pearson eLibrary</h4>
-            <span class="text-xs font-mono text-amber-200/70 block mt-1">Click to view staff credentials & redirect</span>
-          </div>
-
-        </div>
+        <div id="oa-domain-cards" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3"></div>
       </div>
     </section>
 
-    <!-- SECTION 08 · HOLDINGS -->
-    <section id="sec-holdings" class="scroll-mt-20">
+    <!-- SECTION 04 · COMPLETE OPEN-ACCESS CATALOG & PROVENANCE -->
+    <section id="sec-oa-catalog" class="scroll-mt-20">
       <div class="glass-card rounded-2xl p-6 md:p-10 space-y-6">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/10 pb-4">
           <div>
-            <div class="text-xs font-mono tracking-widest text-indigo-400 uppercase">&mdash; SECTION 08 &middot; HOLDINGS</div>
-            <h2 class="text-2xl md:text-4xl font-bold text-white mt-1">Holdings & citations</h2>
+            <div class="text-xs font-mono tracking-widest text-indigo-400 uppercase">&mdash; SECTION 04 &middot; OPEN CATALOG</div>
+            <h2 class="text-2xl md:text-4xl font-bold text-white mt-1">All open-access books, papers &amp; provenance</h2>
             <p class="text-xs md:text-sm text-white/70 mt-1">
-              Bibliographic records from the holdings export — title, author, publisher, and copy counts with accession numbers. Journal-heavy: not a full book OPAC.
+              Complete open-access inventory with source ID, domain, licence, V5 qualification state, exact PDF reader links, and pinned Hugging Face dataset URLs.
             </p>
           </div>
-          <input type="text" id="holdings-search-input" placeholder="Search holdings by title, author, or publisher..." class="px-4 py-2 rounded-lg bg-black/60 border border-white/20 text-xs text-white w-full md:w-80 focus:outline-none focus:border-indigo-500 transition-colors" />
-        </div>
-
-        <div class="scope-box p-4 rounded-lg text-xs text-white/70 leading-relaxed">
-          <strong class="text-white block mb-1">What this section represents:</strong>
-          The citable shelf records behind chat answers — each row is a catalogued holding with its physical copy count and barcodes.
-        </div>
-
-        <!-- Holdings Stats Cards -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div class="p-5 rounded-xl bg-black/40 border border-white/10">
-            <div class="text-3xl md:text-4xl font-black text-white" id="stat-records-num">—</div>
-            <div class="text-xs font-mono text-white/50 tracking-widest uppercase mt-1">HOLDING RECORDS</div>
-          </div>
-          <div class="p-5 rounded-xl bg-black/40 border border-white/10">
-            <div class="text-3xl md:text-4xl font-black text-white" id="stat-copies-num">—</div>
-            <div class="text-xs font-mono text-white/50 tracking-widest uppercase mt-1">TOTAL COPIES</div>
-          </div>
-          <div class="p-5 rounded-xl bg-emerald-950/40 border border-emerald-500/30">
-            <div class="text-3xl md:text-4xl font-black text-emerald-400" id="stat-avail-num">—</div>
-            <div class="text-xs font-mono text-emerald-300/70 tracking-widest uppercase mt-1">AVAILABLE NOW</div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="oa-domain-filter" class="px-3 py-2 rounded-lg bg-black/60 border border-white/20 text-xs text-white focus:outline-none">
+              <option value="all">All Domains</option>
+            </select>
+            <input type="text" id="oa-catalog-search" placeholder="Search title, source ID, licence..." class="px-4 py-2 rounded-lg bg-black/60 border border-white/20 text-xs text-white w-full md:w-72 focus:outline-none focus:border-indigo-500 transition-colors" />
           </div>
         </div>
-
-        <!-- Holdings Table -->
+        <div class="text-xs font-mono text-white/60" id="oa-catalog-summary">Loading catalogue rows...</div>
         <div class="rounded-xl border border-white/10 overflow-hidden bg-black/50">
-          <div class="max-h-[480px] overflow-y-auto custom-scrollbar">
+          <div class="max-h-[540px] overflow-y-auto custom-scrollbar">
             <table class="w-full text-left border-collapse text-xs font-mono">
               <thead class="sticky top-0 bg-zinc-900 border-b border-white/10 text-white/60">
                 <tr>
-                  <th class="p-3.5">TITLE</th>
-                  <th class="p-3.5">AUTHOR</th>
-                  <th class="p-3.5">PUBLISHER</th>
-                  <th class="p-3.5">ACCESSION</th>
-                  <th class="p-3.5 text-right">AVAILABLE / TOTAL</th>
+                  <th class="p-3">TITLE / SOURCE ID</th>
+                  <th class="p-3">DOMAIN</th>
+                  <th class="p-3">LICENCE</th>
+                  <th class="p-3">V5 STATUS</th>
+                  <th class="p-3 text-right">PASSAGES</th>
+                  <th class="p-3 text-right">LINKS</th>
                 </tr>
               </thead>
-              <tbody id="holdings-table-body" class="divide-y divide-white/5"></tbody>
+              <tbody id="oa-catalog-body" class="divide-y divide-white/5"></tbody>
             </table>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- INSTITUTIONAL AUTHENTICATION & SUPABASE ROLES -->
-    <section id="sec-auth" class="scroll-mt-20">
-      <div class="glass-card rounded-2xl p-6 md:p-10 space-y-6 border-amber-500/30">
-        <div class="border-b border-white/10 pb-4">
-          <div class="text-xs font-mono tracking-widest text-amber-400 uppercase">&mdash; AUTHENTICATION &amp; SUPABASE ROLES</div>
-          <h2 class="text-2xl md:text-3xl font-bold text-white mt-1">Institutional Access</h2>
-          <p class="text-xs text-white/70 mt-1">Browsing this library is open to everyone. Accounts and roles are assigned by your institution. No shared or demo credentials are provided here.</p>
-        </div>
-        <p class="text-sm text-white/70">For account provisioning or Pearson eLibrary access, contact your library administrator using institution-approved channels.</p>
-      </div>
-    </section>
-
-    <!-- SUPPLEMENTARY ODS DATASETS SECTION -->
-    <section id="sec-ods-reports" class="scroll-mt-20">
+    <!-- SECTION 05 · OPEN-ACCESS REPOSITORIES -->
+    <section id="sec-portals" class="scroll-mt-20">
       <div class="glass-card rounded-2xl p-6 md:p-10 space-y-6">
-        <div class="flex items-center justify-between border-b border-white/10 pb-4">
-          <div>
-            <span class="text-xs font-mono tracking-widest text-blue-400 uppercase">&mdash; SUPPLEMENTARY KOHA DATASETS</span>
-            <h2 class="text-2xl font-bold text-white mt-1">Complete Institutional ODS Exports</h2>
-            <p class="text-xs text-white/60">1212 Journal Issues &middot; 952 Subject Categories &middot; 2882 Inventory Holdings</p>
-          </div>
-          <div class="flex items-center gap-2">
-            <button onclick="switchTab('journals')" id="tab-btn-journals" class="px-3 py-1.5 rounded text-xs font-mono bg-blue-600 text-white font-semibold">Journals (1212)</button>
-            <button onclick="switchTab('subj-counts')" id="tab-btn-subj-counts" class="px-3 py-1.5 rounded text-xs font-mono bg-white/10 text-white/70 hover:bg-white/20">Subjects (952)</button>
-            <button onclick="switchTab('subj-titles')" id="tab-btn-subj-titles" class="px-3 py-1.5 rounded text-xs font-mono bg-white/10 text-white/70 hover:bg-white/20">Inventory (2882)</button>
-          </div>
+        <div>
+          <div class="text-xs font-mono tracking-widest text-cyan-400 uppercase">&mdash; SECTION 05 &middot; OPEN REPOSITORIES</div>
+          <h2 class="text-2xl md:text-4xl font-bold text-white mt-1">Open-access scholarly sources &amp; datasets</h2>
+          <p class="text-xs md:text-sm text-white/70 mt-1">
+            Pinned Hugging Face dataset artifacts and open scholarly APIs backing Archipelago's retrieval, citation, and graph verification workflow.
+          </p>
         </div>
-
-        <!-- Tab 1: Journals -->
-        <div id="tab-content-journals" class="space-y-4">
-          <input type="text" id="journals-search" placeholder="Search journal title or issue..." class="w-full md:w-80 px-4 py-2 rounded-lg bg-black/60 border border-white/20 text-xs text-white focus:outline-none" />
-          <div class="rounded-xl border border-white/10 overflow-hidden bg-black/50">
-            <div class="max-h-[380px] overflow-y-auto custom-scrollbar">
-              <table class="w-full text-left border-collapse text-xs font-mono">
-                <thead class="sticky top-0 bg-zinc-900 border-b border-white/10 text-white/60">
-                  <tr>
-                    <th class="p-3">JOURNAL TITLE</th>
-                    <th class="p-3">ISSUE / VOLUME</th>
-                    <th class="p-3">PUBLISHED DATE</th>
-                    <th class="p-3 text-right">STATUS</th>
-                  </tr>
-                </thead>
-                <tbody id="journals-table-body" class="divide-y divide-white/5"></tbody>
-              </table>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <a id="portal-hf-library" href="https://huggingface.co/datasets/Prataykarali/Library_books/tree/0bd19a9b115ddf76cb9d0a918243e5bf3a2603c7" target="_blank" rel="noopener noreferrer" class="p-5 rounded-xl bg-black/40 border border-white/10 hover:border-blue-500/50 hover:bg-black/60 transition-all group text-decoration-none">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-mono text-blue-400 font-semibold">HF Dataset</span>
+              <i data-lucide="external-link" class="w-4 h-4 text-white/40 group-hover:text-white transition-colors"></i>
             </div>
-          </div>
-        </div>
-
-        <!-- Tab 2: Subject Counts -->
-        <div id="tab-content-subj-counts" class="hidden space-y-4">
-          <input type="text" id="subj-summary-search" placeholder="Search subject category..." class="w-full md:w-80 px-4 py-2 rounded-lg bg-black/60 border border-white/20 text-xs text-white focus:outline-none" />
-          <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3 max-h-[380px] overflow-y-auto custom-scrollbar p-1" id="subj-summary-cards"></div>
-        </div>
-
-        <!-- Tab 3: Detailed Inventory -->
-        <div id="tab-content-subj-titles" class="hidden space-y-4">
-          <input type="text" id="subj-detail-search" placeholder="Search detailed inventory by title, subject, author..." class="w-full md:w-80 px-4 py-2 rounded-lg bg-black/60 border border-white/20 text-xs text-white focus:outline-none" />
-          <div class="rounded-xl border border-white/10 overflow-hidden bg-black/50">
-            <div class="max-h-[380px] overflow-y-auto custom-scrollbar">
-              <table class="w-full text-left border-collapse text-xs font-mono">
-                <thead class="sticky top-0 bg-zinc-900 border-b border-white/10 text-white/60">
-                  <tr>
-                    <th class="p-3">SUBJECT</th>
-                    <th class="p-3">TITLE</th>
-                    <th class="p-3">AUTHOR</th>
-                    <th class="p-3 text-right">YEAR</th>
-                  </tr>
-                </thead>
-                <tbody id="subj-detail-table-body" class="divide-y divide-white/5"></tbody>
-              </table>
+            <h4 class="text-base font-bold text-white">Library_books</h4>
+            <span class="text-xs font-mono text-white/50 block mt-1">Pinned rev 0bd19a9b · 105 V5 PDFs</span>
+          </a>
+          <a id="portal-hf-graphier" href="https://huggingface.co/datasets/Prataykarali/graphier/tree/3aa89d8875c9ad673ee86c39b76fb15b57399efe" target="_blank" rel="noopener noreferrer" class="p-5 rounded-xl bg-black/40 border border-white/10 hover:border-purple-500/50 hover:bg-black/60 transition-all group text-decoration-none">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-mono text-purple-400 font-semibold">HF Graph</span>
+              <i data-lucide="external-link" class="w-4 h-4 text-white/40 group-hover:text-white transition-colors"></i>
             </div>
-          </div>
+            <h4 class="text-base font-bold text-white">graphier</h4>
+            <span class="text-xs font-mono text-white/50 block mt-1">Pinned rev 3aa89d88 · Kùzu + OKF</span>
+          </a>
+          <a href="https://arxiv.org/" target="_blank" rel="noopener noreferrer" class="p-5 rounded-xl bg-black/40 border border-white/10 hover:border-emerald-500/50 hover:bg-black/60 transition-all group text-decoration-none">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-mono text-emerald-400 font-semibold">arxiv.org</span>
+              <i data-lucide="external-link" class="w-4 h-4 text-white/40 group-hover:text-white transition-colors"></i>
+            </div>
+            <h4 class="text-base font-bold text-white">arXiv Preprints</h4>
+            <span class="text-xs font-mono text-white/50 block mt-1">Open-access CS/ML research papers</span>
+          </a>
+          <a href="https://www.dagstuhl.de/en/publications/lipics" target="_blank" rel="noopener noreferrer" class="p-5 rounded-xl bg-black/40 border border-white/10 hover:border-amber-500/50 hover:bg-black/60 transition-all group text-decoration-none">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-mono text-amber-400 font-semibold">Dagstuhl LIPIcs</span>
+              <i data-lucide="external-link" class="w-4 h-4 text-white/40 group-hover:text-white transition-colors"></i>
+            </div>
+            <h4 class="text-base font-bold text-white">LIPIcs &amp; ACL</h4>
+            <span class="text-xs font-mono text-white/50 block mt-1">CC-BY proceedings &amp; OpenAlex metadata</span>
+          </a>
         </div>
       </div>
     </section>
+
+    <!-- OPTIONAL INSTITUTIONAL HOLDINGS (ONLY SHOWN IN INSTITUTIONAL PROFILE WHEN NON-EMPTY) -->
+    <section id="sec-holdings" class="hidden scroll-mt-20">
+      <div class="glass-card rounded-2xl p-6 md:p-10 space-y-6">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/10 pb-4">
+          <div>
+            <div class="text-xs font-mono tracking-widest text-indigo-400 uppercase">&mdash; HOLDINGS</div>
+            <h2 class="text-2xl md:text-4xl font-bold text-white mt-1">Holdings &amp; citations</h2>
+          </div>
+          <input type="text" id="holdings-search-input" placeholder="Search holdings by title, author, or publisher..." class="px-4 py-2 rounded-lg bg-black/60 border border-white/20 text-xs text-white w-full md:w-80 focus:outline-none focus:border-indigo-500 transition-colors" />
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="p-5 rounded-xl bg-black/40 border border-white/10"><div class="text-3xl font-black text-white" id="stat-records-num">—</div><div class="text-xs font-mono text-white/50 uppercase mt-1">HOLDING RECORDS</div></div>
+          <div class="p-5 rounded-xl bg-black/40 border border-white/10"><div class="text-3xl font-black text-white" id="stat-copies-num">—</div><div class="text-xs font-mono text-white/50 uppercase mt-1">TOTAL COPIES</div></div>
+          <div class="p-5 rounded-xl bg-emerald-950/40 border border-emerald-500/30"><div class="text-3xl font-black text-emerald-400" id="stat-avail-num">—</div><div class="text-xs font-mono text-emerald-300/70 uppercase mt-1">AVAILABLE NOW</div></div>
+        </div>
+        <div class="rounded-xl border border-white/10 overflow-hidden bg-black/50"><div class="max-h-[480px] overflow-y-auto custom-scrollbar"><table class="w-full text-left border-collapse text-xs font-mono"><thead class="sticky top-0 bg-zinc-900 border-b border-white/10 text-white/60"><tr><th class="p-3.5">TITLE</th><th class="p-3.5">AUTHOR</th><th class="p-3.5">PUBLISHER</th><th class="p-3.5">ACCESSION</th><th class="p-3.5 text-right">AVAILABLE / TOTAL</th></tr></thead><tbody id="holdings-table-body" class="divide-y divide-white/5"></tbody></table></div></div>
+      </div>
+    </section>
+
+    <!-- Legacy institutional sections omitted from open-access template -->
 
     <nav id="library-graph-links" aria-label="Knowledge graphs">
-      <a href="https://archipelago-librarian.vercel.app/librarian">Librarian Space <span aria-hidden="true">↗</span></a>
+      <a href="/librarian">Librarian Space <span aria-hidden="true">↗</span></a>
       <a href="/graph">Academic knowledge graph <span aria-hidden="true">↗</span></a>
       <a href="/research">Research intelligence <span aria-hidden="true">↗</span></a>
     </nav>
@@ -542,7 +431,7 @@
   </div>
 
   <footer class="border-t border-white/10 py-8 text-center text-xs font-mono text-white/40">
-    UNIVERSITY OF ENGINEERING &amp; MANAGEMENT &middot; CENTRAL REPOSITORY
+    ARCHIPELAGO &middot; OPEN-ACCESS ACADEMIC IR RESEARCH REPOSITORY
   </footer>
 
   <!-- PDF Reader Modal -->
@@ -566,56 +455,13 @@
     </div>
   </div>
 
-  <!-- Pearson reader handoff -->
-  <div id="pearson-modal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-xl flex items-center justify-center p-4">
-    <div class="bg-zinc-900 border border-amber-500/40 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 relative">
-      <button onclick="closePearsonModal()" class="absolute top-4 right-4 p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white">
-        <i data-lucide="x" class="w-4 h-4"></i>
-      </button>
-
-      <div class="flex items-center gap-3">
-        <div class="p-3 rounded-xl bg-amber-500/20 text-amber-300">
-          <i data-lucide="key" class="w-6 h-6"></i>
-        </div>
-        <div>
-          <h3 class="font-bold text-lg text-white">Pearson eLibrary Access</h3>
-          <p class="text-xs text-white/60">Open the approved institutional reader</p>
-        </div>
-      </div>
-
-      <div class="space-y-3 text-xs bg-black/60 p-4 rounded-xl border border-white/10">
-        <div>
-          <span class="text-white/40 block text-[10px] uppercase">Portal Link</span>
-          <a href="https://elibrary.in.pearson.com/" target="_blank" rel="noopener noreferrer" class="text-amber-400 hover:underline">https://elibrary.in.pearson.com/</a>
-        </div>
-      </div>
-
-      <div class="p-3 bg-amber-500/10 border border-amber-500/20 rounded-xl text-amber-200 text-xs leading-relaxed space-y-1">
-        <p>1. Click <strong>Sign In to Pearson</strong> and authenticate with your authorized institutional account.</p>
-        <p>2. Then click <strong>Open Book Reader</strong> to navigate directly to the target book and page.</p>
-      </div>
-
-      <div class="flex flex-col gap-2 pt-2">
-        <div class="flex items-center gap-3">
-          <button onclick="openPearsonLoginPortal()" class="flex-1 py-2.5 rounded-lg bg-amber-500 text-black font-bold text-xs hover:bg-amber-400 transition-colors flex items-center justify-center gap-2 shadow">
-            <i data-lucide="log-in" class="w-4 h-4"></i>
-            1. Sign In to Pearson
-          </button>
-          <button id="modal-pearson-direct-btn" class="flex-1 py-2.5 rounded-lg bg-white text-black font-bold text-xs hover:bg-white/90 transition-colors flex items-center justify-center gap-2 shadow">
-            <i data-lucide="book-open" class="w-4 h-4"></i>
-            2. Open Book Reader
-          </button>
-        </div>
-      <button onclick="showPearsonAccessHelp()" class="w-full py-1.5 rounded-lg bg-white/10 text-white/70 hover:text-white hover:bg-white/20 font-mono text-[11px] transition-colors flex items-center justify-center gap-1.5">
-          <i data-lucide="info" class="w-3.5 h-3.5"></i>
-          Access Help
-      </button>
-      </div>
-    </div>
-  </div>
-
   <script>
-    if (window.lucide) lucide.createIcons();
+    const _initLucideIcons = () => { if (window.lucide) window.lucide.createIcons(); };
+    if (document.readyState === 'loading') {
+      window.addEventListener('DOMContentLoaded', _initLucideIcons);
+    } else {
+      _initLucideIcons();
+    }
 
     // Authenticate user session as student, faculty, librarian, or admin
     window.archipelagoAuthReady?.then(async ({ config, supabase }) => {
@@ -637,30 +483,28 @@
     let subjCountsData = [];
     let subjTitlesData = [];
 
+    let oaCatalogData = [];
+    let oaDomainsData = [];
+    let selectedOaDomain = 'all';
+
+    function _esc(v) {
+      return String(v ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
     function openPearsonModal(book) {
-      document.getElementById('pearson-modal').classList.remove('hidden');
-      const directBtn = document.getElementById('modal-pearson-direct-btn');
-      directBtn.onclick = () => {
-        const bookId = book && (book.id || book.pearson_book_id || book.isbn);
-        const page = Math.max(1, Number(book?.page || book?.page_number || 1));
-        if (bookId) window.open(`/open/${encodeURIComponent(bookId)}?page=${page}`, '_blank', 'noopener,noreferrer');
-        else window.open('https://elibrary.in.pearson.com/', '_blank', 'noopener,noreferrer');
-      };
+      const bookId = book && (book.id || book.pearson_book_id || book.isbn);
+      const page = Math.max(1, Number(book?.page || book?.page_number || 1));
+      if (bookId) window.open(`/open/${encodeURIComponent(bookId)}?page=${page}`, '_blank', 'noopener,noreferrer');
     }
 
-    function closePearsonModal() {
-      document.getElementById('pearson-modal').classList.add('hidden');
-    }
-
-    function openPearsonLoginPortal() {
-      window.open('https://elibrary.in.pearson.com/', '_blank', 'noopener,noreferrer');
-    }
-
-    function showPearsonAccessHelp() {
-      if (typeof showToast === 'function') {
-        showToast('Use your authorized institutional Pearson account in the portal.');
-      }
-    }
+    function closePearsonModal() {}
+    function openPearsonLoginPortal() {}
+    function showPearsonAccessHelp() {}
 
     function handleBookAction(book) {
       if (!book) return;
@@ -679,6 +523,8 @@
         const bookId = book.id || book.pearson_book_id || book.isbn || '';
         const page = Math.max(1, Number(book.page || book.page_number || 1));
         window.open(`/open/${encodeURIComponent(bookId)}?page=${page}`, '_blank', 'noopener,noreferrer');
+      } else if (book.open_url && /^https?:\/\//i.test(book.open_url)) {
+        window.open(book.open_url, '_blank', 'noopener,noreferrer');
       } else {
         const bookId = book.id || book.pdf || book.title || '';
         const page = Math.max(1, Number(book.page || book.page_number || 1));
@@ -707,11 +553,11 @@
       if (!filteredEbooks || filteredEbooks.length === 0) return;
       const b = filteredEbooks[index];
       document.getElementById('book-title').innerText = b.title;
-      document.getElementById('book-author').innerText = b.author || b.authors || 'Unknown';
-      document.getElementById('book-desc').innerText = b.desc || 'Pearson / Institutional textbook holding.';
+      document.getElementById('book-author').innerText = b.author || b.authors || 'Open Access';
+      document.getElementById('book-desc').innerText = b.desc || 'Open-access Hugging Face Library_books resource.';
       document.getElementById('book-counter').innerText = `Book ${index + 1} of ${filteredEbooks.length}`;
-      document.getElementById('book-domain-badge').innerText = b.domain || 'Computer Science';
-      document.getElementById('book-isbn-txt').innerText = `ISBN: ${b.isbn || 'N/A'}`;
+      document.getElementById('book-domain-badge').innerText = b.dom_label || b.domain || 'Computer Science';
+      document.getElementById('book-isbn-txt').innerText = b.source_id ? `ID: ${b.source_id}` : `ISBN: ${b.isbn || 'N/A'}`;
 
       const openBadge = document.getElementById('open-state-badge');
       const closeBtn = document.getElementById('close-3d-btn');
@@ -767,20 +613,35 @@
 
       actionBtn.onclick = () => handleBookAction(b);
 
+      const hfBtn = document.getElementById('book-hf-link');
+      if (hfBtn) {
+        if (b.hf_url && /^https?:\/\//i.test(b.hf_url)) {
+          hfBtn.href = b.hf_url;
+          hfBtn.classList.remove('hidden');
+          hfBtn.classList.add('flex');
+        } else {
+          hfBtn.classList.add('hidden');
+          hfBtn.classList.remove('flex');
+        }
+      }
+
 
       const tocContainer = document.getElementById('book-toc-list');
-      const tocItems = b.toc || [
-        { title: 'Chapter 1: Overview & Theoretical Foundations', page: 1 },
-        { title: 'Chapter 2: Methods & Analytical Formulation', page: 45 },
-        { title: 'Chapter 3: Experimental Evaluation', page: 92 },
-        { title: 'Chapter 4: Synthesis & Conclusions', page: 148 }
-      ];
-      tocContainer.innerHTML = tocItems.map(c => `
-        <div onclick="openChapterPage('${encodeURIComponent(b.id || b.pdf || '')}', ${c.page}, ${b.isPearson ? 'true' : 'false'})" class="flex items-center justify-between p-2 rounded bg-white/5 border border-white/5 hover:border-purple-500/30 hover:bg-white/10 transition-colors text-xs text-white/80 cursor-pointer group" title="Open Chapter (Page ${c.page})">
-          <span class="font-medium truncate pr-2 group-hover:text-purple-300 transition-colors">${c.title}</span>
-          <span class="font-mono text-purple-400/80 text-[10px] shrink-0 font-semibold">p. ${c.page} ↗</span>
-        </div>
-      `).join('');
+      const tocItems = Array.isArray(b.toc) ? b.toc : [];
+      if (tocItems.length === 0) {
+        tocContainer.innerHTML = '<div class="p-2.5 rounded bg-white/5 border border-white/10 text-xs text-white/60">Table of contents metadata is not indexed for this resource.</div>';
+      } else {
+        tocContainer.innerHTML = tocItems.map(c => {
+          const safeTitle = _esc(c.title || 'Section');
+          const safePage = Math.max(1, Number(c.page || 1));
+          const safeDoc = encodeURIComponent(b.id || b.pdf || '');
+          const isP = b.isPearson ? 'true' : 'false';
+          return `<div onclick="openChapterPage('${safeDoc}', ${safePage}, ${isP})" class="flex items-center justify-between p-2 rounded bg-white/5 border border-white/5 hover:border-purple-500/30 hover:bg-white/10 transition-colors text-xs text-white/80 cursor-pointer group" title="Open Chapter (Page ${safePage})">
+            <span class="font-medium truncate pr-2 group-hover:text-purple-300 transition-colors">${safeTitle}</span>
+            <span class="font-mono text-purple-400/80 text-[10px] shrink-0 font-semibold">p. ${safePage} ↗</span>
+          </div>`;
+        }).join('');
+      }
     }
 
     document.getElementById('book-prev-btn').onclick = () => {
@@ -824,11 +685,11 @@
       }
       tbody.innerHTML = items.map((h, i) => `
         <tr class="hover:bg-white/5 transition-colors">
-          <td class="p-3.5 font-medium text-white max-w-xs truncate">${i + 1}. ${h.title}</td>
-          <td class="p-3.5 text-white/70">${h.author || 'Unknown'}</td>
-          <td class="p-3.5 text-white/60">${h.publisher || 'Unknown'}</td>
-          <td class="p-3.5 font-mono text-blue-300 text-[11px]">${h.accession || 'N/A'}</td>
-          <td class="p-3.5 text-right font-bold ${h.available_copies > 0 ? 'text-emerald-400' : 'text-rose-400'}">${h.available_ratio || `${h.available_copies} / ${h.no_of_copies}`}</td>
+          <td class="p-3.5 font-medium text-white max-w-xs truncate">${i + 1}. ${_esc(h.title || '')}</td>
+          <td class="p-3.5 text-white/70">${_esc(h.author || 'Unknown')}</td>
+          <td class="p-3.5 text-white/60">${_esc(h.publisher || 'Unknown')}</td>
+          <td class="p-3.5 font-mono text-blue-300 text-[11px]">${_esc(h.accession || 'N/A')}</td>
+          <td class="p-3.5 text-right font-bold ${h.available_copies > 0 ? 'text-emerald-400' : 'text-rose-400'}">${_esc(h.available_ratio || `${Number(h.available_copies || 0)} / ${Number(h.no_of_copies || 0)}`)}</td>
         </tr>
       `).join('');
     }
@@ -863,11 +724,11 @@
       const tbody = document.getElementById('journals-table-body');
       tbody.innerHTML = items.slice(0, 200).map(j => `
         <tr class="hover:bg-white/5 transition-colors">
-          <td class="p-3 text-white font-medium">${j.title}</td>
-          <td class="p-3 text-white/70">${j.vol}</td>
-          <td class="p-3 text-white/50">${j.date || '—'}</td>
+          <td class="p-3 text-white font-medium">${_esc(j.title || '')}</td>
+          <td class="p-3 text-white/70">${_esc(j.vol || '')}</td>
+          <td class="p-3 text-white/50">${_esc(j.date || '—')}</td>
           <td class="p-3 text-right">
-            <span class="px-2 py-0.5 rounded text-[10px] font-mono ${j.status === 'Arrived' ? 'bg-emerald-500/20 text-emerald-300' : j.status === 'Late' ? 'bg-rose-500/20 text-rose-300' : 'bg-amber-500/20 text-amber-300'}">${j.status || 'Expected'}</span>
+            <span class="px-2 py-0.5 rounded text-[10px] font-mono ${j.status === 'Arrived' ? 'bg-emerald-500/20 text-emerald-300' : j.status === 'Late' ? 'bg-rose-500/20 text-rose-300' : 'bg-amber-500/20 text-amber-300'}">${_esc(j.status || 'Expected')}</span>
           </td>
         </tr>
       `).join('');
@@ -883,8 +744,8 @@
       const container = document.getElementById('subj-summary-cards');
       container.innerHTML = items.slice(0, 120).map(sc => `
         <div class="p-3 rounded-lg bg-black/40 border border-white/10">
-          <div class="text-xs text-white/80 font-medium truncate">${sc.subject}</div>
-          <div class="text-lg font-black text-purple-400 mt-1">${sc.total_titles}</div>
+          <div class="text-xs text-white/80 font-medium truncate">${_esc(sc.subject || '')}</div>
+          <div class="text-lg font-black text-purple-400 mt-1">${Number(sc.total_titles || 0)}</div>
         </div>
       `).join('');
     }
@@ -898,10 +759,10 @@
       const tbody = document.getElementById('subj-detail-table-body');
       tbody.innerHTML = items.slice(0, 200).map(st => `
         <tr class="hover:bg-white/5 transition-colors">
-          <td class="p-3 text-amber-300/80 font-mono text-[11px]">${st.subject}</td>
-          <td class="p-3 text-white font-medium">${st.title}</td>
-          <td class="p-3 text-white/60">${st.author || '—'}</td>
-          <td class="p-3 text-right text-white/50">${st.year || '—'}</td>
+          <td class="p-3 text-amber-300/80 font-mono text-[11px]">${_esc(st.subject || '')}</td>
+          <td class="p-3 text-white font-medium">${_esc(st.title || '')}</td>
+          <td class="p-3 text-white/60">${_esc(st.author || '—')}</td>
+          <td class="p-3 text-right text-white/50">${_esc(st.year || '—')}</td>
         </tr>
       `).join('');
     }
@@ -910,6 +771,91 @@
       const q = e.target.value.toLowerCase().trim();
       renderSubjTitles(subjTitlesData.filter(st => st.title.toLowerCase().includes(q) || st.subject.toLowerCase().includes(q) || st.author.toLowerCase().includes(q)));
     };
+
+    function renderDomainCards(domains) {
+      const container = document.getElementById('oa-domain-cards');
+      const select = document.getElementById('oa-domain-filter');
+      if (!container) return;
+      container.innerHTML = (domains || []).map(dom => `
+        <button type="button" data-domain-key="${_esc(dom.key)}" class="p-4 rounded-xl bg-black/40 border ${selectedOaDomain === dom.key ? 'border-purple-400 bg-purple-950/30' : 'border-white/10'} hover:border-purple-400/60 text-left transition-all cursor-pointer">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-white">${_esc(dom.label)}</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-mono ${dom.count > 0 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/10 text-white/40'}">${Number(dom.count || 0)}</span>
+          </div>
+          <div class="text-[10px] font-mono text-white/45 mt-1">${dom.canonical ? 'Canonical Domain' : 'Unassigned — Pending Review'}</div>
+        </button>
+      `).join('');
+      container.querySelectorAll('button[data-domain-key]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const dk = btn.getAttribute('data-domain-key') || 'all';
+          selectedOaDomain = selectedOaDomain === dk ? 'all' : dk;
+          if (select) select.value = selectedOaDomain;
+          renderDomainCards(oaDomainsData);
+          filterAndRenderOaCatalog();
+          document.getElementById('sec-oa-catalog')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+      });
+      if (select && select.options.length <= 1) {
+        (domains || []).forEach(dom => {
+          const opt = document.createElement('option');
+          opt.value = dom.key;
+          opt.textContent = `${dom.label} (${dom.count})`;
+          select.appendChild(opt);
+        });
+      }
+    }
+
+    function renderOaCatalog(rows) {
+      const tbody = document.getElementById('oa-catalog-body');
+      const summary = document.getElementById('oa-catalog-summary');
+      if (!tbody) return;
+      if (summary) summary.textContent = `Showing ${rows.length} of ${oaCatalogData.length} open-access items`;
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-white/40">No matching open-access records.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows.map(r => {
+        const badgeCls = r.quarantine_bucket === 'DEV_STAGED_ONLY'
+          ? 'bg-cyan-500/20 text-cyan-300'
+          : r.quarantine_bucket === 'LEGACY_BOUNDED_CANDIDATE'
+            ? 'bg-emerald-500/20 text-emerald-300'
+            : r.quarantine_bucket === 'NOT_INGESTED'
+              ? 'bg-slate-500/20 text-slate-300'
+              : 'bg-amber-500/20 text-amber-300';
+        const openBtn = r.open_url ? `<a href="${_esc(r.open_url)}" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded bg-white text-black font-bold hover:bg-white/90 no-underline">Reader ↗</a>` : '';
+        const hfBtn = r.hf_url ? `<a href="${_esc(r.hf_url)}" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded bg-white/10 text-cyan-300 hover:bg-white/20 no-underline">HF ↗</a>` : '';
+        return `
+          <tr class="hover:bg-white/5 transition-colors">
+            <td class="p-3 max-w-md">
+              <div class="font-sans font-semibold text-white">${_esc(r.title)}</div>
+              <div class="text-[10px] text-white/45">${_esc(r.source_id || r.id)} · ${_esc(r.source_type)}</div>
+            </td>
+            <td class="p-3 text-purple-200">${_esc(r.dom_label)}</td>
+            <td class="p-3 text-white/75">${_esc(r.license)}</td>
+            <td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] ${badgeCls}">${_esc(r.quarantine_bucket)}</span></td>
+            <td class="p-3 text-right text-white/80">${Number(r.passage_count || 0)}</td>
+            <td class="p-3 text-right"><div class="inline-flex gap-1.5">${openBtn}${hfBtn}</div></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function filterAndRenderOaCatalog() {
+      const q = (document.getElementById('oa-catalog-search')?.value || '').toLowerCase().trim();
+      const filtered = oaCatalogData.filter(r => {
+        if (selectedOaDomain !== 'all' && r.dom !== selectedOaDomain) return false;
+        if (!q) return true;
+        return `${r.title} ${r.source_id} ${r.id} ${r.dom_label} ${r.license} ${r.quarantine_bucket}`.toLowerCase().includes(q);
+      });
+      renderOaCatalog(filtered);
+    }
+
+    document.getElementById('oa-catalog-search')?.addEventListener('input', filterAndRenderOaCatalog);
+    document.getElementById('oa-domain-filter')?.addEventListener('change', e => {
+      selectedOaDomain = e.target.value || 'all';
+      renderDomainCards(oaDomainsData);
+      filterAndRenderOaCatalog();
+    });
 
     // Hydrate Page Data from API
     async function loadData() {
@@ -920,26 +866,54 @@
         if (d.ebook_shelf && d.ebook_shelf.length > 0) {
           allEbooks = d.ebook_shelf;
         } else {
-          allEbooks = [
-            { id: '1', title: 'Artificial Intelligence: A New Synthesis', author: 'Nils J. Nilsson', year: '1998', primaryColor: '#2563eb', accentColor: '#93c5fd', domain: 'AI & ML', desc: 'Foundational text on agent architectures and state space search.' },
-            { id: '2', title: 'Attention Is All You Need', author: 'Vaswani et al.', year: '2017', primaryColor: '#7c3aed', accentColor: '#c4b5fd', domain: 'Transformers', desc: 'Introduces self-attention mechanism for deep sequence models.' }
-          ];
+          allEbooks = [];
         }
 
         filteredEbooks = [...allEbooks];
         if (d.ebook_stats) {
           document.getElementById('ebook-stats-pill').innerText = d.ebook_stats;
         }
+        if (d.hf_library_url) {
+          const pl = document.getElementById('portal-hf-library');
+          if (pl) pl.href = d.hf_library_url;
+        }
+        if (d.hf_graphier_url) {
+          const pg = document.getElementById('portal-hf-graphier');
+          if (pg) pg.href = d.hf_graphier_url;
+        }
+        if (d.corpus_transparency) {
+          const ct = d.corpus_transparency;
+          const leg = ct.legacy_candidate_corpus || {};
+          const v5 = ct.v5_candidate_corpus || {};
+          const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.innerText = String(val); };
+          setTxt('stat-v5-pdfs', v5.declared_pdfs ?? 105);
+          setTxt('stat-legacy-bounded', leg.passages ?? 364);
+          setTxt('stat-v5-passages', (v5.candidate_passages ?? 23352).toLocaleString());
+          setTxt('stat-serving-eligible', ct.serving_eligible_passages ?? 0);
+          setTxt('stat-accepted-edges', ct.accepted_semantic_edges ?? 0);
+          const noticeEl = document.getElementById('oa-scope-notice');
+          if (noticeEl && ct.notice) {
+            noticeEl.innerHTML = `<strong class="text-white block mb-1">Provenance &amp; Eligibility Notice:</strong>${_esc(ct.notice)} HF Library_books rev <code>${_esc((d.hf_library_revision || '').slice(0, 12))}</code> · HF graphier rev <code>${_esc((d.hf_graphier_revision || '').slice(0, 12))}</code>.`;
+          }
+        }
+        if (Array.isArray(d.open_access_domains)) {
+          oaDomainsData = d.open_access_domains;
+          renderDomainCards(oaDomainsData);
+        }
+        if (Array.isArray(d.open_access_catalog)) {
+          oaCatalogData = d.open_access_catalog;
+          filterAndRenderOaCatalog();
+        }
 
         // Init 3D Showcase Engine
-        if (window.LibraryShowcase3D) {
+        if (window.LibraryShowcase3D && filteredEbooks.length > 0) {
           window.LibraryShowcase3D.init('library-3d-shelf', filteredEbooks, (book, idx, total, isOpen) => {
             currentBookIndex = idx;
             renderBookDetails(idx, isOpen);
           });
         }
 
-        renderBookDetails(0, false);
+        if (filteredEbooks.length > 0) renderBookDetails(0, false);
 
         // Auto-open book and page from URL parameters (?book=...&pdf=...&page=...)
         const urlParams = new URLSearchParams(window.location.search);
@@ -970,38 +944,16 @@
           }
         }
 
-        // Holdings
-        if (d.holdings && d.holdings.length > 0) {
+        // Institutional Holdings only when explicitly present in non-open-access profile
+        if (!d.open_access_only && d.holdings && d.holdings.length > 0) {
           holdingsData = d.holdings;
-        } else {
-          holdingsData = [
-            { title: 'Journal of human resource management', author: 'Unknown', publisher: 'Unknown', accession: 'J297, J621', no_of_copies: 2, available_copies: 2, available_ratio: '2 / 2' },
-            { title: 'Academy of Management Journal', author: 'Unknown', publisher: 'Unknown', accession: 'J280, J323, J397, J453, J543, J675', no_of_copies: 6, available_copies: 6, available_ratio: '6 / 6' },
-            { title: 'AIMS journal of management', author: 'Unknown', publisher: 'Association of Indian Management Schools', accession: 'J1544', no_of_copies: 1, available_copies: 1, available_ratio: '1 / 1' },
-            { title: 'All India Reporter', author: 'Unknown', publisher: 'All India Reporter', accession: 'LWJ906', no_of_copies: 1, available_copies: 1, available_ratio: '1 / 1' }
-          ];
-        }
-
-        if (d.holdings_stats) {
-          document.getElementById('stat-records-num').innerText = d.holdings_stats.total_records ?? '—';
-          document.getElementById('stat-copies-num').innerText = d.holdings_stats.total_copies ?? '—';
-          document.getElementById('stat-avail-num').innerText = d.holdings_stats.available_copies ?? '—';
-        }
-
-        renderHoldingsTable(holdingsData);
-
-        // Supplementary
-        if (d.journal_issues) {
-          journalsData = d.journal_issues;
-          renderJournals(journalsData);
-        }
-        if (d.subject_counts) {
-          subjCountsData = d.subject_counts;
-          renderSubjCounts(subjCountsData);
-        }
-        if (d.subject_titles) {
-          subjTitlesData = d.subject_titles;
-          renderSubjTitles(subjTitlesData);
+          document.getElementById('sec-holdings')?.classList.remove('hidden');
+          if (d.holdings_stats) {
+            document.getElementById('stat-records-num').innerText = d.holdings_stats.total_records ?? '—';
+            document.getElementById('stat-copies-num').innerText = d.holdings_stats.total_copies ?? '—';
+            document.getElementById('stat-avail-num').innerText = d.holdings_stats.available_copies ?? '—';
+          }
+          renderHoldingsTable(holdingsData);
         }
 
       } catch (err) {
@@ -1009,7 +961,11 @@
       }
     }
 
-    window.addEventListener('DOMContentLoaded', loadData);
+    if (document.readyState === 'loading') {
+      window.addEventListener('DOMContentLoaded', loadData);
+    } else {
+      loadData();
+    }
   </script>
   <!-- Librarian Management Panel -->
   <div id="librarian-panel" style="display:none; margin: 2rem auto; max-width: 900px; padding: 1.5rem; background: rgba(30,41,59,0.95); border: 1px solid rgba(139,92,246,0.3); border-radius: 1rem;">
@@ -1054,6 +1010,7 @@
         const principal = await response.json();
         if (principal.authenticated && ['librarian', 'administrator'].includes(principal.role)) {
           document.getElementById('librarian-panel').style.display = 'block';
+          loadJobs();
         }
       } catch (_) {}
     }
@@ -1112,9 +1069,9 @@
         }
         document.getElementById('jobs-list').innerHTML = jobs.slice(0, 10).map(j =>
           `<div style="padding: 0.3rem 0; border-bottom: 1px solid rgba(255,255,255,0.05);">
-            <span style="color: #a78bfa;">${j.job_id?.slice(0,8) || '?'}</span> —
-            <span>${j.source_filename || '?'}</span> —
-            <span style="color: ${j.status === 'complete' ? '#10b981' : j.status === 'failed' ? '#ef4444' : '#f59e0b'};">${j.status || '?'}</span>
+            <span style="color: #a78bfa;">${_esc(String(j.job_id || '?').slice(0,8))}</span> —
+            <span>${_esc(j.source_filename || '?')}</span> —
+            <span style="color: ${j.status === 'complete' ? '#10b981' : j.status === 'failed' ? '#ef4444' : '#f59e0b'};">${_esc(j.status || '?')}</span>
           </div>`
         ).join('');
       } catch (err) {
@@ -1123,7 +1080,6 @@
     }
     const refreshBtn = document.getElementById('refresh-jobs');
     if (refreshBtn) refreshBtn.addEventListener('click', loadJobs);
-    if (role === 'librarian' || role === 'administrator') loadJobs();
   })();
   </script>
   <script>

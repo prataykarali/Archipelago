@@ -162,6 +162,9 @@
       return cfg;
     }
 
+    // Pre-warm auth config in background so Sign in submit never waits on /api/auth/config
+    getAuthConfigFast().catch(() => {});
+
     async function establishBrowserSession(accessToken) {
       const response = await fetchWithTimeout("/api/auth/session", {
         method: "POST",

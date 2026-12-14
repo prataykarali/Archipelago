@@ -14,7 +14,7 @@
     @import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;500;600;700&display=swap');
   </style>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/lucide@1.79.0"></script>
+  <script defer src="https://unpkg.com/lucide@1.79.0"></script>
   <script type="module" src="/auth_bridge.js"></script>
   <style>
     body {
@@ -68,7 +68,7 @@
 
   <!-- The original full-screen animation stays behind the landing content. -->
   <div class="fixed inset-0 z-0 overflow-hidden pointer-events-none" aria-hidden="true">
-    <video id="bg-hero-video" src="/ui/assets/landing_vortex.mp4" poster="/ui/assets/landing_vortex_poster.jpg" autoplay loop muted playsinline preload="auto" class="absolute inset-0 w-full h-full object-cover" style="left:4%;transform:translateY(3%);opacity:1;filter:brightness(.95) contrast(1.1)"></video>
+    <video id="bg-hero-video" src="/ui/assets/landing_vortex.mp4" poster="/ui/assets/landing_vortex_poster.jpg" autoplay loop muted playsinline preload="metadata" class="absolute inset-0 w-full h-full object-cover" style="left:4%;transform:translateY(3%);opacity:1;filter:brightness(.95) contrast(1.1)"></video>
     <div class="absolute inset-0" style="background:linear-gradient(to bottom,rgba(0,0,0,.56),rgba(0,0,0,.1) 48%,rgba(0,0,0,.68))"></div>
   </div>
 
@@ -263,7 +263,12 @@
 
   <!-- Keep the looping hero visible while the browser advances between loops. -->
   <script>
-    if (window.lucide) lucide.createIcons();
+    const _initLandingIcons = () => { if (window.lucide) window.lucide.createIcons(); };
+    if (document.readyState === 'loading') {
+      window.addEventListener('DOMContentLoaded', _initLandingIcons);
+    } else {
+      _initLandingIcons();
+    }
 
     (function keepHeroPlaying() {
       const video = document.getElementById('bg-hero-video');
@@ -315,20 +320,29 @@
       if (msg) msg.textContent = "Authenticating...";
 
       try {
-        const { config, supabase } = await window.archipelagoAuthReady;
-        if (!config?.configured || !supabase) throw new Error("Supabase sign-in is not configured.");
-        const email = username.includes("@") ? username : `${username.toLowerCase()}@${role}.iem.archipelago.invalid`;
-        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
-
-        // Establish session cookie with backend
-        if (data?.session) {
-          await fetch("/api/auth/session", {
-            method: "POST",
-            headers: { Authorization: `Bearer ${data.session.access_token}` },
-            credentials: "same-origin"
-          });
+        const { config } = await window.archipelagoAuthReady;
+        if (!config?.configured || !config?.url || !config?.publishableKey) {
+          throw new Error("Supabase sign-in is not configured.");
         }
+        const email = username.includes("@") ? username : `${username.toLowerCase()}@${role}.iem.archipelago.invalid`;
+        const tokenResp = await fetch(`${config.url.replace(/\/+$/, "")}/auth/v1/token?grant_type=password`, {
+          method: "POST",
+          headers: {
+            apikey: config.publishableKey,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ email, password }),
+        });
+        const tokenData = await tokenResp.json().catch(() => ({}));
+        if (!tokenResp.ok || !tokenData?.access_token) {
+          throw new Error(tokenData?.error_description || tokenData?.msg || "Invalid username or password.");
+        }
+        const sessResp = await fetch("/api/auth/session", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${tokenData.access_token}` },
+          credentials: "same-origin",
+        });
+        if (!sessResp.ok) throw new Error("Could not establish session.");
 
         window.location.assign(sanitizeLandingTarget(targetDestination));
       } catch (err) {

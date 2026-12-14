@@ -45,12 +45,13 @@ def test_no_visible_passage_wording() -> None:
     assert not offences, f"user-visible passage wording reintroduced: {offences}"
 
 
-def test_graph_visualisation_is_not_reachable() -> None:
+def test_graph_tab_restored_with_fixture_caveat() -> None:
     html = (SERVED / "fragments/chat-operations.html").read_text()
-    assert "inspector-tab-btn-graph" not in html, "graph tab button is back in the chat UI"
+    assert "inspector-tab-btn-graph" in html, "graph tab button missing from inspector"
+    assert "UNVERIFIED FIXTURE — UI NAVIGATION ONLY — 0 V5 ACCEPTED SEMANTIC EDGES" in html
     inspector = (SERVED / "js/15-inspector.js").read_text()
-    assert "'graph'" not in inspector.split("TAB_IDS =", 1)[1].split(";", 1)[0], (
-        "graph is back in the inspector tab rotation"
+    assert "'graph'" in inspector.split("TAB_IDS =", 1)[1].split(";", 1)[0], (
+        "graph is missing from the inspector tab rotation"
     )
 
 

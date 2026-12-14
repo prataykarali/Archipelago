@@ -26,7 +26,6 @@ from ..page_fragments import assembled_page
 from ..research_pages import PAGE_DETAILS, render_research_page
 from ..runtime_state import runtime_release_sha
 from ..security import is_safe_redirect_target
-from .candidate_corpus import active_passages
 from .ingest import _worker_available
 
 GRAPH_PAGE_FILE = "graph.html"
@@ -107,11 +106,13 @@ def register(app: Flask, ctx: AppContext) -> None:
     @app.get("/library")
     @app.get("/library/")
     def library_page():
-        candidate = active_passages(getattr(getattr(ctx, "engine", None), "catalog", None))
-        if candidate is not None and ctx.auth.required() and ctx.auth.principal()[0] is None:
-            return redirect("/login?next=/library")
+        # Never touch ctx.engine.catalog here: keep _LazyEngineProxy asleep until API calls need it.
+        if ctx.auth.required():
+            principal, _error = ctx.auth.principal()
+            if principal is None:
+                return redirect("/login?next=/library")
         resp = make_response(assembled_page(UI, PAGE_FILES["library"]))
-        if candidate is not None or ctx.auth.required():
+        if ctx.auth.required():
             resp.headers["Cache-Control"] = "private, no-store"
         return resp
 

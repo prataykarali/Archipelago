@@ -17,7 +17,26 @@ from ..page_fragments import assembled_page
 from ..security import is_safe_redirect_target
 
 API_PREFIX = "api/"
-STATIC_CACHE_MAX_AGE = 300
+STATIC_CACHE_MAX_AGE = 3600
+CDN_CACHE_MAX_AGE = 86400
+_PUBLIC_STATIC_SUFFIXES = (
+    ".js",
+    ".css",
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".webp",
+    ".svg",
+    ".woff",
+    ".woff2",
+    ".mp4",
+    ".ico",
+)
+
+
+def _apply_public_asset_cache(resp, filename: str = "") -> None:
+    resp.headers["Cache-Control"] = f"public, max-age={STATIC_CACHE_MAX_AGE}, stale-while-revalidate=86400"
+    resp.headers["CDN-Cache-Control"] = f"public, s-maxage={CDN_CACHE_MAX_AGE}, stale-while-revalidate=604800"
 _BLOCKED_EXTENSIONS = (
     ".md",
     ".bak",
@@ -115,11 +134,11 @@ def register(app: Flask, ctx: AppContext) -> None:
             return jsonify({"error": "not_found"}), 404
         if _safe_file_under(ASSET, filename):
             resp = send_from_directory(ASSET, filename)
-            resp.headers["Cache-Control"] = f"public, max-age={STATIC_CACHE_MAX_AGE}"
+            _apply_public_asset_cache(resp, filename)
             return resp
         if _safe_file_under(UI / "assets", filename):
             resp = send_from_directory(UI / "assets", filename)
-            resp.headers["Cache-Control"] = f"public, max-age={STATIC_CACHE_MAX_AGE}"
+            _apply_public_asset_cache(resp, filename)
             return resp
         return jsonify({"error": "not_found"}), 404
 
@@ -142,8 +161,10 @@ def register(app: Flask, ctx: AppContext) -> None:
             return resp
         if _safe_file_under(UI, filename):
             resp = send_from_directory(UI, filename)
-            if filename.lower().endswith(".html"):
+            if lower_name.endswith(".html"):
                 resp.headers["Cache-Control"] = "private, no-store"
+            elif lower_name.endswith(_PUBLIC_STATIC_SUFFIXES):
+                _apply_public_asset_cache(resp, filename)
             else:
                 resp.headers["Cache-Control"] = f"public, max-age={STATIC_CACHE_MAX_AGE}"
             return resp

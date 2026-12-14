@@ -431,14 +431,46 @@ async function addAccessToken(supabase, input, init = {}) {
   return { ...init, headers };
 }
 
+const _ORIGINAL_FETCH = window.fetch.bind(window);
+window.fetch = async (input, init) => {
+  const apiUrl = getApiUrl(input);
+  if (apiUrl?.pathname === "/api/readiness" && document.hidden) {
+    return new Response(JSON.stringify({ ready: true, paused: true }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+  const method = (init?.method || (typeof input !== "string" ? input?.method : "GET") || "GET").toUpperCase();
+  if (apiUrl?.pathname === "/api/auth/me" && method === "GET") {
+    const reqHeaders = new Headers(init?.headers || (typeof input === "string" ? undefined : input?.headers));
+    const isPassive = reqHeaders.get("X-Session-Passive") === "1";
+    if (!isPassive && !init?.signal) {
+      const freshCached = readCachedMe(POST_LOGIN_ME_CACHE_MS);
+      if (freshCached) {
+        return new Response(JSON.stringify(freshCached), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (inFlightMePromise) {
+        const shared = await inFlightMePromise;
+        return shared.clone();
+      }
+      inFlightMePromise = _ORIGINAL_FETCH(input, await addAccessToken(loadedSupabaseClient, input, init))
+        .finally(() => { inFlightMePromise = null; });
+      const shared = await inFlightMePromise;
+      return shared.clone();
+    }
+  }
+  return _ORIGINAL_FETCH(input, await addAccessToken(loadedSupabaseClient, input, init));
+};
+
 window.archipelagoAuthReady = (async () => {
   const config = await loadConfig();
-  const originalFetch = window.fetch.bind(window);
-  let supabase = null;
   if (config.configured) {
-    const createClient = await loadSupabaseCreateClient();
-    if (createClient) {
-      supabase = createClient(config.url, config.publishableKey, {
+    void loadSupabaseCreateClient().then((createClient) => {
+      if (!createClient || loadedSupabaseClient) return;
+      const supabase = createClient(config.url, config.publishableKey, {
         auth: { persistSession: true, autoRefreshToken: true },
       });
       loadedSupabaseClient = supabase;
@@ -448,41 +480,9 @@ window.archipelagoAuthReady = (async () => {
       supabase.auth.getSession().then(({ data }) => {
         cachedAccessToken = data?.session?.access_token || "";
       }).catch(() => {});
-    }
+    }).catch(() => {});
   }
-  window.fetch = async (input, init) => {
-    const apiUrl = getApiUrl(input);
-    if (apiUrl?.pathname === "/api/readiness" && document.hidden) {
-      return new Response(JSON.stringify({ ready: true, paused: true }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      });
-    }
-    const method = (init?.method || (typeof input !== "string" ? input?.method : "GET") || "GET").toUpperCase();
-    if (apiUrl?.pathname === "/api/auth/me" && method === "GET") {
-      const reqHeaders = new Headers(init?.headers || (typeof input === "string" ? undefined : input?.headers));
-      const isPassive = reqHeaders.get("X-Session-Passive") === "1";
-      if (!isPassive && !init?.signal) {
-        const freshCached = readCachedMe(POST_LOGIN_ME_CACHE_MS);
-        if (freshCached) {
-          return new Response(JSON.stringify(freshCached), {
-            status: 200,
-            headers: { "Content-Type": "application/json" },
-          });
-        }
-        if (inFlightMePromise) {
-          const shared = await inFlightMePromise;
-          return shared.clone();
-        }
-        inFlightMePromise = originalFetch(input, await addAccessToken(supabase, input, init))
-          .finally(() => { inFlightMePromise = null; });
-        const shared = await inFlightMePromise;
-        return shared.clone();
-      }
-    }
-    return originalFetch(input, await addAccessToken(supabase, input, init));
-  };
-  return { config, supabase };
+  return { config, get supabase() { return loadedSupabaseClient; } };
 })();
 
 window.archipelagoVerifyChatSession = async ({ force = false, signal = null } = {}) => {

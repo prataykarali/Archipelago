@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 from collections import defaultdict, deque
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import UTC, datetime
 import hashlib
@@ -26,6 +27,7 @@ from urllib.parse import urlsplit
 
 from flask import request
 import requests
+from requests.adapters import HTTPAdapter
 
 from .config import (
     ABSOLUTE_SESSION_LIFETIME_SECONDS,
@@ -44,6 +46,16 @@ from .config import (
 )
 from .runtime_state import hosted_runtime, runtime_rpc
 from .session_store import session_action, verified_session_ids
+
+_ORIG_REQUESTS_GET = requests.get
+_SECURITY_HTTP_POOL = requests.Session()
+_SECURITY_HTTP_POOL.mount("https://", HTTPAdapter(pool_connections=16, pool_maxsize=32))
+_SECURITY_HTTP_POOL.mount("http://", HTTPAdapter(pool_connections=8, pool_maxsize=16))
+
+
+def _pooled_get(url_target: str, **kwargs: object) -> requests.Response:
+    getter = _SECURITY_HTTP_POOL.get if requests.get is _ORIG_REQUESTS_GET else requests.get
+    return getter(url_target, **kwargs)  # type: ignore[arg-type]
 
 # Bounded (connect_sec, read_sec) HTTP timeouts so auth/profile calls never stall.
 SUPABASE_USER_TIMEOUT_SEC: tuple[float, float] = (2.0, 4.0)
@@ -497,10 +509,20 @@ class AuthGuard:
             user_id = str(cached_entry["id"])
             role = str(cached_entry["role"])
             username = str(cached_entry.get("username") or "")
+            try:
+                result = session_action(
+                    operation,
+                    *ids,
+                    idle_seconds=int(self._idle_timeout_seconds()),
+                    max_age_seconds=int(self._absolute_lifetime_seconds()),
+                    passive=self._is_background_poll(),
+                )
+            except RuntimeError:
+                return None, "Durable session verification is unavailable."
         else:
             headers = {"apikey": key, "Authorization": f"Bearer {token}"}
             try:
-                user_response = requests.get(
+                user_response = _pooled_get(
                     f"{url}/auth/v1/user", headers=headers, timeout=SUPABASE_USER_TIMEOUT_SEC
                 )
                 if user_response.status_code != 200:
@@ -510,15 +532,37 @@ class AuthGuard:
                 ids = verified_session_ids(token, user_id)
                 if ids is None:
                     return None, "Your Supabase session could not be verified."
-                profile_response = requests.get(
-                    f"{url}/rest/v1/profiles",
-                    params={"select": "username,role", "id": f"eq.{user_id}"},
-                    headers=headers,
-                    timeout=SUPABASE_PROFILE_TIMEOUT_SEC,
-                )
-                if profile_response.status_code != 200:
-                    return None, "Supabase identity verification is unavailable."
-                profiles = profile_response.json()
+                idle_sec = int(self._idle_timeout_seconds())
+                abs_sec = int(self._absolute_lifetime_seconds())
+                passive = self._is_background_poll()
+
+                def _fetch_profile():
+                    return _pooled_get(
+                        f"{url}/rest/v1/profiles",
+                        params={"select": "username,role", "id": f"eq.{user_id}"},
+                        headers=headers,
+                        timeout=SUPABASE_PROFILE_TIMEOUT_SEC,
+                    )
+
+                def _run_session():
+                    return session_action(
+                        operation,
+                        *ids,
+                        idle_seconds=idle_sec,
+                        max_age_seconds=abs_sec,
+                        passive=passive,
+                    )
+
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    prof_future = pool.submit(_fetch_profile)
+                    sess_future = pool.submit(_run_session)
+                    profile_response = prof_future.result()
+                    if profile_response.status_code != 200:
+                        return None, "Supabase identity verification is unavailable."
+                    profiles = profile_response.json()
+                    result = sess_future.result()
+            except RuntimeError:
+                return None, "Durable session verification is unavailable."
             except (requests.RequestException, ValueError):
                 return None, "Supabase identity verification is unavailable."
             if (
@@ -543,16 +587,6 @@ class AuthGuard:
                     },
                     now_mono,
                 )
-        try:
-            result = session_action(
-                operation,
-                *ids,
-                idle_seconds=int(self._idle_timeout_seconds()),
-                max_age_seconds=int(self._absolute_lifetime_seconds()),
-                passive=self._is_background_poll(),
-            )
-        except RuntimeError:
-            return None, "Durable session verification is unavailable."
         status = result["status"]
         if status != "active":
             with self._lock:

@@ -393,6 +393,20 @@ import { applyCorpusProfileUi } from './22-welcome-suggestions.js';
             if (willOpen) setPanelOpen(leftSidebar, false); // slide: close left
             setPanelOpen(pipelinePanel, willOpen);
             syncPanelToggleUI();
+            if (willOpen) {
+                const booksPane = document.getElementById('inspector-pane-books');
+                const graphPane = document.getElementById('inspector-pane-graph');
+                const tracePane = document.getElementById('inspector-pane-trace');
+                const allHidden = [booksPane, graphPane, tracePane]
+                    .every(el => !el || el.classList.contains('hidden'));
+                if (allHidden) {
+                    window.switchInspectorTab?.('books');
+                }
+                const booksList = document.getElementById('books-list');
+                if (booksList && booksList.children.length === 0) {
+                    window.displayBooks?.();
+                }
+            }
         }
 
         function closeAllSidePanels() {

@@ -60,6 +60,30 @@ CONTENT_SECURITY_POLICY = (
 )
 
 
+_STATIC_ASSET_SUFFIXES = (
+    ".js",
+    ".css",
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".webp",
+    ".svg",
+    ".woff",
+    ".woff2",
+    ".mp4",
+    ".ico",
+)
+
+
+def _is_static_asset_path(path: str) -> bool:
+    low = (path or "").lower()
+    return (
+        not low.startswith("/api/")
+        and not low.startswith(("/read", "/open/", "/papers/", "/pdfs/"))
+        and low.endswith(_STATIC_ASSET_SUFFIXES)
+    )
+
+
 def _is_blocked_dotfile_or_artifact(path: str) -> bool:
     """Return True when ``path`` targets dotfiles, backup files, SQLite DBs, or AUDIT.md."""
     if not path or "\\" in path or ".." in path:
@@ -334,7 +358,7 @@ def register_middleware(app: Flask, ctx: AppContext) -> None:
             or bool(request.cookies.get(SESSION_COOKIE_NAME))
             or getattr(request, "archipelago_principal", None) is not None
         )
-        if request.path.startswith("/api/") or has_auth:
+        if (request.path.startswith("/api/") or has_auth) and not _is_static_asset_path(request.path):
             existing_cc = response.headers.get("Cache-Control", "")
             if not existing_cc or ("no-store" not in existing_cc and "public" not in existing_cc):
                 response.headers["Cache-Control"] = "private, no-store"

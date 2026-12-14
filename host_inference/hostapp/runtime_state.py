@@ -16,8 +16,13 @@ import time
 from typing import Any
 
 import requests
+from requests.adapters import HTTPAdapter
 
 RUNTIME_TIMEOUT_SECONDS: tuple[float, float] = (2.0, 5.0)
+_ORIG_REQUESTS_POST = requests.post
+_HTTP_POOL = requests.Session()
+_HTTP_POOL.mount("https://", HTTPAdapter(pool_connections=16, pool_maxsize=32))
+_HTTP_POOL.mount("http://", HTTPAdapter(pool_connections=8, pool_maxsize=16))
 DEFAULT_DRAIN_TIMEOUT_SECONDS = 5.0
 _RPC_NAME_RE = re.compile(r"^[a-zA-Z0-9_]{1,128}$")
 
@@ -226,7 +231,8 @@ def runtime_rpc(name: str, payload: dict[str, Any]) -> Any:
     if not url or not key:
         raise RuntimeError("Durable account state is not configured")
     try:
-        response = requests.post(
+        poster = _HTTP_POOL.post if requests.post is _ORIG_REQUESTS_POST else requests.post
+        response = poster(
             f"{url}/rest/v1/rpc/{name}",
             json=payload,
             headers={"apikey": key, "Authorization": f"Bearer {key}"},
