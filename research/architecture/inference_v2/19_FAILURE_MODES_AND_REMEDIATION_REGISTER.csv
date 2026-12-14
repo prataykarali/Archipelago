@@ -1,0 +1,23 @@
+fault_id,area,diagnosed_symptom,primary_file,target_gate,verification_test
+F01,Retrieval,learned indexes query ranks sqlite.html via +20.0 max_sc inflation,host_inference/engine/evidence_selection.py,C1.1,test_inference_v2_retrieval.py
+F02,Retrieval,Missing modifier-head phrase preservation lets generic headwords dominate,host_inference/engine/stages/interpret_plan.py,C1.1,test_inference_v2_retrieval.py
+F03,Provenance,"Page, passage_id, and HF/OA URLs dropped or clobbered with sqlite html slug",host_inference/engine/provenance.py,C1.1,test_inference_v2_retrieval.py
+F04,Qualification,File provenance conflated with claim sufficiency; no 8-gate check,host_inference/engine/stages/qualify_gate.py,C1.1/C1.2,test_inference_v2_sufficiency_verify.py
+F05,Sufficiency,PARTIAL state overwritten by structural response mode templates,host_inference/engine/stages/qualify_gate.py,C1.2,test_inference_v2_sufficiency_verify.py
+F06,Conflict,detect_conflict polls global 364 passages instead of top-k retrieved context,host_inference/engine/answer.py,C1.2,test_inference_v2_sufficiency_verify.py
+F07,Graph Truth,Unreviewed fixture graph_v2_d14 edges report hops=2 without accepted V5 edges,host_inference/engine/stages/qualify_gate.py,C1.2,test_inference_v2_sufficiency_verify.py
+F08,Error Masking,Retrieval exceptions return empty list and look like INSUFFICIENT coverage,host_inference/engine/stages/retrieve.py,C1.1/C1.2,test_inference_v2_retrieval.py
+F09,Verification,No post-gen 8-layer verifier or monotonic status downgrade,host_inference/engine/stages/verify_audit.py,C1.2,test_inference_v2_sufficiency_verify.py
+F10,Streaming,Engine.answer() runs synchronously before Flask generator starts SSE output,host_inference/hostapp/routes/chat.py,C1.3,test_inference_v2_streaming_audit.py
+F11,Concurrency,Shared mutable self.graph._query causes cross-request state corruption,host_inference/engine/pipeline.py,C1.3,test_inference_v2_streaming_audit.py
+F12,Cache,Cache key omits manifest/policy versions and replays first-turn suggestions,host_inference/hostapp/services/cache_service.py,C1.3,test_inference_v2_streaming_audit.py
+F13,Observability,No durable scrubbed JSONL audit trace written per request,host_inference/engine/stages/verify_audit.py,C1.3,test_inference_v2_streaming_audit.py
+F14,Chat UI,Inspector renders duplicate sqlite html 20261129 cards without table,host_inference/ui/js/05-display-books.js,C2,test_inference_v2_ui_parity.py
+F15,Chat UI,Welcome Shuffle picks from fixed 5-item tuple and skips permutation,host_inference/ui/js/22-welcome-suggestions.js,C2,test_inference_v2_ui_parity.py
+F16,Catalog Parity,library.py omits 18 ingested_unmanifested_sources (15 LIPIcs + 3 textbooks),host_inference/hostapp/routes/library.py,C2,test_inference_v2_ui_parity.py
+F17,Auth/RBAC,HTML protected routes and graph endpoints lack strict server-side checks,host_inference/hostapp/routes/pages.py,D,test_inference_v2_security_privacy.py
+F18,OWASP LLM01/02,"No system-vs-data isolation, denylist XSS sanitizer, permissive CSRF",host_inference/hostapp/services/llm.py,D,test_inference_v2_security_privacy.py
+F19,Rate Limiting,In-memory bucket map calls .clear() above 4096 entries wiping active limits,host_inference/hostapp/security.py,D,test_inference_v2_security_privacy.py
+F20,Privacy,Unredacted query/previous_answer sent externally; incomplete DELETE cleanup,host_inference/hostapp/routes/chat.py,D,test_inference_v2_security_privacy.py
+F21,Resilience,No per-provider circuit breaker or degraded /api/readiness probe,host_inference/hostapp/routes/analytics.py,D,test_inference_v2_security_privacy.py
+F22,Evaluation,Missing automated IR (Recall@k/MRR/nDCG) and selective-QA AURC/ECE runners,scripts/eval/eval_retrieval_ir.py,E,test_inference_v2_eval_runners.py

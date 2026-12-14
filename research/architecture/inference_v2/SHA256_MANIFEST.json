@@ -1,0 +1,88 @@
+{
+  "baseline_head": "b5b3420def53907693c62e12a47ea5343e0cb126",
+  "corpus_release": "460654496f423d88",
+  "file_count": 20,
+  "files": {
+    "01_LITERATURE_REVIEW_MATRIX.md": {
+      "bytes": 3282,
+      "sha256": "9ce1bb8b008613c1435ef38b1a644c25a565106e6168eb994c1b645f34c881ec"
+    },
+    "02_SYSTEM_ARCHITECTURE_I1_I9.md": {
+      "bytes": 1578,
+      "sha256": "3913281d26b50a8885e92ab85903c6980b1f1a465a389c556aa1da749ebd2cc2"
+    },
+    "03_RUNTIME_MANIFEST_AND_PROVENANCE_SPEC.md": {
+      "bytes": 1179,
+      "sha256": "642b64ef4916028ff156fac560e2f600fac06e4cabfdcd709a4ad32421368f4f"
+    },
+    "04_RETRIEVAL_AND_RANKING_SPEC.md": {
+      "bytes": 1347,
+      "sha256": "228672a241f02a0b66be6d13eb3b0a39de76daff7a5b79ac44c59163919c5d3b"
+    },
+    "05_EVIDENCE_QUALIFICATION_8GATE_SPEC.md": {
+      "bytes": 1594,
+      "sha256": "2ea9497dae560d27d5371c0a3945280e38ef0a558efc589ec5375dfaded5f993"
+    },
+    "06_SUFFICIENCY_AND_ABSTENTION_SPEC.md": {
+      "bytes": 1086,
+      "sha256": "d8d3edf1ded397eb4aba52515eb3db4e8bd0ca839ecd3384978a0d49a2698c1d"
+    },
+    "07_RESPONSE_POLICY_16MODES_SPEC.md": {
+      "bytes": 1193,
+      "sha256": "7b3dae5707083cc9dc2b649ebf7de1cf96fd38783c6dcbe9dd37d9cc5025f85d"
+    },
+    "08_POST_GEN_8LAYER_VERIFIER_SPEC.md": {
+      "bytes": 1550,
+      "sha256": "f1598d6dcc57e6a7d45380c1d95b1e9bdf3c3cbfe2c59cbbd01f11bed287e8fc"
+    },
+    "09_CONCURRENCY_CACHE_STREAMING_SPEC.md": {
+      "bytes": 725,
+      "sha256": "80bc0b4caaceae7f7f5793ae5df29bf7a15521d8c18d587f87e173ec2d2d8338"
+    },
+    "10_AUDIT_TRACE_AND_OBSERVABILITY_SPEC.md": {
+      "bytes": 548,
+      "sha256": "6ab30ad29fa277986ea36f7c4c6f771892c65d12e574dc5332978a1e4cb14c70"
+    },
+    "11_CHAT_UI_AND_INSPECTOR_PARITY_SPEC.md": {
+      "bytes": 1538,
+      "sha256": "4e14df18750fd8a60c215495347edcd5402205026449020118a313daec0a9a94"
+    },
+    "12_INSTITUTIONAL_AUTH_AND_RBAC_SPEC.md": {
+      "bytes": 713,
+      "sha256": "ea7958f592e79b8ab781e673ebed6681f2aa7517da4e02fe6617dd53b4c2b574"
+    },
+    "13_OWASP_LLM_SECURITY_HARDENING_SPEC.md": {
+      "bytes": 931,
+      "sha256": "27f9246f82839d9005606ea0ffc16b68cf054e460ce4125f5edf78812d7ae601"
+    },
+    "14_PRIVACY_AND_DATA_GOVERNANCE_SPEC.md": {
+      "bytes": 553,
+      "sha256": "3e167dc2cfbea176d6fdbce818f5dc1b1dbdd5bf3faecbdd03893cdd2a25b3c6"
+    },
+    "15_RELIABILITY_AND_RESILIENCE_SPEC.md": {
+      "bytes": 605,
+      "sha256": "827ee81714879558e4740aa3c09e97138ffeaa64469389dfb9cb3358eac4f358"
+    },
+    "16_EVALUATION_AND_BENCHMARK_GOVERNANCE_SPEC.md": {
+      "bytes": 949,
+      "sha256": "3a9fa47fb2ed0a9adc4d090c974ee5ee82a3482c060b8c99af4ec0ce6cacb6f3"
+    },
+    "17_OWNER_DECISION_GATES_MATRIX.md": {
+      "bytes": 1024,
+      "sha256": "9b547f66ad7bb62eb73f263f4f01fc033feef0e40973cb38d91cd15a63d868fd"
+    },
+    "18_COMPLIANCE_AND_ACCESSIBILITY_GAP_LEDGER.md": {
+      "bytes": 896,
+      "sha256": "abead1ba83a162e38027236556bad610371258f38796c67a5a0cd08291821b1c"
+    },
+    "19_FAILURE_MODES_AND_REMEDIATION_REGISTER.csv": {
+      "bytes": 3766,
+      "sha256": "26318acebc1f05e53313ac6010c614aa1b8ffe8cc222d2b91bee31f3d973362b"
+    },
+    "20_ARCHITECTURE_REQUIREMENTS_TRACEABILITY.csv": {
+      "bytes": 2111,
+      "sha256": "a3530a365da51fe5753c91fa03802b8ce1acc08c39a2b26d6a3fc5cbbecea3e8"
+    }
+  },
+  "schema_version": "inference_v2_spec_pack_v1"
+}

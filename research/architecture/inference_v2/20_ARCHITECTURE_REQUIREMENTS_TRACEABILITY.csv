@@ -1,0 +1,13 @@
+req_id,stage_or_workstream,requirement_summary,target_module,test_suite
+I1,Interpret & Plan,"Decompose query, preserve modifier-head pairs, classify intent",host_inference/engine/stages/interpret_plan.py,test_inference_v2_retrieval.py
+I2,Candidate Retrieve,Normalized BM25/RRF retrieval distinguishing empty index vs RetrievalError,host_inference/engine/stages/retrieve.py,test_inference_v2_retrieval.py
+I3,Provenance Resolve,"Preserve document_id, title, page, offsets, and pinned HF/OA links",host_inference/engine/provenance.py,test_inference_v2_retrieval.py
+I4,Runtime Manifest,"Load corpus_release, pinned HF revisions, and policy versions dynamically",host_inference/engine/runtime_manifest.py,test_inference_v2_retrieval.py
+I5,Envelope Contract,Canonical 7-part EvidenceEnvelope dataclass & serialization,host_inference/engine/envelope.py,test_inference_v2_sufficiency_verify.py
+I6,Evidence Qualification,8-gate deterministic qualification & per-source dedup,host_inference/engine/stages/qualify_gate.py,test_inference_v2_sufficiency_verify.py
+I7,Sufficiency & Conflict,"Scoped conflict check, PARTIAL preservation, verified_hops=0 guard",host_inference/engine/stages/qualify_gate.py,test_inference_v2_sufficiency_verify.py
+I8,Controlled Synthesis,12 research modes + OP-1..OP-4 with zero parametric fallback on error,host_inference/engine/stages/synthesize.py,test_inference_v2_sufficiency_verify.py
+I9,Verify & Audit,"8-layer verifier, monotonic downgrade, credential-scrubbed JSONL trace",host_inference/engine/stages/verify_audit.py,test_inference_v2_streaming_audit.py
+C2,UI & Catalog Parity,"Deduped cards, Relevant Resources table, seed Shuffle, 18 dev candidates, fixture banners",host_inference/ui/js/05-display-books.js,test_inference_v2_ui_parity.py
+D1,Security & Privacy,"Server RBAC, prompt isolation, allowlist XSS, CSRF, LRU limits, PII scrub",host_inference/hostapp/middleware.py,test_inference_v2_security_privacy.py
+E1,Offline Evaluation,"Recall@k, MRR, nDCG, lexical_entailment_proxy_v1, AURC, ECE runners",scripts/eval/run_inference_v2_smoke_eval.py,test_inference_v2_eval_runners.py
