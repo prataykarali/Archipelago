@@ -1,0 +1,1411 @@
+{
+  "run_id": "20261214T002514Z",
+  "environment": "local",
+  "base_url": "flask_test_client",
+  "version_manifest": {
+    "access_profile": "institutional",
+    "backend_release_sha": "bf5882ffa1bc58da7f01bd02b3d46e8bdd048ed1",
+    "corpus_release_id": "460654496f423d88",
+    "environment_schema_version": "vercel_flask_2service_v1",
+    "frontend_build_sha": "fd7ab72b605dd1c2ad2c4477b23b70cd515b14b0",
+    "git_branch": "sigir/vercel-layout-v1",
+    "git_commit_sha": "9ee97ab3897046605a0c27d4b324cd876a9be758",
+    "hf_candidate_branch": "sigir2027-verified-v5-1",
+    "hf_graphier_repo": "Prataykarali/graphier",
+    "hf_graphier_revision": "3aa89d8875c9ad673ee86c39b76fb15b57399efe",
+    "hf_library_repo": "Prataykarali/Library_books",
+    "hf_library_revision": "0bd19a9b115ddf76cb9d0a918243e5bf3a2603c7",
+    "manifest_commit_sha": "9ee97ab3897046605a0c27d4b324cd876a9be758",
+    "open_access_only": false,
+    "policy_version": "FIX01H_V1",
+    "response_policy_version": "s10_12modes_v2_status",
+    "runtime_concepts": 631,
+    "runtime_graph_version": "4f6861e6131c",
+    "schema_version": "2026.12-stabilization-v1"
+  },
+  "research_health": {
+    "application_healthy": true,
+    "corpus_available": true,
+    "corpus_source": "full",
+    "deployment_parity_verified": true,
+    "evidence_eligible": false,
+    "external_provider_degraded": false,
+    "graph_available": true,
+    "graph_qualified": false,
+    "model_available": true,
+    "release_sha": "9ee97ab3897046605a0c27d4b324cd876a9be758",
+    "retrieval_available": true,
+    "serving_notice": "V5 currently has 0 evidence-qualified / 0 serving-eligible passages and 0 accepted semantic edges; live runtime uses the isolated fixture graph (631 concepts) for diagnostic UI exploration only.",
+    "v5_status": {
+      "accepted_semantic_edges": 0,
+      "dev_staged_passages": 13504,
+      "evidence_qualified_passages": 0,
+      "quarantined_passages": 9848,
+      "serving_eligible_passages": 0
+    }
+  },
+  "suites": {
+    "day6": {
+      "suite": "day6_golden_36q",
+      "instrument_path": "tests/evaluation/golden_queries.yaml",
+      "sha256": "50166f16de00deefe5defeaab0a9e9e8e86d48e9557bffa7164d59a1cfe5c7a3",
+      "total_cases": 36,
+      "contaminated_cases": [
+        22,
+        24
+      ],
+      "raw_mode_matches": 21,
+      "clean_denominator": 34,
+      "clean_mode_matches": 21,
+      "clean_mode_rate_pct": 61.76,
+      "observed_distinct_modes": [
+        1,
+        2,
+        3,
+        4,
+        6,
+        7,
+        8,
+        9,
+        11,
+        12
+      ],
+      "historical_clean_baseline": "21/34 (61.76%, descriptive only)",
+      "results": [
+        {
+          "case_id": "DAY6-01",
+          "case_number": 1,
+          "contaminated": false,
+          "query": "What does the attention mechanism compute?",
+          "expected_mode": 1,
+          "observed_mode": 1,
+          "mode_match": true,
+          "response_status": "SUPPORTED",
+          "route": "BOOK_PAGE",
+          "http_status": 200,
+          "citations_count": 1,
+          "evidence_ids": [
+            "Vaswani2017_Attention_Is_All_You_Need.pdf"
+          ],
+          "graph_contribution": false,
+          "latency_ms": 17776.5,
+          "error": null
+        },
+        {
+          "case_id": "DAY6-02",
+          "case_number": 2,
+          "contaminated": false,
+          "query": "Who introduced the Transformer architecture?",
+          "expected_mode": 1,
+          "observed_mode": 1,
+          "mode_match": true,
+          "response_status": "SUPPORTED",
+          "route": "PAPER_LOOKUP",
+          "http_status": 200,
+          "citations_count": 3,
+          "evidence_ids": [
+            "papers/Vaswani2017_Attention_Is_All_You_Need.pdf",
+            "papers/Vaswani2017_Attention_Is_All_You_Need.pdf",
+            "papers/Vaswani2017_Attention_Is_All_You_Need.pdf"
+          ],
+          "graph_contribution": false,
+          "latency_ms": 504.8,
+          "error": null
+        },
+        {
+          "case_id": "DAY6-03",
+          "case_number": 3,
+          "contaminated": false,
+          "query": "What is the asymptotic search cost of a B+ tree?",
+          "expected_mode": 1,
+          "observed_mode": 8,
+          "mode_match": false,
+          "response_status": "INSUFFICIENT",
+          "route": "GRAPH_SYNTHESIS",
+          "http_status": 200,
+          "citations_count": 1,
+          "evidence_ids": [
+            "textbooks/database_management_systems_ramakrishnan.pdf"
+          ],
+          "graph_contribution": false,
+          "latency_ms": 7114.7,
+          "error": null
+        },
+        {
+          "case_id": "DAY6-04",
+          "case_number": 4,
+          "contaminated": false,
+          "query": "How does multi-head attention work?",
+          "expected_mode": 2,
+          "observed_mode": 2,
+          "mode_match": true,
+          "response_status": "SUPPORTED",
+          "route": "GRAPH_SYNTHESIS",
+          "http_status": 200,
+          "citations_count": 3,
+          "evidence_ids": [
+            "papers/Vaswani2017_Attention_Is_All_You_Need.pdf::chunk_012",
+            "papers/Vaswani2017_Attention_Is_All_You_Need.pdf::chunk_003",
+            "papers/Vaswani2017_Attention_Is_All_You_Need.pdf::chunk_006"
+          ],
+          "graph_contribution": false,
+          "latency_ms": 12725.3,
+          "error": null
+        },
+        {
+          "case_id": "DAY6-05",
+          "case_number": 5,
+          "contaminated": false,
+          "query": "How does LoRA reduce the number of trainable parameters?",
+          "expected_mode": 2,
+          "observed_mode": 2,
+          "mode_match": true,
+          "response_status": "SUPPORTED",
+          "route": "GRAPH_SYNTHESIS",
+          "http_status": 200,
+          "citations_count": 3,
+          "evidence_ids": [
+            "papers/Hu2021_LoRA.pdf::chunk_027",
+            "papers/Hu2021_LoRA.pdf::chunk_002",
+            "papers/Hu2021_LoRA.pdf::chunk_030"
+          ],
+          "graph_contribution": false,
+          "latency_ms": 21256.7,
+          "error": null
+        },
+        {
+          "case_id": "DAY6-06",
+          "case_number": 6,
+          "contaminated": false,
+          "query": "Explain how a page table translates a virtual address.",
+          "expected_mode": 2,
+          "observed_mode": 2,
+          "mode_match": true,
+          "response_status": "SUPPORTED",
+          "route": "GRAPH_SYNTHESIS",
+          "http_status": 200,
+          "citations_count": 3,
+          "evidence_ids": [
+            "archipelago-books-cs/ostep_three_easy_pieces/08_Paging.pdf",
+            "archipelago-books-cs/ostep_three_easy_pieces/08_Paging.pdf",
+            "archipelago-books-cs/ostep_three_easy_pieces/08_Paging.pdf"
+          ],
+          "graph_contribution": false,
+          "latency_ms": 16470.0,
+          "error": null
+        },
+        {
+          "case_id": "DAY6-07",
+          "case_number": 7,
+          "contaminated": false,
+          "query": "Trace how attention leads to the need for positional encoding.",
+          "expected_mode": 3,
+          "observed_mode": 1,
+          "mode_match": false,
+          "response_status": "SUPPORTED",
+          "route": "BOOK_PAGE",
+          "http_status": 200,
+          "citations_count": 1,
+          "evidence_ids": [
+            "Vaswani2017_Attention_Is_All_You_Need.pdf"
+          ],
+          "graph_contribution": false,
+          "latency_ms": 7.3,
+          "error": null
+        },
+        {
+          "case_id": "DAY6-08",
+          "case_number": 8,
+          "contaminated": false,
+          "query": "How does softmax connect to the training objective in a transformer?",
+          "expected_mode": 3,
+          "observed_mode": 3,
+          "mode_match": true,
+          "response_status": "SUPPORTED",
+          "route": "DISCONNECTED",
+          "http_status": 200,
+          "citations_count": 3,
+          "evidence_ids": [
+            "papers/Vaswani2017_Attention_Is_All_You_Need.pdf::chunk_002",
+            "papers/Vaswani2017_Attention_Is_All_You_Need.pdf::chunk_013",
+            "papers/Vaswani2017_Attention_Is_All_You_Need.pdf::chunk_025"
+          ],
+          "graph_contribution": false,
+          "latency_ms": 16722.1,
+          "error": null
+        },
+        {
+          "case_id": "DAY6-09",
+          "case_number": 9,
+          "contaminated": false,
+          "query": "Trace the path from document retrieval to grounded generation.",
+          "expected_mode": 3,
+          "observed_mode": 9,
+          "mode_match": false,
+          "response_status": "PARTIAL",
+          "route": "GRAPH_SYNTHESIS",
+          "http_status": 200,
+          "citations_count": 1,
+          "evidence_ids": [
+            "papers/Lewis2020_RAG.pdf::chunk_009"
+          ],
+          "graph_contribution": false,
+          "latency_ms": 8054.2,
+          "error": null
+        },
+        {
+          "case_id": "DAY6-10",
+          "case_number": 10,
+          "contaminated": false,
+          "query": "Compare BERT and GPT by pretraining objective.",
+          "expected_mode": 4,
+          "observed_mode": 4,
+          "mode_match": true,
+          "response_status": "SUPPORTED",
+          "route": "CROSS_DOMAIN",
+          "http_status": 200,
+          "citations_count": 3,
+          "evidence_ids": [
+            "papers/Devlin2018_BERT.pdf::chunk_025",
+            "papers/Devlin2018_BERT.pdf::chunk_003",
+            "papers/Devlin2018_BERT.pdf::chunk_020"
+          ],
+          "graph_contribution": false,
+          "latency_ms": 10833.7,
+          "error": null
+        },
+        {
+          "case_id": "DAY6-11",
+          "case_number": 11,
+          "contaminated": false,
+          "query": "Compare BM25 and dense retrieval for ranking effectiveness.",
+          "expected_mode": 4,
+          "observed_mode": 4,
+          "mode_match": true,
+          "response_status": "SUPPORTED",
+          "route": "CROSS_DOMAIN",
+          "http_status": 200,
+          "citations_count": 2,
+          "evidence_ids": [
+            "papers/Karpukhin2020_DPR.pdf::chunk_007",
+            "papers/Lewis2020_RAG.pdf::chunk_009"
+          ],
+          "graph_contribution": false,
+          "latency_ms": 8820.6,
+          "error": null
+        },
+        {
+          "case_id": "DAY6-12",
+          "case_number": 12,
+          "contaminated": false,
+          "query": "Compare LoRA and QLoRA on memory cost.",
+          "expected_mode": 4,
+          "observed_mode": 4,
+          "mode_match": true,
+          "response_status": "SUPPORTED",
+          "route": "CROSS_DOMAIN",
+          "http_status": 200,
+          "citations_count": 3,
+          "evidence_ids": [
+            "papers/Hu2021_LoRA.pdf::chunk_002",
+            "papers/Hu2021_LoRA.pdf::chunk_004",
+            "papers/Hu2021_LoRA.pdf::chunk_022"
+          ],
+          "graph_contribution": false,
+          "latency_ms": 8757.8,
+          "error": null
+        },
+        {
+          "case_id": "DAY6-13",
+          "case_number": 13,
+          "contaminated": false,
+          "query": "How do the survey and the original paper each describe retrieval-augmented generation?",
+          "expected_mode": 5,
+          "observed_mode": 2,
+          "mode_match": false,
+          "response_status": "SUPPORTED",
+          "route": "MULTI_CONCEPT",
+          "http_status": 200,
+          "citations_count": 4,
+          "evidence_ids": [
+            "papers/Lewis2020_RAG.pdf::chunk_019",
+            null,
+            null,
+            null
+          ],
+          "graph_contribution": false,
+          "latency_ms": 15235.3,
+          "error": null
+        },
+        {
+          "case_id": "DAY6-14",
+          "case_number": 14,
+          "contaminated": false,
+          "query": "What do the papers report about attention efficiency improvements?",
+          "expected_mode": 5,
+          "observed_mode": 11,
+          "mode_match": false,
+          "response_status": "INSUFFICIENT",
+          "route": "RESEARCH_TOPIC",
+          "http_status": 200,
+          "citations_count": 2,
+          "evidence_ids": [
+            null,
+            null
+          ],
+          "graph_contribution": false,
+          "latency_ms": 1565.4,
+          "error": null
+        },
+        {
+          "case_id": "DAY6-15",
+          "case_number": 15,
+          "contaminated": false,
+          "query": "Synthesise the reported results on graph-based retrieval across the corpus.",
+          "expected_mode": 5,
+          "observed_mode": 9,
+          "mode_match": false,
+          "response_status": "PARTIAL",
+          "route": "GRAPH_SYNTHESIS",
+          "http_status": 200,
+          "citations_count": 1,
+          "evidence_ids": [
+            "papers/Lewis2020_RAG.pdf::chunk_009"
+          ],
+          "graph_contribution": false,
+          "latency_ms": 16710.0,
+          "error": null
+        },
+        {
+          "case_id": "DAY6-16",
+          "case_number": 16,
+          "contaminated": false,
+          "query": "What does retrieval-augmented generation require from the retriever?",
+          "expected_mode": 6,
+          "observed_mode": 6,
+          "mode_match": true,
+          "response_status": "SUPPORTED",
+          "route": "GRAPH_SYNTHESIS",
+          "http_status": 200,
+          "citations_count": 3,
+          "evidence_ids": [
+            "papers/Lewis2020_RAG.pdf::chunk_011",
+            "papers/Lewis2020_RAG.pdf::chunk_002",
+            "papers/Lewis2020_RAG.pdf::chunk_015"
+          ],
+          "graph_contribution": false,
+          "latency_ms": 8363.5,
+          "error": null
+        },
+        {
+          "case_id": "DAY6-17",
+          "case_number": 17,
+          "contaminated": false,
+          "query": "How is quantization related to memory footprint?",
+          "expected_mode": 6,
+          "observed_mode": 6,
+          "mode_match": true,
+          "response_status": "SUPPORTED",
+          "route": "DISCONNECTED",
+          "http_status": 200,
+          "citations_count": 1,
+          "evidence_ids": [
+            "papers/Dettmers2023_QLoRA.pdf::chunk_008"
+          ],
+          "graph_contribution": false,
+          "latency_ms": 9503.7,
+          "error": null
+        },
+        {
+          "case_id": "DAY6-18",
+          "case_number": 18,
+          "contaminated": false,
+          "query": "What is the relationship between paging and address translation?",
+          "expected_mode": 6,
+          "observed_mode": 6,
+          "mode_match": true,
+          "response_status": "SUPPORTED",
+          "route": "MULTI_CONCEPT",
+          "http_status": 200,
+          "citations_count": 1,
+          "evidence_ids": [
+            "archipelago-books-cs/ostep_three_easy_pieces/08_Paging.pdf::paging_seed_003"
+          ],
+          "graph_contribution": false,
+          "latency_ms": 12105.8,
+          "error": null
+        },
+        {
+          "case_id": "DAY6-19",
+          "case_number": 19,
+          "contaminated": false,
+          "query": "What should I learn before studying transformers?",
+          "expected_mode": 7,
+          "observed_mode": 7,
+          "mode_match": true,
+          "response_status": "SUPPORTED",
+          "route": "GRAPH_SYNTHESIS",
+          "http_status": 200,
+          "citations_count": 1,
+          "evidence_ids": [
+            "papers/Vaswani2017_Attention_Is_All_You_Need.pdf::chunk_005"
+          ],
+          "graph_contribution": false,
+          "latency_ms": 6067.7,
+          "error": null
+        },
+        {
+          "case_id": "DAY6-20",
+          "case_number": 20,
+          "contaminated": false,
+          "query": "What background is needed before attempting QLoRA?",
+          "expected_mode": 7,
+          "observed_mode": 7,
+          "mode_match": true,
+          "response_status": "SUPPORTED",
+          "route": "GRAPH_SYNTHESIS",
+          "http_status": 200,
+          "citations_count": 3,
+          "evidence_ids": [
+            "papers/Dettmers2023_QLoRA.pdf::qlora_seed_003",
+            "papers/Dettmers2023_QLoRA.pdf::qlora_seed_002",
+            "papers/Dettmers2023_QLoRA.pdf::qlora_seed_001"
+          ],
+          "graph_contribution": false,
+          "latency_ms": 9318.9,
+          "error": null
+        },
+        {
+          "case_id": "DAY6-21",
+          "case_number": 21,
+          "contaminated": false,
+          "query": "Which concepts come before concurrency control in the database textbook?",
+          "expected_mode": 7,
+          "observed_mode": 1,
+          "mode_match": false,
+          "response_status": "SUPPORTED",
+          "route": "BOOK_PAGE",
+          "http_status": 200,
+          "citations_count": 1,
+          "evidence_ids": [
+            "archipelago-books-cs/ostep_three_easy_pieces/10_Concurrency_Intro.pdf"
+          ],
+          "graph_contribution": false,
+          "latency_ms": 9.9,
+          "error": null
+        },
+        {
+          "case_id": "DAY6-22",
+          "case_number": 22,
+          "contaminated": true,
+          "query": "Explain the Spanner TrueTime API in detail.",
+          "expected_mode": 8,
+          "observed_mode": 11,
+          "mode_match": false,
+          "response_status": "INSUFFICIENT",
+          "route": "GUARDRAIL_INTERCEPT",
+          "http_status": 200,
+          "citations_count": 0,
+          "evidence_ids": [],
+          "graph_contribution": false,
+          "latency_ms": 1228.0,
+          "error": null
+        },
+        {
+          "case_id": "DAY6-23",
+          "case_number": 23,
+          "contaminated": false,
+          "query": "Describe Kafka log compaction internals.",
+          "expected_mode": 8,
+          "observed_mode": 11,
+          "mode_match": false,
+          "response_status": "INSUFFICIENT",
+          "route": "BOOK_PAGE",
+          "http_status": 200,
+          "citations_count": 1,
+          "evidence_ids": [
+            "ab263763-17dc-4e28-8735-44fced3ebbe5"
+          ],
+          "graph_contribution": false,
+          "latency_ms": 7.8,
+          "error": null
+        },
+        {
+          "case_id": "DAY6-24",
+          "case_number": 24,
+          "contaminated": true,
+          "query": "What are the internals of the Paxos protocol?",
+          "expected_mode": 8,
+          "observed_mode": 11,
+          "mode_match": false,
+          "response_status": "INSUFFICIENT",
+          "route": "GENERAL_EXPLANATION",
+          "http_status": 200,
+          "citations_count": 0,
+          "evidence_ids": [],
+          "graph_contribution": false,
+          "latency_ms": 849.0,
+          "error": null
+        },
+        {
+          "case_id": "DAY6-25",
+          "case_number": 25,
+          "contaminated": false,
+          "query": "How does attention scale to very long sequences, and where does that break down?",
+          "expected_mode": 9,
+          "observed_mode": 2,
+          "mode_match": false,
+          "response_status": "SUPPORTED",
+          "route": "MULTI_CONCEPT",
+          "http_status": 200,
+          "citations_count": 1,
+          "evidence_ids": [
+            "papers/Vaswani2017_Attention_Is_All_You_Need.pdf::chunk_002"
+          ],
+          "graph_contribution": false,
+          "latency_ms": 7511.6,
+          "error": null
+        },
+        {
+          "case_id": "DAY6-26",
+          "case_number": 26,
+          "contaminated": false,
+          "query": "What evidence exists for QLoRA memory savings at 70B scale?",
+          "expected_mode": 9,
+          "observed_mode": 9,
+          "mode_match": true,
+          "response_status": "PARTIAL",
+          "route": "GRAPH_SYNTHESIS",
+          "http_status": 200,
+          "citations_count": 3,
+          "evidence_ids": [
+            "papers/Dettmers2023_QLoRA.pdf::qlora_seed_002",
+            "papers/Dettmers2023_QLoRA.pdf::qlora_seed_003",
+            "papers/Dettmers2023_QLoRA.pdf::qlora_seed_001"
+          ],
+          "graph_contribution": false,
+          "latency_ms": 8560.8,
+          "error": null
+        },
+        {
+          "case_id": "DAY6-27",
+          "case_number": 27,
+          "contaminated": false,
+          "query": "How well does BM25 perform on specialised academic corpora?",
+          "expected_mode": 9,
+          "observed_mode": 9,
+          "mode_match": true,
+          "response_status": "PARTIAL",
+          "route": "GRAPH_SYNTHESIS",
+          "http_status": 200,
+          "citations_count": 1,
+          "evidence_ids": [
+            "papers/Karpukhin2020_DPR.pdf::chunk_007"
+          ],
+          "graph_contribution": false,
+          "latency_ms": 6780.5,
+          "error": null
+        },
+        {
+          "case_id": "DAY6-28",
+          "case_number": 28,
+          "contaminated": false,
+          "query": "Do the sources agree on the speedup reported for FlashAttention?",
+          "expected_mode": 10,
+          "observed_mode": 3,
+          "mode_match": false,
+          "response_status": "SUPPORTED",
+          "route": "GRAPH_SYNTHESIS",
+          "http_status": 200,
+          "citations_count": 3,
+          "evidence_ids": [
+            "papers/Dao2022_FlashAttention.pdf",
+            "papers/Dettmers2023_QLoRA.pdf",
+            "papers/Devlin2018_BERT.pdf"
+          ],
+          "graph_contribution": false,
+          "latency_ms": 7328.4,
+          "error": null
+        },
+        {
+          "case_id": "DAY6-29",
+          "case_number": 29,
+          "contaminated": false,
+          "query": "Is LoRA reported to match full fine-tuning accuracy?",
+          "expected_mode": 10,
+          "observed_mode": 9,
+          "mode_match": false,
+          "response_status": "PARTIAL",
+          "route": "GRAPH_SYNTHESIS",
+          "http_status": 200,
+          "citations_count": 3,
+          "evidence_ids": [
+            "papers/Hu2021_LoRA.pdf::chunk_004",
+            "papers/Hu2021_LoRA.pdf::chunk_022",
+            "papers/Hu2021_LoRA.pdf::chunk_034"
+          ],
+          "graph_contribution": false,
+          "latency_ms": 8328.1,
+          "error": null
+        },
+        {
+          "case_id": "DAY6-30",
+          "case_number": 30,
+          "contaminated": false,
+          "query": "What do the papers disagree about on dense retrieval performance?",
+          "expected_mode": 10,
+          "observed_mode": 11,
+          "mode_match": false,
+          "response_status": "INSUFFICIENT",
+          "route": "RESEARCH_TOPIC",
+          "http_status": 200,
+          "citations_count": 0,
+          "evidence_ids": [],
+          "graph_contribution": false,
+          "latency_ms": 2039.0,
+          "error": null
+        },
+        {
+          "case_id": "DAY6-31",
+          "case_number": 31,
+          "contaminated": false,
+          "query": "Who won the 2026 SIGIR best paper award?",
+          "expected_mode": 11,
+          "observed_mode": 11,
+          "mode_match": true,
+          "response_status": "INSUFFICIENT",
+          "route": "GUARDRAIL_INTERCEPT",
+          "http_status": 200,
+          "citations_count": 0,
+          "evidence_ids": [],
+          "graph_contribution": false,
+          "latency_ms": 1237.7,
+          "error": null
+        },
+        {
+          "case_id": "DAY6-32",
+          "case_number": 32,
+          "contaminated": false,
+          "query": "What was the library's total acquisitions budget in 1998?",
+          "expected_mode": 11,
+          "observed_mode": 11,
+          "mode_match": true,
+          "response_status": "INSUFFICIENT",
+          "route": "GUARDRAIL_INTERCEPT",
+          "http_status": 200,
+          "citations_count": 0,
+          "evidence_ids": [],
+          "graph_contribution": false,
+          "latency_ms": 1224.4,
+          "error": null
+        },
+        {
+          "case_id": "DAY6-33",
+          "case_number": 33,
+          "contaminated": false,
+          "query": "What is the tensile strength of the library's archive paper stock?",
+          "expected_mode": 11,
+          "observed_mode": 11,
+          "mode_match": true,
+          "response_status": "INSUFFICIENT",
+          "route": "GUARDRAIL_INTERCEPT",
+          "http_status": 200,
+          "citations_count": 0,
+          "evidence_ids": [],
+          "graph_contribution": false,
+          "latency_ms": 1232.1,
+          "error": null
+        },
+        {
+          "case_id": "DAY6-34",
+          "case_number": 34,
+          "contaminated": false,
+          "query": "Explain the tree.",
+          "expected_mode": 12,
+          "observed_mode": 1,
+          "mode_match": false,
+          "response_status": "SUPPORTED",
+          "route": "GRAPH_SYNTHESIS",
+          "http_status": 200,
+          "citations_count": 2,
+          "evidence_ids": [
+            "papers/Hu2021_LoRA.pdf",
+            "papers/Real-time network security: Integrating ANN and dynamic graph-based.pdf"
+          ],
+          "graph_contribution": false,
+          "latency_ms": 7297.6,
+          "error": null
+        },
+        {
+          "case_id": "DAY6-35",
+          "case_number": 35,
+          "contaminated": false,
+          "query": "Compare the two of them.",
+          "expected_mode": 12,
+          "observed_mode": 12,
+          "mode_match": true,
+          "response_status": "AMBIGUOUS",
+          "route": "GUARDRAIL_INTERCEPT",
+          "http_status": 200,
+          "citations_count": 0,
+          "evidence_ids": [],
+          "graph_contribution": false,
+          "latency_ms": 1227.3,
+          "error": null
+        },
+        {
+          "case_id": "DAY6-36",
+          "case_number": 36,
+          "contaminated": false,
+          "query": "What does it cost?",
+          "expected_mode": 12,
+          "observed_mode": 12,
+          "mode_match": true,
+          "response_status": "AMBIGUOUS",
+          "route": "GUARDRAIL_INTERCEPT",
+          "http_status": 200,
+          "citations_count": 0,
+          "evidence_ids": [],
+          "graph_contribution": false,
+          "latency_ms": 1229.7,
+          "error": null
+        }
+      ]
+    },
+    "d10": {
+      "suite": "d10_36q",
+      "instrument_path": "docs/sigir/D10_S3_ANSWERING_BEFORE_AFTER_36Q.csv",
+      "sha256": "c10a7da52aabf8e31ceb167b6bb856155065170e2a48a12d54dfec50be7e7f99",
+      "total_cases": 36,
+      "http_200_count": 36,
+      "v5_answerable_count": 0,
+      "scientific_notice": "D10 36Q has 0/36 V5-answerable questions and 0 human gold answers; HTTP 200 counts reflect endpoint diagnostics against the legacy fixture, NOT V5 research performance.",
+      "results": [
+        {
+          "case_id": "D10-OS-A",
+          "domain": "Operating Systems",
+          "question_type": "A_definition",
+          "query": "What is virtual memory paging in operating systems?",
+          "historical_after_route": "GRAPH_SYNTHESIS",
+          "observed_mode": 9,
+          "response_status": "PARTIAL",
+          "observed_route": "GRAPH_SYNTHESIS",
+          "http_status": 200,
+          "citations_count": 3,
+          "evidence_ids": [
+            "archipelago-books-cs/ostep_three_easy_pieces/08_Paging.pdf::paging_seed_003",
+            "archipelago-books-cs/ostep_three_easy_pieces/08_Paging.pdf::paging_seed_001",
+            "archipelago-books-cs/ostep_three_easy_pieces/08_Paging.pdf::paging_seed_002"
+          ],
+          "latency_ms": 14062.2,
+          "error": null
+        },
+        {
+          "case_id": "D10-OS-B",
+          "domain": "Operating Systems",
+          "question_type": "B_technical_evidence",
+          "query": "How does base-and-bounds hardware address translation relocate a process address space?",
+          "historical_after_route": "GRAPH_SYNTHESIS",
+          "observed_mode": 2,
+          "response_status": "SUPPORTED",
+          "observed_route": "GRAPH_SYNTHESIS",
+          "http_status": 200,
+          "citations_count": 3,
+          "evidence_ids": [
+            "archipelago-books-cs/ostep_three_easy_pieces/08_Paging.pdf",
+            "archipelago-books-cs/ostep_three_easy_pieces/07_Address_Translation.pdf",
+            "archipelago-books-cs/ostep_three_easy_pieces/07_Address_Translation.pdf"
+          ],
+          "latency_ms": 8420.3,
+          "error": null
+        },
+        {
+          "case_id": "D10-OS-C",
+          "domain": "Operating Systems",
+          "question_type": "C_prereq_relation",
+          "query": "What concepts are prerequisites for understanding paging and address translation?",
+          "historical_after_route": "MULTI_CONCEPT",
+          "observed_mode": 9,
+          "response_status": "PARTIAL",
+          "observed_route": "MULTI_CONCEPT",
+          "http_status": 200,
+          "citations_count": 1,
+          "evidence_ids": [
+            "archipelago-books-cs/ostep_three_easy_pieces/08_Paging.pdf::paging_seed_003"
+          ],
+          "latency_ms": 11583.8,
+          "error": null
+        },
+        {
+          "case_id": "D10-DB-A",
+          "domain": "Database Systems",
+          "question_type": "A_definition",
+          "query": "What is Third Normal Form (3NF) in relational database design?",
+          "historical_after_route": "GRAPH_SYNTHESIS",
+          "observed_mode": 11,
+          "response_status": "INSUFFICIENT",
+          "observed_route": "GRAPH_SYNTHESIS",
+          "http_status": 200,
+          "citations_count": 3,
+          "evidence_ids": [
+            "pilot/silberschatz_3nf_card.txt",
+            "doc_fundamentals_of_database_system_7e",
+            "textbooks/database_system_concepts_silberschatz.pdf"
+          ],
+          "latency_ms": 10143.2,
+          "error": null
+        },
+        {
+          "case_id": "D10-DB-B",
+          "domain": "Database Systems",
+          "question_type": "B_technical_evidence",
+          "query": "How does a B+ tree clustered index support range scans in a relational DBMS?",
+          "historical_after_route": "GRAPH_SYNTHESIS",
+          "observed_mode": 8,
+          "response_status": "INSUFFICIENT",
+          "observed_route": "GRAPH_SYNTHESIS",
+          "http_status": 200,
+          "citations_count": 1,
+          "evidence_ids": [
+            "textbooks/database_management_systems_ramakrishnan.pdf"
+          ],
+          "latency_ms": 6773.5,
+          "error": null
+        },
+        {
+          "case_id": "D10-DB-C",
+          "domain": "Database Systems",
+          "question_type": "C_prereq_relation",
+          "query": "What prerequisites are needed before learning ACID transaction concurrency control?",
+          "historical_after_route": "GRAPH_SYNTHESIS",
+          "observed_mode": 11,
+          "response_status": "INSUFFICIENT",
+          "observed_route": "GRAPH_SYNTHESIS",
+          "http_status": 200,
+          "citations_count": 0,
+          "evidence_ids": [],
+          "latency_ms": 10989.3,
+          "error": null
+        },
+        {
+          "case_id": "D10-DSA-A",
+          "domain": "Data Structures & Algorithms",
+          "question_type": "A_definition",
+          "query": "What is dynamic programming in algorithm design?",
+          "historical_after_route": "GRAPH_SYNTHESIS",
+          "observed_mode": 11,
+          "response_status": "INSUFFICIENT",
+          "observed_route": "GRAPH_SYNTHESIS",
+          "http_status": 200,
+          "citations_count": 1,
+          "evidence_ids": [
+            "doc_introduction_to_the_design_and"
+          ],
+          "latency_ms": 6155.7,
+          "error": null
+        },
+        {
+          "case_id": "D10-DSA-B",
+          "domain": "Data Structures & Algorithms",
+          "question_type": "B_technical_evidence",
+          "query": "How does Dijkstra's shortest-path algorithm use a priority queue to relax graph edges?",
+          "historical_after_route": "GRAPH_SYNTHESIS",
+          "observed_mode": 11,
+          "response_status": "INSUFFICIENT",
+          "observed_route": "GRAPH_SYNTHESIS",
+          "http_status": 200,
+          "citations_count": 1,
+          "evidence_ids": [
+            "textbooks/introduction_to_algorithms_clrs.pdf"
+          ],
+          "latency_ms": 10364.4,
+          "error": null
+        },
+        {
+          "case_id": "D10-DSA-C",
+          "domain": "Data Structures & Algorithms",
+          "question_type": "C_prereq_relation",
+          "query": "What data structures are prerequisites for graph shortest-path algorithms?",
+          "historical_after_route": "GRAPH_SYNTHESIS",
+          "observed_mode": 11,
+          "response_status": "INSUFFICIENT",
+          "observed_route": "GRAPH_SYNTHESIS",
+          "http_status": 200,
+          "citations_count": 1,
+          "evidence_ids": [
+            "textbooks/introduction_to_algorithms_clrs.pdf"
+          ],
+          "latency_ms": 7426.9,
+          "error": null
+        },
+        {
+          "case_id": "D10-NET-A",
+          "domain": "Computer Networks",
+          "question_type": "A_definition",
+          "query": "What is the TCP three-way handshake and congestion control?",
+          "historical_after_route": "MULTI_CONCEPT",
+          "observed_mode": 8,
+          "response_status": "INSUFFICIENT",
+          "observed_route": "MULTI_CONCEPT",
+          "http_status": 200,
+          "citations_count": 1,
+          "evidence_ids": [
+            "textbooks/computer_networks_tanenbaum.pdf"
+          ],
+          "latency_ms": 18453.1,
+          "error": null
+        },
+        {
+          "case_id": "D10-NET-B",
+          "domain": "Computer Networks",
+          "question_type": "B_technical_evidence",
+          "query": "How does the OSI Data Link Layer frame packets over the Physical Layer?",
+          "historical_after_route": "GRAPH_SYNTHESIS",
+          "observed_mode": 11,
+          "response_status": "INSUFFICIENT",
+          "observed_route": "GRAPH_SYNTHESIS",
+          "http_status": 200,
+          "citations_count": 2,
+          "evidence_ids": [
+            "doc_computer_networks_6_e",
+            "textbooks/computer_networks_tanenbaum.pdf"
+          ],
+          "latency_ms": 11130.3,
+          "error": null
+        },
+        {
+          "case_id": "D10-NET-C",
+          "domain": "Computer Networks",
+          "question_type": "C_prereq_relation",
+          "query": "How do the Physical Layer and Data Link Layer relate to network routing?",
+          "historical_after_route": "MULTI_CONCEPT",
+          "observed_mode": 11,
+          "response_status": "INSUFFICIENT",
+          "observed_route": "MULTI_CONCEPT",
+          "http_status": 200,
+          "citations_count": 3,
+          "evidence_ids": [
+            "doc_computer_networks_6_e",
+            "textbooks/computer_networks_tanenbaum.pdf",
+            "doc_8051_microcontroller_and_embedded_systems"
+          ],
+          "latency_ms": 9977.7,
+          "error": null
+        },
+        {
+          "case_id": "D10-CMP-A",
+          "domain": "Compilers & Languages",
+          "question_type": "A_definition",
+          "query": "What is lexical analysis in a compiler?",
+          "historical_after_route": "GRAPH_SYNTHESIS",
+          "observed_mode": 11,
+          "response_status": "INSUFFICIENT",
+          "observed_route": "GRAPH_SYNTHESIS",
+          "http_status": 200,
+          "citations_count": 1,
+          "evidence_ids": [
+            "textbooks/compilers_principles_techniques_tools_aho.pdf"
+          ],
+          "latency_ms": 6114.0,
+          "error": null
+        },
+        {
+          "case_id": "D10-CMP-B",
+          "domain": "Compilers & Languages",
+          "question_type": "B_technical_evidence",
+          "query": "How does LALR bottom-up parsing construct a syntax tree from tokens?",
+          "historical_after_route": "GRAPH_SYNTHESIS",
+          "observed_mode": 8,
+          "response_status": "INSUFFICIENT",
+          "observed_route": "GRAPH_SYNTHESIS",
+          "http_status": 200,
+          "citations_count": 2,
+          "evidence_ids": [
+            "doc_compilers_principles_techniques_and_tools",
+            "textbooks/compilers_principles_techniques_tools_aho.pdf"
+          ],
+          "latency_ms": 9031.4,
+          "error": null
+        },
+        {
+          "case_id": "D10-CMP-C",
+          "domain": "Compilers & Languages",
+          "question_type": "C_prereq_relation",
+          "query": "What compiler phases are prerequisites for intermediate code generation and optimization?",
+          "historical_after_route": "MULTI_CONCEPT",
+          "observed_mode": 9,
+          "response_status": "PARTIAL",
+          "observed_route": "MULTI_CONCEPT",
+          "http_status": 200,
+          "citations_count": 1,
+          "evidence_ids": [
+            "papers/Rafailov2023_DPO.pdf::chunk_002"
+          ],
+          "latency_ms": 5706.8,
+          "error": null
+        },
+        {
+          "case_id": "D10-AUT-A",
+          "domain": "Automata & Computation",
+          "question_type": "A_definition",
+          "query": "What is a deterministic finite automaton (DFA)?",
+          "historical_after_route": "GRAPH_SYNTHESIS",
+          "observed_mode": 8,
+          "response_status": "INSUFFICIENT",
+          "observed_route": "GRAPH_SYNTHESIS",
+          "http_status": 200,
+          "citations_count": 1,
+          "evidence_ids": [
+            "textbooks/introduction_to_automata_theory_hopcroft.pdf"
+          ],
+          "latency_ms": 5481.0,
+          "error": null
+        },
+        {
+          "case_id": "D10-AUT-B",
+          "domain": "Automata & Computation",
+          "question_type": "B_technical_evidence",
+          "query": "How does the pumping lemma prove that a language is not regular?",
+          "historical_after_route": "GENERAL_EXPLANATION",
+          "observed_mode": 12,
+          "response_status": "AMBIGUOUS",
+          "observed_route": "GRAPH_SYNTHESIS",
+          "http_status": 200,
+          "citations_count": 0,
+          "evidence_ids": [],
+          "latency_ms": 9084.4,
+          "error": null
+        },
+        {
+          "case_id": "D10-AUT-C",
+          "domain": "Automata & Computation",
+          "question_type": "C_prereq_relation",
+          "query": "How do finite automata and context-free grammars relate to Turing machines?",
+          "historical_after_route": "MULTI_CONCEPT",
+          "observed_mode": 6,
+          "response_status": "SUPPORTED",
+          "observed_route": "MULTI_CONCEPT",
+          "http_status": 200,
+          "citations_count": 2,
+          "evidence_ids": [
+            "papers/Willard2023_Outlines.pdf::chunk_001",
+            "textbooks/introduction_to_automata_theory_hopcroft.pdf"
+          ],
+          "latency_ms": 12172.3,
+          "error": null
+        },
+        {
+          "case_id": "D10-MTH-A",
+          "domain": "Mathematics for Computing",
+          "question_type": "A_definition",
+          "query": "What is Singular Value Decomposition (SVD) in linear algebra?",
+          "historical_after_route": "GRAPH_SYNTHESIS",
+          "observed_mode": 3,
+          "response_status": "SUPPORTED",
+          "observed_route": "GRAPH_SYNTHESIS",
+          "http_status": 200,
+          "citations_count": 3,
+          "evidence_ids": [
+            "textbooks/Deisenroth_Math_For_ML.pdf",
+            "papers/Hu2021_LoRA.pdf",
+            "papers/Kwon2023_vLLM.pdf"
+          ],
+          "latency_ms": 6561.0,
+          "error": null
+        },
+        {
+          "case_id": "D10-MTH-B",
+          "domain": "Mathematics for Computing",
+          "question_type": "B_technical_evidence",
+          "query": "How do eigenvalues and eigenvectors diagonalize a symmetric matrix?",
+          "historical_after_route": "GRAPH_SYNTHESIS",
+          "observed_mode": 2,
+          "response_status": "SUPPORTED",
+          "observed_route": "GRAPH_SYNTHESIS",
+          "http_status": 200,
+          "citations_count": 3,
+          "evidence_ids": [
+            "papers/Kipf2016_GCN.pdf",
+            "papers/Kipf2016_GCN.pdf",
+            "papers/Krizhevsky2012_AlexNet.pdf"
+          ],
+          "latency_ms": 17235.0,
+          "error": null
+        },
+        {
+          "case_id": "D10-MTH-C",
+          "domain": "Mathematics for Computing",
+          "question_type": "C_prereq_relation",
+          "query": "What linear algebra concepts are prerequisites for Principal Component Analysis (PCA)?",
+          "historical_after_route": "GRAPH_SYNTHESIS",
+          "observed_mode": 1,
+          "response_status": "SUPPORTED",
+          "observed_route": "GRAPH_SYNTHESIS",
+          "http_status": 200,
+          "citations_count": 3,
+          "evidence_ids": [
+            "papers/Real-time network security: Integrating ANN and dynamic graph-based.pdf",
+            "papers/Krizhevsky2012_AlexNet.pdf",
+            "papers/Kwon2023_vLLM.pdf"
+          ],
+          "latency_ms": 10369.2,
+          "error": null
+        },
+        {
+          "case_id": "D10-PRB-A",
+          "domain": "Probability & Statistics",
+          "question_type": "A_definition",
+          "query": "What is Bayes' theorem in probability theory?",
+          "historical_after_route": "GRAPH_SYNTHESIS",
+          "observed_mode": 9,
+          "response_status": "PARTIAL",
+          "observed_route": "GRAPH_SYNTHESIS",
+          "http_status": 200,
+          "citations_count": 2,
+          "evidence_ids": [
+            "papers/Rafailov2023_DPO.pdf::chunk_019",
+            "papers/Goodfellow2014_GAN.pdf::chunk_007"
+          ],
+          "latency_ms": 5789.6,
+          "error": null
+        },
+        {
+          "case_id": "D10-PRB-B",
+          "domain": "Probability & Statistics",
+          "question_type": "B_technical_evidence",
+          "query": "How does Maximum Likelihood Estimation (MLE) estimate Gaussian distribution parameters?",
+          "historical_after_route": "GRAPH_SYNTHESIS",
+          "observed_mode": 2,
+          "response_status": "SUPPORTED",
+          "observed_route": "GRAPH_SYNTHESIS",
+          "http_status": 200,
+          "citations_count": 3,
+          "evidence_ids": [
+            "papers/Rafailov2023_DPO.pdf::chunk_015",
+            "papers/Rafailov2023_DPO.pdf::chunk_018",
+            "papers/Goodfellow2014_GAN.pdf::chunk_003"
+          ],
+          "latency_ms": 14038.1,
+          "error": null
+        },
+        {
+          "case_id": "D10-PRB-C",
+          "domain": "Probability & Statistics",
+          "question_type": "C_prereq_relation",
+          "query": "What probability concepts are prerequisites for Kullback-Leibler divergence and variational inference?",
+          "historical_after_route": "MULTI_CONCEPT",
+          "observed_mode": 9,
+          "response_status": "PARTIAL",
+          "observed_route": "MULTI_CONCEPT",
+          "http_status": 200,
+          "citations_count": 1,
+          "evidence_ids": [
+            "papers/Kingma2013_VAE.pdf::chunk_008"
+          ],
+          "latency_ms": 12421.9,
+          "error": null
+        },
+        {
+          "case_id": "D10-SEC-A",
+          "domain": "Information Security",
+          "question_type": "A_definition",
+          "query": "What is public-key cryptography in RSA?",
+          "historical_after_route": "GENERAL_EXPLANATION",
+          "observed_mode": 8,
+          "response_status": "INSUFFICIENT",
+          "observed_route": "GRAPH_SYNTHESIS",
+          "http_status": 200,
+          "citations_count": 1,
+          "evidence_ids": [
+            "doc_cryptography_and_network_security_principles"
+          ],
+          "latency_ms": 8625.0,
+          "error": null
+        },
+        {
+          "case_id": "D10-SEC-B",
+          "domain": "Information Security",
+          "question_type": "B_technical_evidence",
+          "query": "How does a real-time network intrusion detection system (NIDS) combine ANN and dynamic graphs?",
+          "historical_after_route": "MULTI_CONCEPT",
+          "observed_mode": 11,
+          "response_status": "INSUFFICIENT",
+          "observed_route": "MULTI_CONCEPT",
+          "http_status": 200,
+          "citations_count": 1,
+          "evidence_ids": [
+            "papers/Real-time network security: Integrating ANN and dynamic graph-based.pdf"
+          ],
+          "latency_ms": 12402.2,
+          "error": null
+        },
+        {
+          "case_id": "D10-SEC-C",
+          "domain": "Information Security",
+          "question_type": "C_prereq_relation",
+          "query": "What cryptographic primitives are prerequisites for TLS handshake authentication?",
+          "historical_after_route": "GENERAL_EXPLANATION",
+          "observed_mode": 8,
+          "response_status": "INSUFFICIENT",
+          "observed_route": "GRAPH_SYNTHESIS",
+          "http_status": 200,
+          "citations_count": 0,
+          "evidence_ids": [],
+          "latency_ms": 6008.8,
+          "error": null
+        },
+        {
+          "case_id": "D10-AI-A",
+          "domain": "AI & Machine Learning",
+          "question_type": "A_definition",
+          "query": "What is Direct Preference Optimization (DPO) for language model alignment?",
+          "historical_after_route": "GRAPH_SYNTHESIS",
+          "observed_mode": 9,
+          "response_status": "PARTIAL",
+          "observed_route": "GRAPH_SYNTHESIS",
+          "http_status": 200,
+          "citations_count": 3,
+          "evidence_ids": [
+            "papers/Rafailov2023_DPO.pdf::chunk_007",
+            "papers/Rafailov2023_DPO.pdf::chunk_002",
+            "papers/Rafailov2023_DPO.pdf::chunk_026"
+          ],
+          "latency_ms": 13240.7,
+          "error": null
+        },
+        {
+          "case_id": "D10-AI-B",
+          "domain": "AI & Machine Learning",
+          "question_type": "B_technical_evidence",
+          "query": "How do Graph Attention Networks (GAT) compute attention coefficients over neighbor nodes?",
+          "historical_after_route": "GRAPH_SYNTHESIS",
+          "observed_mode": 2,
+          "response_status": "SUPPORTED",
+          "observed_route": "GRAPH_SYNTHESIS",
+          "http_status": 200,
+          "citations_count": 3,
+          "evidence_ids": [
+            "papers/Velickovic2017_GAT.pdf::chunk_002",
+            "papers/Velickovic2017_GAT.pdf::chunk_010",
+            "papers/Velickovic2017_GAT.pdf::chunk_032"
+          ],
+          "latency_ms": 14328.6,
+          "error": null
+        },
+        {
+          "case_id": "D10-AI-C",
+          "domain": "AI & Machine Learning",
+          "question_type": "C_prereq_relation",
+          "query": "What concepts are prerequisites for Denoising Diffusion Probabilistic Models (DDPM)?",
+          "historical_after_route": "GRAPH_SYNTHESIS",
+          "observed_mode": 3,
+          "response_status": "SUPPORTED",
+          "observed_route": "GRAPH_SYNTHESIS",
+          "http_status": 200,
+          "citations_count": 3,
+          "evidence_ids": [
+            "papers/Ho2020_DDPM.pdf",
+            "papers/Ho2020_DDPM.pdf",
+            "papers/Kingma2013_VAE.pdf"
+          ],
+          "latency_ms": 9078.2,
+          "error": null
+        },
+        {
+          "case_id": "D10-SE-A",
+          "domain": "Software Engineering",
+          "question_type": "A_definition",
+          "query": "What is Agile software development and iterative sprint planning?",
+          "historical_after_route": "MULTI_CONCEPT",
+          "observed_mode": 11,
+          "response_status": "INSUFFICIENT",
+          "observed_route": "MULTI_CONCEPT",
+          "http_status": 200,
+          "citations_count": 0,
+          "evidence_ids": [],
+          "latency_ms": 202.2,
+          "error": null
+        },
+        {
+          "case_id": "D10-SE-B",
+          "domain": "Software Engineering",
+          "question_type": "B_technical_evidence",
+          "query": "How does requirements engineering validate functional versus non-functional specifications?",
+          "historical_after_route": "DISCONNECTED",
+          "observed_mode": 11,
+          "response_status": "INSUFFICIENT",
+          "observed_route": "DISCONNECTED",
+          "http_status": 200,
+          "citations_count": 0,
+          "evidence_ids": [],
+          "latency_ms": 671.5,
+          "error": null
+        },
+        {
+          "case_id": "D10-SE-C",
+          "domain": "Software Engineering",
+          "question_type": "C_prereq_relation",
+          "query": "What software engineering phases are prerequisites for integration testing and continuous delivery?",
+          "historical_after_route": "GENERAL_EXPLANATION",
+          "observed_mode": 11,
+          "response_status": "INSUFFICIENT",
+          "observed_route": "MULTI_CONCEPT",
+          "http_status": 200,
+          "citations_count": 0,
+          "evidence_ids": [],
+          "latency_ms": 7505.6,
+          "error": null
+        },
+        {
+          "case_id": "D10-COA-A",
+          "domain": "Computer Architecture",
+          "question_type": "A_definition",
+          "query": "What is instruction pipelining in CPU architecture?",
+          "historical_after_route": "GENERAL_EXPLANATION",
+          "observed_mode": 11,
+          "response_status": "INSUFFICIENT",
+          "observed_route": "GRAPH_SYNTHESIS",
+          "http_status": 200,
+          "citations_count": 1,
+          "evidence_ids": [
+            "doc_computer_system_architecture_revised_3_e"
+          ],
+          "latency_ms": 7208.5,
+          "error": null
+        },
+        {
+          "case_id": "D10-COA-B",
+          "domain": "Computer Architecture",
+          "question_type": "B_technical_evidence",
+          "query": "How do data hazards and branch prediction affect five-stage RISC pipeline throughput?",
+          "historical_after_route": "MULTI_CONCEPT",
+          "observed_mode": 11,
+          "response_status": "INSUFFICIENT",
+          "observed_route": "MULTI_CONCEPT",
+          "http_status": 200,
+          "citations_count": 1,
+          "evidence_ids": [
+            "doc_computer_system_architecture_revised_3_e"
+          ],
+          "latency_ms": 11969.2,
+          "error": null
+        },
+        {
+          "case_id": "D10-COA-C",
+          "domain": "Computer Architecture",
+          "question_type": "C_prereq_relation",
+          "query": "What computer architecture concepts are prerequisites for cache coherence protocols?",
+          "historical_after_route": "GENERAL_EXPLANATION",
+          "observed_mode": 11,
+          "response_status": "INSUFFICIENT",
+          "observed_route": "GRAPH_SYNTHESIS",
+          "http_status": 200,
+          "citations_count": 0,
+          "evidence_ids": [],
+          "latency_ms": 9355.3,
+          "error": null
+        }
+      ]
+    }
+  }
+}

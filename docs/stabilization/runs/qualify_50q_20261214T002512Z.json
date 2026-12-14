@@ -1,0 +1,55 @@
+{
+  "generated_at_utc": "2026-12-14T00:25:12.053567+00:00",
+  "status": "NOT_QUALIFIED",
+  "instrument_hashes": {
+    "queries_heldout_50.json": {
+      "actual": "9e39430942b4f00d34911848cbe61a96532c29ffaee76f0d82ce69496f71103a",
+      "expected": "9e39430942b4f00d34911848cbe61a96532c29ffaee76f0d82ce69496f71103a"
+    },
+    "passage_qrels.json": {
+      "actual": "b3e55ab147907940c6cd90ea5273284558037363066c4cfdd199efa0743bc8a2",
+      "expected": "b3e55ab147907940c6cd90ea5273284558037363066c4cfdd199efa0743bc8a2"
+    },
+    "qrels.tsv": {
+      "actual": "ffb36798d9340f7d4cb122d65afd2dec55811e6650754a397d91a90751c968a1",
+      "expected": "ffb36798d9340f7d4cb122d65afd2dec55811e6650754a397d91a90751c968a1"
+    }
+  },
+  "counts": {
+    "total_questions": 50,
+    "nominally_supported": 38,
+    "unsupported": 12,
+    "v5_answerable": 0,
+    "human_gold_answers": 0,
+    "human_gold_citations": 0,
+    "algorithmic_candidate_qrels": 445,
+    "v5_serving_eligible_passages": 0,
+    "v5_accepted_semantic_edges": 0
+  },
+  "exact_normalized_overlaps": {
+    "with_day6_36q": 0,
+    "with_d10_36q": 0,
+    "with_diagnostic_24q": 0
+  },
+  "experimental_arms": {
+    "A_ordinary_abstention": "IMPLEMENTED_DIAGNOSTIC_ONLY",
+    "B_unrestricted_graph_sim": "BLOCKED_FROM_SERVING",
+    "C_related_concept_retry": "IMPLEMENTED_FIXTURE_ONLY",
+    "D_evidence_qualified_post_abstention": "UNAVAILABLE"
+  },
+  "gates": {
+    "frozen_hashes_intact": true,
+    "zero_diagnostic_leakage": true,
+    "v5_corpus_serving_eligible": false,
+    "human_gold_answers_complete": false,
+    "human_gold_citations_complete": false,
+    "human_qrels_available": false,
+    "arm_d_qualified_graph_available": false
+  },
+  "blocking_reasons": [
+    "ZERO_V5_SERVING_ELIGIBLE_PASSAGES",
+    "MISSING_HUMAN_GOLD_ANSWERS (0/50)",
+    "ALGORITHMIC_QRELS_ONLY (445 positive labels)",
+    "ARM_D_UNAVAILABLE_ZERO_ACCEPTED_GRAPH_EDGES"
+  ]
+}
