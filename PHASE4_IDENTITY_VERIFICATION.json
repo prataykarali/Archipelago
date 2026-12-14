@@ -1,0 +1,25 @@
+{
+  "schema_version": "phase4_identity_verification_v1",
+  "generated_at_utc": "2026-12-14T06:20:57Z",
+  "authoritative_passages_sha256": "902626255e9647212a0dd326d00b3da8a615d11bbf691a11cd0a66a93b0646e7",
+  "identity_reconciliation": {
+    "total_passages": 23352,
+    "status_counts": {
+      "ALREADY_HAS_DOCUMENT_ID": 5452,
+      "PROPOSED_EXACT_SHA_BACKFILL": 10044,
+      "UNRESOLVED_UNMANIFESTED_SOURCE": 4992,
+      "UNRESOLVED_EDITION_DRIFT": 2864
+    },
+    "source_counts": {
+      "ALREADY_HAS_DOCUMENT_ID": 5,
+      "PROPOSED_EXACT_SHA_BACKFILL": 53,
+      "UNRESOLVED_UNMANIFESTED_SOURCE": 18,
+      "UNRESOLVED_EDITION_DRIFT": 4
+    },
+    "dev_staged_total_in_safe_index": 13504,
+    "dev_staged_in_unresolved_22_sources": 7259
+  },
+  "reconciles_to_23352": true,
+  "reversible": true,
+  "applied_to_authoritative_corpus": false
+}

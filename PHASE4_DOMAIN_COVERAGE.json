@@ -1,0 +1,99 @@
+{
+  "canonical_domains_12": {
+    "os": {
+      "proposed_raw_mapped_passages": 1811,
+      "proposed_raw_mapped_dev_staged_passages": 1707,
+      "serving_eligible_passages": 0
+    },
+    "dbms": {
+      "proposed_raw_mapped_passages": 538,
+      "proposed_raw_mapped_dev_staged_passages": 354,
+      "serving_eligible_passages": 0
+    },
+    "dsa": {
+      "proposed_raw_mapped_passages": 1654,
+      "proposed_raw_mapped_dev_staged_passages": 0,
+      "serving_eligible_passages": 0
+    },
+    "net": {
+      "proposed_raw_mapped_passages": 2427,
+      "proposed_raw_mapped_dev_staged_passages": 2427,
+      "serving_eligible_passages": 0
+    },
+    "cmp": {
+      "proposed_raw_mapped_passages": 0,
+      "proposed_raw_mapped_dev_staged_passages": 0,
+      "serving_eligible_passages": 0
+    },
+    "aut": {
+      "proposed_raw_mapped_passages": 0,
+      "proposed_raw_mapped_dev_staged_passages": 0,
+      "serving_eligible_passages": 0
+    },
+    "math": {
+      "proposed_raw_mapped_passages": 6857,
+      "proposed_raw_mapped_dev_staged_passages": 4210,
+      "serving_eligible_passages": 0
+    },
+    "prob": {
+      "proposed_raw_mapped_passages": 226,
+      "proposed_raw_mapped_dev_staged_passages": 226,
+      "serving_eligible_passages": 0
+    },
+    "sec": {
+      "proposed_raw_mapped_passages": 0,
+      "proposed_raw_mapped_dev_staged_passages": 0,
+      "serving_eligible_passages": 0
+    },
+    "ai": {
+      "proposed_raw_mapped_passages": 3184,
+      "proposed_raw_mapped_dev_staged_passages": 305,
+      "serving_eligible_passages": 0
+    },
+    "se": {
+      "proposed_raw_mapped_passages": 1379,
+      "proposed_raw_mapped_dev_staged_passages": 1379,
+      "serving_eligible_passages": 0
+    },
+    "coa": {
+      "proposed_raw_mapped_passages": 754,
+      "proposed_raw_mapped_dev_staged_passages": 445,
+      "serving_eligible_passages": 0
+    }
+  },
+  "empty_ingested_canonical_domains": [
+    "cmp",
+    "aut",
+    "sec"
+  ],
+  "zero_dev_staged_raw_domains": [
+    "algorithms",
+    "data_structures",
+    "Artificial Intelligence",
+    "Machine Learning"
+  ],
+  "unresolved_or_isolated_raw_domains": {
+    "DSA_Discrete_Mathematics": {
+      "passages": 531,
+      "dev_staged": 490,
+      "status": "PER_PAPER_SPLIT_PROPOSED"
+    },
+    "Distributed Systems": {
+      "passages": 1607,
+      "dev_staged": 1607,
+      "status": "ISOLATED_PENDING_OWNER_DECISION"
+    },
+    "Statistics": {
+      "passages": 1595,
+      "dev_staged": 192,
+      "status": "UNRESOLVED (options: prob | math)"
+    },
+    "Information Retrieval": {
+      "passages": 789,
+      "dev_staged": 162,
+      "status": "UNRESOLVED (options: ai | standalone_ir | noncanonical_ir)"
+    }
+  },
+  "total_ingested_passages": 23352,
+  "reconciles_to_23352": true
+}

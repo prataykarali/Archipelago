@@ -1,0 +1,2 @@
+track,blind_item_id,rev_a_label,rev_b_label,rev_a_evidence_or_passages,rev_b_evidence_or_passages,disagreement_type,adjudicated_label,adjudicated_direction_or_mode,adjudicated_evidence_ids,adjudication_rationale,adjudicator_id,adjudication_timestamp_utc
+TRACK_A_GRAPH | TRACK_B_QUERY (example row schema — replace or append rows),,,,,,,,,,,,

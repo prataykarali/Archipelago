@@ -1,0 +1,90 @@
+{
+  "schema_version": "phase4_evaluation_split_manifest_v1",
+  "generated_at_utc": "2026-12-14T06:20:57Z",
+  "frozen_snapshot_binding": {
+    "v5_passages_sha256_prefix": "902626255e964721",
+    "v5_kuzu_sha256_prefix": "05b00dabb29621f2",
+    "live_chat_legacy_corpus_sha256_prefix": "9fef26a62f23e86b",
+    "live_fixture_graph_sha256_prefix": "4f6861e6131cbccd"
+  },
+  "instruments": {
+    "day6_golden_36q": {
+      "path": "tests/evaluation/golden_queries.yaml",
+      "sha256": "50166f16de00deefe5defeaab0a9e9e8e86d48e9557bffa7164d59a1cfe5c7a3",
+      "role": "DEV_DIAGNOSTIC_ONLY",
+      "total": 36,
+      "clean_count": 34,
+      "excluded_contaminated_ids": [
+        "DAY6-22",
+        "DAY6-24"
+      ],
+      "supported_concept_overlap_ids_vs_50q": [
+        "DAY6-01",
+        "DAY6-05",
+        "DAY6-07",
+        "DAY6-08",
+        "DAY6-11",
+        "DAY6-12",
+        "DAY6-15",
+        "DAY6-16",
+        "DAY6-28"
+      ],
+      "historical_clean_mode_baseline": "21/34 (61.76%, response-mode agreement only, not answer correctness)"
+    },
+    "d10_original_36q": {
+      "path": "docs/sigir/D10_S3_ANSWERING_BEFORE_AFTER_36Q.csv",
+      "sha256": "c10a7da52aabf8e31ceb167b6bb856155065170e2a48a12d54dfec50be7e7f99",
+      "role": "LEGACY_BASELINE_ONLY",
+      "total": 36,
+      "v5_answerable": 0
+    },
+    "diag24": {
+      "path": "tests/evaluation/diagnostic_24q.yaml",
+      "sha256": "c796d8f450c62e0fadccb63e99a8e457abc58434ccaab0f215f722335e51b4ae",
+      "role": "GAP_PROBE_CONTAINS_UNREPORTED_LEAKAGE",
+      "total": 24,
+      "clean_count": 22,
+      "excluded_leakage_ids": [
+        "DIAG24-08",
+        "DIAG24-14"
+      ]
+    },
+    "protected_50q": {
+      "path": "research/d5_sigir_evaluation/queries_heldout_50.json",
+      "sha256": "9e39430942b4f00d34911848cbe61a96532c29ffaee76f0d82ce69496f71103a",
+      "role": "PROTECTED_LOCKED_NOT_QUALIFIED",
+      "total": 50,
+      "supported_count": 38,
+      "unsupported_count": 12,
+      "v5_answerable_supported": 0,
+      "algorithmic_qrels_count": 445,
+      "human_judgments": 0,
+      "leakage_edges_id_only": [
+        "DAY6-22 <-> Q39",
+        "DAY6-24 <-> Q49",
+        "DIAG24-08 <-> Q41",
+        "DIAG24-14 <-> Q01",
+        "22-welcome-suggestions.js:14 <-> Q45 (remediated in Phase 4 Batch 3)"
+      ]
+    }
+  },
+  "human_gold_diagnostic_pack": {
+    "total_queries": 92,
+    "breakdown": {
+      "DAY6_CLEAN_34": 34,
+      "D10_ORIGINAL_36": 36,
+      "DIAG24_CLEAN_22": 22
+    },
+    "protected_50q_included": 0
+  },
+  "recommended_inferential_benchmark_design": {
+    "target_min_total": 160,
+    "regimes": [
+      "FULLY_SUPPORTED (>=40)",
+      "PARTIALLY_SUPPORTED (>=40)",
+      "CONFLICTING (>=40)",
+      "UNSUPPORTED_ABSTENTION (>=40)"
+    ],
+    "independence_caps": "max 1 query per concept pair; max 2 queries per source"
+  }
+}

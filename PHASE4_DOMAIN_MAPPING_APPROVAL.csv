@@ -1,0 +1,32 @@
+row_type,raw_domain,source_id,source_count,passage_count,dev_staged_passage_count,proposed_domain,mapping_type,rationale,owner_approval_status
+RAW_DOMAIN,discrete_mathematics,3_SOURCES,3,3798,3795,math,exact,Discrete mathematics mapped to Mathematics for Computing (math).,PENDING_OWNER_APPROVAL
+RAW_DOMAIN,Computer Networks,8_SOURCES,8,2427,2427,net,exact,Direct match to canonical net.,PENDING_OWNER_APPROVAL
+RAW_DOMAIN,Machine Learning,3_SOURCES,3,2085,0,ai,broad,Broad CS curriculum consolidation under AI & ML (ai).,PENDING_OWNER_APPROVAL
+RAW_DOMAIN,Operating Systems,4_SOURCES,4,1811,1707,os,exact,Direct match to canonical os.,PENDING_OWNER_APPROVAL
+RAW_DOMAIN,Linear Algebra,4_SOURCES,4,1676,232,math,broad,Foundational mathematical prerequisite mapped to math.,PENDING_OWNER_APPROVAL
+RAW_DOMAIN,Distributed Systems,3_SOURCES,3,1607,1607,ISOLATED_PENDING_OWNER_DECISION,isolated,"1,607 passages across 3 sources; kept isolated from os/net/ai until owner decides.",OWNER_DECISION_REQUIRED
+RAW_DOMAIN,Statistics,4_SOURCES,4,1595,192,UNRESOLVED (options: prob | math),unresolved,Compare Probability & Statistics (prob) vs Mathematics for Computing (math).,OWNER_DECISION_REQUIRED
+RAW_DOMAIN,Optimization,4_SOURCES,4,1383,183,math,broad,Mathematical optimization mapped to math.,PENDING_OWNER_APPROVAL
+RAW_DOMAIN,Software Engineering,4_SOURCES,4,1379,1379,se,exact,Direct match to canonical se.,PENDING_OWNER_APPROVAL
+RAW_DOMAIN,algorithms,1_SOURCES,1,1116,0,dsa,exact,Algorithms mapped to Data Structures & Algorithms (dsa).,PENDING_OWNER_APPROVAL
+RAW_DOMAIN,Information Retrieval,4_SOURCES,4,789,162,UNRESOLVED (options: ai | standalone_ir | noncanonical_ir),unresolved,SIGIR core area; do not auto-fold into ai without owner sign-off.,OWNER_DECISION_REQUIRED
+RAW_DOMAIN,Computer Architecture,6_SOURCES,6,754,445,coa,exact,Direct match to canonical coa.,PENDING_OWNER_APPROVAL
+RAW_DOMAIN,Computer Vision,5_SOURCES,5,558,124,ai,broad,Broad CS curriculum consolidation under AI & ML (ai).,PENDING_OWNER_APPROVAL
+RAW_DOMAIN,Database Systems,7_SOURCES,7,538,354,dbms,exact,Direct match to canonical dbms.,PENDING_OWNER_APPROVAL
+RAW_DOMAIN,data_structures,1_SOURCES,1,538,0,dsa,exact,Data structures mapped to Data Structures & Algorithms (dsa).,PENDING_OWNER_APPROVAL
+RAW_DOMAIN,DSA_Discrete_Mathematics,10_SOURCES,10,531,490,PER_PAPER_SPLIT_PROPOSED,cross_domain,10 LIPIcs papers assessed individually below; do not merge wholesale.,OWNER_DECISION_REQUIRED
+RAW_DOMAIN,Artificial Intelligence,2_SOURCES,2,265,0,ai,exact,Direct match to canonical ai.,PENDING_OWNER_APPROVAL
+RAW_DOMAIN,Probability,3_SOURCES,3,226,226,prob,exact,Direct match to canonical prob.,PENDING_OWNER_APPROVAL
+RAW_DOMAIN,Deep Learning,2_SOURCES,2,148,53,ai,broad,Broad CS curriculum consolidation under AI & ML (ai).,PENDING_OWNER_APPROVAL
+RAW_DOMAIN,Natural Language Processing,2_SOURCES,2,128,128,ai,broad,Broad CS curriculum consolidation under AI & ML (ai).,PENDING_OWNER_APPROVAL
+RAW_DOMAIN,UNASSIGNED,43_SOURCES,43,0,0,UNKNOWN,unassigned,43 declared-only PDFs with 0 ingested passages; never defaulted to ai.,OWNER_DECISION_REQUIRED
+DSA_DM_PAPER,DSA_Discrete_Mathematics,LIPICS-CP-2022-26,1,35,35,cross_domain,per_paper_low_confidence,From Cliques to Colorings and Back Again: Constraint programming & SAT reductions between clique and graph coloring; bridges combinatorial optimization (math) and search algorithms (dsa).,OWNER_DECISION_REQUIRED
+DSA_DM_PAPER,DSA_Discrete_Mathematics,LIPICS-ESA-2018-43,1,50,50,dsa,per_paper_high_confidence,Round-Hashing for Data Storage: Distributed Servers and External-Memory Tables: External-memory round-hashing data structure for distributed key-value storage; core data structures/algorithms contribution.,OWNER_DECISION_REQUIRED
+DSA_DM_PAPER,DSA_Discrete_Mathematics,LIPICS-ESA-2024-84,1,60,60,dsa,per_paper_high_confidence,"Insights into (k, ρ)-Shortcutting Algorithms: Graph shortcutting algorithms for reachability/diameter bounds; graph algorithms contribution.",OWNER_DECISION_REQUIRED
+DSA_DM_PAPER,DSA_Discrete_Mathematics,LIPICS-ESA-2025-81,1,56,56,dsa,per_paper_high_confidence,An O(nlog n) Algorithm for Single-Source Shortest Paths in Disk Graphs: O(n log n) deterministic shortest-path algorithm in unit/disk intersection graphs; geometric graph algorithm.,OWNER_DECISION_REQUIRED
+DSA_DM_PAPER,DSA_Discrete_Mathematics,LIPICS-ISAAC-2022-4,1,81,81,cross_domain,per_paper_medium_confidence,Algorithms for Coloring Reconfiguration Under Recolorability Digraphs: Combinatorial reconfiguration complexity & structural characterizations on recolorability digraphs; spans graph theory (math) and PSPACE/polynomial algorithms (dsa).,OWNER_DECISION_REQUIRED
+DSA_DM_PAPER,DSA_Discrete_Mathematics,LIPICS-SEA-2020-25,1,41,0,dsa,per_paper_high_confidence,Zipping Segment Trees: Zipping segment trees geometric data structure for orthogonal stabbing/range queries; experimental algorithms.,OWNER_DECISION_REQUIRED
+DSA_DM_PAPER,DSA_Discrete_Mathematics,LIPICS-SEA-2021-3,1,51,51,dsa,per_paper_high_confidence,Fast and Robust Vectorized In-Place Sorting of Primitive Types: SIMD/vectorized in-place array sorting algorithms; core sorting algorithms contribution.,OWNER_DECISION_REQUIRED
+DSA_DM_PAPER,DSA_Discrete_Mathematics,LIPICS-SEA-2025-23,1,46,46,dsa,per_paper_high_confidence,Elias-Fano Compression for Space-Efficient Rank and Select Structures: Succinct rank/select data structures via Elias-Fano compression; algorithm engineering & data structures.,OWNER_DECISION_REQUIRED
+DSA_DM_PAPER,DSA_Discrete_Mathematics,LIPICS-SEA-2026-18,1,49,49,dsa,per_paper_high_confidence,DeltaSort: Incremental Sorting of Arrays with Known Updates: DeltaSort incremental sorting algorithm for partially sorted arrays with known updates.,OWNER_DECISION_REQUIRED
+DSA_DM_PAPER,DSA_Discrete_Mathematics,LIPICS-STACS-2023-36,1,62,62,dsa,per_paper_high_confidence,Dynamic Maintenance of Monotone Dynamic Programs and Applications: Dynamic algorithms maintaining monotone dynamic programs under updates.,OWNER_DECISION_REQUIRED
