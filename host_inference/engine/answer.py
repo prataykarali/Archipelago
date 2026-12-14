@@ -1060,7 +1060,7 @@ class Engine:
                 else str((provider_err or {}).get("error_type") or "unavailable")
             )
             prov_status = "not_configured" if config is None else "unavailable"
-            has_evidence = bool(payload.get("citations")) and bool(payload.get("anchor_concept"))
+            has_evidence = has_verified_full_text_citations(payload.get("citations")) and bool(payload.get("anchor_concept"))
             payload["synthesis_mode"] = "provider_unavailable_fallback"
             payload["provider"] = "unavailable"
             payload["provider_status"] = prov_status

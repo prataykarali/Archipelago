@@ -687,7 +687,13 @@ def select_evidence_citations(
     query: str,
     max_citations: int = MAX_ANCHOR_CITATIONS,
 ) -> list[dict[str, Any]]:
-    """Select anchor-relevant citations without padding or neighborhood dilution."""
+    """Select anchor-relevant citations without padding or neighborhood dilution.
+
+    An incidentally-matched anchor (query mentions the anchor name but is about
+    a different topic) must not have its sources cited as evidence.  The top
+    source is therefore required to show direct lexical overlap with the query's
+    non-anchor tokens, not merely with the anchor's own label.
+    """
     if not anchor_cid or anchor_cid not in graph.nodes:
         return []
 
@@ -714,6 +720,17 @@ def select_evidence_citations(
         collected.append(rec)
         return True
 
+    # Query tokens that are NOT part of the anchor/concept label.  Used to
+    # reject incidentally-matched anchors (e.g. query mentions "B+ tree" but is
+    # actually about learned indexes).
+    q_toks = _distinctive_tokens(query)
+    anchor_label = f"{anchor_cid.replace('_', ' ')} {graph.label(anchor_cid)}"
+    anchor_toks = _distinctive_tokens(anchor_label)
+    non_anchor_toks = q_toks - anchor_toks
+
+    def _passage_toks(src: dict[str, Any]) -> set[str]:
+        return set(tokens(str(src.get("text_passage") or "")))
+
     primary_doc = ""
     is_paging_query = anchor_cid == "paging" or bool(_PAGING_QUERY_RE.search(query or ""))
     for rank_idx, (total_score, overlap, src) in enumerate(scored_anchor):
@@ -723,6 +740,23 @@ def select_evidence_citations(
         if is_paging_query and "06_address_spaces" in src_doc.lower() and collected:
             continue
         if rank_idx == 0:
+            # Reject off-topic top source: it must show direct lexical
+            # overlap with the query's non-anchor tokens (not merely the
+            # anchor's own label).  Otherwise an incidentally-matched anchor
+            # (e.g. query mentions "b+tree" but is about learned indexes)
+            # would have its sources cited as evidence.  Require at least
+            # three non-anchor token overlaps or one non-anchor bigram match.
+            if non_anchor_toks:
+                src_toks = _passage_toks(src)
+                tok_overlap = len(non_anchor_toks & src_toks)
+                src_text = str(src.get("text_passage") or "").lower()
+                non_anchor_bigrams = [
+                    bg for bg in _query_bigrams(query)
+                    if not all(w in anchor_toks for w in bg.split())
+                ]
+                bg_overlap = sum(1 for bg in non_anchor_bigrams if bg in src_text)
+                if tok_overlap < 3 and bg_overlap < 1:
+                    continue
             if _try_append(anchor_cid, src):
                 primary_doc = src_doc
             continue
