@@ -1,0 +1,22 @@
+raw_domain,source_count,passage_count,proposed_domain,mapping_type,rationale,confidence,owner_decision_required
+discrete_mathematics,3,3798,math,exact,Discrete math subdiscipline under math.,HIGH,YES
+Computer Networks,8,2427,net,exact,Direct match to canonical net.,HIGH,YES
+Machine Learning,3,2085,ai,broad,Folded under AI & Machine Learning.,MEDIUM,YES
+Operating Systems,4,1811,os,exact,Direct match to canonical os.,HIGH,YES
+Linear Algebra,4,1676,math,broad,Foundational math topic under math.,HIGH,YES
+Distributed Systems,3,1607,ISOLATED_PENDING_OWNER_DECISION,unresolved,"1,607 staged passages across 3 sources; kept isolated from os/net/ai until Decision B.",LOW,YES
+Statistics,4,1595,UNRESOLVED (prob vs math),unresolved,Either merges into Probability & Statistics (prob) or Mathematics for Computing (math).,LOW,YES
+Optimization,4,1383,math,broad,Mathematical optimization under math.,MEDIUM,YES
+Software Engineering,4,1379,se,exact,Direct match to canonical se.,HIGH,YES
+algorithms,1,1116,dsa,exact,Algorithms subdiscipline under dsa.,HIGH,YES
+Information Retrieval,4,789,UNRESOLVED (ai vs standalone_ir),unresolved,Do not auto-map to ai; core SIGIR track may require separate domain or explicit ai alias approval.,LOW,YES
+Computer Architecture,6,754,coa,exact,Direct match to canonical coa.,HIGH,YES
+Computer Vision,5,558,ai,broad,Folded under AI & Machine Learning.,MEDIUM,YES
+Database Systems,7,538,dbms,exact,Direct match to canonical dbms.,HIGH,YES
+data_structures,1,538,dsa,exact,Data structures subdiscipline under dsa.,HIGH,YES
+DSA_Discrete_Mathematics,10,531,UNRESOLVED_CROSS_DOMAIN (dsa vs math),cross_domain,10 LIPIcs papers span algorithms/graphs/complexity and discrete math; requires per-source split.,LOW,YES
+Artificial Intelligence,2,265,ai,exact,Direct match to canonical ai.,HIGH,YES
+Probability,3,226,prob,exact,Direct match to canonical prob.,HIGH,YES
+Deep Learning,2,148,ai,broad,Folded under AI & Machine Learning.,MEDIUM,YES
+Natural Language Processing,2,128,ai,broad,Folded under AI & Machine Learning.,MEDIUM,YES
+UNASSIGNED,43,0,UNKNOWN,unresolved,43 declared-only PDFs with 0 ingested passages and unannotated domain.,NONE,YES

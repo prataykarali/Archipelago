@@ -1,0 +1,190 @@
+{
+  "schema_version": "phase3_verification_receipts_v1",
+  "generated_at_utc": "2026-12-14T05:55:58Z",
+  "scratch_dir": "/home/pratay-karali/.gemini/antigravity/brain/7d8b48c4-2805-4dd7-8a1e-6309dea36642/scratch",
+  "artifact_verification": {
+    "total_register_rows": 825,
+    "downloaded_hashed_rows": 642,
+    "undownloaded_large_rows": 183,
+    "classification_counts": {
+      "UNRESOLVED": 176,
+      "CONTENT_VERIFIED_NO_REFERENCE_HASH": 487,
+      "HASH_MATCHED_TO_PINNED_RELEASE": 106,
+      "CORRUPT": 1,
+      "STALE": 4,
+      "HASH_MATCHED_TO_LOCAL_FROZEN_COPY": 2,
+      "PROBABLE_DUPLICATE_UNVERIFIED": 49
+    }
+  },
+  "colab_notebooks": {
+    "total_inspected": 10,
+    "archipelago_v5_notebooks": 9,
+    "notebooks_with_outputs": 10
+  },
+  "corpus_reconciliation": {
+    "total_registry_rows": 123,
+    "ingested_sources_in_jsonl": 80,
+    "total_passages_jsonl": 23352,
+    "safe_passage_row_index_count": 13504,
+    "missing_document_id_passages": 17900,
+    "missing_doc_id_with_document_sha256": 17900,
+    "missing_doc_id_with_pinned_pdf_sha_match": 10044,
+    "missing_by_origin": {
+      "{'directory': '/content/drive/MyDrive/archipelago/aake_v1/ingestion/v5_day01papers_ingestion_20261201T064849_561692Z', 'segment': 'day01_papers'}": 531,
+      "None": 17369
+    },
+    "missing_by_domain": {
+      "DSA_Discrete_Mathematics": 531,
+      "Operating Systems": 1811,
+      "Computer Architecture": 754,
+      "Computer Networks": 2427,
+      "Database Systems": 538,
+      "Software Engineering": 1379,
+      "Distributed Systems": 1607,
+      "Linear Algebra": 1676,
+      "Probability": 226,
+      "Statistics": 1595,
+      "Optimization": 1383,
+      "Artificial Intelligence": 265,
+      "Machine Learning": 2085,
+      "Deep Learning": 148,
+      "Natural Language Processing": 128,
+      "Computer Vision": 558,
+      "Information Retrieval": 789
+    },
+    "passage_domain_counts": {
+      "algorithms": 1116,
+      "discrete_mathematics": 3798,
+      "data_structures": 538,
+      "DSA_Discrete_Mathematics": 531,
+      "Operating Systems": 1811,
+      "Computer Architecture": 754,
+      "Computer Networks": 2427,
+      "Database Systems": 538,
+      "Software Engineering": 1379,
+      "Distributed Systems": 1607,
+      "Linear Algebra": 1676,
+      "Probability": 226,
+      "Statistics": 1595,
+      "Optimization": 1383,
+      "Artificial Intelligence": 265,
+      "Machine Learning": 2085,
+      "Deep Learning": 148,
+      "Natural Language Processing": 128,
+      "Computer Vision": 558,
+      "Information Retrieval": 789
+    },
+    "passage_domain_source_counts": {
+      "algorithms": 1,
+      "discrete_mathematics": 3,
+      "data_structures": 1,
+      "DSA_Discrete_Mathematics": 10,
+      "Operating Systems": 4,
+      "Computer Architecture": 6,
+      "Computer Networks": 8,
+      "Database Systems": 7,
+      "Software Engineering": 4,
+      "Distributed Systems": 3,
+      "Linear Algebra": 4,
+      "Probability": 3,
+      "Statistics": 4,
+      "Optimization": 4,
+      "Artificial Intelligence": 2,
+      "Machine Learning": 3,
+      "Deep Learning": 2,
+      "Natural Language Processing": 2,
+      "Computer Vision": 5,
+      "Information Retrieval": 4
+    },
+    "ule_exclusions_type_count": 42,
+    "non_lfs_ostep_inline_pdfs": {
+      "sigir2027_verified_v5/documents/books/ostep_three_easy_pieces/06_Address_Spaces.pdf": "c57de8420ea7bc8afbca5ce3ba92bcc0b32d5f719f4ab613dd9ceb698d537acc",
+      "sigir2027_verified_v5/documents/books/ostep_three_easy_pieces/00_Dialogue.pdf": "eb985b86c08584508ad0731b94a84d28a5c0e8004f5cd4475f722504c0e509b4"
+    }
+  },
+  "fix07_integrity": {
+    "total_slots": 1728,
+    "accepted": 0,
+    "lanes": {
+      "DEFER_DIAGNOSTIC_FLAG": 576,
+      "STANDARD_PILOT_PENDING_QUALIFICATION": 864,
+      "DEFER_DRAFT_IDENTITY": 288
+    },
+    "relations": {
+      "REQUIRES": 288,
+      "ENABLES": 288,
+      "USES": 288,
+      "PART_OF": 288,
+      "CONTRASTS_WITH": 288,
+      "RELATED_TO": 288
+    },
+    "nli_ge_08": 425,
+    "cpl_requires_ge_05": 59,
+    "total_evidence_id_refs": 2832,
+    "best_evidence_id_e_prefix_count": 1728,
+    "best_evidence_id_direct_in_passages_jsonl": 0,
+    "best_evidence_id_direct_in_safe_index": 0,
+    "fix05_evidence_catalogue_entries": 231,
+    "best_evidence_id_bridged_via_fix05_in_passages_jsonl": 1728,
+    "best_evidence_id_bridged_via_fix05_in_safe_index": 1728
+  },
+  "frozen_instruments": {
+    "all_match": true,
+    "files": {
+      "day6_golden_36q": {
+        "path": "tests/evaluation/golden_queries.yaml",
+        "actual_sha256": "50166f16de00deefe5defeaab0a9e9e8e86d48e9557bffa7164d59a1cfe5c7a3",
+        "expected_prefix": "50166f16de00deefe5defeaab0a9e9e8e86d48e9557bffa7164d59a1cfe5c7a3",
+        "match": true
+      },
+      "d10_original_36q": {
+        "path": "docs/sigir/D10_S3_ANSWERING_BEFORE_AFTER_36Q.csv",
+        "actual_sha256": "c10a7da52aabf8e31ceb167b6bb856155065170e2a48a12d54dfec50be7e7f99",
+        "expected_prefix": "c10a7da52aabf8e31ceb167b6bb856155065170e2a48a12d54dfec50be7e7f99",
+        "match": true
+      },
+      "diag24": {
+        "path": "tests/evaluation/diagnostic_24q.yaml",
+        "actual_sha256": "c796d8f450c62e0fadccb63e99a8e457abc58434ccaab0f215f722335e51b4ae",
+        "expected_prefix": "c796d8f450c62e0fadcc",
+        "match": true
+      },
+      "protected_50q": {
+        "path": "research/d5_sigir_evaluation/queries_heldout_50.json",
+        "actual_sha256": "9e39430942b4f00d34911848cbe61a96532c29ffaee76f0d82ce69496f71103a",
+        "expected_prefix": "9e39430942b4f00d34911848cbe61a96532c29ffaee76f0d82ce69496f71103a",
+        "match": true
+      },
+      "protected_50q_passage_qrels": {
+        "path": "research/d5_sigir_evaluation/passage_qrels.json",
+        "actual_sha256": "b3e55ab147907940c6cd90ea5273284558037363066c4cfdd199efa0743bc8a2",
+        "expected_prefix": "b3e55ab147907940c6cd",
+        "match": true
+      },
+      "protected_50q_qrels_tsv": {
+        "path": "research/d5_sigir_evaluation/qrels.tsv",
+        "actual_sha256": "ffb36798d9340f7d4cb122d65afd2dec55811e6650754a397d91a90751c968a1",
+        "expected_prefix": "ffb36798d9340f7d4cb1",
+        "match": true
+      },
+      "okf_graph_v1": {
+        "path": "host_inference/fixtures/okf_graph.json",
+        "actual_sha256": "9818ac0e8fd30e2e94afef67677267c0dfde09e9b87e83be7a582cd8bae42f76",
+        "expected_prefix": "9818ac0e8fd30e2e94afef67677267c0dfde09e9b87e83be7a582cd8bae42f76",
+        "match": true
+      },
+      "okf_graph_v2_d14": {
+        "path": "host_inference/fixtures/okf_graph_v2_d14.json",
+        "actual_sha256": "4f6861e6131cbccd7f60fa811492b20cba77fd1012acc7aecb9607f63c5c35ac",
+        "expected_prefix": "4f6861e6131cbccd7f60fa811492b20cba77fd1012acc7aecb9607f63c5c35ac",
+        "match": true
+      },
+      "okf_graph_metadata_v4_3": {
+        "path": "host_inference/fixtures/okf_graph_metadata_v4_3.json",
+        "actual_sha256": "939cc30a68cb0d0aed6e0ad0f69e29af0d7943ac263ad2f74c349e15dbaaefed",
+        "expected_prefix": "939cc30a68cb",
+        "match": true
+      }
+    }
+  }
+}
