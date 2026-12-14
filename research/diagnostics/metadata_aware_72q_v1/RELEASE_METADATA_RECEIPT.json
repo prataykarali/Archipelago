@@ -1,0 +1,137 @@
+{
+  "schema_version": "metadata_aware_72q_release_receipt_v1",
+  "captured_at_utc": "2026-12-14T07:15:12.055447+00:00",
+  "live_receipt_captured_at_utc": "2026-12-14T07:04:57.399938+00:00",
+  "deployment_url": "https://archipelago-sigir.vercel.app",
+  "git_branch": "sigir/vercel-layout-v1",
+  "deployed_commit_sha": "771ab7151167a160587a955b8fe4f0f67125ec12",
+  "frontend_build_sha": "e2bb51c193ea21c2400d9f9c3f6e4e899ad5da5c",
+  "backend_release_sha": "1127156e9b4bbd0b2dec9e271384ce7c70e60ded",
+  "manifest_commit_sha": "771ab7151167a160587a955b8fe4f0f67125ec12",
+  "corpus_release_id": "460654496f423d88",
+  "hf_pinned": {
+    "Library_books_repo": "Prataykarali/Library_books",
+    "Library_books_revision": "0bd19a9b115ddf76cb9d0a918243e5bf3a2603c7",
+    "graphier_repo": "Prataykarali/graphier",
+    "graphier_revision": "3aa89d8875c9ad673ee86c39b76fb15b57399efe"
+  },
+  "hf_candidate_branch": {
+    "branch": "sigir2027-verified-v5-1",
+    "Library_books_candidate_sha": "1a6fb1f43f9f6735019521125f3d2cbf9f6e7bc8",
+    "graphier_candidate_sha": "57b2e7931541950b526b5967bf9c2532b0154adf"
+  },
+  "graph_and_policy_versions": {
+    "runtime_graph_version": "939cc30a68cb",
+    "runtime_concepts": 631,
+    "isolated_fixture_active_edges": 1766,
+    "v5_accepted_semantic_edges": 0,
+    "v5_kuzu_candidate_slots": 945936,
+    "v5_kuzu_candidate_concepts": 22987,
+    "v5_kuzu_candidate_pairs": 78828,
+    "fix07_recovered_quarantined_slots": 1728,
+    "metadata_schema_version": "2026.12-stabilization-v1",
+    "policy_version": "FIX01H_V1",
+    "response_policy_version": "s10_12modes_v2_status",
+    "environment_schema_version": "vercel_flask_2service_v1"
+  },
+  "corpus_and_catalog_counts": {
+    "live_catalog_open_access_items": 113,
+    "v5_declared_pdfs": 105,
+    "v5_ingested_sources": 80,
+    "v5_ingested_and_declared": 62,
+    "v5_ingested_unmanifested": 18,
+    "v5_declared_only_zero_passages": 43,
+    "v5_total_passages": 23352,
+    "v5_dev_staged_passages": 13504,
+    "v5_quarantined_passages": 9848,
+    "v5_passages_missing_raw_document_id": 17900,
+    "v5_passages_exact_sha_backfill_candidates": 10044,
+    "v5_passages_unresolved_identity": 7856,
+    "v5_evidence_qualified_passages": 0,
+    "v5_serving_eligible_passages": 0,
+    "legacy_active_corpus_version": "corpus_v4_3_minimum_retest_candidate",
+    "legacy_active_passages": 364,
+    "legacy_active_documents": 7,
+    "legacy_active_sha256": "9fef26a62f23e86bb47eb62d9818b5de36b9bd0b6a1d263ac830efebde6c031b"
+  },
+  "live_endpoint_receipt_hashes": {
+    "/api/research/version": {
+      "status": 200,
+      "sha256": "86444605079653b64abbbd60ea409a87e7a80be9b3485e3a2d76571555e354e4",
+      "byte_len": 898
+    },
+    "/api/research/health": {
+      "status": 200,
+      "sha256": "786d729bae8cc00ce10651d0ae6cdf8a664acaf6c9343a2e52bd9027d92b5b65",
+      "byte_len": 699
+    },
+    "/api/health": {
+      "status": 200,
+      "sha256": "a6a8928bd1f3a035641c305a964610c22c0e1749707b68526ede4104955fad7a",
+      "byte_len": 998
+    },
+    "/api/library/data": {
+      "status": 200,
+      "sha256": "8b930cb68f0c8c60634b8496aa0c144f7352e1bf5e753384501f33690f424e94",
+      "byte_len": 232455
+    },
+    "/api/chat/suggestions": {
+      "status": 200,
+      "sha256": "d039f9bd17f4d4006792a36030be6e7173845c9fe1312b04f2a1c6f137062579",
+      "byte_len": 2121
+    }
+  },
+  "frozen_evaluation_sha256_verified": {
+    "tests/evaluation/golden_queries.yaml": {
+      "expected": "50166f16de00deefe5defeaab0a9e9e8e86d48e9557bffa7164d59a1cfe5c7a3",
+      "actual": "50166f16de00deefe5defeaab0a9e9e8e86d48e9557bffa7164d59a1cfe5c7a3",
+      "match": true
+    },
+    "docs/sigir/D10_S3_ANSWERING_BEFORE_AFTER_36Q.csv": {
+      "expected": "c10a7da52aabf8e31ceb167b6bb856155065170e2a48a12d54dfec50be7e7f99",
+      "actual": "c10a7da52aabf8e31ceb167b6bb856155065170e2a48a12d54dfec50be7e7f99",
+      "match": true
+    },
+    "tests/evaluation/diagnostic_24q.yaml": {
+      "expected": "c796d8f450c62e0fadccb63e99a8e457abc58434ccaab0f215f722335e51b4ae",
+      "actual": "c796d8f450c62e0fadccb63e99a8e457abc58434ccaab0f215f722335e51b4ae",
+      "match": true
+    },
+    "research/d5_sigir_evaluation/queries_heldout_50.json": {
+      "expected": "9e39430942b4f00d34911848cbe61a96532c29ffaee76f0d82ce69496f71103a",
+      "actual": "9e39430942b4f00d34911848cbe61a96532c29ffaee76f0d82ce69496f71103a",
+      "match": true
+    },
+    "research/d5_sigir_evaluation/passage_qrels.json": {
+      "expected": "b3e55ab147907940c6cd90ea5273284558037363066c4cfdd199efa0743bc8a2",
+      "actual": "b3e55ab147907940c6cd90ea5273284558037363066c4cfdd199efa0743bc8a2",
+      "match": true
+    },
+    "research/d5_sigir_evaluation/qrels.tsv": {
+      "expected": "ffb36798d9340f7d4cb122d65afd2dec55811e6650754a397d91a90751c968a1",
+      "actual": "ffb36798d9340f7d4cb122d65afd2dec55811e6650754a397d91a90751c968a1",
+      "match": true
+    },
+    "host_inference/fixtures/okf_graph.json": {
+      "expected": "9818ac0e8fd30e2e94afef67677267c0dfde09e9b87e83be7a582cd8bae42f76",
+      "actual": "9818ac0e8fd30e2e94afef67677267c0dfde09e9b87e83be7a582cd8bae42f76",
+      "match": true
+    },
+    "host_inference/fixtures/okf_graph_v2_d14.json": {
+      "expected": "4f6861e6131cbccd7f60fa811492b20cba77fd1012acc7aecb9607f63c5c35ac",
+      "actual": "4f6861e6131cbccd7f60fa811492b20cba77fd1012acc7aecb9607f63c5c35ac",
+      "match": true
+    },
+    "host_inference/fixtures/okf_graph_metadata_v4_3.json": {
+      "expected": "939cc30a68cb0d0aed6e0ad0f69e29af0d7943ac263ad2f74c349e15dbaaefed",
+      "actual": "939cc30a68cb0d0aed6e0ad0f69e29af0d7943ac263ad2f74c349e15dbaaefed",
+      "match": true
+    }
+  },
+  "local_vs_live_discrepancies": [
+    "Active /api/chat answers draw from legacy corpus_v4_3_minimum_retest_candidate (364 passages, 7 docs across 5 domains), whereas V5 has 23,352 candidate passages (13,504 dev-staged, 9,848 quarantined) and 0 serving-eligible passages.",
+    "Live /api/library/data open_access_domains reports net=0, coa=0, aut=0, cmp=1, sec=2 because the 18 INGESTED_UNMANIFESTED sources (8 net, 6 coa, 4 os) are absent from pinned Library_books@0bd19a9b's 105 declared PDFs, and 2 legacy OS docs resolve to unknown in open_access_catalog.",
+    "Local repository HEAD contains the Phase 4 stabilization handover commits + live deployment receipt (a9d9d3b) while deployed Vercel API runtime reports 771ab7151167a160587a955b8fe4f0f67125ec12 (identical runtime application code).",
+    "Isolated fixture graph_v2_d14 (631 concepts, 1,766 active edges) powers diagnostic chat topology UI, while V5 graphier@3aa89d88 has 0 accepted semantic edges."
+  ]
+}

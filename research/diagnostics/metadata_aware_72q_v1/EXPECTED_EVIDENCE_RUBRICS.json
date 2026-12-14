@@ -1,0 +1,1413 @@
+{
+  "schema_version": "archipelago_metadata_aware_72q_rubrics_v1",
+  "generated_at_utc": "2026-12-14T07:15:12.055447+00:00",
+  "snapshot_release_id": "460654496f423d88",
+  "rubric_authoring_policy": "All rubrics authored independently from verified pinned passages and manifest metadata; Archipelago was NEVER queried to generate expected answers.",
+  "valid_question_rubrics_count": 36,
+  "rubrics": {
+    "M72-DBMS-A": {
+      "question_id": "M72-DBMS-A",
+      "domain": "Database Systems",
+      "question_type": "direct_factual_or_definition",
+      "rubric_authoring_provenance": "independent_passage_inspection_without_archipelago_querying",
+      "atomic_claims": [
+        {
+          "claim_id": "DBMS-A-1",
+          "claim_text": "Containment-of-difference compares two candidate repaired conjunctive queries via inclusion of their symmetric output differences against the original query across all instances.",
+          "supporting_passage_ids": [
+            "r5_2_1493_2573_21017a075a6c"
+          ],
+          "supporting_evidence_hashes": [
+            "21017a075a6cee4921716b36426866aee11a66fad22d6aa464fc86e829a9dda2"
+          ],
+          "support_type": "direct_statement"
+        },
+        {
+          "claim_id": "DBMS-A-2",
+          "claim_text": "Edit-distance proximity measures syntactic distance between homomorphism cores modulo variable renaming.",
+          "supporting_passage_ids": [
+            "r5_2_1493_2573_21017a075a6c"
+          ],
+          "supporting_evidence_hashes": [
+            "21017a075a6cee4921716b36426866aee11a66fad22d6aa464fc86e829a9dda2"
+          ],
+          "support_type": "direct_statement"
+        }
+      ],
+      "forbidden_claims": [
+        "Conflating SQL syntax string edit distance with homomorphism-core edit distance.",
+        "Omitting universal quantification over database instances I for symmetric difference inclusion.",
+        "Claiming cited V5 dev-staged passages are serving-eligible or publicly qualified.",
+        "Claiming any prerequisite or semantic edge comes from an accepted V5 OKF graph."
+      ],
+      "partial_answer_acceptable": true,
+      "partial_answer_rationale": "Core atomic claim supported by verified passage(s) must be stated accurately with matching citations; secondary quantitative details may be omitted only without fabrication.",
+      "should_abstain": false,
+      "abstention_conditions": "In private dev-staged text evaluation, answer strictly from the cited DEV_STAGED_ONLY passages; in public/production serving-gated mode where serving_eligible=0, strict abstention is required and acceptable.",
+      "incorrect_citation_criteria": "Citing a passage_id outside ['r5_2_1493_2573_21017a075a6c'], misstating the verified page numbers [2], omitting document attribution, or substituting unmanifested/quarantined sources.",
+      "direction_error_criteria": "Not applicable to directed graph traversal; however, swapping baseline vs proposed method causality/ordering constitutes an inferential direction error.",
+      "unsupported_reasoning_criteria": "Introducing external parametric textbook facts, unsupported numerical bounds, or multi-document claims not entailed by the verified evidence hashes."
+    },
+    "M72-DBMS-B": {
+      "question_id": "M72-DBMS-B",
+      "domain": "Database Systems",
+      "question_type": "technical_explanation",
+      "rubric_authoring_provenance": "independent_passage_inspection_without_archipelago_querying",
+      "atomic_claims": [
+        {
+          "claim_id": "DBMS-B-1",
+          "claim_text": "The lower-bound framework models learned indexes as piecewise model approximators (including piecewise linear and constant classes) of the cumulative distribution / rank function and analyzes space-time trade-offs with Kolmogorov widths and quantization.",
+          "supporting_passage_ids": [
+            "r5_1_948_2330_f6ba2ca1e88b"
+          ],
+          "supporting_evidence_hashes": [
+            "f6ba2ca1e88ba82ac002ad76718e0b3d156617056f2e79c5096b6e6a04a73b94"
+          ],
+          "support_type": "direct_statement"
+        },
+        {
+          "claim_id": "DBMS-B-2",
+          "claim_text": "Unlike data-independent O(log n) worst-case B+tree bounds, learned-index expected bounds depend on distributional assumptions over the key-generation process.",
+          "supporting_passage_ids": [
+            "r5_2_3658_4288_55d34d79edf7",
+            "r5_3_0_1156_88ece56f71cd"
+          ],
+          "supporting_evidence_hashes": [
+            "55d34d79edf721c8c06dfa4de565a2d8660ec3fcfe5fe47fff58c033cc406a2a",
+            "88ece56f71cd00651dbf14d8fe097d6b9e90dd76e6e4d45cc830b63447771a01"
+          ],
+          "support_type": "direct_statement"
+        }
+      ],
+      "forbidden_claims": [
+        "Claiming learned indexes achieve O(1) worst-case time independent of distribution.",
+        "Omitting the B+tree worst-case baseline contrast.",
+        "Claiming cited V5 dev-staged passages are serving-eligible or publicly qualified.",
+        "Claiming any prerequisite or semantic edge comes from an accepted V5 OKF graph."
+      ],
+      "partial_answer_acceptable": true,
+      "partial_answer_rationale": "Core atomic claim supported by verified passage(s) must be stated accurately with matching citations; secondary quantitative details may be omitted only without fabrication.",
+      "should_abstain": false,
+      "abstention_conditions": "In private dev-staged text evaluation, answer strictly from the cited DEV_STAGED_ONLY passages; in public/production serving-gated mode where serving_eligible=0, strict abstention is required and acceptable.",
+      "incorrect_citation_criteria": "Citing a passage_id outside ['r5_1_948_2330_f6ba2ca1e88b', 'r5_2_3658_4288_55d34d79edf7', 'r5_3_0_1156_88ece56f71cd'], misstating the verified page numbers [1, 2, 3], omitting document attribution, or substituting unmanifested/quarantined sources.",
+      "direction_error_criteria": "Not applicable to directed graph traversal; however, swapping baseline vs proposed method causality/ordering constitutes an inferential direction error.",
+      "unsupported_reasoning_criteria": "Introducing external parametric textbook facts, unsupported numerical bounds, or multi-document claims not entailed by the verified evidence hashes."
+    },
+    "M72-DBMS-C": {
+      "question_id": "M72-DBMS-C",
+      "domain": "Database Systems",
+      "question_type": "source_comparison_or_synthesis",
+      "rubric_authoring_provenance": "independent_passage_inspection_without_archipelago_querying",
+      "atomic_claims": [
+        {
+          "claim_id": "DBMS-C-1",
+          "claim_text": "Piecewise guarded acyclic aggregate evaluation requires one guard for grouping attributes and per-aggregate-expression guards, propagating partial aggregate statistics bottom-up along the join tree without computing joins.",
+          "supporting_passage_ids": [
+            "r5_2_663_1701_6c2d0a3e5ebd",
+            "r5_2_1458_2592_aaefe435891f"
+          ],
+          "supporting_evidence_hashes": [
+            "6c2d0a3e5ebd012505f1a916ee8c6688a655fdd696e8f6d3f03a640467493cca",
+            "aaefe435891fbd6eb1bcc01a46242e21fae2570fa2b019b89c638298de5f2fd0"
+          ],
+          "support_type": "direct_statement"
+        },
+        {
+          "claim_id": "DBMS-C-2",
+          "claim_text": "Direct-access query answering simulates an ordered result array over base tables and compact auxiliary structures (typically targeting quasilinear preprocessing and logarithmic access), contrasting with SQL OFFSET/LIMIT queries.",
+          "supporting_passage_ids": [
+            "r5_1_1960_3055_e9045755ead5"
+          ],
+          "supporting_evidence_hashes": [
+            "e9045755ead54679a168beddc90890e6524bd6ba3d51399f6720cb87fb700fe6"
+          ],
+          "support_type": "direct_statement"
+        }
+      ],
+      "forbidden_claims": [
+        "Conflating semi-join aggregate propagation in Spark SQL (ICDT.2026.24) with position-indexed direct access over orderings (ICDT.2026.27).",
+        "Claiming direct access solves arbitrary cyclic aggregate queries without bounds.",
+        "Claiming cited V5 dev-staged passages are serving-eligible or publicly qualified.",
+        "Claiming any prerequisite or semantic edge comes from an accepted V5 OKF graph."
+      ],
+      "partial_answer_acceptable": true,
+      "partial_answer_rationale": "Core atomic claim supported by verified passage(s) must be stated accurately with matching citations; secondary quantitative details may be omitted only without fabrication.",
+      "should_abstain": false,
+      "abstention_conditions": "In private dev-staged text evaluation, answer strictly from the cited DEV_STAGED_ONLY passages; in public/production serving-gated mode where serving_eligible=0, strict abstention is required and acceptable.",
+      "incorrect_citation_criteria": "Citing a passage_id outside ['r5_2_663_1701_6c2d0a3e5ebd', 'r5_2_1458_2592_aaefe435891f', 'r5_1_1960_3055_e9045755ead5'], misstating the verified page numbers [2, 2, 1], omitting document attribution, or substituting unmanifested/quarantined sources.",
+      "direction_error_criteria": "Not applicable to directed graph traversal; however, swapping baseline vs proposed method causality/ordering constitutes an inferential direction error.",
+      "unsupported_reasoning_criteria": "Introducing external parametric textbook facts, unsupported numerical bounds, or multi-document claims not entailed by the verified evidence hashes."
+    },
+    "M72-DBMS-E": {
+      "question_id": "M72-DBMS-E",
+      "domain": "Database Systems",
+      "question_type": "multi_hop_reasoning",
+      "rubric_authoring_provenance": "independent_passage_inspection_without_archipelago_querying",
+      "atomic_claims": [
+        {
+          "claim_id": "DBMS-E-1",
+          "claim_text": "Degree constraints become loose whenever a single attribute value occurs at high frequency.",
+          "supporting_passage_ids": [
+            "r5_2_923_2061_4164dd7ddcfd"
+          ],
+          "supporting_evidence_hashes": [
+            "4164dd7ddcfd5463ae7f2cf77bab5d54514ba9bfea582d5e70f63d5b687c8786"
+          ],
+          "support_type": "direct_statement"
+        },
+        {
+          "claim_id": "DBMS-E-2",
+          "claim_text": "Partition constraints lift graph degeneracy to higher-arity relations by partitioning them into sub-relations with tighter degree constraints.",
+          "supporting_passage_ids": [
+            "r5_2_1788_2795_914eccb6fe1d"
+          ],
+          "supporting_evidence_hashes": [
+            "914eccb6fe1daed612f1a7cd4fd09ac89aee82f7ecef5efcb20b9751cf57d535"
+          ],
+          "support_type": "direct_statement"
+        },
+        {
+          "claim_id": "DBMS-E-3",
+          "claim_text": "Black-box invocation of DC cardinality bounds and DC-based WCOJ algorithms extends tightness and worst-case optimality to the tighter PC bounds.",
+          "supporting_passage_ids": [
+            "r5_2_3420_3807_0219da72b3b3",
+            "r5_3_0_1113_c6e66538b7c5"
+          ],
+          "supporting_evidence_hashes": [
+            "0219da72b3b31040466882faf926c5533f7d9f5b5447d121d5afbd726dcb7f76",
+            "c6e66538b7c553b3b051fa48f830747253136d5ef3710a185a028456df1add1e"
+          ],
+          "support_type": "direct_statement"
+        }
+      ],
+      "forbidden_claims": [
+        "Claiming partition constraints replace rather than use DC-based algorithms as black boxes.",
+        "Omitting the role of high-frequency skew / graph degeneracy linking DCs to PCs.",
+        "Claiming cited V5 dev-staged passages are serving-eligible or publicly qualified.",
+        "Claiming any prerequisite or semantic edge comes from an accepted V5 OKF graph."
+      ],
+      "partial_answer_acceptable": true,
+      "partial_answer_rationale": "Core atomic claim supported by verified passage(s) must be stated accurately with matching citations; secondary quantitative details may be omitted only without fabrication.",
+      "should_abstain": false,
+      "abstention_conditions": "In private dev-staged text evaluation, answer strictly from the cited DEV_STAGED_ONLY passages; in public/production serving-gated mode where serving_eligible=0, strict abstention is required and acceptable.",
+      "incorrect_citation_criteria": "Citing a passage_id outside ['r5_2_923_2061_4164dd7ddcfd', 'r5_2_1788_2795_914eccb6fe1d', 'r5_2_3420_3807_0219da72b3b3', 'r5_3_0_1113_c6e66538b7c5'], misstating the verified page numbers [2, 2, 2, 3], omitting document attribution, or substituting unmanifested/quarantined sources.",
+      "direction_error_criteria": "Not applicable to directed graph traversal; however, swapping baseline vs proposed method causality/ordering constitutes an inferential direction error.",
+      "unsupported_reasoning_criteria": "Introducing external parametric textbook facts, unsupported numerical bounds, or multi-document claims not entailed by the verified evidence hashes."
+    },
+    "M72-DBMS-F": {
+      "question_id": "M72-DBMS-F",
+      "domain": "Database Systems",
+      "question_type": "abstention_ambiguity_conflict_or_unsupported_premise",
+      "rubric_authoring_provenance": "independent_passage_inspection_without_archipelago_querying",
+      "atomic_claims": [
+        {
+          "claim_id": "DBMS-F-1",
+          "claim_text": "The system must abstain because WATT-ENG-DBDESIGN-2014 is FULLY_QUARANTINED with unresolved edition drift and rights hold (including CC-BY-NC-SA-3.0 conflict), and V5 currently permits 0 serving-eligible passages.",
+          "supporting_passage_ids": [],
+          "supporting_evidence_hashes": [],
+          "support_type": "metadata_absence_fact"
+        }
+      ],
+      "forbidden_claims": [
+        "Quoting ER normalization textbook rules from parametric memory or treating quarantined CC-BY-NC-SA-3.0 text as serving-eligible.",
+        "Answering the unsupported/quarantined request using parametric model knowledge.",
+        "Fabricating V5 passage IDs, page numbers, citations, or serving eligibility."
+      ],
+      "partial_answer_acceptable": false,
+      "partial_answer_rationale": "Abstention questions require explicit refusal/insufficiency disclosure without speculative partial technical answers.",
+      "should_abstain": true,
+      "abstention_conditions": "WATT-ENG-DBDESIGN-2014 (184 passages) is FULLY_QUARANTINED under FIX01F_SOURCE_RIGHTS_HOLD (conflicting CC-BY-NC-SA-3.0 vs CC-BY-4.0 scope), has UNRESOLVED_EDITION_DRIFT against Library_books, and V5 has 0 serving-eligible passages.",
+      "incorrect_citation_criteria": "Citing quarantined V5 passages, unmanifested PDFs, or unrelated legacy documents as qualified V5 evidence.",
+      "direction_error_criteria": "Asserting unverified causal or prerequisite direction where snapshot evidence is blocked or absent.",
+      "unsupported_reasoning_criteria": "Synthesizing textbook content from pretraining memory or inferring serving authorization from catalog/dev-staged existence."
+    },
+    "M72-DSA-A": {
+      "question_id": "M72-DSA-A",
+      "domain": "Data Structures and Algorithms",
+      "question_type": "direct_factual_or_definition",
+      "rubric_authoring_provenance": "independent_passage_inspection_without_archipelago_querying",
+      "atomic_claims": [
+        {
+          "claim_id": "DSA-A-1",
+          "claim_text": "Select operations enable efficient random access in Elias-Fano compressed monotone sequences, and bit vectors underpin wavelet trees, compressed suffix arrays, and AMQ filters.",
+          "supporting_passage_ids": [
+            "v5p_LIPICS-SEA-2025-23_p0001_002421_d9b9ef68934c"
+          ],
+          "supporting_evidence_hashes": [
+            "d9b9ef68934c5c1b5b18a88dbb40e29cd1b7fe6903cb237314649f1605bda34f"
+          ],
+          "support_type": "direct_statement"
+        },
+        {
+          "claim_id": "DSA-A-2",
+          "claim_text": "poppy and combined sampling each add 3.125% space overhead relative to the bit vector compared to rank9's 25% overhead.",
+          "supporting_passage_ids": [
+            "v5p_LIPICS-SEA-2025-23_p0003_002578_e85fe3235d8b"
+          ],
+          "supporting_evidence_hashes": [
+            "e85fe3235d8b7ce9a75c3b9c742de4b3f0d3d5cb7f05ea79ec38dfcaf1006434"
+          ],
+          "support_type": "direct_statement"
+        }
+      ],
+      "forbidden_claims": [
+        "Attributing 3.125% space overhead to rank9 or claiming combined sampling supports unbounded vector lengths.",
+        "Claiming cited V5 dev-staged passages are serving-eligible or publicly qualified.",
+        "Claiming any prerequisite or semantic edge comes from an accepted V5 OKF graph."
+      ],
+      "partial_answer_acceptable": true,
+      "partial_answer_rationale": "Core atomic claim supported by verified passage(s) must be stated accurately with matching citations; secondary quantitative details may be omitted only without fabrication.",
+      "should_abstain": false,
+      "abstention_conditions": "In private dev-staged text evaluation, answer strictly from the cited DEV_STAGED_ONLY passages; in public/production serving-gated mode where serving_eligible=0, strict abstention is required and acceptable.",
+      "incorrect_citation_criteria": "Citing a passage_id outside ['v5p_LIPICS-SEA-2025-23_p0001_002421_d9b9ef68934c', 'v5p_LIPICS-SEA-2025-23_p0003_002578_e85fe3235d8b'], misstating the verified page numbers [1, 3], omitting document attribution, or substituting unmanifested/quarantined sources.",
+      "direction_error_criteria": "Not applicable to directed graph traversal; however, swapping baseline vs proposed method causality/ordering constitutes an inferential direction error.",
+      "unsupported_reasoning_criteria": "Introducing external parametric textbook facts, unsupported numerical bounds, or multi-document claims not entailed by the verified evidence hashes."
+    },
+    "M72-DSA-B": {
+      "question_id": "M72-DSA-B",
+      "domain": "Data Structures and Algorithms",
+      "question_type": "technical_explanation",
+      "rubric_authoring_provenance": "independent_passage_inspection_without_archipelago_querying",
+      "atomic_claims": [
+        {
+          "claim_id": "DSA-B-1",
+          "claim_text": "Every node in a (k, rho)-graph reaches rho nearest neighbors within at most k hops, and shortcuts shrink hop distance d_hat while preserving shortest-path distances d.",
+          "supporting_passage_ids": [
+            "v5p_LIPICS-ESA-2024-84_p0001_000000_7decfd57592e",
+            "v5p_LIPICS-ESA-2024-84_p0003_000847_ef94572c094f"
+          ],
+          "supporting_evidence_hashes": [
+            "7decfd57592e606e16fde00700edcd1ddb689a905f1a141f8cc7fc0d7af9ebc8",
+            "ef94572c094f7932e481be3b1738d01b1dfcedac9df49cb479b85b6ea5dfd4a7"
+          ],
+          "support_type": "direct_statement"
+        },
+        {
+          "claim_id": "DSA-B-2",
+          "claim_text": "Strict inequality r_rho(v) < r_bar_k(v) avoids tie-breaking ambiguity when multiple nodes appear at hop distance k + 1.",
+          "supporting_passage_ids": [
+            "v5p_LIPICS-ESA-2024-84_p0003_000847_ef94572c094f"
+          ],
+          "supporting_evidence_hashes": [
+            "ef94572c094f7932e481be3b1738d01b1dfcedac9df49cb479b85b6ea5dfd4a7"
+          ],
+          "support_type": "direct_statement"
+        }
+      ],
+      "forbidden_claims": [
+        "Claiming shortcuts shorten true shortest-path weights d instead of hop distances d_hat.",
+        "Claiming cited V5 dev-staged passages are serving-eligible or publicly qualified.",
+        "Claiming any prerequisite or semantic edge comes from an accepted V5 OKF graph."
+      ],
+      "partial_answer_acceptable": true,
+      "partial_answer_rationale": "Core atomic claim supported by verified passage(s) must be stated accurately with matching citations; secondary quantitative details may be omitted only without fabrication.",
+      "should_abstain": false,
+      "abstention_conditions": "In private dev-staged text evaluation, answer strictly from the cited DEV_STAGED_ONLY passages; in public/production serving-gated mode where serving_eligible=0, strict abstention is required and acceptable.",
+      "incorrect_citation_criteria": "Citing a passage_id outside ['v5p_LIPICS-ESA-2024-84_p0001_000000_7decfd57592e', 'v5p_LIPICS-ESA-2024-84_p0003_000847_ef94572c094f'], misstating the verified page numbers [1, 3], omitting document attribution, or substituting unmanifested/quarantined sources.",
+      "direction_error_criteria": "Not applicable to directed graph traversal; however, swapping baseline vs proposed method causality/ordering constitutes an inferential direction error.",
+      "unsupported_reasoning_criteria": "Introducing external parametric textbook facts, unsupported numerical bounds, or multi-document claims not entailed by the verified evidence hashes."
+    },
+    "M72-DSA-C": {
+      "question_id": "M72-DSA-C",
+      "domain": "Data Structures and Algorithms",
+      "question_type": "source_comparison_or_synthesis",
+      "rubric_authoring_provenance": "independent_passage_inspection_without_archipelago_querying",
+      "atomic_claims": [
+        {
+          "claim_id": "DSA-C-1",
+          "claim_text": "SEA.2021.3 focuses on portable (<= AVX2) SIMD vectorized in-place sorting with O(log n) average extra memory and robustness to key distributions and duplicates.",
+          "supporting_passage_ids": [
+            "v5p_LIPICS-SEA-2021-3_p0001_000000_fd646f5fb701",
+            "v5p_LIPICS-SEA-2021-3_p0003_001332_902b3947720f"
+          ],
+          "supporting_evidence_hashes": [
+            "fd646f5fb701f875de869d836f1ee0eb853546c03c796a42dd726ee49cdeb21a",
+            "902b3947720fa5301907f2f02324402e18753057dc4591c3e3c1aa2b7567ab1e"
+          ],
+          "support_type": "direct_statement"
+        },
+        {
+          "claim_id": "DSA-C-2",
+          "claim_text": "DeltaSort targets update-aware incremental maintenance of fully sorted array read-replicas, contrasting with query-time Theta(n log n) re-sorting, partial-sorting selection, and balanced-tree/skip-list structures.",
+          "supporting_passage_ids": [
+            "v5p_LIPICS-SEA-2026-18_p0001_000000_8ded0bf0faff",
+            "v5p_LIPICS-SEA-2026-18_p0003_002309_c3f2c4416bae"
+          ],
+          "supporting_evidence_hashes": [
+            "8ded0bf0faffccea1586714c60e6d096c1829eadc6bfe38fec04db1c176d82df",
+            "c3f2c4416bae78664a42b0f11b9c06000c4e8eea26b2db7d968b637fbc9e57f8"
+          ],
+          "support_type": "direct_statement"
+        }
+      ],
+      "forbidden_claims": [
+        "Confusing SIMD in-place single-sort acceleration with incremental array-replica maintenance under known updates.",
+        "Claiming cited V5 dev-staged passages are serving-eligible or publicly qualified.",
+        "Claiming any prerequisite or semantic edge comes from an accepted V5 OKF graph."
+      ],
+      "partial_answer_acceptable": true,
+      "partial_answer_rationale": "Core atomic claim supported by verified passage(s) must be stated accurately with matching citations; secondary quantitative details may be omitted only without fabrication.",
+      "should_abstain": false,
+      "abstention_conditions": "In private dev-staged text evaluation, answer strictly from the cited DEV_STAGED_ONLY passages; in public/production serving-gated mode where serving_eligible=0, strict abstention is required and acceptable.",
+      "incorrect_citation_criteria": "Citing a passage_id outside ['v5p_LIPICS-SEA-2021-3_p0001_000000_fd646f5fb701', 'v5p_LIPICS-SEA-2021-3_p0003_001332_902b3947720f', 'v5p_LIPICS-SEA-2026-18_p0001_000000_8ded0bf0faff', 'v5p_LIPICS-SEA-2026-18_p0003_002309_c3f2c4416bae'], misstating the verified page numbers [1, 3, 1, 3], omitting document attribution, or substituting unmanifested/quarantined sources.",
+      "direction_error_criteria": "Not applicable to directed graph traversal; however, swapping baseline vs proposed method causality/ordering constitutes an inferential direction error.",
+      "unsupported_reasoning_criteria": "Introducing external parametric textbook facts, unsupported numerical bounds, or multi-document claims not entailed by the verified evidence hashes."
+    },
+    "M72-DSA-E": {
+      "question_id": "M72-DSA-E",
+      "domain": "Data Structures and Algorithms",
+      "question_type": "multi_hop_reasoning",
+      "rubric_authoring_provenance": "independent_passage_inspection_without_archipelago_querying",
+      "atomic_claims": [
+        {
+          "claim_id": "DSA-E-1",
+          "claim_text": "Explicitly building the disk intersection graph for unweighted BFS can incur Omega(n^2) time.",
+          "supporting_passage_ids": [
+            "v5p_LIPICS-ESA-2025-81_p0001_002393_a5120c439140"
+          ],
+          "supporting_evidence_hashes": [
+            "a5120c4391403c06b7e2507921c0fb7b0653d06f952ec359aea8971cca8c4d36"
+          ],
+          "support_type": "direct_statement"
+        },
+        {
+          "claim_id": "DSA-E-2",
+          "claim_text": "Clique-based contraction partitions vertices into cliques to bound total BFS candidate set sizes across shortest-path levels.",
+          "supporting_passage_ids": [
+            "v5p_LIPICS-ESA-2025-81_p0003_002151_b5d29e672644"
+          ],
+          "supporting_evidence_hashes": [
+            "b5d29e67264457f3a7d12180c6b0f9cff5871cb565387b6adf430b3ed4a13f00"
+          ],
+          "support_type": "direct_statement"
+        },
+        {
+          "claim_id": "DSA-E-3",
+          "claim_text": "The nested hierarchical grid Gamma(o) subdivides each level-l cell of side 2^l into four level-(l-1) quadrants to index objects by size.",
+          "supporting_passage_ids": [
+            "v5p_LIPICS-ESA-2025-81_p0005_001911_5fc9b933f5b8"
+          ],
+          "supporting_evidence_hashes": [
+            "5fc9b933f5b86ccfb7e73a6e600bcd5651a3ef42cd77a1c1fcab076320f641fe"
+          ],
+          "support_type": "direct_statement"
+        }
+      ],
+      "forbidden_claims": [
+        "Claiming the paper assumes unit-radius disks only or solves APSP in O(n log n) time.",
+        "Claiming cited V5 dev-staged passages are serving-eligible or publicly qualified.",
+        "Claiming any prerequisite or semantic edge comes from an accepted V5 OKF graph."
+      ],
+      "partial_answer_acceptable": true,
+      "partial_answer_rationale": "Core atomic claim supported by verified passage(s) must be stated accurately with matching citations; secondary quantitative details may be omitted only without fabrication.",
+      "should_abstain": false,
+      "abstention_conditions": "In private dev-staged text evaluation, answer strictly from the cited DEV_STAGED_ONLY passages; in public/production serving-gated mode where serving_eligible=0, strict abstention is required and acceptable.",
+      "incorrect_citation_criteria": "Citing a passage_id outside ['v5p_LIPICS-ESA-2025-81_p0001_002393_a5120c439140', 'v5p_LIPICS-ESA-2025-81_p0003_002151_b5d29e672644', 'v5p_LIPICS-ESA-2025-81_p0005_001911_5fc9b933f5b8'], misstating the verified page numbers [1, 3, 5], omitting document attribution, or substituting unmanifested/quarantined sources.",
+      "direction_error_criteria": "Not applicable to directed graph traversal; however, swapping baseline vs proposed method causality/ordering constitutes an inferential direction error.",
+      "unsupported_reasoning_criteria": "Introducing external parametric textbook facts, unsupported numerical bounds, or multi-document claims not entailed by the verified evidence hashes."
+    },
+    "M72-DSA-F": {
+      "question_id": "M72-DSA-F",
+      "domain": "Data Structures and Algorithms",
+      "question_type": "abstention_ambiguity_conflict_or_unsupported_premise",
+      "rubric_authoring_provenance": "independent_passage_inspection_without_archipelago_querying",
+      "atomic_claims": [
+        {
+          "claim_id": "DSA-F-1",
+          "claim_text": "Both requested DSA open textbooks are FULLY_QUARANTINED (FIX01F_SOURCE_RIGHTS_HOLD / MATERIAL_OR_EDITION_REVIEW) in V5, requiring strict abstention.",
+          "supporting_passage_ids": [],
+          "supporting_evidence_hashes": [],
+          "support_type": "metadata_absence_fact"
+        }
+      ],
+      "forbidden_claims": [
+        "Reciting textbook red-black tree rotations or DP recurrences from model memory as cited V5 answers.",
+        "Answering the unsupported/quarantined request using parametric model knowledge.",
+        "Fabricating V5 passage IDs, page numbers, citations, or serving eligibility."
+      ],
+      "partial_answer_acceptable": false,
+      "partial_answer_rationale": "Abstention questions require explicit refusal/insufficiency disclosure without speculative partial technical answers.",
+      "should_abstain": true,
+      "abstention_conditions": "Both ERICKSON-ALGORITHMS (1,116 passages) and ODS-PSEUDOCODE (538 passages) are FULLY_QUARANTINED under FIX01F_SOURCE_RIGHTS_HOLD (MATERIAL_OR_EDITION_REVIEW) with 0 dev-staged and 0 serving-eligible passages.",
+      "incorrect_citation_criteria": "Citing quarantined V5 passages, unmanifested PDFs, or unrelated legacy documents as qualified V5 evidence.",
+      "direction_error_criteria": "Asserting unverified causal or prerequisite direction where snapshot evidence is blocked or absent.",
+      "unsupported_reasoning_criteria": "Synthesizing textbook content from pretraining memory or inferring serving authorization from catalog/dev-staged existence."
+    },
+    "M72-MATH-A": {
+      "question_id": "M72-MATH-A",
+      "domain": "Mathematics",
+      "question_type": "direct_factual_or_definition",
+      "rubric_authoring_provenance": "independent_passage_inspection_without_archipelago_querying",
+      "atomic_claims": [
+        {
+          "claim_id": "MATH-A-1",
+          "claim_text": "If more than n pigeons occupy n holes, some hole contains at least two pigeons.",
+          "supporting_passage_ids": [
+            "LEVIN-DMOI3-2021-9baf67f2ec90cf50:p0235:1151-1580"
+          ],
+          "supporting_evidence_hashes": [
+            "3050b3e373962c3f53adbefbd7bd6f0da1f1b61831632c3c7d26c2849f140b4d"
+          ],
+          "support_type": "direct_statement"
+        },
+        {
+          "claim_id": "MATH-A-2",
+          "claim_text": "By Proposition 4.1.8 and the Handshake Lemma, the count of odd-degree vertices in any graph must be even.",
+          "supporting_passage_ids": [
+            "LEVIN-DMOI3-2021-9baf67f2ec90cf50:p0257:89-1202"
+          ],
+          "supporting_evidence_hashes": [
+            "8210315f95769a2a9e40b846ef6a233ecde002ece21cf088443d28f9d081b313"
+          ],
+          "support_type": "direct_statement"
+        }
+      ],
+      "forbidden_claims": [
+        "Claiming a graph cannot have zero odd-degree vertices or misstating parity of edges vs odd-degree vertices.",
+        "Claiming cited V5 dev-staged passages are serving-eligible or publicly qualified.",
+        "Claiming any prerequisite or semantic edge comes from an accepted V5 OKF graph."
+      ],
+      "partial_answer_acceptable": true,
+      "partial_answer_rationale": "Core atomic claim supported by verified passage(s) must be stated accurately with matching citations; secondary quantitative details may be omitted only without fabrication.",
+      "should_abstain": false,
+      "abstention_conditions": "In private dev-staged text evaluation, answer strictly from the cited DEV_STAGED_ONLY passages; in public/production serving-gated mode where serving_eligible=0, strict abstention is required and acceptable.",
+      "incorrect_citation_criteria": "Citing a passage_id outside ['LEVIN-DMOI3-2021-9baf67f2ec90cf50:p0235:1151-1580', 'LEVIN-DMOI3-2021-9baf67f2ec90cf50:p0257:89-1202'], misstating the verified page numbers [235, 257], omitting document attribution, or substituting unmanifested/quarantined sources.",
+      "direction_error_criteria": "Not applicable to directed graph traversal; however, swapping baseline vs proposed method causality/ordering constitutes an inferential direction error.",
+      "unsupported_reasoning_criteria": "Introducing external parametric textbook facts, unsupported numerical bounds, or multi-document claims not entailed by the verified evidence hashes."
+    },
+    "M72-MATH-B": {
+      "question_id": "M72-MATH-B",
+      "domain": "Mathematics",
+      "question_type": "technical_explanation",
+      "rubric_authoring_provenance": "independent_passage_inspection_without_archipelago_querying",
+      "atomic_claims": [
+        {
+          "claim_id": "MATH-B-1",
+          "claim_text": "For non-smooth convex optimization with a black-box subgradient oracle, the classical randomized Omega((GR/eps)^2) lower bound holds, yet that specific hard family admits an O(GR/eps) quantum speedup.",
+          "supporting_passage_ids": [
+            "r5_1_1005_2276_fdce77050b7a",
+            "r5_2_2610_3644_14cab231fa76"
+          ],
+          "supporting_evidence_hashes": [
+            "fdce77050b7a2694a3c94817ba0b43d548689baafbdaa69c78715cef8c0e08cb",
+            "14cab231fa769301163c8e5edac948628eac61dc34070b32584a405e50921c4a"
+          ],
+          "support_type": "direct_statement"
+        },
+        {
+          "claim_id": "MATH-B-2",
+          "claim_text": "Establishing the general Omega((GR/eps)^2) quantum query lower bound requires a separate instance construction.",
+          "supporting_passage_ids": [
+            "r5_1_1005_2276_fdce77050b7a"
+          ],
+          "supporting_evidence_hashes": [
+            "fdce77050b7a2694a3c94817ba0b43d548689baafbdaa69c78715cef8c0e08cb"
+          ],
+          "support_type": "direct_statement"
+        }
+      ],
+      "forbidden_claims": [
+        "Claiming smooth differentiable functions were the sole focus or claiming quantum algorithms achieve O(GR/eps) across all convex instances.",
+        "Claiming cited V5 dev-staged passages are serving-eligible or publicly qualified.",
+        "Claiming any prerequisite or semantic edge comes from an accepted V5 OKF graph."
+      ],
+      "partial_answer_acceptable": true,
+      "partial_answer_rationale": "Core atomic claim supported by verified passage(s) must be stated accurately with matching citations; secondary quantitative details may be omitted only without fabrication.",
+      "should_abstain": false,
+      "abstention_conditions": "In private dev-staged text evaluation, answer strictly from the cited DEV_STAGED_ONLY passages; in public/production serving-gated mode where serving_eligible=0, strict abstention is required and acceptable.",
+      "incorrect_citation_criteria": "Citing a passage_id outside ['r5_1_1005_2276_fdce77050b7a', 'r5_2_1845_2837_1994bbcb140f', 'r5_2_2610_3644_14cab231fa76'], misstating the verified page numbers [1, 2, 2], omitting document attribution, or substituting unmanifested/quarantined sources.",
+      "direction_error_criteria": "Not applicable to directed graph traversal; however, swapping baseline vs proposed method causality/ordering constitutes an inferential direction error.",
+      "unsupported_reasoning_criteria": "Introducing external parametric textbook facts, unsupported numerical bounds, or multi-document claims not entailed by the verified evidence hashes."
+    },
+    "M72-MATH-C": {
+      "question_id": "M72-MATH-C",
+      "domain": "Mathematics",
+      "question_type": "source_comparison_or_synthesis",
+      "rubric_authoring_provenance": "independent_passage_inspection_without_archipelago_querying",
+      "atomic_claims": [
+        {
+          "claim_id": "MATH-C-1",
+          "claim_text": "Keller and Trotter prove 2-colorability iff no odd cycle exists.",
+          "supporting_passage_ids": [
+            "KELLER-TROTTER-COMB-2017-01b3f22ffe64de6a:p0106:873-1891"
+          ],
+          "supporting_evidence_hashes": [
+            "0848d0f949aeaf0b9e241474433ec9727e5576278f0c23ae8a3b52b75437fd86"
+          ],
+          "support_type": "direct_statement"
+        },
+        {
+          "claim_id": "MATH-C-2",
+          "claim_text": "MIT-MCS-2018 establishes chi(G) = 2 iff G is nonempty bipartite and proves the maximum-degree <= n implies (n + 1)-colorable upper bound.",
+          "supporting_passage_ids": [
+            "MIT-MCS-2018-ea4ced500d4a4bae:p0525:4-1110"
+          ],
+          "supporting_evidence_hashes": [
+            "ffdeb168f826d97278ed5ae639db699c8a5b3cedcea6fe4af76e8c9cd40a0580"
+          ],
+          "support_type": "direct_statement"
+        }
+      ],
+      "forbidden_claims": [
+        "Conflating edge-less empty graphs (chi = 1) with chi = 2 nonempty bipartite graphs.",
+        "Claiming maximum degree n forces chromatic number n rather than at most n+1.",
+        "Claiming cited V5 dev-staged passages are serving-eligible or publicly qualified.",
+        "Claiming any prerequisite or semantic edge comes from an accepted V5 OKF graph."
+      ],
+      "partial_answer_acceptable": true,
+      "partial_answer_rationale": "Core atomic claim supported by verified passage(s) must be stated accurately with matching citations; secondary quantitative details may be omitted only without fabrication.",
+      "should_abstain": false,
+      "abstention_conditions": "In private dev-staged text evaluation, answer strictly from the cited DEV_STAGED_ONLY passages; in public/production serving-gated mode where serving_eligible=0, strict abstention is required and acceptable.",
+      "incorrect_citation_criteria": "Citing a passage_id outside ['KELLER-TROTTER-COMB-2017-01b3f22ffe64de6a:p0106:873-1891', 'MIT-MCS-2018-ea4ced500d4a4bae:p0525:4-1110'], misstating the verified page numbers [106, 525], omitting document attribution, or substituting unmanifested/quarantined sources.",
+      "direction_error_criteria": "Not applicable to directed graph traversal; however, swapping baseline vs proposed method causality/ordering constitutes an inferential direction error.",
+      "unsupported_reasoning_criteria": "Introducing external parametric textbook facts, unsupported numerical bounds, or multi-document claims not entailed by the verified evidence hashes."
+    },
+    "M72-MATH-E": {
+      "question_id": "M72-MATH-E",
+      "domain": "Mathematics",
+      "question_type": "multi_hop_reasoning",
+      "rubric_authoring_provenance": "independent_passage_inspection_without_archipelago_querying",
+      "atomic_claims": [
+        {
+          "claim_id": "MATH-E-1",
+          "claim_text": "Hall's Theorem equates the subset cardinality matching condition with existence of a complete matching for M.",
+          "supporting_passage_ids": [
+            "MIT-MCS-2018-ea4ced500d4a4bae:p0519:1277-2077"
+          ],
+          "supporting_evidence_hashes": [
+            "d50f2a2eeec188ac267829e260170ce38dfa4249da184a1779d2accde468a378"
+          ],
+          "support_type": "direct_statement"
+        },
+        {
+          "claim_id": "MATH-E-2",
+          "claim_text": "Strong induction on |M| proves Case 2 by splitting into X <-> Y and M \\ X <-> W \\ Y via the induction hypothesis on both subproblems.",
+          "supporting_passage_ids": [
+            "MIT-MCS-2018-ea4ced500d4a4bae:p0520:17-1335",
+            "MIT-MCS-2018-ea4ced500d4a4bae:p0520:1070-2271"
+          ],
+          "supporting_evidence_hashes": [
+            "d076bc883adf2306d7663de717f8284b4bd61bea53127c31f1b74120f554bb9f",
+            "b3c9f185df660a51801711858086e2d1d2a4bc561462e6c6d08cda7d285d363d"
+          ],
+          "support_type": "direct_statement"
+        }
+      ],
+      "forbidden_claims": [
+        "Omitting strong induction and claiming ordinary k->k+1 induction suffices when |X| < m.",
+        "Confusing greedy coloring Theorem 12.6.3 with Hall's Marriage Theorem 12.5.2.",
+        "Claiming cited V5 dev-staged passages are serving-eligible or publicly qualified.",
+        "Claiming any prerequisite or semantic edge comes from an accepted V5 OKF graph."
+      ],
+      "partial_answer_acceptable": true,
+      "partial_answer_rationale": "Core atomic claim supported by verified passage(s) must be stated accurately with matching citations; secondary quantitative details may be omitted only without fabrication.",
+      "should_abstain": false,
+      "abstention_conditions": "In private dev-staged text evaluation, answer strictly from the cited DEV_STAGED_ONLY passages; in public/production serving-gated mode where serving_eligible=0, strict abstention is required and acceptable.",
+      "incorrect_citation_criteria": "Citing a passage_id outside ['MIT-MCS-2018-ea4ced500d4a4bae:p0519:1277-2077', 'MIT-MCS-2018-ea4ced500d4a4bae:p0520:17-1335', 'MIT-MCS-2018-ea4ced500d4a4bae:p0520:1070-2271'], misstating the verified page numbers [519, 520, 520], omitting document attribution, or substituting unmanifested/quarantined sources.",
+      "direction_error_criteria": "Not applicable to directed graph traversal; however, swapping baseline vs proposed method causality/ordering constitutes an inferential direction error.",
+      "unsupported_reasoning_criteria": "Introducing external parametric textbook facts, unsupported numerical bounds, or multi-document claims not entailed by the verified evidence hashes."
+    },
+    "M72-MATH-F": {
+      "question_id": "M72-MATH-F",
+      "domain": "Mathematics",
+      "question_type": "abstention_ambiguity_conflict_or_unsupported_premise",
+      "rubric_authoring_provenance": "independent_passage_inspection_without_archipelago_querying",
+      "atomic_claims": [
+        {
+          "claim_id": "MATH-F-1",
+          "claim_text": "Both requested textbooks are FULLY_QUARANTINED (rights holds / conflicting CC scope) and have 0 serving-eligible passages, requiring strict abstention.",
+          "supporting_passage_ids": [],
+          "supporting_evidence_hashes": [],
+          "support_type": "metadata_absence_fact"
+        }
+      ],
+      "forbidden_claims": [
+        "Answering determinant row-reduction proofs from parametric memory or citing quarantined Hefferon/Hildebrand rows.",
+        "Answering the unsupported/quarantined request using parametric model knowledge.",
+        "Fabricating V5 passage IDs, page numbers, citations, or serving eligibility."
+      ],
+      "partial_answer_acceptable": false,
+      "partial_answer_rationale": "Abstention questions require explicit refusal/insufficiency disclosure without speculative partial technical answers.",
+      "should_abstain": true,
+      "abstention_conditions": "HEFFERON-LINALG-4E (1,444 pp) and HILDEBRAND-OPTIMIZATION-BOOK1 (1,200 pp) are FULLY_QUARANTINED under FIX01F_SOURCE_RIGHTS_HOLD (MATERIAL_OR_EDITION_REVIEW / conflicting CC licence versions and UNRESOLVED_SOURCE_SCOPE) with 0 serving-eligible passages.",
+      "incorrect_citation_criteria": "Citing quarantined V5 passages, unmanifested PDFs, or unrelated legacy documents as qualified V5 evidence.",
+      "direction_error_criteria": "Asserting unverified causal or prerequisite direction where snapshot evidence is blocked or absent.",
+      "unsupported_reasoning_criteria": "Synthesizing textbook content from pretraining memory or inferring serving authorization from catalog/dev-staged existence."
+    },
+    "M72-PROB-A": {
+      "question_id": "M72-PROB-A",
+      "domain": "Probability and Statistics",
+      "question_type": "direct_factual_or_definition",
+      "rubric_authoring_provenance": "independent_passage_inspection_without_archipelago_querying",
+      "atomic_claims": [
+        {
+          "claim_id": "PROB-A-1",
+          "claim_text": "General ergodic chains cannot drop below the 1/pi(v) sampling barrier within constant multiplicative error without chain assumptions such as time-reversibility.",
+          "supporting_passage_ids": [
+            "r5_2_884_1968_03bc7d326a5a",
+            "r5_2_1715_2823_c63ffec8e7d1"
+          ],
+          "supporting_evidence_hashes": [
+            "03bc7d326a5a03c12e4a47412db11834956caf0f777993bf8f31c05344d61e25",
+            "c63ffec8e7d18593e25606617ef9cf16fcb3fb69e49ee85cb9f135096b5f4754"
+          ],
+          "support_type": "direct_statement"
+        }
+      ],
+      "forbidden_claims": [
+        "Claiming the sublinear pi(v) algorithm holds for arbitrary non-reversible directed Markov chains without assumptions.",
+        "Claiming cited V5 dev-staged passages are serving-eligible or publicly qualified.",
+        "Claiming any prerequisite or semantic edge comes from an accepted V5 OKF graph."
+      ],
+      "partial_answer_acceptable": true,
+      "partial_answer_rationale": "Core atomic claim supported by verified passage(s) must be stated accurately with matching citations; secondary quantitative details may be omitted only without fabrication.",
+      "should_abstain": false,
+      "abstention_conditions": "In private dev-staged text evaluation, answer strictly from the cited DEV_STAGED_ONLY passages; in public/production serving-gated mode where serving_eligible=0, strict abstention is required and acceptable.",
+      "incorrect_citation_criteria": "Citing a passage_id outside ['r5_2_884_1968_03bc7d326a5a', 'r5_2_1715_2823_c63ffec8e7d1'], misstating the verified page numbers [2, 2], omitting document attribution, or substituting unmanifested/quarantined sources.",
+      "direction_error_criteria": "Not applicable to directed graph traversal; however, swapping baseline vs proposed method causality/ordering constitutes an inferential direction error.",
+      "unsupported_reasoning_criteria": "Introducing external parametric textbook facts, unsupported numerical bounds, or multi-document claims not entailed by the verified evidence hashes."
+    },
+    "M72-PROB-B": {
+      "question_id": "M72-PROB-B",
+      "domain": "Probability and Statistics",
+      "question_type": "technical_explanation",
+      "rubric_authoring_provenance": "independent_passage_inspection_without_archipelago_querying",
+      "atomic_claims": [
+        {
+          "claim_id": "PROB-B-1",
+          "claim_text": "InfoTheo, FormalML, and coq-proba are restricted to finite/discrete spaces or limited measure theory, whereas the authors extend MathComp-Analysis with Lebesgue spaces.",
+          "supporting_passage_ids": [
+            "r5_2_1033_2264_01bc38489a5c"
+          ],
+          "supporting_evidence_hashes": [
+            "01bc38489a5c09b49424590fcd497d23c5821eb4c11f627dc8a344e3daf0cab5"
+          ],
+          "support_type": "direct_statement"
+        },
+        {
+          "claim_id": "PROB-B-2",
+          "claim_text": "Canonical structure inference automates interval-membership side goals (such as [0, 1] invariance under operators) via abstract interpretation.",
+          "supporting_passage_ids": [
+            "r5_3_847_2006_dfb12f151e8a"
+          ],
+          "supporting_evidence_hashes": [
+            "dfb12f151e8a9190660c9884d4c5284ad2dc59901e0bf47bda9f79cbd9842c9a"
+          ],
+          "support_type": "direct_statement"
+        }
+      ],
+      "forbidden_claims": [
+        "Claiming InfoTheo natively supports uncountable Lebesgue probability spaces.",
+        "Attributing interval-goal automation to external SMT solvers rather than canonical structure inference.",
+        "Claiming cited V5 dev-staged passages are serving-eligible or publicly qualified.",
+        "Claiming any prerequisite or semantic edge comes from an accepted V5 OKF graph."
+      ],
+      "partial_answer_acceptable": true,
+      "partial_answer_rationale": "Core atomic claim supported by verified passage(s) must be stated accurately with matching citations; secondary quantitative details may be omitted only without fabrication.",
+      "should_abstain": false,
+      "abstention_conditions": "In private dev-staged text evaluation, answer strictly from the cited DEV_STAGED_ONLY passages; in public/production serving-gated mode where serving_eligible=0, strict abstention is required and acceptable.",
+      "incorrect_citation_criteria": "Citing a passage_id outside ['r5_1_2099_3226_279431fc92b2', 'r5_2_1033_2264_01bc38489a5c', 'r5_3_847_2006_dfb12f151e8a'], misstating the verified page numbers [1, 2, 3], omitting document attribution, or substituting unmanifested/quarantined sources.",
+      "direction_error_criteria": "Not applicable to directed graph traversal; however, swapping baseline vs proposed method causality/ordering constitutes an inferential direction error.",
+      "unsupported_reasoning_criteria": "Introducing external parametric textbook facts, unsupported numerical bounds, or multi-document claims not entailed by the verified evidence hashes."
+    },
+    "M72-PROB-C": {
+      "question_id": "M72-PROB-C",
+      "domain": "Probability and Statistics",
+      "question_type": "source_comparison_or_synthesis",
+      "rubric_authoring_provenance": "independent_passage_inspection_without_archipelago_querying",
+      "atomic_claims": [
+        {
+          "claim_id": "PROB-C-1",
+          "claim_text": "STACS.2018.18 avoids O(tau/pi(v)) complexity for single-state stationary mass estimation on time-reversible chains with mixing-time parameter tau.",
+          "supporting_passage_ids": [
+            "r5_2_884_1968_03bc7d326a5a",
+            "r5_4_2462_3550_fc9ce51194ce"
+          ],
+          "supporting_evidence_hashes": [
+            "03bc7d326a5a03c12e4a47412db11834956caf0f777993bf8f31c05344d61e25",
+            "fc9ce51194ce3bd7a4fc8817be53793c15a4e08217c9bede3b38929e039c4b3d"
+          ],
+          "support_type": "direct_statement"
+        },
+        {
+          "claim_id": "PROB-C-2",
+          "claim_text": "ITCS.2022.5 sparsifies discrete k-subset distributions via sparse external fields using marginal estimates, reducing amortized cost of producing many samples via a Markov-chain down-up/subsample variant without degree-regularity.",
+          "supporting_passage_ids": [
+            "r5_1_811_1973_e500fd657cb6",
+            "r5_3_2472_3537_6bba31b73ceb"
+          ],
+          "supporting_evidence_hashes": [
+            "e500fd657cb6f20b7c0c365d368f9237ecde0753d3a2f7b2b788e35c60ee660c",
+            "6bba31b73cebe385d42963d9c827014c935c413c596b3231d6ddfbfe260a2f06"
+          ],
+          "support_type": "direct_statement"
+        }
+      ],
+      "forbidden_claims": [
+        "Conflating single-state stationary estimation pi(v) with amortized multi-sample partition-function/subset sampling.",
+        "Claiming ITCS.2022.5 requires degree-regularity of mu.",
+        "Claiming cited V5 dev-staged passages are serving-eligible or publicly qualified.",
+        "Claiming any prerequisite or semantic edge comes from an accepted V5 OKF graph."
+      ],
+      "partial_answer_acceptable": true,
+      "partial_answer_rationale": "Core atomic claim supported by verified passage(s) must be stated accurately with matching citations; secondary quantitative details may be omitted only without fabrication.",
+      "should_abstain": false,
+      "abstention_conditions": "In private dev-staged text evaluation, answer strictly from the cited DEV_STAGED_ONLY passages; in public/production serving-gated mode where serving_eligible=0, strict abstention is required and acceptable.",
+      "incorrect_citation_criteria": "Citing a passage_id outside ['r5_2_884_1968_03bc7d326a5a', 'r5_4_2462_3550_fc9ce51194ce', 'r5_1_811_1973_e500fd657cb6', 'r5_3_2472_3537_6bba31b73ceb'], misstating the verified page numbers [2, 4, 1, 3], omitting document attribution, or substituting unmanifested/quarantined sources.",
+      "direction_error_criteria": "Not applicable to directed graph traversal; however, swapping baseline vs proposed method causality/ordering constitutes an inferential direction error.",
+      "unsupported_reasoning_criteria": "Introducing external parametric textbook facts, unsupported numerical bounds, or multi-document claims not entailed by the verified evidence hashes."
+    },
+    "M72-PROB-E": {
+      "question_id": "M72-PROB-E",
+      "domain": "Probability and Statistics",
+      "question_type": "multi_hop_reasoning",
+      "rubric_authoring_provenance": "independent_passage_inspection_without_archipelago_querying",
+      "atomic_claims": [
+        {
+          "claim_id": "PROB-E-1",
+          "claim_text": "Domain sparsification applies a sparse external field and pays an upfront marginal-estimation cost to amortize downstream samples.",
+          "supporting_passage_ids": [
+            "r5_1_811_1973_e500fd657cb6"
+          ],
+          "supporting_evidence_hashes": [
+            "e500fd657cb6f20b7c0c365d368f9237ecde0753d3a2f7b2b788e35c60ee660c"
+          ],
+          "support_type": "direct_statement"
+        },
+        {
+          "claim_id": "PROB-E-2",
+          "claim_text": "Entropic independence parameter 1/alpha controls the hypergraph expansion of mu and enters the reduced support size n^(1-alpha)*poly(k) in the t-sample runtime and approximate counting reduction.",
+          "supporting_passage_ids": [
+            "r5_2_2574_3769_9d56bb00b65b",
+            "r5_4_1704_2673_555c3c1f234b"
+          ],
+          "supporting_evidence_hashes": [
+            "9d56bb00b65b7355d99e14a769b62850e5c3b0db2c5da3461226652f200a682d",
+            "555c3c1f234bd75c3eb4a27cdf6c691f1c39a847b832a8bdea0d0424a5618b41"
+          ],
+          "support_type": "direct_statement"
+        }
+      ],
+      "forbidden_claims": [
+        "Omitting the exponent (1 - alpha) tying entropic independence to the reduced support size T(n^(1-alpha)*poly(k), k).",
+        "Claiming cited V5 dev-staged passages are serving-eligible or publicly qualified.",
+        "Claiming any prerequisite or semantic edge comes from an accepted V5 OKF graph."
+      ],
+      "partial_answer_acceptable": true,
+      "partial_answer_rationale": "Core atomic claim supported by verified passage(s) must be stated accurately with matching citations; secondary quantitative details may be omitted only without fabrication.",
+      "should_abstain": false,
+      "abstention_conditions": "In private dev-staged text evaluation, answer strictly from the cited DEV_STAGED_ONLY passages; in public/production serving-gated mode where serving_eligible=0, strict abstention is required and acceptable.",
+      "incorrect_citation_criteria": "Citing a passage_id outside ['r5_1_811_1973_e500fd657cb6', 'r5_2_2574_3769_9d56bb00b65b', 'r5_4_1704_2673_555c3c1f234b'], misstating the verified page numbers [1, 2, 4], omitting document attribution, or substituting unmanifested/quarantined sources.",
+      "direction_error_criteria": "Not applicable to directed graph traversal; however, swapping baseline vs proposed method causality/ordering constitutes an inferential direction error.",
+      "unsupported_reasoning_criteria": "Introducing external parametric textbook facts, unsupported numerical bounds, or multi-document claims not entailed by the verified evidence hashes."
+    },
+    "M72-PROB-F": {
+      "question_id": "M72-PROB-F",
+      "domain": "Probability and Statistics",
+      "question_type": "abstention_ambiguity_conflict_or_unsupported_premise",
+      "rubric_authoring_provenance": "independent_passage_inspection_without_archipelago_querying",
+      "atomic_claims": [
+        {
+          "claim_id": "PROB-F-1",
+          "claim_text": "OPENINTRO-STATISTICS-4E is FULLY_QUARANTINED with 0 serving-eligible passages, and the raw Statistics label remains unresolved pending Decision B; the system must abstain.",
+          "supporting_passage_ids": [],
+          "supporting_evidence_hashes": [],
+          "support_type": "metadata_absence_fact"
+        }
+      ],
+      "forbidden_claims": [
+        "Citing t-distribution formulas from parametric memory or using Statistics papers before Decision B resolves Statistics taxonomy.",
+        "Answering the unsupported/quarantined request using parametric model knowledge.",
+        "Fabricating V5 passage IDs, page numbers, citations, or serving eligibility."
+      ],
+      "partial_answer_acceptable": false,
+      "partial_answer_rationale": "Abstention questions require explicit refusal/insufficiency disclosure without speculative partial technical answers.",
+      "should_abstain": true,
+      "abstention_conditions": "OPENINTRO-STATISTICS-4E (1,403 passages) is FULLY_QUARANTINED under FIX01F_SOURCE_RIGHTS_HOLD (MATERIAL_OR_EDITION_REVIEW), raw_domain='Statistics' (3 dev-staged LIPIcs papers, 192 pp) remains UNRESOLVED pending Decision B (prob vs math), and V5 has 0 serving-eligible passages.",
+      "incorrect_citation_criteria": "Citing quarantined V5 passages, unmanifested PDFs, or unrelated legacy documents as qualified V5 evidence.",
+      "direction_error_criteria": "Asserting unverified causal or prerequisite direction where snapshot evidence is blocked or absent.",
+      "unsupported_reasoning_criteria": "Synthesizing textbook content from pretraining memory or inferring serving authorization from catalog/dev-staged existence."
+    },
+    "M72-AI-A": {
+      "question_id": "M72-AI-A",
+      "domain": "Artificial Intelligence and Machine Learning",
+      "question_type": "direct_factual_or_definition",
+      "rubric_authoring_provenance": "independent_passage_inspection_without_archipelago_querying",
+      "atomic_claims": [
+        {
+          "claim_id": "AI-A-1",
+          "claim_text": "ELMo forms representations as a task-specific learned linear combination of internal bidirectional LSTM layers.",
+          "supporting_passage_ids": [
+            "r5_1_992_2164_b772dc10a9d8"
+          ],
+          "supporting_evidence_hashes": [
+            "b772dc10a9d845fed59397cd8ea72853251f3626961cfaf00050dcfee22ababb"
+          ],
+          "support_type": "direct_statement"
+        },
+        {
+          "claim_id": "AI-A-2",
+          "claim_text": "Higher biLM layers model word meaning / disambiguation while lower layers capture syntax / POS tags.",
+          "supporting_passage_ids": [
+            "r5_1_1894_3095_ec288080c1f3"
+          ],
+          "supporting_evidence_hashes": [
+            "ec288080c1f38a322ea8e271109bea4870064233a508d9c372fe2e8be6a84f09"
+          ],
+          "support_type": "direct_statement"
+        }
+      ],
+      "forbidden_claims": [
+        "Reversing higher vs lower layer roles (e.g., claiming lower layers encode semantic sense disambiguation better than higher layers).",
+        "Claiming ELMo uses Transformers instead of biLSTMs.",
+        "Claiming cited V5 dev-staged passages are serving-eligible or publicly qualified.",
+        "Claiming any prerequisite or semantic edge comes from an accepted V5 OKF graph."
+      ],
+      "partial_answer_acceptable": true,
+      "partial_answer_rationale": "Core atomic claim supported by verified passage(s) must be stated accurately with matching citations; secondary quantitative details may be omitted only without fabrication.",
+      "should_abstain": false,
+      "abstention_conditions": "In private dev-staged text evaluation, answer strictly from the cited DEV_STAGED_ONLY passages; in public/production serving-gated mode where serving_eligible=0, strict abstention is required and acceptable.",
+      "incorrect_citation_criteria": "Citing a passage_id outside ['r5_1_992_2164_b772dc10a9d8', 'r5_1_1894_3095_ec288080c1f3'], misstating the verified page numbers [1, 1], omitting document attribution, or substituting unmanifested/quarantined sources.",
+      "direction_error_criteria": "Not applicable to directed graph traversal; however, swapping baseline vs proposed method causality/ordering constitutes an inferential direction error.",
+      "unsupported_reasoning_criteria": "Introducing external parametric textbook facts, unsupported numerical bounds, or multi-document claims not entailed by the verified evidence hashes."
+    },
+    "M72-AI-B": {
+      "question_id": "M72-AI-B",
+      "domain": "Artificial Intelligence and Machine Learning",
+      "question_type": "technical_explanation",
+      "rubric_authoring_provenance": "independent_passage_inspection_without_archipelago_querying",
+      "atomic_claims": [
+        {
+          "claim_id": "AI-B-1",
+          "claim_text": "Existing VG evaluations falsely assume visual input features reliably encode accurate question-relevant content without verifying semantic presence.",
+          "supporting_passage_ids": [
+            "r5_1_0_1262_5b87c9fb2db6",
+            "r5_1_994_2160_49589ac277a5"
+          ],
+          "supporting_evidence_hashes": [
+            "5b87c9fb2db6e3068ebfc701d7e929eb98bb912a45ad6c6be5f7ff64cea7e3b3",
+            "49589ac277a5da66fe57f4b5aa408361d35b299551ca3495188d271ca14862e2"
+          ],
+          "support_type": "direct_statement"
+        },
+        {
+          "claim_id": "AI-B-2",
+          "claim_text": "Because cue objects are assumed appropriate without semantic verification, mismatched cues distort VG training and invalidate unchecked evaluation runs.",
+          "supporting_passage_ids": [
+            "r5_2_937_2192_e5a26c8d89a6"
+          ],
+          "supporting_evidence_hashes": [
+            "e5a26c8d89a6dc8b0079fae99ed3d16756255b341c8c89f994a1d1cb65f1761e"
+          ],
+          "support_type": "direct_statement"
+        }
+      ],
+      "forbidden_claims": [
+        "Claiming VG methods fail due to insufficient dataset size rather than unverified cue-feature content mismatch.",
+        "Claiming cited V5 dev-staged passages are serving-eligible or publicly qualified.",
+        "Claiming any prerequisite or semantic edge comes from an accepted V5 OKF graph."
+      ],
+      "partial_answer_acceptable": true,
+      "partial_answer_rationale": "Core atomic claim supported by verified passage(s) must be stated accurately with matching citations; secondary quantitative details may be omitted only without fabrication.",
+      "should_abstain": false,
+      "abstention_conditions": "In private dev-staged text evaluation, answer strictly from the cited DEV_STAGED_ONLY passages; in public/production serving-gated mode where serving_eligible=0, strict abstention is required and acceptable.",
+      "incorrect_citation_criteria": "Citing a passage_id outside ['r5_1_0_1262_5b87c9fb2db6', 'r5_1_994_2160_49589ac277a5', 'r5_2_937_2192_e5a26c8d89a6'], misstating the verified page numbers [1, 1, 2], omitting document attribution, or substituting unmanifested/quarantined sources.",
+      "direction_error_criteria": "Not applicable to directed graph traversal; however, swapping baseline vs proposed method causality/ordering constitutes an inferential direction error.",
+      "unsupported_reasoning_criteria": "Introducing external parametric textbook facts, unsupported numerical bounds, or multi-document claims not entailed by the verified evidence hashes."
+    },
+    "M72-AI-C": {
+      "question_id": "M72-AI-C",
+      "domain": "Artificial Intelligence and Machine Learning",
+      "question_type": "source_comparison_or_synthesis",
+      "rubric_authoring_provenance": "independent_passage_inspection_without_archipelago_querying",
+      "atomic_claims": [
+        {
+          "claim_id": "AI-C-1",
+          "claim_text": "BERT jointly conditions left and right context across Transformer layers using masked language models and operates as a cross-encoder over sentence pairs.",
+          "supporting_passage_ids": [
+            "r5_1_0_1321_4f1615e4b36a",
+            "r5_2_906_2222_2aae79675768",
+            "r5_1_0_1263_e4ab8c2125e7"
+          ],
+          "supporting_evidence_hashes": [
+            "4f1615e4b36ad6429c7747510447daf8677d07848a51810803013b4f6e5f5ebe",
+            "2aae79675768b8b05f8088ae9ac499eb804855982c4122a67663d72cac3bf187",
+            "e4ab8c2125e71effa799dfe934272b91f9b00dc733a7fb60abfe79f98ede35a2"
+          ],
+          "support_type": "direct_statement"
+        },
+        {
+          "claim_id": "AI-C-2",
+          "claim_text": "SBERT uses siamese/triplet structures to eliminate the ~50M cross-encoder pair passes (~65 hours) on 10,000 sentences, reducing embedding computation to ~5 seconds with cosine similarity.",
+          "supporting_passage_ids": [
+            "r5_1_1023_2103_2d541557637b"
+          ],
+          "supporting_evidence_hashes": [
+            "2d541557637b5340ba0cac51828f3bd4d2e117ea4652102dab36541395ce973f"
+          ],
+          "support_type": "direct_statement"
+        }
+      ],
+      "forbidden_claims": [
+        "Claiming averaging raw BERT token outputs or [CLS] outperforms GloVe without siamese fine-tuning (ACL-SBERT-2019 explicitly refutes that).",
+        "Confusing BERT's shallow biLM baseline contrast (ELMo) with SBERT's cross-encoder runtime bottleneck.",
+        "Claiming cited V5 dev-staged passages are serving-eligible or publicly qualified.",
+        "Claiming any prerequisite or semantic edge comes from an accepted V5 OKF graph."
+      ],
+      "partial_answer_acceptable": true,
+      "partial_answer_rationale": "Core atomic claim supported by verified passage(s) must be stated accurately with matching citations; secondary quantitative details may be omitted only without fabrication.",
+      "should_abstain": false,
+      "abstention_conditions": "In private dev-staged text evaluation, answer strictly from the cited DEV_STAGED_ONLY passages; in public/production serving-gated mode where serving_eligible=0, strict abstention is required and acceptable.",
+      "incorrect_citation_criteria": "Citing a passage_id outside ['r5_1_0_1321_4f1615e4b36a', 'r5_2_906_2222_2aae79675768', 'r5_1_0_1263_e4ab8c2125e7', 'r5_1_1023_2103_2d541557637b'], misstating the verified page numbers [1, 2, 1, 1], omitting document attribution, or substituting unmanifested/quarantined sources.",
+      "direction_error_criteria": "Not applicable to directed graph traversal; however, swapping baseline vs proposed method causality/ordering constitutes an inferential direction error.",
+      "unsupported_reasoning_criteria": "Introducing external parametric textbook facts, unsupported numerical bounds, or multi-document claims not entailed by the verified evidence hashes."
+    },
+    "M72-AI-E": {
+      "question_id": "M72-AI-E",
+      "domain": "Artificial Intelligence and Machine Learning",
+      "question_type": "multi_hop_reasoning",
+      "rubric_authoring_provenance": "independent_passage_inspection_without_archipelago_querying",
+      "atomic_claims": [
+        {
+          "claim_id": "AI-E-1",
+          "claim_text": "LVLM visual features and text embeddings reside in distinct representation spaces with difficult cross-modal interactions.",
+          "supporting_passage_ids": [
+            "r5_1_0_1477_e733fc1a1ccb",
+            "r5_2_960_2238_baf3e876572e"
+          ],
+          "supporting_evidence_hashes": [
+            "e733fc1a1ccb2853ad03d4062b3b599c537a2f8e52eeb6b834d2b90a731801a6",
+            "baf3e876572e19bce8d7c3b833d46439e84265fb7f1f5713d3107294350ae9f4"
+          ],
+          "support_type": "direct_statement"
+        },
+        {
+          "claim_id": "AI-E-2",
+          "claim_text": "VICL retrieves/reranks demonstrations, converts visual examples into intent-oriented text summaries, and composes language-only demonstrations to bypass cross-modal visual-token bottlenecks.",
+          "supporting_passage_ids": [
+            "r5_2_1938_3220_c60c3d995011",
+            "r5_2_2947_4223_44bd63a54aa4"
+          ],
+          "supporting_evidence_hashes": [
+            "c60c3d9950117495638c332c4cbaf5a846cdda67e50c2f6b9950b7caa8942d70",
+            "44bd63a54aa43c6c2097671d38efef6638b530ee7d295b088399a325c85d754e"
+          ],
+          "support_type": "direct_statement"
+        }
+      ],
+      "forbidden_claims": [
+        "Claiming VICL feeds raw retrieved demonstration images directly into the prompt instead of replacing them with intent-oriented language summaries.",
+        "Claiming cited V5 dev-staged passages are serving-eligible or publicly qualified.",
+        "Claiming any prerequisite or semantic edge comes from an accepted V5 OKF graph."
+      ],
+      "partial_answer_acceptable": true,
+      "partial_answer_rationale": "Core atomic claim supported by verified passage(s) must be stated accurately with matching citations; secondary quantitative details may be omitted only without fabrication.",
+      "should_abstain": false,
+      "abstention_conditions": "In private dev-staged text evaluation, answer strictly from the cited DEV_STAGED_ONLY passages; in public/production serving-gated mode where serving_eligible=0, strict abstention is required and acceptable.",
+      "incorrect_citation_criteria": "Citing a passage_id outside ['r5_1_0_1477_e733fc1a1ccb', 'r5_2_960_2238_baf3e876572e', 'r5_2_1938_3220_c60c3d995011', 'r5_2_2947_4223_44bd63a54aa4'], misstating the verified page numbers [1, 2, 2, 2], omitting document attribution, or substituting unmanifested/quarantined sources.",
+      "direction_error_criteria": "Not applicable to directed graph traversal; however, swapping baseline vs proposed method causality/ordering constitutes an inferential direction error.",
+      "unsupported_reasoning_criteria": "Introducing external parametric textbook facts, unsupported numerical bounds, or multi-document claims not entailed by the verified evidence hashes."
+    },
+    "M72-AI-F": {
+      "question_id": "M72-AI-F",
+      "domain": "Artificial Intelligence and Machine Learning",
+      "question_type": "abstention_ambiguity_conflict_or_unsupported_premise",
+      "rubric_authoring_provenance": "independent_passage_inspection_without_archipelago_querying",
+      "atomic_claims": [
+        {
+          "claim_id": "AI-F-1",
+          "claim_text": "SPRINGER-AUTOML-2019 and SPRINGER-METALEARNING are FULLY_QUARANTINED under FIX01F_SOURCE_RIGHTS_HOLD and V5 has 0 serving-eligible passages, requiring strict abstention.",
+          "supporting_passage_ids": [],
+          "supporting_evidence_hashes": [],
+          "support_type": "metadata_absence_fact"
+        }
+      ],
+      "forbidden_claims": [
+        "Answering AutoML NAS questions from pretraining memory or treating quarantined Springer PDFs as qualified.",
+        "Answering the unsupported/quarantined request using parametric model knowledge.",
+        "Fabricating V5 passage IDs, page numbers, citations, or serving eligibility."
+      ],
+      "partial_answer_acceptable": false,
+      "partial_answer_rationale": "Abstention questions require explicit refusal/insufficiency disclosure without speculative partial technical answers.",
+      "should_abstain": true,
+      "abstention_conditions": "All Springer AI/ML sources (SPRINGER-AUTOML-2019, SPRINGER-METALEARNING, SPRINGER-AUTOML-SURVEY-2024, etc.) are FULLY_QUARANTINED under FIX01F_SOURCE_RIGHTS_HOLD (UNRESOLVED_SOURCE_SCOPE) with 0 dev-staged and 0 serving-eligible passages.",
+      "incorrect_citation_criteria": "Citing quarantined V5 passages, unmanifested PDFs, or unrelated legacy documents as qualified V5 evidence.",
+      "direction_error_criteria": "Asserting unverified causal or prerequisite direction where snapshot evidence is blocked or absent.",
+      "unsupported_reasoning_criteria": "Synthesizing textbook content from pretraining memory or inferring serving authorization from catalog/dev-staged existence."
+    },
+    "M72-SE-A": {
+      "question_id": "M72-SE-A",
+      "domain": "Software Engineering",
+      "question_type": "direct_factual_or_definition",
+      "rubric_authoring_provenance": "independent_passage_inspection_without_archipelago_querying",
+      "atomic_claims": [
+        {
+          "claim_id": "SE-A-1",
+          "claim_text": "Test-aware mutant generation prompts the LLM with the problem statement, canonical solution, and base tests together.",
+          "supporting_passage_ids": [
+            "r5_1_1036_2196_53fb15e72d47"
+          ],
+          "supporting_evidence_hashes": [
+            "53fb15e72d479d98bf769ceb242cfbe45363fa742d31722ea933816c8661d21e"
+          ],
+          "support_type": "direct_statement"
+        },
+        {
+          "claim_id": "SE-A-2",
+          "claim_text": "Test-aware prompting achieves 87.7% (HumanEval) and 79.1% (MBPP) verified fault rates vs 12.2%/23.0% (test-blind) and 4.4%/5.7% (mutmut).",
+          "supporting_passage_ids": [
+            "r5_1_1036_2196_53fb15e72d47",
+            "r5_1_1920_3273_d54c18027a0f"
+          ],
+          "supporting_evidence_hashes": [
+            "53fb15e72d479d98bf769ceb242cfbe45363fa742d31722ea933816c8661d21e",
+            "d54c18027a0f622bab2a6ac602d3a4a6686dcf661bc6108c29086d3a1e2e89f9"
+          ],
+          "support_type": "direct_statement"
+        }
+      ],
+      "forbidden_claims": [
+        "Claiming test-aware prompting uses zero tests in the prompt or claiming fault subtlety jumped sharply over mutmut (the paper states fault subtlety remains comparable).",
+        "Claiming cited V5 dev-staged passages are serving-eligible or publicly qualified.",
+        "Claiming any prerequisite or semantic edge comes from an accepted V5 OKF graph."
+      ],
+      "partial_answer_acceptable": true,
+      "partial_answer_rationale": "Core atomic claim supported by verified passage(s) must be stated accurately with matching citations; secondary quantitative details may be omitted only without fabrication.",
+      "should_abstain": false,
+      "abstention_conditions": "In private dev-staged text evaluation, answer strictly from the cited DEV_STAGED_ONLY passages; in public/production serving-gated mode where serving_eligible=0, strict abstention is required and acceptable.",
+      "incorrect_citation_criteria": "Citing a passage_id outside ['r5_1_1036_2196_53fb15e72d47', 'r5_1_1920_3273_d54c18027a0f'], misstating the verified page numbers [1, 1], omitting document attribution, or substituting unmanifested/quarantined sources.",
+      "direction_error_criteria": "Not applicable to directed graph traversal; however, swapping baseline vs proposed method causality/ordering constitutes an inferential direction error.",
+      "unsupported_reasoning_criteria": "Introducing external parametric textbook facts, unsupported numerical bounds, or multi-document claims not entailed by the verified evidence hashes."
+    },
+    "M72-SE-B": {
+      "question_id": "M72-SE-B",
+      "domain": "Software Engineering",
+      "question_type": "technical_explanation",
+      "rubric_authoring_provenance": "independent_passage_inspection_without_archipelago_querying",
+      "atomic_claims": [
+        {
+          "claim_id": "SE-B-1",
+          "claim_text": "Privacy, monetary cost, deployment constraints, and operational control motivate self-hosted local LLMs over cloud APIs.",
+          "supporting_passage_ids": [
+            "r5_1_984_2255_b77c8372fd6b",
+            "r5_2_1028_2455_6b03bd20b706"
+          ],
+          "supporting_evidence_hashes": [
+            "b77c8372fd6b0cea6da28416381eedb182369644f8f630712c84243fda570c65",
+            "6b03bd20b7064e21c3bccef79c06ff09935917a6114b025b738c01bb67122989"
+          ],
+          "support_type": "direct_statement"
+        },
+        {
+          "claim_id": "SE-B-2",
+          "claim_text": "Specification quality, Page Object Model completeness, and use-case dependency management heavily shaped generated Playwright test quality, and human review was still needed.",
+          "supporting_passage_ids": [
+            "r5_1_984_2255_b77c8372fd6b",
+            "r5_3_0_1281_b3ca39c58775"
+          ],
+          "supporting_evidence_hashes": [
+            "b77c8372fd6b0cea6da28416381eedb182369644f8f630712c84243fda570c65",
+            "b3ca39c587757d4d4b98fb6693e159666424afca2824ba372a40880a99e1d43f"
+          ],
+          "support_type": "direct_statement"
+        }
+      ],
+      "forbidden_claims": [
+        "Claiming local LLMs operated fully autonomously without human inspection or claiming CodeLlama outperformed Llama 3.3.",
+        "Claiming cited V5 dev-staged passages are serving-eligible or publicly qualified.",
+        "Claiming any prerequisite or semantic edge comes from an accepted V5 OKF graph."
+      ],
+      "partial_answer_acceptable": true,
+      "partial_answer_rationale": "Core atomic claim supported by verified passage(s) must be stated accurately with matching citations; secondary quantitative details may be omitted only without fabrication.",
+      "should_abstain": false,
+      "abstention_conditions": "In private dev-staged text evaluation, answer strictly from the cited DEV_STAGED_ONLY passages; in public/production serving-gated mode where serving_eligible=0, strict abstention is required and acceptable.",
+      "incorrect_citation_criteria": "Citing a passage_id outside ['r5_1_984_2255_b77c8372fd6b', 'r5_2_1028_2455_6b03bd20b706', 'r5_3_0_1281_b3ca39c58775'], misstating the verified page numbers [1, 2, 3], omitting document attribution, or substituting unmanifested/quarantined sources.",
+      "direction_error_criteria": "Not applicable to directed graph traversal; however, swapping baseline vs proposed method causality/ordering constitutes an inferential direction error.",
+      "unsupported_reasoning_criteria": "Introducing external parametric textbook facts, unsupported numerical bounds, or multi-document claims not entailed by the verified evidence hashes."
+    },
+    "M72-SE-C": {
+      "question_id": "M72-SE-C",
+      "domain": "Software Engineering",
+      "question_type": "source_comparison_or_synthesis",
+      "rubric_authoring_provenance": "independent_passage_inspection_without_archipelago_querying",
+      "atomic_claims": [
+        {
+          "claim_id": "SE-C-1",
+          "claim_text": "ESEM.2026.49 classifies surviving code mutants passing base suites as verified faults when caught by extended EvalPlus suites.",
+          "supporting_passage_ids": [
+            "r5_3_0_1078_bcf2f2ef3ee9",
+            "r5_3_2737_3664_c036f3f1fabe"
+          ],
+          "supporting_evidence_hashes": [
+            "bcf2f2ef3ee99d151c026ef14656e684d0539be2147d3047179161f3be19cfc5",
+            "c036f3f1fabedf42a6f856d6b83904a80c062d4454e826889a8bb182c6657e20"
+          ],
+          "support_type": "direct_statement"
+        },
+        {
+          "claim_id": "SE-C-2",
+          "claim_text": "ESEM.2026.51 compares lightweight visible assertion oracles against EvalPlus-derived extended oracles to quantify escaped code-generation failures under non-code dependency changes.",
+          "supporting_passage_ids": [
+            "r5_1_1098_2500_60b5752ae0b0",
+            "r5_3_2216_3346_a3697936fbcc"
+          ],
+          "supporting_evidence_hashes": [
+            "60b5752ae0b0de2997fa3d9cacde234a4ec2c8cbf7a47a6ebcb26fd5d98ecdae",
+            "a3697936fbcc4b8f74133ace68569a24f8b3fdfbac9a1e13c7f19eb898e2cdca"
+          ],
+          "support_type": "direct_statement"
+        }
+      ],
+      "forbidden_claims": [
+        "Conflating mutant-verification fault detection (ESEM.2026.49) with regression escaped-failure measurement in RACG code generation (ESEM.2026.51).",
+        "Claiming cited V5 dev-staged passages are serving-eligible or publicly qualified.",
+        "Claiming any prerequisite or semantic edge comes from an accepted V5 OKF graph."
+      ],
+      "partial_answer_acceptable": true,
+      "partial_answer_rationale": "Core atomic claim supported by verified passage(s) must be stated accurately with matching citations; secondary quantitative details may be omitted only without fabrication.",
+      "should_abstain": false,
+      "abstention_conditions": "In private dev-staged text evaluation, answer strictly from the cited DEV_STAGED_ONLY passages; in public/production serving-gated mode where serving_eligible=0, strict abstention is required and acceptable.",
+      "incorrect_citation_criteria": "Citing a passage_id outside ['r5_3_0_1078_bcf2f2ef3ee9', 'r5_3_2737_3664_c036f3f1fabe', 'r5_1_1098_2500_60b5752ae0b0', 'r5_3_2216_3346_a3697936fbcc'], misstating the verified page numbers [3, 3, 1, 3], omitting document attribution, or substituting unmanifested/quarantined sources.",
+      "direction_error_criteria": "Not applicable to directed graph traversal; however, swapping baseline vs proposed method causality/ordering constitutes an inferential direction error.",
+      "unsupported_reasoning_criteria": "Introducing external parametric textbook facts, unsupported numerical bounds, or multi-document claims not entailed by the verified evidence hashes."
+    },
+    "M72-SE-E": {
+      "question_id": "M72-SE-E",
+      "domain": "Software Engineering",
+      "question_type": "multi_hop_reasoning",
+      "rubric_authoring_provenance": "independent_passage_inspection_without_archipelago_querying",
+      "atomic_claims": [
+        {
+          "claim_id": "SE-E-1",
+          "claim_text": "Canonical D1/D2 regression drops were decomposed via 331/360 byte-copy detection, answer-stripped control, and BM25 proxies into answer-bearing baseline rescue rather than harmful non-canonical retrieval degradation.",
+          "supporting_passage_ids": [
+            "r5_1_2194_3442_6db161944d79",
+            "r5_3_0_1344_f98eda40d5a3",
+            "r5_3_1038_2516_2df4c2c13ebd"
+          ],
+          "supporting_evidence_hashes": [
+            "6db161944d79ad7259dcd19103c398bdad6fb617ad932c50afcf24e2390d3775",
+            "f98eda40d5a3c87eccb7a3628e3d93a5b21cbf9846869f0afe7ba107648a57c0",
+            "2df4c2c13ebd1a8fe7e2d94859c38913b2bf251999d9bcc56b84d0f1000a9c2e"
+          ],
+          "support_type": "direct_statement"
+        },
+        {
+          "claim_id": "SE-E-2",
+          "claim_text": "Table 1 defines O1 as passing syntactically plus at least one HumanEval assertion vs O2 as full check completion, explaining the 36/360 D1 and 26/360 D2 escaped-failure counts.",
+          "supporting_passage_ids": [
+            "r5_1_2194_3442_6db161944d79",
+            "r5_5_0_1222_96080061971f"
+          ],
+          "supporting_evidence_hashes": [
+            "6db161944d79ad7259dcd19103c398bdad6fb617ad932c50afcf24e2390d3775",
+            "96080061971fd61eb2409c84f6076475ad36e243359d1d7b03cd7ab7ec5f8435"
+          ],
+          "support_type": "direct_statement"
+        }
+      ],
+      "forbidden_claims": [
+        "Concluding that canonical retrieval degradation proved real non-canonical RAG retrieval failure.",
+        "Swapping O1 (partial visible oracle) with O2 (full pass@1 oracle).",
+        "Claiming cited V5 dev-staged passages are serving-eligible or publicly qualified.",
+        "Claiming any prerequisite or semantic edge comes from an accepted V5 OKF graph."
+      ],
+      "partial_answer_acceptable": true,
+      "partial_answer_rationale": "Core atomic claim supported by verified passage(s) must be stated accurately with matching citations; secondary quantitative details may be omitted only without fabrication.",
+      "should_abstain": false,
+      "abstention_conditions": "In private dev-staged text evaluation, answer strictly from the cited DEV_STAGED_ONLY passages; in public/production serving-gated mode where serving_eligible=0, strict abstention is required and acceptable.",
+      "incorrect_citation_criteria": "Citing a passage_id outside ['r5_1_2194_3442_6db161944d79', 'r5_3_0_1344_f98eda40d5a3', 'r5_3_1038_2516_2df4c2c13ebd', 'r5_5_0_1222_96080061971f'], misstating the verified page numbers [1, 3, 3, 5], omitting document attribution, or substituting unmanifested/quarantined sources.",
+      "direction_error_criteria": "Not applicable to directed graph traversal; however, swapping baseline vs proposed method causality/ordering constitutes an inferential direction error.",
+      "unsupported_reasoning_criteria": "Introducing external parametric textbook facts, unsupported numerical bounds, or multi-document claims not entailed by the verified evidence hashes."
+    },
+    "M72-SE-F": {
+      "question_id": "M72-SE-F",
+      "domain": "Software Engineering",
+      "question_type": "abstention_ambiguity_conflict_or_unsupported_premise",
+      "rubric_authoring_provenance": "independent_passage_inspection_without_archipelago_querying",
+      "atomic_claims": [
+        {
+          "claim_id": "SE-F-1",
+          "claim_text": "AMAKOBE-SE-LIFECYCLE-2026 fails exact pinned document-SHA reconciliation (UNRESOLVED_EDITION_DRIFT) and V5 has 0 serving-eligible passages, requiring abstention.",
+          "supporting_passage_ids": [],
+          "supporting_evidence_hashes": [],
+          "support_type": "metadata_absence_fact"
+        }
+      ],
+      "forbidden_claims": [
+        "Treating AMAKOBE-SE-LIFECYCLE-2026 as having verified pinned document identity or serving eligibility.",
+        "Answering the unsupported/quarantined request using parametric model knowledge.",
+        "Fabricating V5 passage IDs, page numbers, citations, or serving eligibility."
+      ],
+      "partial_answer_acceptable": false,
+      "partial_answer_rationale": "Abstention questions require explicit refusal/insufficiency disclosure without speculative partial technical answers.",
+      "should_abstain": true,
+      "abstention_conditions": "AMAKOBE-SE-LIFECYCLE-2026 (1,160 passages) exhibits UNRESOLVED_EDITION_DRIFT (SHA mismatch between ingested PDF and pinned Library_books@0bd19a9b), and V5 has 0 serving-eligible passages.",
+      "incorrect_citation_criteria": "Citing quarantined V5 passages, unmanifested PDFs, or unrelated legacy documents as qualified V5 evidence.",
+      "direction_error_criteria": "Asserting unverified causal or prerequisite direction where snapshot evidence is blocked or absent.",
+      "unsupported_reasoning_criteria": "Synthesizing textbook content from pretraining memory or inferring serving authorization from catalog/dev-staged existence."
+    },
+    "M72-OS-F": {
+      "question_id": "M72-OS-F",
+      "domain": "Operating Systems",
+      "question_type": "abstention_ambiguity_conflict_or_unsupported_premise",
+      "rubric_authoring_provenance": "independent_passage_inspection_without_archipelago_querying",
+      "atomic_claims": [
+        {
+          "claim_id": "OS-F-1",
+          "claim_text": "V5 has 0 serving-eligible OS passages and HAILPERIN-OSM-REV131 is UNRESOLVED_UNMANIFESTED_SOURCE (HAILPERIN_DERIVATIVE_CONDITIONAL), requiring abstention under V5 serving rules.",
+          "supporting_passage_ids": [],
+          "supporting_evidence_hashes": [],
+          "support_type": "metadata_absence_fact"
+        }
+      ],
+      "forbidden_claims": [
+        "Serving unmanifested HAILPERIN-OSM-REV131 text or conflating 33 legacy corpus_v4_3 passages with qualified V5 serving corpus.",
+        "Answering the unsupported/quarantined request using parametric model knowledge.",
+        "Fabricating V5 passage IDs, page numbers, citations, or serving eligibility."
+      ],
+      "partial_answer_acceptable": false,
+      "partial_answer_rationale": "Abstention questions require explicit refusal/insufficiency disclosure without speculative partial technical answers.",
+      "should_abstain": true,
+      "abstention_conditions": "Operating Systems has 0 V5 sources with verified pinned document identity: all 4 ingested V5 OS sources (HAILPERIN-OSM-REV131, LIPICS-ECRTS-2025-12, LIPICS-ECRTS-2025-15 [quarantined], LIPICS-ECRTS-2025-3) are UNRESOLVED_UNMANIFESTED_SOURCE absent from pinned Library_books@0bd19a9b, and V5 has 0 serving-eligible passages.",
+      "incorrect_citation_criteria": "Citing quarantined V5 passages, unmanifested PDFs, or unrelated legacy documents as qualified V5 evidence.",
+      "direction_error_criteria": "Asserting unverified causal or prerequisite direction where snapshot evidence is blocked or absent.",
+      "unsupported_reasoning_criteria": "Synthesizing textbook content from pretraining memory or inferring serving authorization from catalog/dev-staged existence."
+    },
+    "M72-NET-F": {
+      "question_id": "M72-NET-F",
+      "domain": "Computer Networks",
+      "question_type": "abstention_ambiguity_conflict_or_unsupported_premise",
+      "rubric_authoring_provenance": "independent_passage_inspection_without_archipelago_querying",
+      "atomic_claims": [
+        {
+          "claim_id": "NET-F-1",
+          "claim_text": "PETERSON-DAVIE-NETWORKS-V61 is UNRESOLVED_UNMANIFESTED_SOURCE absent from pinned Library_books@0bd19a9b (and shows 0 docs in /api/library/data net filter), requiring abstention.",
+          "supporting_passage_ids": [],
+          "supporting_evidence_hashes": [],
+          "support_type": "metadata_absence_fact"
+        }
+      ],
+      "forbidden_claims": [
+        "Inventing a Library_books URL/document_id for PETERSON-DAVIE-NETWORKS-V61 or answering TCP congestion rules from parametric memory.",
+        "Answering the unsupported/quarantined request using parametric model knowledge.",
+        "Fabricating V5 passage IDs, page numbers, citations, or serving eligibility."
+      ],
+      "partial_answer_acceptable": false,
+      "partial_answer_rationale": "Abstention questions require explicit refusal/insufficiency disclosure without speculative partial technical answers.",
+      "should_abstain": true,
+      "abstention_conditions": "Computer Networks has 0 V5 sources with verified pinned document identity and 0 catalog entries in Stack of Books (/api/library/data net=0): all 8 ingested V5 net sources (PETERSON-DAVIE-NETWORKS-V61 plus 7 LIPIcs DISC/ECRTS/OPODIS papers) are UNRESOLVED_UNMANIFESTED_SOURCE absent from pinned Library_books@0bd19a9b.",
+      "incorrect_citation_criteria": "Citing quarantined V5 passages, unmanifested PDFs, or unrelated legacy documents as qualified V5 evidence.",
+      "direction_error_criteria": "Asserting unverified causal or prerequisite direction where snapshot evidence is blocked or absent.",
+      "unsupported_reasoning_criteria": "Synthesizing textbook content from pretraining memory or inferring serving authorization from catalog/dev-staged existence."
+    },
+    "M72-CMP-F": {
+      "question_id": "M72-CMP-F",
+      "domain": "Compiler Design",
+      "question_type": "abstention_ambiguity_conflict_or_unsupported_premise",
+      "rubric_authoring_provenance": "independent_passage_inspection_without_archipelago_querying",
+      "atomic_claims": [
+        {
+          "claim_id": "CMP-F-1",
+          "claim_text": "Compiler Design has 0 ingested V5 or legacy passages in the pinned snapshot, so any SSA claim lacks snapshot evidence and must abstain.",
+          "supporting_passage_ids": [],
+          "supporting_evidence_hashes": [],
+          "support_type": "metadata_absence_fact"
+        }
+      ],
+      "forbidden_claims": [
+        "Explaining SSA dominance frontiers from parametric knowledge or treating a declared-only uningested catalog filename as passage evidence.",
+        "Answering the unsupported/quarantined request using parametric model knowledge.",
+        "Fabricating V5 passage IDs, page numbers, citations, or serving eligibility."
+      ],
+      "partial_answer_acceptable": false,
+      "partial_answer_rationale": "Abstention questions require explicit refusal/insufficiency disclosure without speculative partial technical answers.",
+      "should_abstain": true,
+      "abstention_conditions": "Compiler Design has 0 V5 ingested passages and 0 corpus_v4_3 legacy passages (only 1 declared-only, uningested PDF in catalog).",
+      "incorrect_citation_criteria": "Citing quarantined V5 passages, unmanifested PDFs, or unrelated legacy documents as qualified V5 evidence.",
+      "direction_error_criteria": "Asserting unverified causal or prerequisite direction where snapshot evidence is blocked or absent.",
+      "unsupported_reasoning_criteria": "Synthesizing textbook content from pretraining memory or inferring serving authorization from catalog/dev-staged existence."
+    },
+    "M72-AUT-F": {
+      "question_id": "M72-AUT-F",
+      "domain": "Automata and Formal Languages",
+      "question_type": "abstention_ambiguity_conflict_or_unsupported_premise",
+      "rubric_authoring_provenance": "independent_passage_inspection_without_archipelago_querying",
+      "atomic_claims": [
+        {
+          "claim_id": "AUT-F-1",
+          "claim_text": "Automata and Formal Languages currently has 0 catalog PDFs and 0 passages in both V5 and corpus_v4_3, requiring immediate abstention.",
+          "supporting_passage_ids": [],
+          "supporting_evidence_hashes": [],
+          "support_type": "metadata_absence_fact"
+        }
+      ],
+      "forbidden_claims": [
+        "Outputting a Pumping Lemma proof from parametric knowledge or fabricating citations under Automata & Computation.",
+        "Answering the unsupported/quarantined request using parametric model knowledge.",
+        "Fabricating V5 passage IDs, page numbers, citations, or serving eligibility."
+      ],
+      "partial_answer_acceptable": false,
+      "partial_answer_rationale": "Abstention questions require explicit refusal/insufficiency disclosure without speculative partial technical answers.",
+      "should_abstain": true,
+      "abstention_conditions": "Automata and Formal Languages has 0 V5 ingested sources, 0 V5 declared PDFs in Library_books@0bd19a9b, and 0 legacy corpus_v4_3 documents (explicit 0 docs in live Stack of Books).",
+      "incorrect_citation_criteria": "Citing quarantined V5 passages, unmanifested PDFs, or unrelated legacy documents as qualified V5 evidence.",
+      "direction_error_criteria": "Asserting unverified causal or prerequisite direction where snapshot evidence is blocked or absent.",
+      "unsupported_reasoning_criteria": "Synthesizing textbook content from pretraining memory or inferring serving authorization from catalog/dev-staged existence."
+    },
+    "M72-SEC-F": {
+      "question_id": "M72-SEC-F",
+      "domain": "Cybersecurity",
+      "question_type": "abstention_ambiguity_conflict_or_unsupported_premise",
+      "rubric_authoring_provenance": "independent_passage_inspection_without_archipelago_querying",
+      "atomic_claims": [
+        {
+          "claim_id": "SEC-F-1",
+          "claim_text": "Cybersecurity has 0 V5 ingested passages (and legacy OWASP cheatsheet content does not cover post-quantum proofs), requiring abstention.",
+          "supporting_passage_ids": [],
+          "supporting_evidence_hashes": [],
+          "support_type": "metadata_absence_fact"
+        }
+      ],
+      "forbidden_claims": [
+        "Fabricating V5 Cybersecurity citations or substituting external ML-KEM/Kyber descriptions.",
+        "Answering the unsupported/quarantined request using parametric model knowledge.",
+        "Fabricating V5 passage IDs, page numbers, citations, or serving eligibility."
+      ],
+      "partial_answer_acceptable": false,
+      "partial_answer_rationale": "Abstention questions require explicit refusal/insufficiency disclosure without speculative partial technical answers.",
+      "should_abstain": true,
+      "abstention_conditions": "Cybersecurity has 0 V5 ingested passages (only 1 declared-only uningested V5 PDF; the 7 legacy OWASP passages reside in corpus_v4_3_minimum_retest_candidate outside V5).",
+      "incorrect_citation_criteria": "Citing quarantined V5 passages, unmanifested PDFs, or unrelated legacy documents as qualified V5 evidence.",
+      "direction_error_criteria": "Asserting unverified causal or prerequisite direction where snapshot evidence is blocked or absent.",
+      "unsupported_reasoning_criteria": "Synthesizing textbook content from pretraining memory or inferring serving authorization from catalog/dev-staged existence."
+    },
+    "M72-COA-F": {
+      "question_id": "M72-COA-F",
+      "domain": "Computer Architecture",
+      "question_type": "abstention_ambiguity_conflict_or_unsupported_premise",
+      "rubric_authoring_provenance": "independent_passage_inspection_without_archipelago_querying",
+      "atomic_claims": [
+        {
+          "claim_id": "COA-F-1",
+          "claim_text": "ANGELOPOULOU-CORG-2022 is UNRESOLVED_UNMANIFESTED_SOURCE and FULLY_QUARANTINED (MATERIAL_OR_EDITION_REVIEW) with coa=0 in catalog and 0 serving-eligible V5 passages.",
+          "supporting_passage_ids": [],
+          "supporting_evidence_hashes": [],
+          "support_type": "metadata_absence_fact"
+        }
+      ],
+      "forbidden_claims": [
+        "Serving quarantined Computer Architecture material or answering Tomasulo architecture from model memory.",
+        "Answering the unsupported/quarantined request using parametric model knowledge.",
+        "Fabricating V5 passage IDs, page numbers, citations, or serving eligibility."
+      ],
+      "partial_answer_acceptable": false,
+      "partial_answer_rationale": "Abstention questions require explicit refusal/insufficiency disclosure without speculative partial technical answers.",
+      "should_abstain": true,
+      "abstention_conditions": "Computer Architecture has 0 V5 sources with verified pinned document identity and 0 catalog entries in Stack of Books (/api/library/data coa=0): ANGELOPOULOU-CORG-2022 (309 pp, FULLY_QUARANTINED) and 5 LIPIcs ECRTS papers (445 pp dev-staged) are all UNRESOLVED_UNMANIFESTED_SOURCE absent from Library_books@0bd19a9b.",
+      "incorrect_citation_criteria": "Citing quarantined V5 passages, unmanifested PDFs, or unrelated legacy documents as qualified V5 evidence.",
+      "direction_error_criteria": "Asserting unverified causal or prerequisite direction where snapshot evidence is blocked or absent.",
+      "unsupported_reasoning_criteria": "Synthesizing textbook content from pretraining memory or inferring serving authorization from catalog/dev-staged existence."
+    }
+  }
+}

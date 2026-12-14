@@ -1,0 +1,18 @@
+domain_key,domain_name,is_canonical_12,live_catalog_docs,live_catalog_label,legacy_v43_active_passages,v5_declared_pdfs,v5_ingested_sources,v5_ingested_passages,v5_dev_staged_sources,v5_dev_staged_passages,v5_quarantined_passages,v5_verified_id_dev_staged_sources,v5_verified_id_dev_staged_passages,v5_serving_eligible_passages,v5_accepted_semantic_edges
+os,Operating Systems,True,17,Operating Systems,33,17,4,1811,3,1707,104,0,0,0,0
+dbms,Database Systems,True,9,Database Systems,294,7,7,538,6,354,184,6,354,0,0
+dsa,Data Structures and Algorithms,True,12,Data Structures & Algorithms,0,12,10,2069,7,374,1695,7,374,0,0
+net,Computer Networks,True,0,Computer Networks,0,0,8,2427,8,2427,0,0,0,0,0
+cmp,Compiler Design,True,1,Compilers & Languages,0,1,0,0,0,0,0,0,0,0,0
+aut,Automata and Formal Languages,True,0,Automata & Computation,0,0,0,0,0,0,0,0,0,0,0
+math,Mathematics,True,12,Mathematics for Computing,0,12,11,6857,9,4210,2647,9,4210,0,0
+prob,Probability and Statistics,True,9,Probability & Statistics,0,9,3,226,3,226,0,3,226,0,0
+sec,Cybersecurity,True,2,Information Security,7,1,0,0,0,0,0,0,0,0,0
+ai,Artificial Intelligence and Machine Learning,True,40,AI & Machine Learning,24,39,14,3184,5,305,2879,5,305,0,0
+se,Software Engineering,True,5,Software Engineering,6,4,4,1379,4,1379,0,3,219,0,0
+coa,Computer Architecture,True,0,Computer Architecture,0,0,6,754,5,445,309,0,0,0,0
+distributed_systems,Distributed Systems (Isolated Pending Decision B),False,3,Distributed Systems (Unassigned — Pending Decision B),0,3,3,1607,3,1607,0,1,87,0,0
+unresolved_statistics,Statistics (Unresolved: prob | math Pending Decision B),False,0,N/A,0,0,4,1595,3,192,1403,3,192,0,0
+unresolved_ir,Information Retrieval (Unresolved: ai | standalone Pending Decision B),False,0,N/A,0,0,4,789,3,162,627,3,162,0,0
+cross_domain_dsa_math,DSA_Discrete_Mathematics (Cross-domain 2 papers Pending Decision B),False,0,N/A,0,0,2,116,2,116,0,2,116,0,0
+UNASSIGNED,Declared-only Unassigned PDFs (43) / Unknown,False,0,N/A,0,0,0,0,0,0,0,0,0,0,0

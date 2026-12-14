@@ -1,0 +1,60 @@
+{
+  "schema_version": "metadata_aware_72q_sha256_manifest_v1",
+  "generated_at_utc": "2026-12-14T07:15:12.055447+00:00",
+  "snapshot_release_id": "460654496f423d88",
+  "artifact_count": 13,
+  "files": {
+    "research/diagnostics/metadata_aware_72q_v1/COHORT_SEPARATION_AND_LEAKAGE_PLAN.md": {
+      "sha256": "cc705cd37444b644d41ca38a146a1899a3a60fa447462bbaa446ec242cd9149f",
+      "bytes": 1383
+    },
+    "research/diagnostics/metadata_aware_72q_v1/DIAGNOSTIC_72Q.csv": {
+      "sha256": "17a67425a9c222b276b7960e4ecfc0510ec0dd4a433c77bd150086e78742a044",
+      "bytes": 137991
+    },
+    "research/diagnostics/metadata_aware_72q_v1/DIAGNOSTIC_72Q.json": {
+      "sha256": "9deacbc6ed229584dda83110fef6dcd1787120cbd49d3d1b4f51f5400d4c3025",
+      "bytes": 242576
+    },
+    "research/diagnostics/metadata_aware_72q_v1/DOMAIN_SOURCE_COVERAGE.csv": {
+      "sha256": "dc1a879ca0cbb6bbd204575f2bfbabd6e10e0c9ad186de4d00b6039a64dfd268",
+      "bytes": 2025
+    },
+    "research/diagnostics/metadata_aware_72q_v1/EXPECTED_EVIDENCE_RUBRICS.json": {
+      "sha256": "2f9a0301df79e100536b452224b2310ca2f8202a7a4d374eb7103b50cf2e3291",
+      "bytes": 97459
+    },
+    "research/diagnostics/metadata_aware_72q_v1/FINAL_50Q_BENCHMARK_DESIGN.md": {
+      "sha256": "2ae5445aed85fc95378f24c0e6b8a60e9e6b7cd66e1b92b2e7976bbdf9b6d94f",
+      "bytes": 1999
+    },
+    "research/diagnostics/metadata_aware_72q_v1/QUESTION_COVERAGE_MATRIX.csv": {
+      "sha256": "3ab5f1ae710090b9e93039d7a6650f6043616734963738e93a5485490611db3f",
+      "bytes": 2548
+    },
+    "research/diagnostics/metadata_aware_72q_v1/QUESTION_VALIDATION_REPORT.md": {
+      "sha256": "e235cccdf4941bb7e99f346b9d4772c9b3662f6017b61a19642cfd85dfd269aa",
+      "bytes": 2458
+    },
+    "research/diagnostics/metadata_aware_72q_v1/README.md": {
+      "sha256": "bb9c71fd0faaaa4858ef09462633e5c798947606eedb57138159a7fdf462db4e",
+      "bytes": 1278
+    },
+    "research/diagnostics/metadata_aware_72q_v1/RELEASE_AND_METADATA_AUDIT.md": {
+      "sha256": "fc8008f6b6cbf10162f8235efd90d4e8addf901c5229c68e40f75fc8ff90963e",
+      "bytes": 4360
+    },
+    "research/diagnostics/metadata_aware_72q_v1/RELEASE_METADATA_RECEIPT.json": {
+      "sha256": "e02ebb74551ff5a21a26aa44fca67f33cf805ff438937d3cfe6dd45b42535bfc",
+      "bytes": 6628
+    },
+    "research/diagnostics/metadata_aware_72q_v1/UNSUPPORTED_QUESTION_SLOTS.csv": {
+      "sha256": "93e78d7d6552e5ebf4a421d704a8f283efd91b6414cff11686dd630668668eb8",
+      "bytes": 17054
+    },
+    "scripts/build_metadata_aware_72q.py": {
+      "sha256": "d2c7dbf01083a2133690fc2b29a57e073dd9bebdb37289d04db5d7c817c3ae74",
+      "bytes": 127790
+    }
+  }
+}
