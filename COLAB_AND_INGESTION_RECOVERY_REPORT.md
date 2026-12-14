@@ -26,3 +26,21 @@ Classes: A complete+recoverable, B complete but not synchronized, C partial+resu
 - A missing Colab runtime was not treated as missing data.
 - Genuine re-ingestion candidates: the 43 declared-only PDFs (rights-gated, owner Decision A) and the 2 failed D14 acquisitions.
 - Unverified: Drive contents (G). No claim made.
+
+
+## Drive verification (read-only, `gdrive readonly search`, account pratay.karali2005@gmail.com, 2026-12-14)
+
+The Drive CLI works from the agent shell (earlier "unknown" status was a missing workspace directory, now fixed). Only `search` calls were made; nothing was downloaded, moved or modified.
+
+| Item (Drive ID prefix) | Type | Class | Note |
+|---|---|---|---|
+| `ARCHIPELAGO_DAY03.ipynb` (1sbc-sd_) | Colab notebook | PRESENT_BUT_UNVERIFIED | Not opened |
+| `Archipelago_V5_Day02_System_Knowledge...` (1SdhC5QS) | Colab notebook | PRESENT_BUT_UNVERIFIED | |
+| `Archipelago_FIX01_Rights.ipynb` (1lWE9YEu) | Colab notebook | PRESENT_BUT_UNVERIFIED | Rights lane |
+| `Untitled14`–`Untitled18.ipynb`, `Untitled` | Colab notebooks | PRESENT_BUT_UNVERIFIED | Purpose UNKNOWN |
+| `v5_day01a`…`v5_day01k` reports (c1 rights/provenance, c2 extraction reconciliation, b1 extraction, b1r page recovery, d consolidated export, e remote freeze, f1/f2 diagnostics, g1/g2h relation/policy, i runtime, j retrieval validation, k final engineering freeze) | JSON reports | PRESENT_BUT_UNVERIFIED | Day-1 receipts survive; several duplicated names (b4a preflight x3, c1 x2, b2 x2, e freeze x2) = candidate DUPLICATE |
+| `V5_DAY01_FREEZE / HF_STAGING / KUZU / GRAPH_VALIDATION / HF_RECONCILIATION / FINAL` pointers + matching dated folders | pointer JSON + folders | PRESENT_BUT_UNVERIFIED | Freeze `20261201T072404`, Kùzu candidate `20261201T0705…` |
+| `day01-rpeg-v5-51b71a81f510` (two folders) | folders | DUPLICATE? | Two folders with the same name |
+| `aake_concept_first_v5_r1`, `aake_encoder_01_r1`, `aake_encoder_02_nli_r1`, `aake_07a`…`07e` eval/screen/selection folders + pointers + `.py` | folders/JSON/py | PRESENT_BUT_UNVERIFIED | Model selection / AAKE lineage (feeds D14.11-B6) |
+
+Conclusions: Colab work was persisted to Drive (notebooks, Day-1 receipts, freeze, Kùzu candidate, HF staging). The Day-1 outputs are therefore recoverable without re-ingestion. Not yet done: per-file SHA-256 and counts for each Drive artefact (needs downloads; to be done read-only into a scratch dir on request, since the user wants resources kept off local disk). Day 2–5 folders were not enumerated in this pass.
