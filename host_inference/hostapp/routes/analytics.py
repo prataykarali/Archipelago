@@ -9,7 +9,7 @@ import time
 from typing import Any
 from urllib.parse import urlparse
 
-from flask import Flask, jsonify, request, send_from_directory
+from flask import Flask, jsonify, make_response, redirect, request, send_from_directory
 from flask.typing import ResponseReturnValue
 import requests
 
@@ -192,28 +192,65 @@ def register(app: Flask, ctx: AppContext) -> None:
             response.headers["Vary"] = "Authorization, Cookie"
         return response
 
+    def _guard_html(next_path: str, roles: frozenset[str] = ELEVATED_ROLES) -> ResponseReturnValue | None:
+        if not ctx.auth.required():
+            return None
+        principal = getattr(request, "archipelago_principal", None)
+        if principal is None:
+            principal, _err = ctx.auth.principal()
+        if principal is None or not principal.get("id"):
+            return redirect(f"/login?next={next_path}")
+        if principal.get("role") not in roles:
+            return make_response(jsonify({"error": "forbidden"}), HTTP_FORBIDDEN)
+        return None
+
     @app.get("/analytics")
     @app.get("/librarian/analytics")
     def analytics_page() -> ResponseReturnValue:
-        return send_from_directory(UI, "analytics.html")
+        denied = _guard_html("/analytics", ELEVATED_ROLES)
+        if denied is not None:
+            return denied
+        resp = make_response(send_from_directory(UI, "analytics.html"))
+        resp.headers["Cache-Control"] = "private, no-store"
+        return resp
 
     @app.get("/academic/graph")
     def academic_graph_page() -> ResponseReturnValue:
-        return send_from_directory(UI, "academic_graph.html")
+        denied = _guard_html("/academic/graph", ELEVATED_ROLES)
+        if denied is not None:
+            return denied
+        resp = make_response(send_from_directory(UI, "academic_graph.html"))
+        resp.headers["Cache-Control"] = "private, no-store"
+        return resp
 
     @app.get("/academic-automation")
     @app.get("/academic-automation.html")
     def academic_automation_page() -> ResponseReturnValue:
-        return send_from_directory(UI, "academic_automation.html")
+        denied = _guard_html("/academic-automation", ELEVATED_ROLES)
+        if denied is not None:
+            return denied
+        resp = make_response(send_from_directory(UI, "academic_automation.html"))
+        resp.headers["Cache-Control"] = "private, no-store"
+        return resp
 
     @app.get("/librarian")
     @app.get("/librarian/<section>")
     def librarian_workspace_page(section: str = "overview") -> ResponseReturnValue:
         if section == "analytics":
-            return send_from_directory(UI, "analytics.html")
+            denied = _guard_html("/librarian/analytics", ELEVATED_ROLES)
+            if denied is not None:
+                return denied
+            resp = make_response(send_from_directory(UI, "analytics.html"))
+            resp.headers["Cache-Control"] = "private, no-store"
+            return resp
         if section not in {"overview", *RECORD_TYPES}:
             return jsonify({"error": "not_found"}), HTTP_NOT_FOUND
-        return send_from_directory(UI, "librarian.html")
+        denied = _guard_html(f"/librarian/{section}", LIBRARIAN_ROLES)
+        if denied is not None:
+            return denied
+        resp = make_response(send_from_directory(UI, "librarian.html"))
+        resp.headers["Cache-Control"] = "private, no-store"
+        return resp
 
     @app.get("/api/library/koha")
     def library_koha_api() -> ResponseReturnValue:

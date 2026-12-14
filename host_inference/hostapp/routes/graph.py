@@ -13,6 +13,7 @@ from typing import Any
 from flask import Flask, jsonify, request
 from flask.typing import ResponseReturnValue
 
+from ..config import ELEVATED_ROLES
 from ..context import AppContext
 
 MAX_NODES_DEFAULT = 30
@@ -200,9 +201,26 @@ def _full_graph_payload(graph: Any) -> dict[str, Any]:
 def register(app: Flask, ctx: AppContext) -> None:
     """Register the graph neighborhood route on ``app``."""
 
+    def _require_graph_auth(*, elevated: bool = False) -> ResponseReturnValue | None:
+        if not ctx.auth.required():
+            return None
+        principal = getattr(request, "archipelago_principal", None)
+        if principal is None:
+            principal, err = ctx.auth.principal()
+        else:
+            err = ""
+        if principal is None or not principal.get("id"):
+            return jsonify({"error": "unauthorized", "detail": err or "Authentication required"}), 401
+        if elevated and principal.get("role") not in ELEVATED_ROLES:
+            return jsonify({"error": "forbidden", "detail": "Elevated role required"}), 403
+        return None
+
     @app.get("/api/graph/hubs")  # type: ignore[misc]
     def graph_hubs() -> ResponseReturnValue:
         """Return prominent saved concepts for the academic graph entry view."""
+        denied = _require_graph_auth()
+        if denied is not None:
+            return denied
         payload = _full_graph_payload(ctx.engine.graph)
         nodes = sorted(
             (item for item in payload["nodes"] if item["data"]["degree"] > 0),
@@ -220,11 +238,17 @@ def register(app: Flask, ctx: AppContext) -> None:
     @app.get("/api/research/graph/full")  # type: ignore[misc]
     def graph_full() -> ResponseReturnValue:
         """Return every indexed concept and relationship for the staff canvas."""
+        denied = _require_graph_auth(elevated=True)
+        if denied is not None:
+            return denied
         return jsonify(_full_graph_payload(ctx.engine.graph))
 
     @app.get("/api/graph/page")  # type: ignore[misc]
     def graph_global_page() -> ResponseReturnValue:
         """Page every exported concept while leaving focused routes unchanged."""
+        denied = _require_graph_auth()
+        if denied is not None:
+            return denied
         payload = _full_graph_payload(ctx.engine.graph)
         try:
             offset = max(0, int(request.args.get("offset", 0)))
@@ -299,6 +323,9 @@ def register(app: Flask, ctx: AppContext) -> None:
     @app.get("/api/graph/subgraph")  # type: ignore[misc]
     def graph_subgraph() -> ResponseReturnValue:
         """Return a bounded, interactive neighborhood around one concept."""
+        denied = _require_graph_auth()
+        if denied is not None:
+            return denied
         graph = ctx.engine.graph
         target_id = (request.args.get("target_id") or "").strip()
         query = (request.args.get("q") or "").strip()

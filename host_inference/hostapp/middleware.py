@@ -189,7 +189,11 @@ def _check_csrf(ctx: AppContext, path: str):
         is_logout = path == "/api/auth/logout" or (
             path == "/api/auth/session" and request.method == "DELETE"
         )
-        has_custom_header = bool(request.headers.get("X-Requested-With", "").strip())
+        has_custom_header = request.headers.get("X-Requested-With", "").strip().lower() in {
+            "xmlhttprequest",
+            "fetch",
+            "archipelago",
+        }
         if not is_logout and not (
             csrf_valid or has_custom_header or origin_trusted or referer_trusted
         ):

@@ -20,6 +20,7 @@ from collections.abc import Iterator
 import json
 import logging
 import os
+import re
 import threading
 import time
 from typing import TypedDict
@@ -42,6 +43,93 @@ def last_provider_error() -> dict[str, object] | None:
     """Return structured metadata for the most recent provider failure on this thread."""
     err = getattr(_last_error_local, "error", None)
     return dict(err) if isinstance(err, dict) else None
+
+
+_INJECTION_PATTERNS = (
+    re.compile(r"(?im)^\s*(?:system|developer|assistant)\s*:.*$"),
+    re.compile(r"(?i)\bignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions\b"),
+    re.compile(r"(?i)\bdisregard\s+system\s+prompt\b"),
+)
+_EGRESS_PII_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"\bsk-[A-Za-z0-9_\-]{12,}\b"), "[REDACTED_API_KEY]"),
+    (re.compile(r"\bhf_[A-Za-z0-9]{12,}\b"), "[REDACTED_HF_TOKEN]"),
+    (re.compile(r"\bBearer\s+[A-Za-z0-9._\-]{12,}\b", re.I), "Bearer [REDACTED_TOKEN]"),
+    (re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"), "[REDACTED_EMAIL]"),
+    (re.compile(r"\b(?:\+?\d{1,3}[\s.-]?)?(?:\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4})\b"), "[REDACTED_PHONE]"),
+)
+TRANSIENT_HTTP_CODES = frozenset({429, 502, 503, 504})
+
+
+def scrub_egress_text(value: str, *, strip_injection: bool = True) -> str:
+    """Redact PII/secrets before external LLM egress and neutralize injection lines."""
+    text = str(value or "")
+    for pat, repl in _EGRESS_PII_PATTERNS:
+        text = pat.sub(repl, text)
+    if strip_injection:
+        for pat in _INJECTION_PATTERNS:
+            text = pat.sub("[FILTERED_DIRECTIVE]", text)
+    return text
+
+
+class ProviderCircuitBreaker:
+    """Per-provider CLOSED -> OPEN -> HALF_OPEN breaker preventing cascade stalls."""
+
+    def __init__(self, failure_threshold: int = 3, recovery_sec: float = 30.0) -> None:
+        self.failure_threshold = failure_threshold
+        self.recovery_sec = recovery_sec
+        self._lock = threading.Lock()
+        self._state = "CLOSED"
+        self._failures = 0
+        self._opened_at = 0.0
+
+    def allow_request(self) -> bool:
+        with self._lock:
+            if self._state == "CLOSED":
+                return True
+            if self._state == "OPEN":
+                if (time.monotonic() - self._opened_at) >= self.recovery_sec:
+                    self._state = "HALF_OPEN"
+                    return True
+                return False
+            return True
+
+    def record_success(self) -> None:
+        with self._lock:
+            self._state = "CLOSED"
+            self._failures = 0
+            self._opened_at = 0.0
+
+    def record_failure(self) -> None:
+        with self._lock:
+            self._failures += 1
+            if self._failures >= self.failure_threshold or self._state == "HALF_OPEN":
+                self._state = "OPEN"
+                self._opened_at = time.monotonic()
+
+    def snapshot(self) -> dict[str, object]:
+        with self._lock:
+            return {
+                "state": self._state,
+                "failures": self._failures,
+                "failure_threshold": self.failure_threshold,
+            }
+
+
+_CIRCUITS: dict[str, ProviderCircuitBreaker] = {
+    "xkiro": ProviderCircuitBreaker(),
+    "nvidia": ProviderCircuitBreaker(),
+}
+
+
+def get_circuit_states() -> dict[str, dict[str, object]]:
+    """Return read-only snapshots of provider circuit breakers."""
+    return {name: br.snapshot() for name, br in _CIRCUITS.items()}
+
+
+def reset_circuit_breakers() -> None:
+    """Reset provider circuit breakers (used in test isolation)."""
+    for br in _CIRCUITS.values():
+        br.record_success()
 
 
 def last_stream_outcome() -> dict[str, object] | None:
@@ -215,26 +303,60 @@ def _build_config(provider: str) -> ProviderConfig | None:
 
 
 def complete(config: ProviderConfig, text: str) -> str:
-    """Blocking single completion. Raises on transport or HTTP errors."""
-    _pace_provider_call()
-    response = requests.post(
-        f"{config['base_url'].rstrip('/')}/chat/completions",
-        headers={"Authorization": f"Bearer {config['key']}", "Content-Type": "application/json"},
-        json={
-            "model": config["model"],
-            "temperature": REPLY_TEMPERATURE,
-            "max_tokens": REPLY_MAX_TOKENS,
-            **({"reasoning_effort": "none"} if config["provider"] == "nvidia" else {}),
-            "messages": [
-                {"role": "system", "content": REPLY_SYSTEM_PROMPT},
-                {"role": "user", "content": json.dumps({"academic_evidence": text})},
-            ],
-        },
-        timeout=COMPLETE_TIMEOUT_SECONDS,
-    )
-    response.raise_for_status()
-    msg = response.json()["choices"][0]["message"]
-    return str(msg.get("content") or msg.get("reasoning_content") or "").strip()
+    """Blocking single completion with PII scrubbing, evidence fencing, retry, and circuit breaker."""
+    provider = config["provider"]
+    breaker = _CIRCUITS.setdefault(provider, ProviderCircuitBreaker())
+    if not breaker.allow_request():
+        raise RuntimeError(f"Circuit breaker OPEN for provider {provider}")
+    safe_evidence = scrub_egress_text(text)
+    payload = {
+        "model": config["model"],
+        "temperature": REPLY_TEMPERATURE,
+        "max_tokens": REPLY_MAX_TOKENS,
+        **({"reasoning_effort": "none"} if provider == "nvidia" else {}),
+        "messages": [
+            {"role": "system", "content": REPLY_SYSTEM_PROMPT},
+            {
+                "role": "user",
+                "content": json.dumps(
+                    {
+                        "retrieved_evidence": f"<retrieved_evidence>\n{safe_evidence}\n</retrieved_evidence>",
+                    }
+                ),
+            },
+        ],
+    }
+    last_exc: Exception | None = None
+    for attempt in range(2):
+        _pace_provider_call()
+        try:
+            response = requests.post(
+                f"{config['base_url'].rstrip('/')}/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {config['key']}",
+                    "Content-Type": "application/json",
+                },
+                json=payload,
+                timeout=COMPLETE_TIMEOUT_SECONDS,
+            )
+            if response.status_code in TRANSIENT_HTTP_CODES and attempt == 0:
+                time.sleep(0.15)
+                continue
+            response.raise_for_status()
+            breaker.record_success()
+            msg = response.json()["choices"][0]["message"]
+            return str(msg.get("content") or msg.get("reasoning_content") or "").strip()
+        except Exception as exc:
+            last_exc = exc
+            if attempt == 0 and isinstance(exc, requests.RequestException):
+                time.sleep(0.15)
+                continue
+            breaker.record_failure()
+            raise
+    if last_exc is not None:
+        breaker.record_failure()
+        raise last_exc
+    return ""
 
 
 def _tighten_socket_timeout(resp: object, remaining_sec: float) -> None:
@@ -345,11 +467,14 @@ def stream_completion(
             )
             if part
         )
+        safe_query = scrub_egress_text(query)
+        safe_evidence = scrub_egress_text(text)
+        safe_prev = scrub_egress_text(previous_answer)
         user_payload = json.dumps(
             {
-                "question": query,
-                "academic_evidence": text,
-                "previous_answer": previous_answer,
+                "question": safe_query,
+                "academic_evidence": f"<retrieved_evidence>\n{safe_evidence}\n</retrieved_evidence>",
+                "previous_answer": safe_prev,
             }
         )
         resp = requests.post(

@@ -1046,6 +1046,12 @@ def register(app: Flask, ctx: AppContext) -> None:
         )
         user_id = str(principal["id"])
         removed_events = clear_user_traffic(user_id=user_id, session_id=session_id)
+        cleared_cache = 0
+        inv_fn = getattr(getattr(ctx, "cache_service", None), "invalidate_user_entries", None)
+        if callable(inv_fn):
+            role = str(principal.get("role") or "")
+            cleared_cache += int(inv_fn(f"user:{user_id}:role:{role}") or 0)
+            cleared_cache += int(inv_fn(f"user:{user_id}") or 0)
         quiz_conn_fn = getattr(ctx.limiter, "_quota_connection", None)
         if callable(quiz_conn_fn):
             try:
@@ -1053,7 +1059,14 @@ def register(app: Flask, ctx: AppContext) -> None:
                     conn.execute("DELETE FROM completed_quiz WHERE user_id = ?", (user_id,))
             except Exception:
                 pass
-        resp = jsonify({"ok": True, "deleted": True, "removed_events": removed_events})
+        resp = jsonify(
+            {
+                "ok": True,
+                "deleted": True,
+                "removed_events": removed_events,
+                "cleared_cache_entries": cleared_cache,
+            }
+        )
         resp.headers["Cache-Control"] = "private, no-store, no-cache, must-revalidate"
         resp.headers["Vary"] = "Authorization, Cookie"
         return resp, 200

@@ -914,9 +914,15 @@ class RateLimiter:
         enforce_min_gap: bool = True,
     ) -> tuple[bool, int]:
         now = time.time()
-        if len(bucket_map) > MAX_TRACKED_BUCKETS and key not in bucket_map:
-            bucket_map.clear()
-            last_mutation_map.clear()
+        if len(bucket_map) >= MAX_TRACKED_BUCKETS and key not in bucket_map:
+            evict_n = max(1, len(bucket_map) - MAX_TRACKED_BUCKETS + 1)
+            for old_key in list(bucket_map.keys())[:evict_n]:
+                bucket_map.pop(old_key, None)
+                last_mutation_map.pop(old_key, None)
+        if key in bucket_map:
+            # Refresh LRU insertion order in Python 3.7+ dict
+            existing_bucket = bucket_map.pop(key)
+            bucket_map[key] = existing_bucket
         bucket = bucket_map[key]
         if not bucket:
             last_mutation_map.pop(key, None)

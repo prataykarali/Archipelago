@@ -291,23 +291,39 @@ import { citationPageUrl, citationTitle, getResponseCitations } from './02--kw-h
             '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
         })[char]);
 
+        const ALLOWED_MARKDOWN_TAGS = new Set([
+            'p', 'br', 'b', 'strong', 'i', 'em', 'u', 's', 'del', 'code', 'pre',
+            'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote',
+            'a', 'span', 'div', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'hr',
+        ]);
+        const ALLOWED_MARKDOWN_ATTRS = new Set(['href', 'target', 'rel', 'class', 'title', 'colspan', 'rowspan']);
+
         function sanitizeMarkdown(html) {
             const template = document.createElement('template');
             template.innerHTML = html;
-            // Remove dangerous tags (including form/img/math/template/svg) before KaTeX runs, keeping safe <a> anchors
-            template.content.querySelectorAll('script, style, iframe, object, embed, svg, animate, set, form, button, math, template, meta, link, img').forEach(node => node.remove());
-            template.content.querySelectorAll('*').forEach(node => {
+            // Strict tag allowlist: remove every non-allowlisted element before KaTeX runs
+            const nodes = [...template.content.querySelectorAll('*')];
+            nodes.forEach(node => {
+                const tag = (node.tagName || '').toLowerCase();
+                if (!ALLOWED_MARKDOWN_TAGS.has(tag)) {
+                    node.remove();
+                    return;
+                }
                 [...node.attributes].forEach(attribute => {
                     const name = attribute.name.toLowerCase();
                     const value = attribute.value.trim().toLowerCase();
-                    if (name.startsWith('on') || name === 'style' || name === 'formaction') node.removeAttribute(attribute.name);
-                    if (name === 'href' && value.startsWith('javascript:')) node.removeAttribute(attribute.name);
+                    if (name.startsWith('on') || !ALLOWED_MARKDOWN_ATTRS.has(name)) {
+                        node.removeAttribute(attribute.name);
+                        return;
+                    }
+                    if (name === 'href' && /^(?:javascript|data|vbscript):/i.test(value)) {
+                        node.removeAttribute(attribute.name);
+                    }
                 });
             });
             // Harden PDF / external links for Session 2 multi-hop curriculum bubbles
             template.content.querySelectorAll('a[href]').forEach(a => {
                 const href = (a.getAttribute('href') || '').trim();
-                // Permit ordinary Markdown links as well as local evidence paths; reject executable/data schemes.
                 const ok = /^(https?:\/\/|mailto:|\/|\.\/|\.\.\/|#|\?)/i.test(href);
                 if (!ok) {
                     a.removeAttribute('href');

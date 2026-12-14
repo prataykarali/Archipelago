@@ -80,13 +80,29 @@ def register(app: Flask, ctx: AppContext) -> None:
     @app.get("/research")
     @app.get("/research/")
     def research_page():
-        return render_research_page("papers")
+        if ctx.auth.required():
+            principal, _err = ctx.auth.principal()
+            if principal is None:
+                return redirect("/login?next=/research")
+            if principal.get("role") not in ELEVATED_ROLES:
+                return redirect("/chat")
+        resp = make_response(render_research_page("papers"))
+        resp.headers["Cache-Control"] = "private, no-store"
+        return resp
 
     @app.get("/research/<page>")
     def research_subpage(page: str):
         if page not in PAGE_DETAILS:
             return jsonify({"error": "not_found"}), 404
-        return render_research_page(page)
+        if ctx.auth.required():
+            principal, _err = ctx.auth.principal()
+            if principal is None:
+                return redirect(f"/login?next=/research/{page}")
+            if principal.get("role") not in ELEVATED_ROLES:
+                return redirect("/chat")
+        resp = make_response(render_research_page(page))
+        resp.headers["Cache-Control"] = "private, no-store"
+        return resp
 
     @app.get("/library")
     @app.get("/library/")
@@ -103,70 +119,86 @@ def register(app: Flask, ctx: AppContext) -> None:
     def login_page():
         return _page("login")
 
-    @app.get("/health")
-    @app.get("/ready")
-    @app.get("/api/health")
-    @app.get("/api/readiness")
-    def health():
-        # ``ok`` means the process is up and serving — it must stay true for the
-        # platform's health check to pass. Whether the *corpus* is the full one is
-        # reported separately in ``corpus``, because a deployment running the
-        # tracked fixture is healthy and yet answering a much narrower library,
-        # and an operator must be able to tell those apart from outside.
+    def _health_payload(*, check_readiness: bool = False) -> tuple[dict, int]:
         graph = ctx.engine.graph
         concepts = len(graph.nodes)
-        # Read the marker defensively: tests and alternate engines supply their
-        # own graph objects, and readiness must never be the thing that 500s.
         source = getattr(graph, "corpus_source", None) or (
             "fixture" if concepts < FULL_CORPUS_MIN_CONCEPTS else "full"
         )
         open_only = is_open_access_profile()
-        return jsonify(
-            {
-                "ok": True,
-                "mode": "inference-only",
-                "access_profile": active_access_profile(),
-                "open_access_only": open_only,
-                "release_sha": runtime_release_sha(),
+        catalog = getattr(ctx.engine, "catalog", None)
+        load_err = str(getattr(catalog, "last_load_error", "") or "")
+        circuits: dict[str, dict[str, object]] = {}
+        try:
+            from engine.llm import get_circuit_states
+
+            circuits = get_circuit_states()
+        except Exception:
+            circuits = {}
+        all_circuits_open = bool(circuits) and all(
+            st.get("state") == "OPEN" for st in circuits.values()
+        )
+        degraded = check_readiness and (bool(load_err) or all_circuits_open)
+        status_code = 503 if degraded else 200
+        payload = {
+            "ok": not degraded,
+            "ready": not degraded,
+            "degraded": degraded,
+            "degraded_reason": load_err or ("provider_circuits_open" if all_circuits_open else ""),
+            "mode": "inference-only",
+            "access_profile": active_access_profile(),
+            "open_access_only": open_only,
+            "release_sha": runtime_release_sha(),
+            "concepts": concepts,
+            "graph_version": getattr(graph, "graph_version", "unknown"),
+            "candidate_passages": getattr(catalog, "candidate_passages_info", None),
+            "provider_circuits": circuits,
+            "corpus": {
                 "concepts": concepts,
-                "graph_version": getattr(graph, "graph_version", "unknown"),
-                "candidate_passages": getattr(
-                    getattr(ctx.engine, "catalog", None), "candidate_passages_info", None
+                "full": source == "full",
+                "source": source,
+            },
+            "pearson_books": 0 if open_only else len(ctx.engine.books),
+            "cache": ctx.engine.cache_info.get("source"),
+            "ingestion": _worker_available(),
+            "research_intake": {
+                "enabled": bool(
+                    os.getenv("SUPABASE_URL")
+                    and (
+                        os.getenv("SUPABASE_SECRET_KEY")
+                        or os.getenv("SUPABASE_SERVICE_ROLE_KEY")
+                    )
                 ),
-                "corpus": {
-                    "concepts": concepts,
-                    "full": source == "full",
-                    "source": source,
-                },
-                "pearson_books": 0 if open_only else len(ctx.engine.books),
-                "cache": ctx.engine.cache_info.get("source"),
-                "ingestion": _worker_available(),
-                "research_intake": {
-                    "enabled": bool(
+                "scope": "scholarly_metadata_and_institutional_html",
+            },
+            "research_intelligence": {
+                "runtime_packaged": importlib.util.find_spec("archipelago") is not None,
+                "durable_storage_configured": bool(
+                    os.getenv("ARCHIPELAGO_RESEARCH_DATABASE_URL")
+                    or (
                         os.getenv("SUPABASE_URL")
                         and (
                             os.getenv("SUPABASE_SECRET_KEY")
                             or os.getenv("SUPABASE_SERVICE_ROLE_KEY")
                         )
-                    ),
-                    "scope": "scholarly_metadata_and_institutional_html",
-                },
-                "research_intelligence": {
-                    "runtime_packaged": importlib.util.find_spec("archipelago") is not None,
-                    "durable_storage_configured": bool(
-                        os.getenv("ARCHIPELAGO_RESEARCH_DATABASE_URL")
-                        or (
-                            os.getenv("SUPABASE_URL")
-                            and (
-                                os.getenv("SUPABASE_SECRET_KEY")
-                                or os.getenv("SUPABASE_SERVICE_ROLE_KEY")
-                            )
-                        )
-                    ),
-                },
-                "cache_metrics": ctx.cache_metrics.stats(),
-            }
-        )
+                    )
+                ),
+            },
+            "cache_metrics": ctx.cache_metrics.stats(),
+        }
+        return payload, status_code
+
+    @app.get("/health")
+    @app.get("/api/health")
+    def health():
+        payload, _code = _health_payload(check_readiness=False)
+        return jsonify(payload), 200
+
+    @app.get("/ready")
+    @app.get("/api/readiness")
+    def readiness():
+        payload, code = _health_payload(check_readiness=True)
+        return jsonify(payload), code
 
     @app.get("/api/metrics/cache")
     def api_cache_metrics():
