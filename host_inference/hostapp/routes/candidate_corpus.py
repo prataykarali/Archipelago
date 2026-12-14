@@ -147,7 +147,7 @@ def suggestions_payload(
         "total_open_docs": doc_count,
         "knowledge_areas": [
             {
-                "label": f"{domain} — {count} legacy passages",
+                "label": domain,
                 "passage_count": count,
                 "coverage_tier": "bounded_full_text",
             }

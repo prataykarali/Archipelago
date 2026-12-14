@@ -214,12 +214,18 @@ function renderWelcomeSuggestionsCard(areas, questions, transparency = _welcomeS
     _welcomeState.shown = visibleQuestions.slice();
 
     const areasHtml = visibleAreas
-        .map((area, idx) => `
+        .map((area, idx) => {
+            const cleanName = String(area)
+                .replace(/\s*\(\d+\)\s*$/, '')
+                .replace(/\s*[—-]\s*\d+\s+.*$/i, '')
+                .trim();
+            return `
             <li class="welcome-area-item">
                 <span class="welcome-area-index">${idx + 1})</span>
-                <span class="welcome-area-label">${_escapeText(area)}</span>
+                <span class="welcome-area-label">${_escapeText(cleanName)}</span>
             </li>
-        `)
+        `;
+        })
         .join('');
 
     const pillsHtml = visibleQuestions
@@ -231,15 +237,12 @@ function renderWelcomeSuggestionsCard(areas, questions, transparency = _welcomeS
         `)
         .join('');
 
-    const transparencyHtml = _renderCorpusTransparencyHtml(transparency);
-
     host.innerHTML = `
         <div class="welcome-card-section">
-            <div class="welcome-card-eyebrow">Available knowledge areas (active index)</div>
+            <div class="welcome-card-eyebrow">Available knowledge areas</div>
             <ol class="welcome-areas-list" aria-label="Available knowledge areas">
                 ${areasHtml}
             </ol>
-            ${transparencyHtml}
         </div>
         <hr class="welcome-card-divider" aria-hidden="true">
         <div class="welcome-card-section">
