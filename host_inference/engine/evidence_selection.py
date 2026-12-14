@@ -1095,6 +1095,8 @@ def select_catalog_passages(
 
         q_coverage = q_overlap / max(1, len(q_toks))
         single_term_ok = len(q_toks) == 1 and q_overlap == 1 and bool(query_domains & doc_domains)
+        if single_term_ok:
+            score += CATALOG_TOKEN_WEIGHT
         require_phrase_for_hybrid = len(bigrams) >= 1 and len(q_toks) >= 2 and phrase_hits == 0 and q_overlap < 2
         has_distinctive_match = (
             phrase_hits >= 1

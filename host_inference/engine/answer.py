@@ -146,6 +146,8 @@ def _should_invoke_live_synthesis(
     extra = result.get("extra") if isinstance(result.get("extra"), dict) else {}
     if str(extra.get("reason") or "") in _ABSTENTION_REASONS:
         return False
+    if payload.get("response_mode") in {8, 10, 11, 12}:
+        return False
     route_allowed = route in POLISHABLE_ROUTES or (
         bool(result.get("research_overlay"))
         and (reply_detail == "expanded" or bool(reply_template_id))
@@ -623,11 +625,16 @@ class Engine:
         )
 
         cited = [c for c in payload["citations"] if isinstance(c, dict)]
-        # The conflict detector needs the corpus rows, not the citation stubs: citations
-        # carry a title but no passage text, so screening them found nothing by construction.
+        # Conflict detection must operate strictly on retrieved context (not global corpus polling).
+        cited_doc_ids = {str(c.get("doc_id") or "").strip() for c in cited if c.get("doc_id")}
         passage_rows = [
             row for row in getattr(self.catalog, "passages", []) if isinstance(row, dict)
         ]
+        scoped_passage_rows = (
+            [row for row in passage_rows if str(row.get("doc_id") or "").strip() in cited_doc_ids]
+            if cited_doc_ids
+            else []
+        )
         related = payload.get("related_concepts")
         related_labels = tuple(
             str(r.get("label") or r.get("name") or r) if isinstance(r, dict) else str(r)
@@ -646,9 +653,9 @@ class Engine:
                 candidate_labels = ()
         signals = EvidenceSignals(
             ambiguity=detect_ambiguity(query, candidate_labels),
-            conflict=detect_conflict(passage_rows or cited),
+            conflict=detect_conflict(scoped_passage_rows or cited),
             asks=derive_ask_signals(query, payload.get("claim_support")),
-            adjacent=detect_adjacency(related_labels, passage_rows),
+            adjacent=detect_adjacency(related_labels, scoped_passage_rows or passage_rows),
         )
         payload["signals"] = signals.to_payload()
         # Kept for the pre-existing readers of these keys; it is set from the validated
@@ -712,7 +719,16 @@ class Engine:
         payload["trace"]["response_status"] = payload["response_status"]
         payload["trace"]["policy_priority"] = decision.rule_priority
         payload.setdefault("evidence_qualification_status", "legacy_bounded_candidate" if self.catalog.candidate_passages_info.get("corpus_version") else "fixture_only")
-        payload.setdefault("graph_contribution", {"graph_used": False, "hops": int(payload["trace"].get("graph_hops") or 0), "accepted_semantic_edges": 0})
+        payload.setdefault(
+            "graph_contribution",
+            {
+                "graph_used": False,
+                "hops": 0,
+                "verified_hops": 0,
+                "candidate_fixture_hops": int(payload["trace"].get("graph_hops") or 0),
+                "accepted_semantic_edges": 0,
+            },
+        )
         payload.setdefault("graph_validation_state", {"v5_accepted_semantic_edges": 0, "graph_qualified": False, "fixture_status": "PENDING_REVIEW"})
         payload.setdefault(
             "limitations",
@@ -1349,3 +1365,29 @@ class Engine:
     def adaptive_step(self, body: dict) -> dict:
         """Advance one adaptive-quiz step and return the personalized graph."""
         return diagnostics.adaptive_step(self, body)
+
+    def run_v2_pipeline(
+        self,
+        query: str,
+        *,
+        generator_fn: object = None,
+        stage_callback: object = None,
+        audit_log_path: object = None,
+        open_access_only: bool | None = None,
+        allow_dev_staged: bool = True,
+        fresh_run: bool = False,
+    ) -> tuple[str, object]:
+        """Execute modular Inference v2 stages (I1-I9) over a thread-isolated context."""
+        from .pipeline import InferencePipeline
+
+        return InferencePipeline.run(
+            query,
+            catalog=self.catalog,
+            graph=self.graph,
+            generator_fn=generator_fn,
+            stage_callback=stage_callback,
+            audit_log_path=audit_log_path,
+            open_access_only=open_access_only,
+            allow_dev_staged=allow_dev_staged,
+            fresh_run=fresh_run,
+        )

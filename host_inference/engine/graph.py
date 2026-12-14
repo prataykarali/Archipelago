@@ -12,6 +12,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import re
+import threading
 
 import numpy as np
 
@@ -58,6 +59,22 @@ from .withdrawal import best_live_source, withdrawn_documents
 class LibraryGraph:
     """Queryable view over one exported concept graph."""
 
+    @property
+    def _query(self) -> str:
+        tls = getattr(self, "_query_tls", None)
+        if tls is None:
+            tls = threading.local()
+            self._query_tls = tls
+        return str(getattr(tls, "query", ""))
+
+    @_query.setter
+    def _query(self, value: str) -> None:
+        tls = getattr(self, "_query_tls", None)
+        if tls is None:
+            tls = threading.local()
+            self._query_tls = tls
+        tls.query = str(value or "")
+
     @classmethod
     def load_default(cls, fallback_path: Path | None = None) -> LibraryGraph:
         """Load the runtime concept graph (defaulting to ``okf_graph_v2_d14.json``)."""
@@ -81,6 +98,7 @@ class LibraryGraph:
         # slice" rather than presenting a 59-concept graph as the whole library.
         stats = raw.get("stats") or {}
         self.corpus_source = "fixture" if stats.get("fixture") else "full"
+        self._query_tls = threading.local()
         self.nodes: dict[str, dict] = {}
         for node in raw.get("nodes") or []:
             if node.get("id"):
