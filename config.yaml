@@ -1,0 +1,66 @@
+# Archipelago Mini Vertical Slice (v1.1.2-aligned) configuration
+# Slice thresholds are empirical outcomes, not tuned assumptions.
+
+snapshot_id: "archipelago-mini-v1.1.2-slice-001"
+
+# Retrieval & graph parameters
+edge_confidence_threshold: 0.5
+claim_support_threshold: 0.4
+retrieval_top_k_dense: 10
+rerank_keep_top: 5
+graph_traversal_max_depth: 2
+filter_sigma_threshold: 0.3
+fusion: rrf
+rrf_k: 60
+revision_rounds_max: 2
+llm_temperature: 0
+
+# Three-model separation contract (asserted in config + tests: B != A and B != C)
+model_a: "qwen/qwen4-35b-a3b"
+model_a_provider: "nvidia"
+model_a_gliner: "urchade/gliner_small-v2.1"
+model_a_gliner_revision: "4e091416cf7c3481db542c2a3d26156916f3a47f"
+
+model_b: "facebook/bart-large-mnli"
+model_b_revision: "d7645e127eaf1aefc7862fd59a17a5aa8558b8ce"
+model_b_config:
+  task: "nli_entailment"
+  max_length: 512
+  batch_size: 8
+  bibliographic_rules:
+    - "cites"
+    - "author_of"
+
+model_c: "cohere/command-a"
+model_c_provider: "xkiro"
+
+# Pinned embedding & reranker stack
+embedding_model: "Snowflake/snowflake-arctic-embed-m-v1.5"
+embedding_revision: "e58a8f756156a1293d763f17e3aae643474e9b8a"
+reranker_model: "BAAI/bge-reranker-v2-m3"
+reranker_revision: "953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e"
+
+# Pinned runtime stack versions (mirrors requirements.txt)
+stack:
+  python: "3.12.3"
+  pymupdf: "1.28.0"
+  gliner: "0.2.30"
+  sentence_transformers: "5.6.1"
+  transformers: "5.13.1"
+  faiss_cpu: "1.16.1"
+  kuzu: "0.11.3"
+  rank_bm25: "0.2.2"
+
+# Entity resolution heuristic (flagged as weakest stage in REPORT.md)
+entity_resolution_cosine_threshold: 0.92
+entity_resolution_borderline_threshold: 0.80
+
+# Paths
+paths:
+  raw_dir: "data/raw"
+  artifacts_dir: "data/artifacts"
+  kuzu_db: "data/artifacts/slice_kuzu.db"
+  faiss_index: "data/artifacts/slice_passages.faiss"
+  prompt_cache_dir: "logs/prompts"
+  sources_manifest: "sources.yaml"
+  queries_file: "tests/queries.yaml"

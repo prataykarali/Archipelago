@@ -30,8 +30,7 @@ class RuntimeManifest:
     response_policy_version: str
     hf_library_repo: str
     hf_library_revision: str
-    hf_graphier_repo: str
-    hf_graphier_revision: str
+    hf_docs_repo: str
     default_cache_model_version: str
     v5_accepted_semantic_edges: int
     v5_serving_eligible_passages: int
@@ -72,7 +71,7 @@ class RuntimeManifest:
         path = (hf_path or "").strip().lstrip("/")
         if not repo or not path:
             return ""
-        rev = self.hf_graphier_revision if "graphier" in repo.lower() else self.hf_library_revision
+        rev = "main" if repo == self.hf_docs_repo else self.hf_library_revision
         encoded_path = "/".join(quote(seg, safe="") for seg in path.split("/"))
         base = f"https://huggingface.co/datasets/{repo}/resolve/{rev}/{encoded_path}"
         if isinstance(page_number, int) and not isinstance(page_number, bool) and page_number > 0:
@@ -88,8 +87,7 @@ def _fallback_manifest() -> RuntimeManifest:
         "response_policy_version": "s10_12modes_v2_status",
         "hf_library_repo": "Prataykarali/Library_books",
         "hf_library_revision": "0bd19a9b115ddf76cb9d0a918243e5bf3a2603c7",
-        "hf_graphier_repo": "Prataykarali/graphier",
-        "hf_graphier_revision": "3aa89d8875c9ad673ee86c39b76fb15b57399efe",
+        "hf_docs_repo": "Prataykarali/Archipelago_docs",
     }
     return RuntimeManifest(
         schema_version=raw["schema_version"],
@@ -98,8 +96,7 @@ def _fallback_manifest() -> RuntimeManifest:
         response_policy_version=raw["response_policy_version"],
         hf_library_repo=raw["hf_library_repo"],
         hf_library_revision=raw["hf_library_revision"],
-        hf_graphier_repo=raw["hf_graphier_repo"],
-        hf_graphier_revision=raw["hf_graphier_revision"],
+        hf_docs_repo=raw["hf_docs_repo"],
         default_cache_model_version="qwen3.8-max",
         v5_accepted_semantic_edges=0,
         v5_serving_eligible_passages=0,
@@ -135,10 +132,7 @@ def load_runtime_manifest(path: Path | None = None, *, force: bool = False) -> R
             hf_library_revision=str(
                 raw.get("hf_library_revision") or "0bd19a9b115ddf76cb9d0a918243e5bf3a2603c7"
             ),
-            hf_graphier_repo=str(raw.get("hf_graphier_repo") or "Prataykarali/graphier"),
-            hf_graphier_revision=str(
-                raw.get("hf_graphier_revision") or "3aa89d8875c9ad673ee86c39b76fb15b57399efe"
-            ),
+            hf_docs_repo=str(raw.get("hf_docs_repo") or "Prataykarali/Archipelago_docs"),
             default_cache_model_version=str(models.get("default_cache_model_version") or "qwen3.8-max"),
             v5_accepted_semantic_edges=int(graph_ver.get("v5_accepted_semantic_edges") or 0),
             v5_serving_eligible_passages=int(retrieval_cfg.get("v5_serving_eligible_passages") or 0),

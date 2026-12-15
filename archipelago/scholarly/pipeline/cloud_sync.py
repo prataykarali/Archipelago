@@ -1,7 +1,7 @@
 """Cloud Synchronization Pipeline for Hugging Face Hub and Vercel.
 
 Automates the synchronization of:
-1. Ingested scholarly training datasets and OKF evidence manifests to Hugging Face (Prataykarali/graphier).
+1. Ingested scholarly training datasets and OKF evidence manifests to Hugging Face (Prataykarali/Archipelago_docs).
 2. Fine-tuned SLM model checkpoints / LoRA adapters to Hugging Face.
 3. Live catalog manifests and edge cache updates to Vercel (https://archipelago-blond.vercel.app).
 """
@@ -24,7 +24,7 @@ logger = logging.getLogger("archipelago.scholarly.cloud_sync")
 ROOT = Path(__file__).resolve().parents[3]
 load_dotenv(ROOT / ".env")
 
-DEFAULT_HF_REPO = os.getenv("ARCHIPELAGO_SCHOLARLY_HF_REPO", "Prataykarali/graphier")
+DEFAULT_HF_REPO = os.getenv("ARCHIPELAGO_SCHOLARLY_HF_REPO", "Prataykarali/Archipelago_docs")
 DEFAULT_VERCEL_URL = "https://archipelago-blond.vercel.app"
 
 

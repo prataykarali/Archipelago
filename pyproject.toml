@@ -97,6 +97,10 @@ module = [
     "thefuzz.*",
     "pandas.*",
     "levenshtein.*",
+    "faiss.*",
+    "rank_bm25.*",
+    "yaml.*",
+    "gliner.*",
 ]
 ignore_missing_imports = true
 

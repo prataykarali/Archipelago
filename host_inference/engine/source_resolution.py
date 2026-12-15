@@ -199,7 +199,7 @@ def resolve_source_target(
             "access_status": "Metadata-only holding (excluded under open-access profile)",
         }
 
-    # Types A & B: Open-access PDF backed by Hugging Face Library_books / graphier.
+    # Types A & B: Open-access PDF backed by Hugging Face Library_books / Archipelago_docs.
     hf_repo, hf_path = resolve_hf_source(canonical_doc_id)
     if not hf_path and raw_doc_id and raw_doc_id != canonical_doc_id:
         hf_repo, hf_path = resolve_hf_source(raw_doc_id)

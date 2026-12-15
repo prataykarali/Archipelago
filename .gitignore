@@ -41,6 +41,7 @@ logs/
 # Corpus documents — copyrighted/third-party; streamed from canonical public
 # sources at runtime (see REMOTE_PDF_SOURCES in routes_misc.py)
 pdfs/
+data/raw/*.pdf
 
 # Shared-chat snapshots (private user conversations)
 shares/

@@ -35,7 +35,7 @@ from engine.provenance import (
     resolve_page_provenance,
 )
 from flask import Flask, current_app, jsonify, request
-from hf_revision import GRAPH_REPO, GRAPH_REVISION, LIBRARY_REPO, LIBRARY_REVISION
+from hf_revision import DOCS_REPO, LIBRARY_REPO, LIBRARY_REVISION
 from library_index import hf_blob_url, hf_title, load_hf_paths, paper_url
 from library_inventory import inventory_stats, load_inventory
 from library_registry import (
@@ -597,13 +597,8 @@ def register(app: Flask, ctx: AppContext) -> None:
                     manifest["v5_stats"] = _load_v5_summary().get("stats") or {}
                     manifest["hf_library_repo"] = LIBRARY_REPO
                     manifest["hf_library_revision"] = LIBRARY_REVISION
-                    manifest["hf_graphier_repo"] = GRAPH_REPO
-                    manifest["hf_graphier_revision"] = GRAPH_REVISION
                     manifest["hf_library_url"] = (
                         f"https://huggingface.co/datasets/{LIBRARY_REPO}/tree/{LIBRARY_REVISION}"
-                    )
-                    manifest["hf_graphier_url"] = (
-                        f"https://huggingface.co/datasets/{GRAPH_REPO}/tree/{GRAPH_REVISION}"
                     )
                     manifest.pop("journal_issues", None)
                     manifest.pop("subject_counts", None)
@@ -698,20 +693,6 @@ def register(app: Flask, ctx: AppContext) -> None:
                 }
             )
             ebooks.append(item)
-        ebooks.append(
-            {
-                **DATASET_BOOK,
-                "id": f"dataset:{GRAPH_REPO}",
-                "title": "Archipelago OKF & Concept Graph Dataset (Prataykarali/graphier)",
-                "author": f"Hugging Face Dataset ({GRAPH_REPO})",
-                "domain": "Graph & Knowledge Dataset",
-                "isPaper": False,
-                "open_url": f"https://huggingface.co/datasets/{GRAPH_REPO}/tree/{GRAPH_REVISION}",
-                "hf_url": f"https://huggingface.co/datasets/{GRAPH_REPO}/tree/{GRAPH_REVISION}",
-                "desc": f"Pinned academic concept & candidate graph dataset ({GRAPH_REVISION[:12]}).",
-                "toc": [{"title": "Browse HF graphier repository", "page": 1}],
-            }
-        )
         # Same closed-world rule as /api/catalog/all (§3, §4): the Library page must show the
         # identical dataset-backed collection, not a second, unfiltered one.
         if not open_only:
@@ -737,8 +718,7 @@ def register(app: Flask, ctx: AppContext) -> None:
             "hf_paths": [p for p in hf_paths if "librarian_uploads/" not in p.lower()],
             "hf_library_repo": LIBRARY_REPO,
             "hf_library_revision": LIBRARY_REVISION,
-            "hf_graphier_repo": GRAPH_REPO,
-            "hf_graphier_revision": GRAPH_REVISION,
+            "hf_docs_repo": DOCS_REPO,
             "ebook_stats": (
                 f"{len(ebooks)} open-access HF books, papers & datasets"
                 if open_only
@@ -772,9 +752,6 @@ def register(app: Flask, ctx: AppContext) -> None:
             payload["v5_stats"] = _load_v5_summary().get("stats") or {}
             payload["hf_library_url"] = (
                 f"https://huggingface.co/datasets/{LIBRARY_REPO}/tree/{LIBRARY_REVISION}"
-            )
-            payload["hf_graphier_url"] = (
-                f"https://huggingface.co/datasets/{GRAPH_REPO}/tree/{GRAPH_REVISION}"
             )
         else:
             payload["opac_daily"] = opac.get("opac_daily") if opac else None
@@ -903,41 +880,13 @@ def register(app: Flask, ctx: AppContext) -> None:
                         **ostep,
                     }
                 )
-            docs.append(
-                {
-                    "id": f"dataset:{GRAPH_REPO}",
-                    "title": f"Graphier Concept & Graph Dataset ({GRAPH_REPO})",
-                    "authors": f"Hugging Face Dataset ({GRAPH_REPO})",
-                    "year": CATALOG_YEAR,
-                    "cat": "reference",
-                    "dom": "ai",
-                    "dom_label": _DOMAIN_LABELS["ai"],
-                    "collection": "open_source",
-                    "is_pearson": False,
-                    "book_type": "dataset",
-                    "page_verified": False,
-                    "source_category": "hf_dataset_repository",
-                    "source_kind": "hf_dataset_repository",
-                    "source_kind_label": "Hugging Face Dataset Repository",
-                    "evidence_state": EVIDENCE_STATE_AVAILABLE_FULL_TEXT,
-                    "evidence_state_label": EVIDENCE_STATE_LABELS[
-                        EVIDENCE_STATE_AVAILABLE_FULL_TEXT
-                    ],
-                    "clickable": True,
-                    "open_url": f"https://huggingface.co/datasets/{GRAPH_REPO}/tree/{GRAPH_REVISION}",
-                    "hf_url": f"https://huggingface.co/datasets/{GRAPH_REPO}/tree/{GRAPH_REVISION}",
-                    "pdf": "",
-                    "topics": ["Knowledge Graph", "HF graphier"],
-                }
-            )
             base_payload["documents"] = docs
             base_payload["total"] = len(docs)
             base_payload["access_profile"] = active_access_profile()
             base_payload["open_access_only"] = open_only
             base_payload["hf_library_repo"] = LIBRARY_REPO
             base_payload["hf_library_revision"] = LIBRARY_REVISION
-            base_payload["hf_graphier_repo"] = GRAPH_REPO
-            base_payload["hf_graphier_revision"] = GRAPH_REVISION
+            base_payload["hf_docs_repo"] = DOCS_REPO
             _cov = _build_domain_coverage(docs)
             base_payload["domains"] = [d for d in _cov if d["canonical"]]
             base_payload["unassigned_domains"] = [d for d in _cov if not d["canonical"]]
@@ -1125,35 +1074,6 @@ def register(app: Flask, ctx: AppContext) -> None:
                     continue
                 kept.append(d)
             docs = kept
-
-        if open_only:
-            docs.append(
-                {
-                    "id": f"dataset:{GRAPH_REPO}",
-                    "title": f"Graphier Concept & Graph Dataset ({GRAPH_REPO})",
-                    "authors": f"Hugging Face Dataset ({GRAPH_REPO})",
-                    "year": CATALOG_YEAR,
-                    "cat": "reference",
-                    "dom": "ai",
-                    "dom_label": _DOMAIN_LABELS["ai"],
-                    "collection": "open_source",
-                    "is_pearson": False,
-                    "book_type": "dataset",
-                    "page_verified": False,
-                    "source_category": "hf_dataset_repository",
-                    "source_kind": "hf_dataset_repository",
-                    "source_kind_label": "Hugging Face Dataset Repository",
-                    "evidence_state": EVIDENCE_STATE_AVAILABLE_FULL_TEXT,
-                    "evidence_state_label": EVIDENCE_STATE_LABELS[
-                        EVIDENCE_STATE_AVAILABLE_FULL_TEXT
-                    ],
-                    "clickable": True,
-                    "open_url": f"https://huggingface.co/datasets/{GRAPH_REPO}/tree/{GRAPH_REVISION}",
-                    "hf_url": f"https://huggingface.co/datasets/{GRAPH_REPO}/tree/{GRAPH_REVISION}",
-                    "pdf": "",
-                    "topics": ["Knowledge Graph", "HF graphier"],
-                }
-            )
 
         return jsonify(
             {

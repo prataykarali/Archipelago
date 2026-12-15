@@ -14,7 +14,7 @@ import sys
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "host_inference"))
 
-from hf_revision import GRAPH_REPO, GRAPH_REVISION, LIBRARY_REPO, LIBRARY_REVISION  # noqa: E402
+from hf_revision import DOCS_REPO, LIBRARY_REPO, LIBRARY_REVISION  # noqa: E402
 
 MANIFEST_PATH = REPO_ROOT / "host_inference" / "release_manifest.json"
 
@@ -69,11 +69,9 @@ def build_manifest(commit_sha: str | None = None) -> dict[str, object]:
         "policy_version": "FIX01H_V1",
         "hf_library_repo": LIBRARY_REPO,
         "hf_library_revision": LIBRARY_REVISION,
-        "hf_graphier_repo": GRAPH_REPO,
-        "hf_graphier_revision": GRAPH_REVISION,
+        "hf_docs_repo": DOCS_REPO,
         "hf_candidate_branch": "sigir2027-verified-v5-1",
         "hf_candidate_library_sha": "1a6fb1f43f9f6735019521125f3d2cbf9f6e7bc8",
-        "hf_candidate_graphier_sha": "57b2e7931541950b526b5967bf9c2532b0154adf",
         "graph_database_version": {
             "live_fixture_v2_d14_sha256": v2_sha,
             "live_fixture_v1_sha256": v1_sha,

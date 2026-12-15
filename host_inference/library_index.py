@@ -20,7 +20,7 @@ _HF_PATHS_CACHE: tuple[float, list[str], dict[str, str]] = (0.0, [], {})
 _HF_PATHS_TTL_SEC = 300.0
 _HF_TREE_TIMEOUT_SEC = 8.0
 DEFAULT_LIBRARY_REPO = "Prataykarali/Library_books"
-DEFAULT_GRAPHIER_REPO = "Prataykarali/graphier"
+DEFAULT_DOCS_REPO = "Prataykarali/Archipelago_docs"
 STOP = {
     "what",
     "whats",
@@ -185,7 +185,7 @@ def hf_blob_url(repo: str, path: str) -> str:
 
 
 def _load_hf_repo_map() -> tuple[list[str], dict[str, str]]:
-    """Return ``(all_paths, path_to_repo)`` merged across Library_books and graphier."""
+    """Return ``(all_paths, path_to_repo)`` merged across Library_books and Archipelago_docs."""
     global _HF_PATHS_CACHE
     now = time.monotonic()
     with _HF_PATHS_LOCK:
@@ -195,9 +195,9 @@ def _load_hf_repo_map() -> tuple[list[str], dict[str, str]]:
     lib_repo = (
         os.environ.get("HF_LIBRARY_REPO", DEFAULT_LIBRARY_REPO).strip() or DEFAULT_LIBRARY_REPO
     )
-    graph_repo = (
-        os.environ.get("ARCHIPELAGO_SCHOLARLY_HF_REPO", DEFAULT_GRAPHIER_REPO).strip()
-        or DEFAULT_GRAPHIER_REPO
+    docs_repo = (
+        os.environ.get("ARCHIPELAGO_SCHOLARLY_HF_REPO", DEFAULT_DOCS_REPO).strip()
+        or DEFAULT_DOCS_REPO
     )
     token = os.environ.get("HF_TOKEN", "").strip()
 
@@ -256,7 +256,7 @@ def _load_hf_repo_map() -> tuple[list[str], dict[str, str]]:
     # Only perform live HF Hub tree fetches when local/manifest paths are absent,
     # avoiding up to 16s of synchronous cold-start blocking on Vercel.
     if token and not path_to_repo:
-        for repo in (lib_repo, graph_repo):
+        for repo in (lib_repo, docs_repo):
             for sp in _fetch_hf_repo_pdfs(repo, token):
                 clean = sp.strip().lstrip("/")
                 if clean and clean not in path_to_repo:
@@ -281,7 +281,7 @@ def _norm_slug(value: str) -> str:
 
 
 def resolve_hf_source(value: str) -> tuple[str, str]:
-    """Resolve a reader request to ``(hf_repo, path)`` across Library_books & graphier."""
+    """Resolve a reader request to ``(hf_repo, path)`` across Library_books & Archipelago_docs."""
     raw = (value or "").strip().lstrip("/")
     if not raw:
         return "", ""
@@ -315,7 +315,7 @@ def resolve_hf_source(value: str) -> tuple[str, str]:
         if matched:
             return path_to_repo[matched], matched
 
-    # Case-insensitive basename match across any subdirectory in Library_books or graphier.
+    # Case-insensitive basename match across any subdirectory in Library_books or Archipelago_docs.
     base_lower = base.lower()
     for p in paths:
         if p.rsplit("/", 1)[-1].lower() == base_lower:

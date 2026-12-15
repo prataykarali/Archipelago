@@ -13,7 +13,7 @@ from host_inference.publish_cache import upload_hf
 pytestmark = pytest.mark.unit
 
 
-def test_research_job_sends_paper_pointers_to_library_and_okf_to_graphier(monkeypatch) -> None:
+def test_research_job_sends_paper_pointers_to_library_and_okf_to_archipelago_docs(monkeypatch) -> None:
     uploads: list[dict] = []
 
     class FakeApi:
@@ -52,7 +52,7 @@ def test_research_job_sends_paper_pointers_to_library_and_okf_to_graphier(monkey
     graph = publish_okf_dataset("job-one", [{"schema": "research_okf"}])
 
     assert library["repo_id"] == "Prataykarali/Library_books"
-    assert graph["repo_id"] == "Prataykarali/graphier"
+    assert graph["repo_id"] == "Prataykarali/Archipelago_docs"
     assert uploads[0]["path_in_repo"] == "catalogs/research_papers/job-one.jsonl"
     assert uploads[1]["path_in_repo"] == "datasets/research_okf/job-one.jsonl"
     manifest = json.loads(uploads[0]["path_or_fileobj"].getvalue().decode())
@@ -76,7 +76,7 @@ def test_inference_cache_publishes_graph_and_catalog_separately(monkeypatch) -> 
     monkeypatch.setattr("huggingface_hub.HfApi", FakeApi)
     upload_hf({"HF_TOKEN": "test-token"}, b"{}", b"{}")
     assert uploads == [
-        ("Prataykarali/graphier", "graph/okf_graph.json"),
+        ("Prataykarali/Archipelago_docs", "graph/okf_graph.json"),
         ("Prataykarali/Library_books", "pearson_public.json"),
     ]
 
@@ -106,6 +106,6 @@ def test_cold_boot_fetches_graph_and_catalog_from_separate_repositories(
     report = corpus_bootstrap.provision(tmp_path)
     assert report["ok"] is True
     assert calls == [
-        ("Prataykarali/graphier", "graph/okf_graph.json"),
+        ("Prataykarali/Archipelago_docs", "graph/okf_graph.json"),
         ("Prataykarali/Library_books", "catalogs/pearson_bookshelf.json"),
     ]

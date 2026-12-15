@@ -34,6 +34,29 @@ pilot_corpus/           Small evaluation corpus and expected results
 
 The canonical Python application package is `archipelago/`. Root scripts such as `chat_server.py`, `graph_server.py`, and `inference_server.py` are launch entry points. `host_inference/` is a separate service boundary with its own requirements and Dockerfile.
 
+## Archipelago Mini Vertical Slice (v1.1.2-aligned)
+
+The frozen v1.1.2 vertical slice runs over two local PDFs in `data/raw/` (`Kwon2023_vLLM.pdf` and `08_Paging.pdf`), configured in `config.yaml` and `sources.yaml`:
+
+```bash
+# Install pinned slice dependencies into .venv
+python3 -m venv --system-site-packages .venv
+.venv/bin/pip install -r requirements.txt
+
+# Required environment keys (kept in .env, never committed)
+# NVIDIA_API_KEY=...   (Model A: qwen/qwen4-35b-a3b)
+# XKIRO_API_KEY=...    (Model C: cohere/command-a)
+# HF_TOKEN=...         (Model download / Library_books / Archipelago_docs)
+
+# Run ingestion, single-query inference, experiment arms, and acceptance tests
+.venv/bin/python -m archipelago ingest
+.venv/bin/python -m archipelago infer --query "Why do existing LLM serving systems waste KV cache memory?"
+.venv/bin/python -m archipelago experiments
+.venv/bin/python -m pytest tests/test_slice.py -v
+```
+
+See [`AUDIT.md`](AUDIT.md) for the Step 0 codebase audit and [`REPORT.md`](REPORT.md) for measured stage counts, per-claim verification traces, arm comparisons, and the 20-relation human audit table.
+
 ## Run locally
 
 Python 3.10 or newer is required. Create an environment and install the main dependencies:

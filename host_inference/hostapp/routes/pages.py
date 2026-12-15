@@ -237,8 +237,7 @@ def register(app: Flask, ctx: AppContext) -> None:
                 or "s10_12modes_v2_status",
                 "hf_library_repo": manifest.get("hf_library_repo") or "Prataykarali/Library_books",
                 "hf_library_revision": manifest.get("hf_library_revision") or "unknown",
-                "hf_graphier_repo": manifest.get("hf_graphier_repo") or "Prataykarali/graphier",
-                "hf_graphier_revision": manifest.get("hf_graphier_revision") or "unknown",
+                "hf_docs_repo": manifest.get("hf_docs_repo") or "Prataykarali/Archipelago_docs",
                 "hf_candidate_branch": manifest.get("hf_candidate_branch")
                 or "sigir2027-verified-v5-1",
                 "runtime_graph_version": getattr(graph, "graph_version", "unknown"),

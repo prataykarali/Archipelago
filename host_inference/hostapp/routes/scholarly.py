@@ -19,7 +19,7 @@ from ..context import AppContext
 from ..research_access import ResearchCapability, allowed
 
 SNAPSHOT_PATH = HOST_ROOT / "fixtures/live_scholarly_manifest.json"
-DEFAULT_REPO = "Prataykarali/graphier"
+DEFAULT_REPO = "Prataykarali/Archipelago_docs"
 REPO_PATTERN = re.compile(r"^[A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+$")
 CACHE_SECONDS = 300
 HTTP_TIMEOUT_SECONDS = 6

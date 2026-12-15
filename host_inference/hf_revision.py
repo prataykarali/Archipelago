@@ -4,16 +4,15 @@ from __future__ import annotations
 
 import os
 
-GRAPH_REPO = "Prataykarali/graphier"
+DOCS_REPO = "Prataykarali/Archipelago_docs"
 LIBRARY_REPO = "Prataykarali/Library_books"
-GRAPH_REVISION = "3aa89d8875c9ad673ee86c39b76fb15b57399efe"
 LIBRARY_REVISION = "0bd19a9b115ddf76cb9d0a918243e5bf3a2603c7"
 
 
 def dataset_revision(repo: str) -> str:
     """Return the reviewed commit and reject alternate hosted repositories."""
-    if repo == GRAPH_REPO:
-        return GRAPH_REVISION
+    if repo == DOCS_REPO:
+        return "main"
     if repo == LIBRARY_REPO:
         return LIBRARY_REVISION
     if os.getenv("VERCEL"):

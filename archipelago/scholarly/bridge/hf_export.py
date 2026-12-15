@@ -10,7 +10,7 @@ from typing import Any
 
 import requests
 
-DEFAULT_DATASET_REPO = "Prataykarali/graphier"
+DEFAULT_DATASET_REPO = "Prataykarali/Archipelago_docs"
 DEFAULT_LIBRARY_REPO = "Prataykarali/Library_books"
 MAX_LIBRARY_FACTS = 8
 MAX_LIBRARY_VALUE_CHARS = 160

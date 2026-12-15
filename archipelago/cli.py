@@ -65,7 +65,14 @@ def _edge_key(edge: dict) -> tuple[str, str, str]:
 
 
 def cmd_ingest(args: argparse.Namespace) -> int:
-    """Trigger ingestion of a local file."""
+    """Trigger ingestion of a local file, or run the v1.1.2 slice when --source is omitted."""
+    if not getattr(args, "source", None):
+        from archipelago.slice.config import load_slice_config
+        from archipelago.slice.ingest import run_slice_ingest
+
+        summary = run_slice_ingest(load_slice_config(Path(args.config) if args.config else None))
+        print(json.dumps(summary, indent=2))
+        return 0
     source = Path(args.source)
     if not source.exists():
         print(f"ERROR: File not found: {source}", file=sys.stderr)
@@ -251,6 +258,33 @@ def cmd_graph_diff(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_infer(args: argparse.Namespace) -> int:
+    """Run v1.1.2 slice retrieval + verification on one query."""
+    from archipelago.slice.config import load_slice_config
+    from archipelago.slice.experiments import run_single_infer
+
+    cfg = load_slice_config(Path(args.config) if args.config else None)
+    result = run_single_infer(
+        cfg,
+        args.query,
+        arm_name=args.arm,
+        simulate_verifier_outage=bool(args.simulate_outage),
+    )
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+    return 0
+
+
+def cmd_experiments(args: argparse.Namespace) -> int:
+    """Run v1.1.2 slice experiment arms (BM25, E1/E2/E4, F1-F4) across tests/queries.yaml."""
+    from archipelago.slice.config import load_slice_config
+    from archipelago.slice.experiments import run_slice_experiments
+
+    cfg = load_slice_config(Path(args.config) if args.config else None)
+    summary = run_slice_experiments(cfg)
+    print(json.dumps(summary, indent=2, ensure_ascii=False))
+    return 0
+
+
 def cmd_model_download(args: argparse.Namespace) -> int:
     """Download a versioned model from Hugging Face."""
     try:
@@ -290,8 +324,24 @@ def main() -> None:
     subparsers = parser.add_subparsers(dest="command", help="Available commands")
 
     # ingest
-    ingest_p = subparsers.add_parser("ingest", help="Ingest a document")
-    ingest_p.add_argument("--source", required=True, help="Path to source file")
+    ingest_p = subparsers.add_parser("ingest", help="Ingest a document or run v1.1.2 slice")
+    ingest_p.add_argument("--source", required=False, help="Path to single source file (legacy)")
+    ingest_p.add_argument("--config", required=False, help="Optional slice config.yaml path")
+
+    # infer
+    infer_p = subparsers.add_parser("infer", help="Run v1.1.2 slice inference on a query")
+    infer_p.add_argument("--query", required=True, help="Query string")
+    infer_p.add_argument("--arm", default="E4-mini", help="Slice arm name (default: E4-mini)")
+    infer_p.add_argument("--config", required=False, help="Optional slice config.yaml path")
+    infer_p.add_argument(
+        "--simulate-outage",
+        action="store_true",
+        help="Simulate Model B outage for degraded-mode verification",
+    )
+
+    # experiments
+    exp_p = subparsers.add_parser("experiments", help="Run v1.1.2 mini experiment harness")
+    exp_p.add_argument("--config", required=False, help="Optional slice config.yaml path")
 
     # graph
     graph_p = subparsers.add_parser("graph", help="Graph operations")
@@ -339,6 +389,10 @@ def main() -> None:
 
     if args.command == "ingest":
         sys.exit(cmd_ingest(args))
+    elif args.command == "infer":
+        sys.exit(cmd_infer(args))
+    elif args.command == "experiments":
+        sys.exit(cmd_experiments(args))
     elif args.command == "graph":
         if args.graph_command == "validate":
             sys.exit(cmd_graph_validate(args))

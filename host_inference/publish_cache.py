@@ -205,7 +205,7 @@ def upload_hf(env: dict[str, str], graph: bytes, catalog: bytes) -> None:
     api = HfApi(token=token)
     targets = (
         (
-            env.get("ARCHIPELAGO_SCHOLARLY_HF_REPO") or "Prataykarali/graphier",
+            env.get("ARCHIPELAGO_SCHOLARLY_HF_REPO") or "Prataykarali/Archipelago_docs",
             "graph/okf_graph.json",
             graph,
         ),

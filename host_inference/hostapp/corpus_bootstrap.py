@@ -11,7 +11,7 @@ is the worst possible failure: a green health check over an empty brain.
 So the corpus arrives by one of two routes, in this order:
 
 1. **Boot fetch.** If a tracked fixture is absent or obviously a stub, pull the
-   graph from Graphier and catalogue from Library_books using ``HF_TOKEN``.
+   graph from Archipelago_docs and catalogue from Library_books using ``HF_TOKEN``.
    The corpus is generated from licensed local
    PDFs, so it never enters git; only this bootstrap code does.
 2. **Tracked fixture.** ``host_inference/fixtures/`` ships a small, real slice of
@@ -40,7 +40,7 @@ logger = logging.getLogger(__name__)
 #: to where it has to land on disk.  ``okf_graph.json`` is the concept graph the
 #: engine loads; the bookshelf export is the institutional catalogue.
 #:
-#: Paths are the real layouts of Graphier and Library_books. Guessing here is how
+#: Paths are the real layouts of Archipelago_docs and Library_books. Guessing here is how
 #: a deploy silently ends up on the 84-concept fixture while the log says the
 #: fetch "succeeded".
 CORPUS_ARTIFACTS: dict[str, str] = {
@@ -158,7 +158,7 @@ def provision(root: Path | None = None) -> dict[str, object]:
         return report
 
     logger.info("Concept graph is missing or a stub; provisioning at boot.")
-    graph_repo = os.environ.get("ARCHIPELAGO_SCHOLARLY_HF_REPO", "Prataykarali/graphier")
+    graph_repo = os.environ.get("ARCHIPELAGO_SCHOLARLY_HF_REPO", "Prataykarali/Archipelago_docs")
     library_repo = os.environ.get("HF_LIBRARY_REPO", "Prataykarali/Library_books")
     token = os.environ.get(HF_TOKEN_ENV, "").strip()
 

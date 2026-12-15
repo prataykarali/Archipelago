@@ -56,7 +56,7 @@ def test_research_version_health_and_eval_suites_contracts(monkeypatch):
         v_data = v_resp.get_json()
         assert v_data["corpus_release_id"] == "460654496f423d88"
         assert "hf_library_revision" in v_data
-        assert "hf_graphier_revision" in v_data
+        assert "hf_graphier_revision" not in v_data
         assert "secret" not in str(v_data).lower()
 
         h_resp = client.get("/api/research/health")
@@ -214,12 +214,12 @@ def test_hf_v5_catalog_and_exact_redirect_contracts(monkeypatch):
             if str(d.get("id") or "").startswith("sigir2027_verified_v5/documents/")
         ]
         assert len(v5_docs) == 105
-        assert any("graphier" in str(d.get("id") or "") for d in cat_data["documents"])
+        assert not any("graphier" in str(d.get("id") or "") for d in cat_data["documents"])
         assert all(not d.get("is_pearson") for d in cat_data["documents"])
 
         lib_resp = client.get("/api/library/data")
         assert lib_resp.status_code == 200
         lib_data = lib_resp.get_json()
-        assert len(lib_data.get("ebook_shelf") or []) >= 106
+        assert len(lib_data.get("ebook_shelf") or []) >= 105
         assert len(lib_data.get("hf_paths") or []) == 105
         assert "/read?doc=sigir2027_verified_v5" in str(v5_docs[0].get("open_url") or "")

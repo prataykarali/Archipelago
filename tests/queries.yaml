@@ -1,0 +1,31 @@
+snapshot_id: "archipelago-mini-v1.1.2-slice-001"
+queries:
+  - id: "Q1"
+    type: "factual_paper"
+    query: "Why do existing LLM serving systems waste KV cache memory, and what throughput improvement does vLLM achieve with PagedAttention?"
+    gold_doc_id: "kwon2023_vllm"
+    gold_passage_ids:
+      - "55b3b324::p2::off3599"
+      - "55b3b324::p2::off3368"
+      - "55b3b324::p1::off2631"
+    gold_substrings:
+      - "pagedattention"
+      - "kv cache"
+  - id: "Q2"
+    type: "multi_hop_prerequisite"
+    query: "How does operating system paging and page tables using fixed-sized page frames motivate PagedAttention's non-contiguous KV cache management in vLLM?"
+    gold_doc_id: "ostep_08_paging"
+    gold_passage_ids:
+      - "0307d990::p3::off709"
+      - "0307d990::p6::off1780"
+      - "55b3b324::p5::off4905"
+      - "55b3b324::p2::off1398"
+    gold_substrings:
+      - "page table"
+      - "physical"
+  - id: "Q3"
+    type: "unanswerable"
+    query: "What is the depreciation schedule of a Boeing 747?"
+    gold_doc_id: ""
+    gold_passage_ids: []
+    gold_substrings: []

@@ -9,11 +9,9 @@
   "policy_version": "FIX01H_V1",
   "hf_library_repo": "Prataykarali/Library_books",
   "hf_library_revision": "0bd19a9b115ddf76cb9d0a918243e5bf3a2603c7",
-  "hf_graphier_repo": "Prataykarali/graphier",
-  "hf_graphier_revision": "3aa89d8875c9ad673ee86c39b76fb15b57399efe",
+  "hf_docs_repo": "Prataykarali/Archipelago_docs",
   "hf_candidate_branch": "sigir2027-verified-v5-1",
   "hf_candidate_library_sha": "1a6fb1f43f9f6735019521125f3d2cbf9f6e7bc8",
-  "hf_candidate_graphier_sha": "57b2e7931541950b526b5967bf9c2532b0154adf",
   "graph_database_version": {
     "live_fixture_v2_d14_sha256": "4f6861e6131cbccd7f60fa811492b20cba77fd1012acc7aecb9607f63c5c35ac",
     "live_fixture_v1_sha256": "9818ac0e8fd30e2e94afef67677267c0dfde09e9b87e83be7a582cd8bae42f76",

@@ -67,12 +67,12 @@ def publish_staging(
     if os.getenv("HF_TOKEN"):
         try:
             client = HFStorageClient(
-                repo_id=os.getenv("ARCHIPELAGO_SCHOLARLY_HF_REPO", "Prataykarali/graphier")
+                repo_id=os.getenv("ARCHIPELAGO_SCHOLARLY_HF_REPO", "Prataykarali/Archipelago_docs")
             )
             result = client.upload_file(_rt.DATA_FILE, "graph/okf_graph.json")
             graph_sync = {"status": "published" if result["mode"] == "hf_hub" else "skipped"}
         except Exception as exc:
-            _rt.logger.exception("Graphier publication failed after local graph swap")
+            _rt.logger.exception("Archipelago_docs publication failed after local graph swap")
             graph_sync = {"status": "failed", "reason": type(exc).__name__}
 
     return {
@@ -80,5 +80,5 @@ def publish_staging(
         "message": "Zero-downtime atomic database swap completed successfully.",
         "prod_db_path": str(_rt.PROD_DB_PATH),
         "inference_reload": reload_info,
-        "graphier": graph_sync,
+        "archipelago_docs": graph_sync,
     }
