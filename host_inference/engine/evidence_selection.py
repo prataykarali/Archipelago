@@ -562,6 +562,60 @@ def _distinctive_tokens(text: str) -> set[str]:
     return {tok for tok in tokens(text) if tok not in _GENERIC_QUERY_TOKENS}
 
 
+# F-D8: query-conditioned rarity gate for catalog citations. A non-generic
+# query token counts as a query-conditioned distinctive match only when it is
+# rare across the active passage catalog: it may appear in at most this share
+# of catalog passages. Tokens absent from every passage are excluded (they can
+# never match — fail-open there); when no query token is rare the gate is
+# skipped entirely (fail-open), leaving the existing
+# ``CATALOG_MIN_DISTINCTIVE_TOKENS`` rule as the only distinctiveness gate.
+_CATALOG_RARE_TOKEN_MAX_SHARE = 0.25
+# Small module-level cache for per-catalog token document frequencies, keyed by
+# catalog size plus a cheap total-text-length fingerprint so repeated
+# retrievals over the same catalog skip the O(catalog) rescan.
+_CATALOG_FREQ_CACHE: dict[tuple[int, int], dict[str, int]] = {}
+_CATALOG_FREQ_CACHE_MAX_ENTRIES = 8
+
+
+def _catalog_token_frequencies(passages: list[dict[str, Any]]) -> dict[str, int]:
+    """Document frequency per token across the active catalog passages (F-D8)."""
+    size = len(passages)
+    fingerprint = sum(
+        len(str(entry.get("text") or "")) for entry in passages if isinstance(entry, dict)
+    )
+    key = (size, fingerprint)
+    cached = _CATALOG_FREQ_CACHE.get(key)
+    if cached is not None:
+        return cached
+    freq: dict[str, int] = {}
+    for entry in passages:
+        if not isinstance(entry, dict):
+            continue
+        for tok in set(tokens(str(entry.get("text") or ""))):
+            freq[tok] = freq.get(tok, 0) + 1
+    if len(_CATALOG_FREQ_CACHE) >= _CATALOG_FREQ_CACHE_MAX_ENTRIES:
+        _CATALOG_FREQ_CACHE.clear()
+    _CATALOG_FREQ_CACHE[key] = freq
+    return freq
+
+
+def _query_conditioned_distinctive_tokens(
+    q_toks: set[str], passages: list[dict[str, Any]]
+) -> set[str]:
+    """Non-generic query tokens that are rare across the active catalog (F-D8).
+
+    A token is query-conditioned distinctive when it appears in at least one
+    and at most ``_CATALOG_RARE_TOKEN_MAX_SHARE`` of the catalog passages. An
+    empty result means the rarity heuristic offers no signal; the caller then
+    falls back to the existing distinctiveness rule unchanged (fail-open).
+    """
+    if not q_toks or not passages:
+        return set()
+    freq = _catalog_token_frequencies(passages)
+    max_passages = max(1, int(_CATALOG_RARE_TOKEN_MAX_SHARE * len(passages)))
+    return {t for t in q_toks if 1 <= freq.get(t, 0) <= max_passages}
+
+
 _INDEX_ENTRY_RE = re.compile(r"\b[a-z][a-z\s-]{2,30},\s*\d+(?:[\u2013-]\d+)?")
 _BIB_YEAR_RE = re.compile(r"\((?:19|20)\d{2}[a-z]?\)")
 _FRONTMATTER_RE = re.compile(
@@ -1110,6 +1164,11 @@ def select_catalog_passages(
     if not (q_toks or c_toks or bigrams):
         return []
 
+    # F-D8: query-conditioned rarity gate — computed once per call from the
+    # active catalog. Generic-token overlap alone no longer establishes
+    # distinctiveness when at least one rare query token exists.
+    rare_q_toks = _query_conditioned_distinctive_tokens(q_toks, passages)
+
     query_domains = infer_text_domains(f"{query} {anchor_cid.replace('_', ' ')} {concept_label}")
     is_paging_query = anchor_cid == "paging" or bool(_PAGING_QUERY_RE.search(query or ""))
     retired = withdrawn_documents()
@@ -1166,6 +1225,11 @@ def select_catalog_passages(
         text = str(entry.get("text") or "")
         doc_tokens = set(entry.get("tokens") or tokens(text))
         doc_lower = text.lower()
+        # F-D8: a candidate must share at least one non-generic query token
+        # that is rare across the active catalog; candidates matching only
+        # common/generic vocabulary fail closed here.
+        if rare_q_toks and not (rare_q_toks & doc_tokens):
+            continue
         q_overlap = len(q_toks & doc_tokens)
         c_overlap = len(c_toks & doc_tokens)
         phrase_hits = sum(1 for bg in bigrams if bg in doc_lower)

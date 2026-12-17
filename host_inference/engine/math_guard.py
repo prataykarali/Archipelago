@@ -7,6 +7,8 @@ import math
 import re
 from typing import Any
 
+from .evidence_selection import _GENERIC_QUERY_TOKENS
+
 DEFAULT_PAGE_OFFSET_BITS = 12
 MIN_PAGE_OFFSET_BITS = 4
 MAX_PAGE_OFFSET_BITS = 24
@@ -18,6 +20,17 @@ MIN_SOFTMAX_ARITY = 2
 # claim's predicate/content tokens are all covered by that passage (F2).
 MIN_PASSAGE_OVERLAP_TOKENS = 3
 MAX_GUIDANCE_RULES = 3
+
+# F-D1: query-alignment verdicts. A draft is ALIGNED only when it reuses the
+# query's distinctive (proposition-bearing) tokens; partial reuse is PARTIAL and
+# a query with >= 2 distinctive tokens none of which appear fails closed to
+# UNALIGNED (the draft shares no proposition with the query).
+ALIGNMENT_STATUS_ALIGNED = "ALIGNED"
+ALIGNMENT_STATUS_PARTIAL = "PARTIAL"
+ALIGNMENT_STATUS_UNALIGNED = "UNALIGNED"
+# Fraction of the query's distinctive tokens the answer must cover for ALIGNED.
+# 1.0 keeps the gate strict: every distinctive query token must appear.
+ALIGNMENT_MIN_DISTINCTIVE_COVER = 1.0
 
 CLAIM_STATUS_VERIFIED = "VERIFIED"
 CLAIM_STATUS_UNASSESSED = "UNASSESSED"
@@ -53,6 +66,22 @@ _MALFORMED_CFG_RE = re.compile(
 )
 _INLINE_CITE_RE = re.compile(r"\[S(\d+)(?::[^\]]+)?\]")
 _WORD_RE = re.compile(r"[a-z0-9]{4,}")
+# Query alignment keeps 3-char tokens: acronyms such as ``tlb``/``gat``/``dpo``
+# are exactly the distinctive proposition tokens an answer must reuse (F-D1).
+_QUERY_TOKEN_RE = re.compile(r"[a-z0-9]{3,}")
+# Closed-class question scaffolding (interrogatives, auxiliaries, articles,
+# and the generic verb "use") that never carries a query's proposition. Kept
+# alongside ``_CLAIM_SCAFFOLD_TOKENS`` so distinctive-token extraction is not
+# polluted by words no aligned answer is expected to reuse.
+_QUERY_SCAFFOLD_TOKENS = frozenset(
+    {
+        "how", "what", "why", "when", "where", "who", "whom", "whose", "which",
+        "does", "do", "did", "done", "doing", "is", "are", "was", "were", "am",
+        "be", "been", "being", "the", "an", "it", "its", "of", "in", "on", "to",
+        "for", "and", "or", "with", "by", "from", "at", "as", "can", "could",
+        "should", "would", "will", "shall", "may", "might", "must", "use", "uses",
+    }
+)
 _STOPWORDS = frozenset(
     re.findall(
         r"[a-z]+",
@@ -412,6 +441,56 @@ def verify_claim_support(
             unassessed,
         )
     return _claim_result(CLAIM_STATUS_VERIFIED, True, "all_inline_markers_supported", supported)
+
+
+def _alignment_content_tokens(text: str) -> list[str]:
+    """Non-scaffold content tokens of ``text`` (shared F-D1 tokenization)."""
+    return [
+        t
+        for t in _QUERY_TOKEN_RE.findall((text or "").lower())
+        if t not in _STOPWORDS
+        and t not in _CLAIM_SCAFFOLD_TOKENS
+        and t not in _QUERY_SCAFFOLD_TOKENS
+    ]
+
+
+def check_query_alignment(query: str, answer_text: str) -> dict[str, Any]:
+    """Deterministic query/answer alignment gate (F-D1), fail-closed.
+
+    Extracts the query's distinctive proposition tokens — its content tokens
+    (scaffolding vocabulary via ``_CLAIM_SCAFFOLD_TOKENS`` removed) minus the
+    generic CS query vocabulary shared with
+    ``evidence_selection._GENERIC_QUERY_TOKENS`` — and checks how many of them
+    the draft reuses. Verdicts:
+
+    - ``ALIGNED``: distinctive cover reaches ``ALIGNMENT_MIN_DISTINCTIVE_COVER``.
+    - ``PARTIAL``: some distinctive tokens appear but the cover is below the
+      floor (including a lone distinctive token that is missing).
+    - ``UNALIGNED``: fail-closed — a query with >= 2 distinctive tokens and
+      none of them appearing shares no proposition with the draft.
+
+    A query with no distinctive tokens is trivially ``ALIGNED`` (nothing to
+    check); the verdict carries the missing tokens for auditability.
+    """
+    answer_toks = set(
+        _QUERY_TOKEN_RE.findall(_INLINE_CITE_RE.sub("", (answer_text or "").lower()))
+    )
+    distinctive = [
+        t
+        for t in dict.fromkeys(_alignment_content_tokens(query))
+        if t not in _GENERIC_QUERY_TOKENS
+    ]
+    if not distinctive:
+        return {"status": ALIGNMENT_STATUS_ALIGNED, "missing_tokens": []}
+    missing = [t for t in distinctive if t not in answer_toks]
+    present = len(distinctive) - len(missing)
+    if present / len(distinctive) >= ALIGNMENT_MIN_DISTINCTIVE_COVER:
+        status = ALIGNMENT_STATUS_ALIGNED
+    elif not present and len(distinctive) >= 2:
+        status = ALIGNMENT_STATUS_UNALIGNED
+    else:
+        status = ALIGNMENT_STATUS_PARTIAL
+    return {"status": status, "missing_tokens": missing}
 
 
 def _add_issue(issues: list[dict[str, Any]], rule_id: str, defect_id: str, msg: str) -> None:

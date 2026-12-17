@@ -20,9 +20,11 @@ from ..envelope import (
 )
 from ..evidence_selection import (
     _dedup_key as evidence_dedup_key,
+    _distinctive_tokens,
     domains_compatible,
     infer_doc_domains,
 )
+from ..math_guard import _CLAIM_SCAFFOLD_TOKENS
 from ..runtime_manifest import RuntimeManifest, load_runtime_manifest
 from ..text import tokens
 
@@ -42,21 +44,71 @@ _NEGATION_CONFLICT_RE = re.compile(r"\b(?:never|not|cannot|impossible|contradict
 _COMPLEXITY_RE = re.compile(r"O\(([^)]+)\)")
 
 
-def _has_modifier_head_alignment(plan: QueryPlan, cand: dict[str, Any]) -> bool:
-    """Enforce modifier+head co-presence when query contains compound technical terms."""
+def _pool_token_frequencies(candidates: list[dict[str, Any]]) -> dict[str, int]:
+    """Document frequency per token across the retrieval candidate pool (F-D2)."""
+    freq: dict[str, int] = {}
+    for cand in candidates:
+        if not isinstance(cand, dict):
+            continue
+        text = str(cand.get("text_passage") or cand.get("passage") or cand.get("text") or "")
+        for tok in set(tokens(text)):
+            freq[tok] = freq.get(tok, 0) + 1
+    return freq
+
+
+def _query_anchor_token(plan: QueryPlan, pool_freq: dict[str, int]) -> str:
+    """Rarest pool-attested distinctive token of the query (F-D2).
+
+    Rarity is measured against the candidate pool: only tokens contained in at
+    least one candidate are eligible (a token absent from the whole pool
+    carries no discriminating signal — fail-open there); ties break to the
+    shortest token, then alphabetically. Returns ``""`` when no distinctive
+    query token is attested, which disables the anchor check.
+    """
+    source = plan.distinctive_tokens or sorted(_distinctive_tokens(plan.raw_query))
+    eligible = [t for t in dict.fromkeys(source) if pool_freq.get(t, 0) > 0]
+    if not eligible:
+        return ""
+    return min(eligible, key=lambda t: (pool_freq[t], len(t), t))
+
+
+def _has_modifier_head_alignment(
+    plan: QueryPlan,
+    cand: dict[str, Any],
+    pool_freq: dict[str, int] | None = None,
+) -> bool:
+    """Enforce modifier+head co-presence within the candidate passage text (F-D2).
+
+    The pair must co-occur in the PASSAGE itself — a shared doc title or
+    section label no longer satisfies the gate. Additionally the query's most
+    distinctive token (see :func:`_query_anchor_token`) must appear in the
+    passage text, so a passage sharing only generic vocabulary with the query
+    cannot qualify.
+    """
     if not plan.modifier_head_pairs:
         return True
-    blob = f"{cand.get('doc_title') or ''} {cand.get('section') or ''} {cand.get('text_passage') or cand.get('passage') or ''}".lower()
-    tok_set = set(tokens(blob))
+    passage = str(cand.get("text_passage") or cand.get("passage") or cand.get("text") or "").lower()
+    tok_set = set(tokens(passage))
+    pair_aligned = False
     for mod, head in plan.modifier_head_pairs:
-        if f"{mod} {head}" in blob:
-            return True
+        if f"{mod} {head}" in passage:
+            pair_aligned = True
+            break
         if mod in tok_set and head in tok_set:
-            return True
+            pair_aligned = True
+            break
         # Handle singular/plural stems (e.g. indexes vs index)
         if mod in tok_set and any(t.startswith(head[:5]) for t in tok_set if len(head) >= 5):
-            return True
-    return False
+            pair_aligned = True
+            break
+    if not pair_aligned:
+        return False
+    anchor = _query_anchor_token(plan, pool_freq or {})
+    if anchor and anchor not in tok_set and not (
+        len(anchor) >= 5 and any(t.startswith(anchor[:5]) for t in tok_set)
+    ):
+        return False
+    return True
 
 
 def qualify_candidates(
@@ -76,6 +128,9 @@ def qualify_candidates(
     seen_keys: set[tuple[str, str]] = set()
     per_source_counts: dict[str, int] = {}
     q_domains = set(plan.domains)
+    # F-D2: rarity reference for the G3 anchor check, computed once over the
+    # whole candidate pool before any gate drops entries.
+    pool_freq = _pool_token_frequencies(retrieval_outcome.candidates)
 
     for idx, cand in enumerate(retrieval_outcome.candidates, start=1):
         notes: list[str] = []
@@ -99,8 +154,9 @@ def qualify_candidates(
             continue
         notes.append(f"G2:tier_{tier}")
 
-        # Gate 3: Modifier-head lexical alignment
-        if not _has_modifier_head_alignment(plan, cand):
+        # Gate 3: Modifier-head lexical alignment (within the passage text)
+        if not _has_modifier_head_alignment(plan, cand, pool_freq):
+            notes.append("G3:passage_pair_or_anchor_mismatch")
             continue
         notes.append("G3:modifier_head_ok")
 
@@ -284,19 +340,29 @@ def assess_sufficiency(
             reason="Directed prerequisite ordering is unverified (0 accepted V5 graph edges).",
         )
 
-    corpus_toks = set()
-    for item in qualified_items:
-        corpus_toks.update(tokens(item.text))
+    # F-D3: per-passage coverage — a sub-claim counts as covered only when a
+    # SINGLE qualified passage covers its content tokens; coverage scattered
+    # across passages never upgrades a sub-claim to covered (it can still
+    # surface as PARTIAL through the ladder below).
+    passage_tok_sets = [set(tokens(item.text)) for item in qualified_items]
 
     covered: list[str] = []
     missing: list[str] = []
     for sub in (plan.sub_claims or [plan.raw_query]):
-        sub_toks = [t for t in tokens(sub) if len(t) >= 4]
+        sub_toks = [
+            t
+            for t in tokens(sub)
+            if len(t) >= 4 and t not in _CLAIM_SCAFFOLD_TOKENS
+        ]
         if not sub_toks:
             covered.append(sub)
             continue
-        hits = sum(1 for t in sub_toks if t in corpus_toks)
-        if hits >= max(1, (len(sub_toks) + 1) // 2):
+        threshold = max(1, (len(sub_toks) + 1) // 2)
+        best_single_passage_hits = max(
+            (sum(1 for t in sub_toks if t in ptoks) for ptoks in passage_tok_sets),
+            default=0,
+        )
+        if best_single_passage_hits >= threshold:
             covered.append(sub)
         else:
             missing.append(sub)

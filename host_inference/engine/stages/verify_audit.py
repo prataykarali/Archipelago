@@ -25,6 +25,13 @@ from ..runtime_manifest import RuntimeManifest, load_runtime_manifest
 from ..text import tokens
 
 _CITE_MARKER_RE = re.compile(r"\[S(\d+)(?::[^\]]*)?\]")
+# F-D5: markdown emphasis / heading prefixes stripped before the L4 header
+# decision, so fabricated claims in bold-led sentences are audited again.
+_LEADING_MD_RE = re.compile(r"^(?:\s*[*_#]+\s*)+")
+_SENTENCE_END_RE = re.compile(r"[.!?][*_#)\"'\s]*$")
+# Tokens with these suffixes are treated as verb-ish content; a sentence built
+# from pure nouns/adjectives only is a structural header, not a claim.
+_VERBISH_SUFFIX_RE = re.compile(r"(?:ed|ing|ate|ize|ise|ify|s)$")
 _VERIFIED_HOP_CLAIM_RE = re.compile(
     r"\b(?:verified\s+graph\s+edge|accepted\s+semantic\s+edge|proven\s+prerequisite\s+path)\b",
     re.I,
@@ -60,20 +67,59 @@ def scrub_secrets(value: Any) -> Any:
     return value
 
 
+def _is_pure_structural_header(sentence: str) -> bool:
+    """F-D5: only bare structural headers are exempt from the L4 leakage audit.
+
+    After stripping leading markdown emphasis (``**``, ``__``, ``#``), a
+    sentence is a pure header only when it has no sentence-ending punctuation
+    AND no verb-ish content token; anything else — including bold-led claims —
+    is audited.
+    """
+    stripped = _LEADING_MD_RE.sub("", sentence).strip()
+    if not stripped:
+        return True
+    if _SENTENCE_END_RE.search(stripped):
+        return False
+    body_toks = [t for t in tokens(_CITE_MARKER_RE.sub("", stripped)) if len(t) >= 4]
+    return not any(_VERBISH_SUFFIX_RE.search(t) for t in body_toks)
+
+
 def _compute_lexical_entailment_proxy(draft_text: str, qualified_items: list[QualifiedEvidenceItem]) -> float:
-    """Honest lexical entailment proxy (explicitly NOT an NLI model or human judgment)."""
+    """Honest lexical entailment proxy (explicitly NOT an NLI model or human judgment).
+
+    F-D6: sentences carrying citation markers are scored against the cited
+    passages only, so a sentence cannot borrow coverage from evidence it did
+    not cite; uncited sentences fall back to the union of all qualified
+    evidence. The aggregate score and the L3 downgrade behavior are unchanged.
+    """
     if not qualified_items or not draft_text.strip():
         return 0.0
-    ev_toks = set()
+    union_toks: set[str] = set()
+    toks_by_eid: dict[str, set[str]] = {}
     for item in qualified_items:
-        ev_toks.update(tokens(item.text))
-    # Strip markdown prefixes & citation tags before checking substantive overlap
-    clean_draft = _CITE_MARKER_RE.sub("", draft_text)
-    claim_toks = [t for t in tokens(clean_draft) if len(t) >= 4]
-    if not claim_toks:
+        item_toks = set(tokens(item.text))
+        toks_by_eid[item.evidence_id] = item_toks
+        union_toks.update(item_toks)
+    total = 0
+    matched = 0
+    for sent in re.split(r"(?<=[.!?])\s+", draft_text):
+        cited_toks = [
+            toks_by_eid[f"S{num}"]
+            for num in _CITE_MARKER_RE.findall(sent)
+            if f"S{num}" in toks_by_eid
+        ]
+        # Strip markdown prefixes & citation tags before checking substantive overlap
+        clean_draft = _CITE_MARKER_RE.sub("", sent)
+        claim_toks = [t for t in tokens(clean_draft) if len(t) >= 4]
+        if cited_toks:
+            ev_toks = set().union(*cited_toks)
+        else:
+            ev_toks = union_toks
+        total += len(claim_toks)
+        matched += sum(1 for t in claim_toks if t in ev_toks)
+    if not total:
         return 0.0
-    matched = sum(1 for t in claim_toks if t in ev_toks)
-    return round(matched / len(claim_toks), 4)
+    return round(matched / total, 4)
 
 
 def verify_response(
@@ -154,7 +200,7 @@ def verify_response(
     for item in qualified_items:
         ev_tok_set.update(tokens(item.text))
     for sent in re.split(r"(?<=[.!?])\s+", text):
-        if sent.startswith("**"):
+        if _is_pure_structural_header(sent):
             continue
         s_toks = [t for t in tokens(_CITE_MARKER_RE.sub("", sent)) if len(t) >= 5]
         if len(s_toks) >= 5:
