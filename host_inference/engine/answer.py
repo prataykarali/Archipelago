@@ -69,6 +69,7 @@ from .math_guard import (
     verify_claim_support,
 )
 from .nodes import node_public
+from .provenance import EVIDENCE_STATE_METADATA_ONLY, EVIDENCE_STATE_UNAVAILABLE
 from .render import clean_reply_markdown
 from .reply_evidence import expanded_concept_context
 from .reply_plan import (
@@ -618,6 +619,18 @@ class Engine:
         )
         if citation_id_remap:
             text = rewrite_citation_tags(text, citation_id_remap)
+        # The canonical contract omits ``url`` entirely for unavailable / metadata-only
+        # records, but this payload historically exposed it as an empty string; keep the
+        # shape stable now that canonicalization runs earlier (chat.py's canonical
+        # re-pass strips it again downstream).
+        for cite in payload["citations"]:
+            if (
+                isinstance(cite, dict)
+                and "url" not in cite
+                and cite.get("evidence_state")
+                in {EVIDENCE_STATE_UNAVAILABLE, EVIDENCE_STATE_METADATA_ONLY}
+            ):
+                cite["url"] = ""
         evidence_backed = has_verified_full_text_citations(payload["citations"])
         payload["evidence_backed"] = evidence_backed
         payload["verified_citation_count"] = sum(
@@ -1377,7 +1390,7 @@ class Engine:
         if sci_audit["qualification_note"]:
             yield sci_audit["qualification_note"]
         claim_report = verify_claim_support(
-            final_text,
+            emitted_text,
             payload.get("citations") or [],
             stream_status="complete",
         )
