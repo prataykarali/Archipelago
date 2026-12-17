@@ -365,8 +365,11 @@ def test_f6_unrepairable_scrub_falls_back_to_deterministic_text(monkeypatch) -> 
     result = eng.answer("What is Transformer?")
     assert captured["text"], "scrubber was not invoked by answer()"
     # The unrepairable scrub output must not ship; the deterministic text does.
+    # F-D4: the shipped-text gates append the honest claim-support notice after
+    # the fallback text, so the shipped answer is the deterministic text plus
+    # any gate notice rather than a byte-identical copy.
     assert result["text"] != "!!short!!"
-    assert result["text"] == captured["text"]
+    assert result["text"].startswith(captured["text"])
     assert result["payload"]["scrub"]["outcome"] == "unrepairable"
 
 

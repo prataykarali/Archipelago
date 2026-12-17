@@ -9,6 +9,7 @@ plus the graph payload the chat UI renders.  Reply *composition* lives in
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import re
 import time
@@ -63,8 +64,10 @@ from .llm import (
 )
 from .math_guard import (
     CLAIM_STATUS_INCOMPLETE,
+    CLAIM_STATUS_PARTIAL_OR_UNSUPPORTED,
     audit_scientific_response,
     build_scientific_guard_guidance,
+    check_query_alignment,
     strip_unsupported_citations,
     verify_claim_support,
 )
@@ -135,6 +138,41 @@ MAX_CONTEXT_PASSAGES = 3
 MAX_CONTEXT_PASSAGE_CHARS = 500
 MIN_STREAMED_CHARS_BEFORE_DRAFT_APPEND = 80
 
+# F-ALIGN-WIRE: the query-alignment gate (math_guard.check_query_alignment) runs on
+# every shipped answer — the non-streaming text and the post-scrub streaming text.
+# Default ON; operators can disable it for rollback via the environment without a
+# code change.
+QUERY_ALIGNMENT_GATE_ENV = "ARCHIPELAGO_QUERY_ALIGNMENT_GATE"
+_QUERY_ALIGNMENT_OFF_VALUES = frozenset({"0", "false", "off", "no"})
+
+
+def _query_alignment_gate_enabled() -> bool:
+    return os.environ.get(QUERY_ALIGNMENT_GATE_ENV, "").strip().lower() not in _QUERY_ALIGNMENT_OFF_VALUES
+
+
+def _query_alignment_verdict(query: str, answer_text: str) -> dict:
+    """Run the math_guard query-alignment gate; ``{}`` when the gate is disabled."""
+    if not _query_alignment_gate_enabled():
+        return {}
+    verdict = check_query_alignment(query, answer_text)
+    return verdict if isinstance(verdict, dict) else {}
+
+
+def _query_alignment_failed(verdict: dict) -> bool:
+    return str(verdict.get("status") or "").strip().upper() == "UNALIGNED"
+
+
+def _alignment_notice(verdict: dict) -> str:
+    """Honest disclosure that the answer may not address the question asked."""
+    missing = verdict.get("missing_tokens")
+    detail = ""
+    if isinstance(missing, (list, tuple)) and missing:
+        detail = " Unaddressed question terms: " + ", ".join(str(t) for t in list(missing)[:8]) + "."
+    return (
+        "\n\n> **Alignment notice:** this response may not directly answer the question "
+        "asked." + detail
+    )
+
 
 def _should_invoke_live_synthesis(
     *,
@@ -178,18 +216,22 @@ def _should_invoke_live_synthesis(
 
 
 def _stream_meta_json(meta: dict) -> str:
-    """Serialize a terminal ``[STREAM_META:{...}]`` payload safely (F5).
+    """Serialize a terminal ``[STREAM_META:{...}]`` payload safely (F5, F-ISO7).
 
     The chat route splits the event at the *first* ``]``, so a literal ``]`` inside a
     string value (final text routinely contains ``[S1]`` tags) would truncate the JSON.
-    Bracket characters in the embedded final text are escaped as ``\\u005b``/``\\u005d``,
-    which ``json.loads`` decodes transparently on both server and browser side.
+    Bracket characters in the embedded long string fields are escaped as
+    ``\\u005b``/``\\u005d``, which ``json.loads`` decodes transparently on both server
+    and browser side.
     """
-    final_text = meta.pop("final_text", None)
+    escaped_fields: dict[str, str] = {}
+    for key in ("final_text", "replay_tail"):
+        value = meta.pop(key, None)
+        if value is not None:
+            escaped_fields[key] = json.dumps(value).replace("[", "\\u005b").replace("]", "\\u005d")
     body = json.dumps(meta)
-    if final_text is not None:
-        escaped = json.dumps(final_text).replace("[", "\\u005b").replace("]", "\\u005d")
-        body = body[:-1] + f', "final_text": {escaped}' + "}"
+    for key, escaped in escaped_fields.items():
+        body = body[:-1] + f', "{key}": {escaped}' + "}"
     return body
 
 
@@ -811,6 +853,45 @@ class Engine:
             "removed": list(scrubbed.removed),
             "reasons": list(scrubbed.reasons),
         }
+        # F-D4 / F-ALIGN-WIRE / F-SCI: response_status must reflect every shipped-text
+        # gate, not only the mode integer. A PARTIAL_OR_UNSUPPORTED claim-support
+        # verdict, an unaligned answer, or a failed scientific-consistency audit each
+        # downgrade a would-be SUPPORTED turn to PARTIAL, and the honest notice is
+        # appended to the shipped text (the stream path appends the same notices so
+        # both paths agree).
+        if (
+            payload["response_status"] == "SUPPORTED"
+            and claim_support["status"] == CLAIM_STATUS_PARTIAL_OR_UNSUPPORTED
+        ):
+            payload["response_status"] = "PARTIAL"
+            markers = [
+                str(marker)
+                for marker in (claim_support.get("unsupported_markers") or [])
+                if marker
+            ]
+            if markers:
+                text += (
+                    "\n\n> **Claim support notice:** inline citation marker(s) "
+                    f"`{', '.join(dict.fromkeys(markers))}` could not be verified against "
+                    "retrieved full-text corpus records."
+                )
+        alignment = _query_alignment_verdict(query, text)
+        if _query_alignment_failed(alignment):
+            if payload["response_status"] == "SUPPORTED":
+                payload["response_status"] = "PARTIAL"
+            text += _alignment_notice(alignment)
+        sci_audit = audit_scientific_response(
+            text,
+            query=query,
+            citations=payload["citations"],
+            evidence_backed=evidence_backed,
+        )
+        if not sci_audit["passed"]:
+            if payload["response_status"] == "SUPPORTED":
+                payload["response_status"] = "PARTIAL"
+            if sci_audit.get("qualification_note"):
+                text += str(sci_audit["qualification_note"])
+        payload["sci_audit"] = sci_audit
         payload["trace"]["response_mode"] = mode_val
         payload["trace"]["response_status"] = payload["response_status"]
         payload["trace"]["policy_priority"] = decision.rule_priority
@@ -1381,13 +1462,37 @@ class Engine:
                 f"`{stripped_str}` in the streamed response were not backed by verified "
                 "full-text corpus records and have been removed from the final text."
             )
+        # F-ISO7: everything shipped after the final text (hygiene/alignment/scientific
+        # notices, the sources block and any extra link lines) is accumulated so the
+        # terminal STREAM_META can carry it as ``replay_tail`` and a cached replay
+        # ships the same tail the fresh run did.
+        tail_parts: list[str] = []
+        # F-ALIGN-WIRE: the gate runs on the post-scrub final text; disclosure plus a
+        # status downgrade only — streamed text is never stripped here (too risky).
+        alignment = _query_alignment_verdict(query, final_text)
+        if _query_alignment_failed(alignment):
+            if payload.get("response_status") == "SUPPORTED":
+                payload["response_status"] = "PARTIAL"
+                payload_trace = payload.setdefault("trace", {})
+                payload_trace["response_status"] = payload["response_status"]
+            alignment_notice = _alignment_notice(alignment)
+            tail_parts.append(alignment_notice)
+            yield alignment_notice
+        # F-SCI: the audit must judge the text that actually ships (post-scrub), not
+        # the raw pre-scrub stream deltas; a failed verdict downgrades the status and
+        # its qualification note ships on both paths.
         sci_audit = audit_scientific_response(
-            emitted_text,
+            final_text,
             query=query,
             citations=payload.get("citations") or [],
             evidence_backed=evidence_backed,
         )
         if sci_audit["qualification_note"]:
+            if not sci_audit["passed"] and payload.get("response_status") == "SUPPORTED":
+                payload["response_status"] = "PARTIAL"
+                payload_trace = payload.setdefault("trace", {})
+                payload_trace["response_status"] = payload["response_status"]
+            tail_parts.append(sci_audit["qualification_note"])
             yield sci_audit["qualification_note"]
         claim_report = verify_claim_support(
             emitted_text,
@@ -1396,10 +1501,12 @@ class Engine:
         )
         if claim_report["unsupported_markers"]:
             markers_str = ", ".join(claim_report["unsupported_markers"])
-            yield (
+            claim_notice = (
                 "\n\n> **Claim support notice:** inline citation marker(s) "
                 f"`{markers_str}` could not be verified against retrieved full-text corpus records."
             )
+            tail_parts.append(claim_notice)
+            yield claim_notice
         source_lines = list(
             dict.fromkeys(
                 f"- {citation_link(citation)}"
@@ -1408,14 +1515,18 @@ class Engine:
             )
         )
         if source_lines and not _SOURCES_PRESENT_RE.search(emitted_text):
-            yield "\n\n**Sources:**\n" + "\n".join(source_lines)
+            sources_block = "\n\n**Sources:**\n" + "\n".join(source_lines)
+            tail_parts.append(sources_block)
+            yield sources_block
         unique_link_lines = [
             line
             for line in link_lines
             if line not in emitted_text and not any(line in s for s in source_lines)
         ]
         if unique_link_lines:
-            yield "\n\n" + "\n".join(unique_link_lines)
+            links_block = "\n\n" + "\n".join(unique_link_lines)
+            tail_parts.append(links_block)
+            yield links_block
         yield (
             "\n[STREAM_META:"
             + _stream_meta_json(
@@ -1427,12 +1538,16 @@ class Engine:
                     "provider_ttft_ms": provider_ttft_ms,
                     "epistemic_state": plan["epistemic_state"],
                     "claim_support_status": claim_report["status"],
+                    "response_status": payload.get("response_status"),
                     "math_validation_passed": sci_audit["passed"],
                     "validated": bool(claim_report["validated"] and sci_audit["passed"]),
                     # F5: the corrected final text (unsupported citations stripped and
                     # scrubber applied) ships in the final/complete event so consumers
                     # can persist it instead of the raw concatenated deltas.
                     "final_text": final_text,
+                    # F-ISO7: the post-final notices/sources, replayed after the cached
+                    # final text so cache hits ship the same tail as the fresh run.
+                    "replay_tail": "".join(tail_parts),
                 }
             )
             + "]\n"

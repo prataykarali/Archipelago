@@ -35,6 +35,7 @@ from engine.suggestions import (
     build_suggestions_payload,
 )
 from engine.runtime_manifest import load_runtime_manifest
+from engine.withdrawal import withdrawn_documents
 from flask import Flask, current_app, jsonify, request
 from host_roadmap import build_quiz, build_roadmap
 
@@ -188,6 +189,43 @@ def _withdrawn_notice(sources: list) -> str:
             if notice:
                 return notice
     return ""
+
+
+def _cached_citations_withdrawn(citations: list) -> bool:
+    """True when any cached citation doc_id is now retired (F-ISO2).
+
+    The ``withdrawn`` flag on a cached citation is stamped when the answer is
+    captured; a document withdrawn *after* caching must turn the replay into a
+    fresh, re-grounded run rather than shipping a stale citation. The ledger is
+    re-read on every hit for exactly that reason.
+    """
+    doc_ids = sorted(
+        {
+            str(c.get("doc_id"))
+            for c in citations
+            if isinstance(c, dict) and c.get("doc_id")
+        }
+    )
+    if not doc_ids:
+        return False
+    try:
+        retired = withdrawn_documents()
+    except Exception:
+        current_app.logger.exception("Withdrawal ledger unavailable; allowing cache replay")
+        return False
+    return any(doc_id in retired for doc_id in doc_ids)
+
+
+def _reset_graph_query_state(ctx: AppContext) -> None:
+    """Clear the engine graph's per-request query slot (F-ISO3).
+
+    ``Engine.answer`` stamps ``graph._query`` for the current chat turn; the
+    diagnostic and adaptive-step handlers must not inherit the query of a
+    previous chat request, or their citations resolve against stale state.
+    """
+    engine_graph = getattr(ctx.engine, "graph", None)
+    if engine_graph is not None and hasattr(engine_graph, "_query"):
+        engine_graph._query = ""
 
 
 _RESEARCH_STAFF_ROLES = frozenset({"faculty", "librarian", "administrator"})
@@ -556,7 +594,9 @@ def register(app: Flask, ctx: AppContext) -> None:
             ):
                 cached_meta = dict(cached["metadata"])
                 cached_citations = cached_meta.get("citations") or []
-                if not _withdrawn_notice(cached_citations):
+                if not _withdrawn_notice(cached_citations) and not _cached_citations_withdrawn(
+                    cached_citations
+                ):
                     ctx.cache_metrics.record_request()
                     ctx.cache_metrics.record_hit()
                     total_hit_ms = round((time.perf_counter() - t_req_start) * 1000, 1)
@@ -607,6 +647,9 @@ def register(app: Flask, ctx: AppContext) -> None:
                         json.dumps(cached_meta)
                         + STREAM_MARKER
                         + str(cached["text"])
+                        # F-ISO7: entries cached before the tail was persisted simply
+                        # have no ``replay_tail``; replay falls back to text only.
+                        + str(cached.get("replay_tail") or "")
                         + f"\n[STREAM_META:{json.dumps(terminal_meta)}]\n"
                         + "\n[STREAM_DONE]\n"
                     )
@@ -850,6 +893,7 @@ def register(app: Flask, ctx: AppContext) -> None:
                     # corrected final text (citation-validated/scrubbed). Prefer it
                     # over the raw concatenated stream deltas when caching.
                     stream_final_text = ""
+                    stream_replay_tail = ""
                     terminal_stream_status = "complete"
                     cite_tail = ""
                     for chunk in stream_iter:
@@ -927,6 +971,21 @@ def register(app: Flask, ctx: AppContext) -> None:
                                 tmeta_final_text = tmeta.get("final_text")
                                 if isinstance(tmeta_final_text, str) and tmeta_final_text.strip():
                                     stream_final_text = tmeta_final_text
+                                tmeta_replay_tail = tmeta.get("replay_tail")
+                                if isinstance(tmeta_replay_tail, str):
+                                    stream_replay_tail = tmeta_replay_tail
+                                # The engine's shipped-text gates (claim support, query
+                                # alignment, scientific audit) may have downgraded the
+                                # status after the start frame was emitted; the cached
+                                # metadata must not keep the stale pre-gate status.
+                                tmeta_response_status = tmeta.get("response_status")
+                                if isinstance(tmeta_response_status, str) and isinstance(
+                                    captured_meta, dict
+                                ):
+                                    captured_meta["response_status"] = tmeta_response_status
+                                    captured_trace = captured_meta.get("trace")
+                                    if isinstance(captured_trace, dict):
+                                        captured_trace["response_status"] = tmeta_response_status
                                 total_now = round((time.perf_counter() - t_req_start) * 1000, 1)
                                 visible_now = (
                                     ttft_visible_ms if ttft_visible_ms is not None else total_now
@@ -1013,6 +1072,9 @@ def register(app: Flask, ctx: AppContext) -> None:
                                     "tenant_scope": tenant_scope,
                                     "metadata": captured_meta,
                                     "text": full_text,
+                                    # F-ISO7: the post-final notices/sources the fresh
+                                    # run displayed; replayed verbatim on cache hits.
+                                    "replay_tail": stream_replay_tail,
                                 },
                             )
                 yield _legacy_stage_event("I9_verify", request_id)
@@ -1072,6 +1134,7 @@ def register(app: Flask, ctx: AppContext) -> None:
 
     @app.get("/api/chat/diagnostic-mcqs")
     def diagnostic_mcqs():
+        _reset_graph_query_state(ctx)
         raw_concept = request.args.get("concept") or ""
         concept = CONTROL_CHARS.sub("", raw_concept).strip()
         if len(concept) > MAX_CONCEPT_CHARS:
@@ -1093,6 +1156,7 @@ def register(app: Flask, ctx: AppContext) -> None:
 
     @app.post("/api/chat/adaptive-step")
     def adaptive_step():
+        _reset_graph_query_state(ctx)
         raw_body = request.get_json(silent=True)
         body = raw_body if isinstance(raw_body, dict) else {}
         principal = getattr(request, "archipelago_principal", None)

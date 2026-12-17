@@ -325,10 +325,67 @@ def cache_app(cache_mod, isolated_env):
     return SimpleNamespace(app=create_app(ctx), engine=engine, ctx=ctx)
 
 
-def test_each_chat_query_runs_fresh_inference(cache_app):
+class _SwitchableAuth:
+    """Auth stub whose principal can be switched between requests."""
+
+    def __init__(self):
+        self.principal_value = {"id": "user-a", "role": "student"}
+
+    def required(self):
+        return True
+
+    def principal(self):
+        return (dict(self.principal_value), None)
+
+
+class _StudentLimiter:
+    """Permissive limiter with the per-student daily chat quota surface."""
+
+    def check_chat(self):
+        return (False, 0)
+
+    def check_api(self):
+        return (False, 0)
+
+    def check_daily_chat(self, user_id, request_id):
+        return (False, {})
+
+
+@pytest.fixture
+def tenant_cache_app(cache_mod, isolated_env):
+    """Host app with authenticated, switchable principals for tenant-scoping tests."""
+    if str(HOST) not in sys.path:
+        sys.path.insert(0, str(HOST))
+    if str(REPO_ROOT) not in sys.path:
+        sys.path.insert(0, str(REPO_ROOT))
+
+    from hostapp.context import AppContext
+    from hostapp.factory import create_app
+
+    engine = _StubEngine()
+    ctx = AppContext(
+        engine=engine,
+        auth=_SwitchableAuth(),
+        limiter=_StudentLimiter(),
+        inventory=SimpleNamespace(),
+        cache_service=cache_mod.CacheService(),
+        cache_metrics=cache_mod.CacheMetrics(),
+        request_dedup=cache_mod.RequestDeduplicator(),
+    )
+    return SimpleNamespace(app=create_app(ctx), engine=engine, ctx=ctx)
+
+
+def test_cache_hit_replays_stored_final_text_with_zero_engine_calls(cache_app):
+    """A versioned cache hit replays the stored final answer verbatim (new contract)."""
     client = cache_app.app.test_client()
 
-    first = client.post("/api/chat", json={"query": "explain BERT"})
+    first = client.post(
+        "/api/chat",
+        json={
+            "query": "explain BERT",
+            "request_id": "11111111-1111-5111-8111-111111111111",
+        },
+    )
     assert first.status_code == 200
     # The stream is lazy: reading the body is what runs the generator and
     # therefore what persists the cache entry.
@@ -336,15 +393,70 @@ def test_each_chat_query_runs_fresh_inference(cache_app):
     assert "BERT is a transformer encoder." in first_body
     assert cache_app.engine.calls == 1
 
-    second = client.post("/api/chat", json={"query": "what is bert"})
+    second = client.post(
+        "/api/chat",
+        json={
+            "query": "what is bert",
+            "request_id": "22222222-2222-5222-8222-222222222222",
+        },
+    )
     assert second.status_code == 200
     body = second.get_data(as_text=True)
     meta = json.loads(body.split(CACHE_MARKER, 1)[0].strip())
 
-    assert cache_app.engine.calls == 2
+    # Zero engine calls: the hit answers from the stored entry alone.
+    assert cache_app.engine.calls == 1
     assert meta["target_id"] == "bert"
     assert meta["citations"][0]["doc_id"] == "papers/d1.pdf"
+    assert meta["trace"]["cache_status"] == "hit"
     assert "BERT is a transformer encoder." in body
+
+    # The replayed turn carries THIS request's id, not the cached one.
+    _head, rest = body.split("[STREAM_META:", 1)
+    terminal = json.loads(rest.split("]", 1)[0])
+    assert terminal["request_id"] == "22222222-2222-5222-8222-222222222222"
+    assert terminal["cache_status"] == "hit"
+    assert terminal["provider_status"] == "cached"
+
+
+def test_two_users_never_replay_each_others_answers(tenant_cache_app):
+    """Tenant scoping: a cached answer is only a hit for the user who caused it."""
+    client = tenant_cache_app.app.test_client()
+    auth = tenant_cache_app.ctx.auth
+
+    auth.principal_value = {"id": "user-a", "role": "student"}
+    first = client.post(
+        "/api/chat",
+        json={"query": "explain BERT", "request_id": "11111111-1111-5111-8111-111111111111"},
+    )
+    assert first.status_code == 200
+    first.get_data(as_text=True)
+    assert tenant_cache_app.engine.calls == 1
+
+    auth.principal_value = {"id": "user-b", "role": "student"}
+    second = client.post(
+        "/api/chat",
+        json={"query": "explain BERT", "request_id": "22222222-2222-5222-8222-222222222222"},
+    )
+    assert second.status_code == 200
+    second.get_data(as_text=True)
+    # User B must never replay user A's cached answer.
+    assert tenant_cache_app.engine.calls == 2
+
+    auth.principal_value = {"id": "user-a", "role": "student"}
+    third = client.post(
+        "/api/chat",
+        json={"query": "explain BERT", "request_id": "33333333-3333-5333-8333-333333333333"},
+    )
+    assert third.status_code == 200
+    third_body = third.get_data(as_text=True)
+    # User A still hits their own entry; no new inference ran.
+    assert tenant_cache_app.engine.calls == 2
+    meta = json.loads(third_body.split(CACHE_MARKER, 1)[0].strip())
+    assert meta["trace"]["cache_status"] == "hit"
+    _head, rest = third_body.split("[STREAM_META:", 1)
+    terminal = json.loads(rest.split("]", 1)[0])
+    assert terminal["request_id"] == "33333333-3333-5333-8333-333333333333"
 
 
 def test_legacy_cache_entry_does_not_override_fresh_answer(cache_app):
@@ -364,16 +476,146 @@ def test_legacy_cache_entry_does_not_override_fresh_answer(cache_app):
     assert "Legacy cached answer." not in body
 
 
-def test_cache_metrics_endpoint_reports_no_answer_replays(cache_app):
+def test_withdrawn_citation_document_turns_cache_hit_into_miss(cache_app, monkeypatch):
+    """F-ISO2: a document withdrawn after caching must not be replayed."""
+    from hostapp.routes import chat as chat_routes
+
+    client = cache_app.app.test_client()
+    client.post("/api/chat", json={"query": "explain BERT"}).get_data(as_text=True)
+    assert cache_app.engine.calls == 1
+
+    # The cited document leaves the library record between set and hit.
+    monkeypatch.setattr(
+        chat_routes, "withdrawn_documents", lambda: {"papers/d1.pdf"}
+    )
+    after_withdrawal = client.post("/api/chat", json={"query": "explain BERT"})
+    after_withdrawal_body = after_withdrawal.get_data(as_text=True)
+    assert cache_app.engine.calls == 2, "a withdrawn citation must turn the replay into a fresh run"
+    assert "[STREAM_START]" in after_withdrawal_body
+
+    # Without the withdrawal the same entry is a normal hit again (fresh ledger).
+    monkeypatch.setattr(chat_routes, "withdrawn_documents", lambda: set())
+    third = client.post("/api/chat", json={"query": "explain BERT"})
+    third_body = third.get_data(as_text=True)
+    assert cache_app.engine.calls == 2
+    meta = json.loads(third_body.split(CACHE_MARKER, 1)[0].strip())
+    assert meta["trace"]["cache_status"] == "hit"
+
+
+def test_cache_hit_replays_persisted_tail(cache_mod, isolated_env):
+    """F-ISO7: the post-final notices/sources block is persisted and replayed."""
+    if str(HOST) not in sys.path:
+        sys.path.insert(0, str(HOST))
+    if str(REPO_ROOT) not in sys.path:
+        sys.path.insert(0, str(REPO_ROOT))
+
+    from hostapp.context import AppContext
+    from hostapp.factory import create_app
+
+    class _TailStubEngine:
+        def __init__(self):
+            self.calls = 0
+
+        def stream_chat(self, query: str):
+            self.calls += 1
+            meta = {
+                "target_id": "bert",
+                "citations": [{"doc_id": "papers/d1.pdf", "page_number": 3}],
+            }
+            yield json.dumps(meta) + CACHE_MARKER
+            yield "BERT is a transformer encoder."
+            yield "\n\n**Sources:**\n- papers/d1.pdf"
+            terminal = {
+                "stream_status": "complete",
+                "final_text": "BERT is a transformer encoder.",
+                "replay_tail": "\n\n**Sources:**\n- papers/d1.pdf",
+            }
+            yield "\n[STREAM_META:" + json.dumps(terminal) + "]\n"
+
+    engine = _TailStubEngine()
+    ctx = AppContext(
+        engine=engine,
+        auth=SimpleNamespace(required=lambda: False, principal=lambda: ({"role": "student"}, None)),
+        limiter=_PermissiveLimiter(),
+        inventory=SimpleNamespace(),
+        cache_service=cache_mod.CacheService(),
+        cache_metrics=cache_mod.CacheMetrics(),
+        request_dedup=cache_mod.RequestDeduplicator(),
+    )
+    client = create_app(ctx).test_client()
+
+    first = client.post("/api/chat", json={"query": "explain BERT"})
+    first_body = first.get_data(as_text=True)
+    assert "BERT is a transformer encoder." in first_body
+    assert "**Sources:**" in first_body
+    assert engine.calls == 1
+
+    hit_body = client.post("/api/chat", json={"query": "what is bert"}).get_data(as_text=True)
+    assert engine.calls == 1, "replay must not re-run the engine"
+    # The replayed answer ships the same tail (sources block) the fresh run did.
+    assert "BERT is a transformer encoder." in hit_body
+    assert "**Sources:**\n- papers/d1.pdf" in hit_body
+
+
+def test_diagnostic_and_adaptive_handlers_reset_stale_graph_query(cache_mod, isolated_env):
+    """F-ISO3: a previous chat turn's graph query must not leak into diagnostics."""
+    if str(HOST) not in sys.path:
+        sys.path.insert(0, str(HOST))
+    if str(REPO_ROOT) not in sys.path:
+        sys.path.insert(0, str(REPO_ROOT))
+
+    from hostapp.context import AppContext
+    from hostapp.factory import create_app
+
+    class _Graph:
+        def __init__(self):
+            self._query = "stale query from a previous chat turn"
+
+    class _DiagEngine(_StubEngine):
+        def __init__(self):
+            super().__init__()
+            self.graph = _Graph()
+
+        def diagnostic_payload(self, concept: str):
+            return {"mcqs": [], "concept": concept}
+
+        def adaptive_step(self, body: dict):
+            return {"ok": True}
+
+    engine = _DiagEngine()
+    ctx = AppContext(
+        engine=engine,
+        auth=SimpleNamespace(required=lambda: False, principal=lambda: ({"role": "student"}, None)),
+        limiter=_PermissiveLimiter(),
+        inventory=SimpleNamespace(),
+        cache_service=cache_mod.CacheService(),
+        cache_metrics=cache_mod.CacheMetrics(),
+        request_dedup=cache_mod.RequestDeduplicator(),
+    )
+    client = create_app(ctx).test_client()
+
+    assert engine.graph._query == "stale query from a previous chat turn"
+    mcq_resp = client.get("/api/chat/diagnostic-mcqs?concept=bert")
+    assert mcq_resp.status_code == 200
+    assert engine.graph._query == ""
+
+    engine.graph._query = "stale again"
+    step_resp = client.post("/api/chat/adaptive-step", json={"target_concept": "bert"})
+    assert step_resp.status_code == 200
+    assert engine.graph._query == ""
+
+
+def test_cache_metrics_endpoint_reports_replay_hits(cache_app):
+    """The metrics surface counts cache replays as hits (new replay contract)."""
     client = cache_app.app.test_client()
     client.post("/api/chat", json={"query": "explain BERT"}).get_data(as_text=True)  # miss
     client.post("/api/chat", json={"query": "explain BERT"}).get_data(as_text=True)  # hit
 
     stats = client.get("/api/metrics/cache").get_json()
     assert stats["ai_requests_total"] == 2
-    assert stats["ai_cache_hits"] == 0
-    assert stats["ai_cache_misses"] == 2
-    assert stats["cache_hit_ratio"] == 0
+    assert stats["ai_cache_hits"] == 1
+    assert stats["ai_cache_misses"] == 1
+    assert stats["cache_hit_ratio"] == 0.5
 
 
 def test_fresh_reply_preserves_stream_metadata_frame(cache_app):
