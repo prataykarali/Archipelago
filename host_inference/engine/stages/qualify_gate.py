@@ -18,12 +18,26 @@ from ..envelope import (
     RetrievalOutcome,
     SufficiencyAssessment,
 )
-from ..evidence_selection import domains_compatible, infer_doc_domains
+from ..evidence_selection import (
+    _dedup_key as evidence_dedup_key,
+    domains_compatible,
+    infer_doc_domains,
+)
 from ..runtime_manifest import RuntimeManifest, load_runtime_manifest
 from ..text import tokens
 
-DEFAULT_SCORE_FLOOR = 6.0
-MAX_CITATIONS_PER_SOURCE = 2
+# Versioned threshold registry: the single explicit source for the Gate-4 score
+# floor and the Gate-8 per-source cap. Values are unchanged from the pre-audit
+# release; bump ``THRESHOLD_VERSION`` whenever a value changes.
+THRESHOLD_VERSION = "qualify-gate-thresholds-v1"
+
+THRESHOLDS: dict[str, float] = {
+    "default_score_floor": 6.0,
+    "max_citations_per_source": 2,
+}
+
+DEFAULT_SCORE_FLOOR = THRESHOLDS["default_score_floor"]
+MAX_CITATIONS_PER_SOURCE = THRESHOLDS["max_citations_per_source"]
 _NEGATION_CONFLICT_RE = re.compile(r"\b(?:never|not|cannot|impossible|contradicts?|does not)\b", re.I)
 _COMPLEXITY_RE = re.compile(r"O\(([^)]+)\)")
 
@@ -59,7 +73,7 @@ def qualify_candidates(
         return []
     mf = manifest or load_runtime_manifest()
     qualified: list[QualifiedEvidenceItem] = []
-    seen_keys: set[tuple[str, int | None, str]] = set()
+    seen_keys: set[tuple[str, str]] = set()
     per_source_counts: dict[str, int] = {}
     q_domains = set(plan.domains)
 
@@ -90,10 +104,15 @@ def qualify_candidates(
             continue
         notes.append("G3:modifier_head_ok")
 
-        # Gate 4: Score floor
+        # Gate 4: Score floor (fail-closed — an unscorable or zero-score
+        # candidate never qualifies; the gate note records why it was dropped).
         raw_score = cand.get("retrieval_score")
-        score = float(raw_score) if isinstance(raw_score, (int, float)) else 0.0
-        if raw_score is not None and score < score_floor:
+        if raw_score is None or not isinstance(raw_score, (int, float)):
+            notes.append("G4:missing_score_fail_closed")
+            continue
+        score = float(raw_score)
+        if score <= 0.0 or score < score_floor:
+            notes.append("G4:score_below_floor")
             continue
         notes.append("G4:score_ok")
 
@@ -127,7 +146,15 @@ def qualify_candidates(
         notes.append("G7:domain_ok")
 
         # Gate 8: Deduplication & per-source cap
-        dedup_key = (doc_id, page_int, text[:120].lower())
+        # Reuse the evidence_selection canonical key — (doc_id, chunk_id) with a
+        # full-text-hash fallback — so both stages agree and distinct chunks on
+        # the same page are never conflated by a text-prefix key.
+        dedup_key = evidence_dedup_key({
+            "doc_id": doc_id,
+            "chunk_id": passage_id,
+            "text_passage": text,
+            "page_number": page_int,
+        })
         if dedup_key in seen_keys:
             continue
         if per_source_counts.get(source_id, 0) >= MAX_CITATIONS_PER_SOURCE:

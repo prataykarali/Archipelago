@@ -44,38 +44,98 @@ from .text import tokens
 from .v4_citations import build_v4_catalog_citation
 from .withdrawal import is_citable_source, withdrawn_documents
 
-# Small focused evidence budget — never pad citations to an arbitrary 10.
-MAX_ANCHOR_CITATIONS = 3
-# Minimum characters for a passage to be considered substantive prose.
-MIN_PASSAGE_CHARS = 40
-# Thresholds for detecting boilerplate / attention-vis / index / bibliography dumps.
-SINGLE_WORD_LINE_MIN_LINES = 8
-SINGLE_WORD_LINE_RATIO = 0.6
-INDEX_ENTRY_MIN_HITS = 4
-BIB_YEAR_MIN_HITS = 3
-# Deterministic scoring weights for anchor source ranking.
-SOURCE_OVERLAP_WEIGHT = 10
-SOURCE_LATER_PAGE_BONUS = 2
-CANONICAL_PAPER_BONUS = 50
-UNIQUE_CHUNK_BONUS = 15
-HF_RESOLVABLE_BONUS = 30
-UNRESOLVABLE_DOC_PENALTY = -30
-TOC_INDEX_DOC_PENALTY = -50
-RAW_UPLOAD_PENALTY = -25
-LOW_SIGNAL_PENALTY = -40
-DOMAIN_MISMATCH_PENALTY = -120
-PAGING_INTRO_FLUFF_PENALTY = -45
-# Additional passages beyond rank 1 must have direct lexical relevance.
-EXTRA_PASSAGE_MIN_OVERLAP = 2
-SECONDARY_CONCEPT_MIN_OVERLAP = 2
-TEXT_DEDUP_PREFIX_LEN = 160
-# Direct catalog passage scoring when graph node sources are absent or weak.
-CATALOG_TOKEN_WEIGHT = 4
-CATALOG_CONCEPT_WEIGHT = 2
-CATALOG_PHRASE_BONUS = 12
-CATALOG_MIN_SCORE = 8
-CATALOG_MIN_DISTINCTIVE_TOKENS = 2
-CATALOG_PASSAGE_CHAR_LIMIT = 700
+# Versioned threshold registry: the single explicit source for every tuning
+# constant in this module. Values are unchanged from the pre-audit release;
+# bump ``THRESHOLD_VERSION`` whenever a value changes so downstream scoring
+# shifts stay attributable.
+THRESHOLD_VERSION = "evidence-selection-thresholds-v1"
+
+THRESHOLDS: dict[str, float] = {
+    # Small focused evidence budget — never pad citations to an arbitrary 10.
+    "max_anchor_citations": 3,
+    # Minimum characters for a passage to be considered substantive prose.
+    "min_passage_chars": 40,
+    # Boilerplate / attention-vis / index / bibliography dump detection.
+    "single_word_line_min_lines": 8,
+    "single_word_line_ratio": 0.6,
+    "index_entry_min_hits": 4,
+    "bib_year_min_hits": 3,
+    # Deterministic scoring weights for anchor source ranking.
+    "source_overlap_weight": 10,
+    "source_later_page_bonus": 2,
+    "canonical_paper_bonus": 50,
+    "unique_chunk_bonus": 15,
+    "hf_resolvable_bonus": 30,
+    "unresolvable_doc_penalty": -30,
+    "toc_index_doc_penalty": -50,
+    "raw_upload_penalty": -25,
+    "low_signal_penalty": -40,
+    "domain_mismatch_penalty": -120,
+    "paging_intro_fluff_penalty": -45,
+    # Additional passages beyond rank 1 must have direct lexical relevance.
+    "extra_passage_min_overlap": 2,
+    "secondary_concept_min_overlap": 2,
+    "text_dedup_prefix_len": 160,
+    # Direct catalog passage scoring when graph node sources are absent or weak.
+    "catalog_token_weight": 4,
+    "catalog_concept_weight": 2,
+    "catalog_phrase_bonus": 12,
+    "catalog_min_score": 8,
+    "catalog_min_distinctive_tokens": 2,
+    "catalog_passage_char_limit": 700,
+    # Hybrid retrieval: fixed absolute score calibration and rank weight. The
+    # calibration is NOT the in-result max, so a top hit earns the full rank
+    # weight only when its raw score reaches this absolute level.
+    "hybrid_rank_weight": 20.0,
+    "hybrid_score_calibration": 3.0,
+    # Graph-independent / wildcard-domain gating.
+    "graph_indep_min_coverage": 0.34,
+    "wildcard_domain_min_coverage": 0.45,
+    "wildcard_domain_min_tokens": 3,
+    "wildcard_domain_min_score": 28.0,
+    # Passage-shape adjustments for direct catalog scoring.
+    "explanatory_passage_bonus": 10,
+    "intro_section_penalty": -35,
+    "non_body_class_penalty": -45,
+}
+
+# Module-level aliases keep the historical import surface stable while every
+# read site resolves through the versioned ``THRESHOLDS`` registry above.
+MAX_ANCHOR_CITATIONS = THRESHOLDS["max_anchor_citations"]
+MIN_PASSAGE_CHARS = THRESHOLDS["min_passage_chars"]
+SINGLE_WORD_LINE_MIN_LINES = THRESHOLDS["single_word_line_min_lines"]
+SINGLE_WORD_LINE_RATIO = THRESHOLDS["single_word_line_ratio"]
+INDEX_ENTRY_MIN_HITS = THRESHOLDS["index_entry_min_hits"]
+BIB_YEAR_MIN_HITS = THRESHOLDS["bib_year_min_hits"]
+SOURCE_OVERLAP_WEIGHT = THRESHOLDS["source_overlap_weight"]
+SOURCE_LATER_PAGE_BONUS = THRESHOLDS["source_later_page_bonus"]
+CANONICAL_PAPER_BONUS = THRESHOLDS["canonical_paper_bonus"]
+UNIQUE_CHUNK_BONUS = THRESHOLDS["unique_chunk_bonus"]
+HF_RESOLVABLE_BONUS = THRESHOLDS["hf_resolvable_bonus"]
+UNRESOLVABLE_DOC_PENALTY = THRESHOLDS["unresolvable_doc_penalty"]
+TOC_INDEX_DOC_PENALTY = THRESHOLDS["toc_index_doc_penalty"]
+RAW_UPLOAD_PENALTY = THRESHOLDS["raw_upload_penalty"]
+LOW_SIGNAL_PENALTY = THRESHOLDS["low_signal_penalty"]
+DOMAIN_MISMATCH_PENALTY = THRESHOLDS["domain_mismatch_penalty"]
+PAGING_INTRO_FLUFF_PENALTY = THRESHOLDS["paging_intro_fluff_penalty"]
+EXTRA_PASSAGE_MIN_OVERLAP = THRESHOLDS["extra_passage_min_overlap"]
+SECONDARY_CONCEPT_MIN_OVERLAP = THRESHOLDS["secondary_concept_min_overlap"]
+TEXT_DEDUP_PREFIX_LEN = THRESHOLDS["text_dedup_prefix_len"]
+CATALOG_TOKEN_WEIGHT = THRESHOLDS["catalog_token_weight"]
+CATALOG_CONCEPT_WEIGHT = THRESHOLDS["catalog_concept_weight"]
+CATALOG_PHRASE_BONUS = THRESHOLDS["catalog_phrase_bonus"]
+CATALOG_MIN_SCORE = THRESHOLDS["catalog_min_score"]
+CATALOG_MIN_DISTINCTIVE_TOKENS = THRESHOLDS["catalog_min_distinctive_tokens"]
+CATALOG_PASSAGE_CHAR_LIMIT = THRESHOLDS["catalog_passage_char_limit"]
+HYBRID_RANK_WEIGHT = THRESHOLDS["hybrid_rank_weight"]
+HYBRID_SCORE_CALIBRATION = THRESHOLDS["hybrid_score_calibration"]
+GRAPH_INDEP_MIN_COVERAGE = THRESHOLDS["graph_indep_min_coverage"]
+WILDCARD_DOMAIN_MIN_COVERAGE = THRESHOLDS["wildcard_domain_min_coverage"]
+WILDCARD_DOMAIN_MIN_TOKENS = THRESHOLDS["wildcard_domain_min_tokens"]
+WILDCARD_DOMAIN_MIN_SCORE = THRESHOLDS["wildcard_domain_min_score"]
+EXPLANATORY_PASSAGE_BONUS = THRESHOLDS["explanatory_passage_bonus"]
+INTRO_SECTION_PENALTY = THRESHOLDS["intro_section_penalty"]
+NON_BODY_CLASS_PENALTY = THRESHOLDS["non_body_class_penalty"]
 
 # Coarse academic domain tags for cross-domain pollution prevention.
 DOMAIN_OS = "OS"
@@ -813,14 +873,6 @@ _INTRO_SECTION_TITLE_RE = re.compile(
     r"acknowledg(?:e)?ments|about\s+the\s+authors|dialogue)\b",
     re.I,
 )
-EXPLANATORY_PASSAGE_BONUS = 10
-INTRO_SECTION_PENALTY = -35
-NON_BODY_CLASS_PENALTY = -45
-HYBRID_RANK_WEIGHT = 20.0
-GRAPH_INDEP_MIN_COVERAGE = 0.34
-WILDCARD_DOMAIN_MIN_COVERAGE = 0.45
-WILDCARD_DOMAIN_MIN_TOKENS = 3
-WILDCARD_DOMAIN_MIN_SCORE = 28.0
 
 
 def _build_catalog_citation(
@@ -988,8 +1040,12 @@ def _hybrid_scores_by_index(
     )
     if not result.hits:
         return {}, result.method
-    # Avoid blind max_sc stretching on weak hits: normalize by max(max_sc, 1.5).
-    norm_denom = max(max((float(h.score) for h in result.hits), default=1.0), 1.5)
+    # Normalize against a FIXED absolute calibration constant, never the
+    # in-result max: a top hit earns the full HYBRID_RANK_WEIGHT only when its
+    # raw score reaches HYBRID_SCORE_CALIBRATION, not merely for being ranked
+    # first. Scores stay monotonic in the raw hit score and clamped to
+    # [0.0, HYBRID_RANK_WEIGHT].
+    norm_denom = HYBRID_SCORE_CALIBRATION
     id_to_idx = {id(p): idx for idx, p in enumerate(passages)}
     score_map: dict[int, float] = {}
     for hit in result.hits:
