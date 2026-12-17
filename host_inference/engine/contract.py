@@ -58,6 +58,11 @@ ROUTE_CONTRACT = {
     "CROSS_DOMAIN": GRAPH_SYNTHESIS,
     "DISCONNECTED": GRAPH_SYNTHESIS,
     "MULTI_CONCEPT": GRAPH_SYNTHESIS,
+    # A prerequisite learning sequence is a pedagogical graph-traversal answer
+    # over stored REQUIRES edges: it honours the concept contract like
+    # RELATION / CROSS_DOMAIN, and an unmapped route here would 500 the live
+    # path the moment the router emits it.
+    "PREREQ_SEQUENCE": GRAPH_SYNTHESIS,
     "RESEARCH_TOPIC": GRAPH_SYNTHESIS,
     "RESEARCH_INTELLIGENCE": INGESTION_ANALYSIS,
     # 2. Physical shelf and catalog routing.

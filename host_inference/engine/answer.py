@@ -73,7 +73,7 @@ from .math_guard import (
 )
 from .nodes import node_public
 from .provenance import EVIDENCE_STATE_METADATA_ONLY, EVIDENCE_STATE_UNAVAILABLE
-from .render import clean_reply_markdown
+from .render import clean_reply_markdown, graph_label_set
 from .reply_evidence import expanded_concept_context
 from .reply_plan import (
     EPISTEMIC_UNAVAILABLE,
@@ -722,7 +722,15 @@ class Engine:
         payload["epistemic_contract"] = epistemic
         payload["trace"]["epistemic_state"] = epistemic["primary_state"]
 
-        linked_text = clean_reply_markdown(link_answer_sources(text, payload["citations"]), query)
+        # The graph's own distinct labels are protected here too: compose already
+        # guarded them (e.g. a "B Tree" step in a PREREQ_SEQUENCE rendered while the
+        # query mentions "B+ Tree"), and re-running the markdown cleaner without the
+        # label set would rewrite the shipped text back into the homonym.
+        linked_text = clean_reply_markdown(
+            link_answer_sources(text, payload["citations"]),
+            query,
+            graph_label_set(graph),
+        )
         text, stripped_markers = strip_unsupported_citations(linked_text, payload["citations"])
         claim_support = verify_claim_support(text, payload["citations"], stream_status="complete")
         if stripped_markers:
