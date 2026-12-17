@@ -28,6 +28,7 @@ from .access_profile import (
 )
 from .docmap import HF_DOC_MAP
 from .provenance import (
+    ASSESSED_FULL_TEXT_EVIDENCE_STATES,
     EVIDENCE_STATE_AUTHORIZED_EXTERNAL,
     EVIDENCE_STATE_AVAILABLE_FULL_TEXT,
     EVIDENCE_STATE_LABELS,
@@ -455,10 +456,25 @@ def sanitize_citations(
 
 
 def has_verified_full_text_citations(citations: list[dict[str, Any]] | None) -> bool:
-    """True only when at least one citation is a validated full-text passage."""
+    """True only when at least one citation is a validated full-text passage.
+
+    Wiring repair (audit GAP-A): the ``source_kind`` path must not vouch for a
+    record on its own. ``RETRIEVED_UNASSESSED`` records carry
+    ``source_kind == verified_full_text_passage``, so a bare ``source_kind``
+    check let unassessed support pass as verified full text. The ``source_kind``
+    path now also requires an *assessed* full-text evidence state
+    (``ASSESSED_FULL_TEXT_EVIDENCE_STATES``). This is intentionally stricter and
+    fails closed: a record with a missing ``evidence_state`` is never counted.
+    """
     return any(
         isinstance(c, dict)
-        and (c.get("evidence_state") in FULL_TEXT_EVIDENCE_STATES or c.get("source_kind") == SOURCE_KIND_VERIFIED_FULL_TEXT)
+        and (
+            c.get("evidence_state") in FULL_TEXT_EVIDENCE_STATES
+            or (
+                c.get("source_kind") == SOURCE_KIND_VERIFIED_FULL_TEXT
+                and c.get("evidence_state") in ASSESSED_FULL_TEXT_EVIDENCE_STATES
+            )
+        )
         and bool(c.get("url"))
         and not c.get("withdrawn")
         for c in (citations or [])

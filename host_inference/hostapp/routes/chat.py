@@ -846,6 +846,10 @@ def register(app: Flask, ctx: AppContext) -> None:
                             stream_iter = ctx.engine.stream_chat(resolved_query)
                     captured_meta: dict | None = None
                     captured_prose: list[str] = []
+                    # Audit GAP-B: the terminal [STREAM_META:...] event carries the
+                    # corrected final text (citation-validated/scrubbed). Prefer it
+                    # over the raw concatenated stream deltas when caching.
+                    stream_final_text = ""
                     terminal_stream_status = "complete"
                     cite_tail = ""
                     for chunk in stream_iter:
@@ -920,6 +924,9 @@ def register(app: Flask, ctx: AppContext) -> None:
                                 prefix, tail = chunk.split("[STREAM_META:", 1)
                                 json_str, suffix = tail.split("]", 1)
                                 tmeta = json.loads(json_str)
+                                tmeta_final_text = tmeta.get("final_text")
+                                if isinstance(tmeta_final_text, str) and tmeta_final_text.strip():
+                                    stream_final_text = tmeta_final_text
                                 total_now = round((time.perf_counter() - t_req_start) * 1000, 1)
                                 visible_now = (
                                     ttft_visible_ms if ttft_visible_ms is not None else total_now
@@ -995,7 +1002,10 @@ def register(app: Flask, ctx: AppContext) -> None:
                         and not _withdrawn_notice(captured_meta.get("citations") or [])
                         and callable(getattr(ctx.cache_service, "set_versioned_entry", None))
                     ):
-                        full_text = "".join(captured_prose).strip()
+                        # Audit GAP-B: cache the corrected final text from the
+                        # terminal STREAM_META event when present; captured_prose
+                        # (raw stream deltas) is only the fallback.
+                        full_text = (stream_final_text or "".join(captured_prose)).strip()
                         if full_text:
                             ctx.cache_service.set_versioned_entry(
                                 cache_key,
