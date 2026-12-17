@@ -1507,6 +1507,18 @@ class Engine:
             payload.get("citations") or [],
             stream_status="complete",
         )
+        # F-D4 parity on the streamed path: a PARTIAL_OR_UNSUPPORTED claim-support
+        # verdict must downgrade a would-be SUPPORTED response_status exactly as
+        # answer() does, so the terminal STREAM_META never ships SUPPORTED for a
+        # conclusion the cited passages do not establish.
+        payload["claim_support"] = claim_report
+        payload.setdefault("trace", {})["claim_support_status"] = claim_report["status"]
+        if (
+            claim_report["status"] == CLAIM_STATUS_PARTIAL_OR_UNSUPPORTED
+            and payload.get("response_status") == "SUPPORTED"
+        ):
+            payload["response_status"] = "PARTIAL"
+            payload.setdefault("trace", {})["response_status"] = "PARTIAL"
         if claim_report["unsupported_markers"]:
             markers_str = ", ".join(claim_report["unsupported_markers"])
             claim_notice = (
