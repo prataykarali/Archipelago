@@ -13,7 +13,10 @@ MAX_PAGE_OFFSET_BITS = 24
 HEX_BASE = 16
 SOFTMAX_TOLERANCE = 0.015
 MIN_SOFTMAX_ARITY = 2
-MIN_PASSAGE_OVERLAP_TOKENS = 1
+# A single shared token proves nothing about a claim; a marker is VERIFIED only when the
+# sentence shares at least this many non-stopword tokens with the cited passage AND the
+# claim's predicate/content tokens are all covered by that passage (F2).
+MIN_PASSAGE_OVERLAP_TOKENS = 3
 MAX_GUIDANCE_RULES = 3
 
 CLAIM_STATUS_VERIFIED = "VERIFIED"
@@ -56,6 +59,16 @@ _STOPWORDS = frozenset(
         "that this with from into over such their there these those which where when "
         "have been were will would could should about between through using",
     )
+)
+# Generic scaffolding vocabulary that never carries a claim's predicate or content. A
+# sentence built from these words alone has nothing a passage could verify (F2).
+_CLAIM_SCAFFOLD_TOKENS = frozenset(
+    {
+        "also", "however", "therefore", "thus", "hence", "moreover", "additionally",
+        "used", "uses", "using", "based", "given", "shown", "shows", "show",
+        "follows", "follow", "following", "called", "call", "calls", "known",
+        "example", "examples", "noted", "note", "noting", "refer", "refers", "referred",
+    }
 )
 
 _GUIDANCE_SPECS: tuple[tuple[str, str], ...] = (
@@ -366,7 +379,17 @@ def verify_claim_support(
             t for t in _WORD_RE.findall(text[start : match.start()].lower()) if t not in _STOPWORDS
         }
         pass_tokens = {t for t in _WORD_RE.findall(passage) if t not in _STOPWORDS}
-        if not sent_tokens or len(sent_tokens & pass_tokens) >= MIN_PASSAGE_OVERLAP_TOKENS:
+        # F2: overlap alone is not support. The sentence must share at least
+        # MIN_PASSAGE_OVERLAP_TOKENS non-stopword tokens with the passage AND every
+        # predicate/content token of the claim (non-scaffolding vocabulary) must be
+        # covered by that passage. Anything below this floor downgrades to
+        # PARTIAL_OR_UNSUPPORTED — never VERIFIED.
+        content_tokens = sent_tokens - _CLAIM_SCAFFOLD_TOKENS
+        if (
+            len(sent_tokens & pass_tokens) >= MIN_PASSAGE_OVERLAP_TOKENS
+            and content_tokens
+            and content_tokens <= pass_tokens
+        ):
             supported.append(match.group(0))
         else:
             unsupported.append(match.group(0))

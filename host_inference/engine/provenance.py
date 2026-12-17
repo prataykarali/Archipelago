@@ -77,6 +77,12 @@ FULL_TEXT_EVIDENCE_STATES: frozenset[str] = frozenset({
     EVIDENCE_STATE_RELEVANT_SUPPORTING, EVIDENCE_STATE_AVAILABLE_FULL_TEXT,
     EVIDENCE_STATE_RETRIEVED_UNASSESSED,
 })
+# F3: evidence_backed must mean *assessed* full text only. RETRIEVED_UNASSESSED stays in
+# FULL_TEXT_EVIDENCE_STATES (state counts / source-kind mapping / trace badge) but a turn
+# is evidence-backed only when at least one citation has been assessed as supporting.
+ASSESSED_FULL_TEXT_EVIDENCE_STATES: frozenset[str] = frozenset({
+    EVIDENCE_STATE_RELEVANT_SUPPORTING, EVIDENCE_STATE_AVAILABLE_FULL_TEXT,
+})
 FOLLOW_UP_ELIGIBLE_STATES: frozenset[str] = frozenset({
     EVIDENCE_STATE_RELEVANT_SUPPORTING, EVIDENCE_STATE_AVAILABLE_FULL_TEXT,
 })
@@ -398,6 +404,10 @@ def summarize_evidence_states(citations: list[dict[str, Any]] | None) -> dict[st
                 eligible_docs.append(doc_id)
 
     full_text_count = sum(counts[s] for s in FULL_TEXT_EVIDENCE_STATES)
+    # F3: only assessed states (relevant supporting / available full text) make a turn
+    # evidence-backed; retrieved-but-unassessed retrievals are counted above but never
+    # upgrade the turn's evidence_backed flag.
+    assessed_count = sum(counts[s] for s in ASSESSED_FULL_TEXT_EVIDENCE_STATES)
     order = (
         EVIDENCE_STATE_RELEVANT_SUPPORTING,
         EVIDENCE_STATE_AVAILABLE_FULL_TEXT,
@@ -412,7 +422,7 @@ def summarize_evidence_states(citations: list[dict[str, Any]] | None) -> dict[st
         "turn_evidence_state_label": EVIDENCE_STATE_LABELS[turn_state],
         "turn_source_kind": turn_sk,
         "turn_source_kind_label": SOURCE_KIND_LABELS[turn_sk],
-        "evidence_backed": full_text_count > 0,
+        "evidence_backed": assessed_count > 0,
         "full_text_passage_count": full_text_count,
         "state_counts": counts,
         "source_kind_counts": kind_counts,
@@ -481,7 +491,8 @@ def build_grounding_trace(
 
 
 __all__ = [
-    "ALL_EVIDENCE_STATES", "ALL_SOURCE_KINDS", "CANONICAL_CHUNK_RE", "CLAIM_SUPPORT_NOT_ASSESSED",
+    "ALL_EVIDENCE_STATES", "ALL_SOURCE_KINDS", "ASSESSED_FULL_TEXT_EVIDENCE_STATES",
+    "CANONICAL_CHUNK_RE", "CLAIM_SUPPORT_NOT_ASSESSED",
     "DOCUMENT_PAGE_MAP", "EVIDENCE_STATE_AUTHORIZED_EXTERNAL", "EVIDENCE_STATE_AVAILABLE_FULL_TEXT",
     "EVIDENCE_STATE_LABELS", "EVIDENCE_STATE_METADATA_ONLY", "EVIDENCE_STATE_RELEVANT_SUPPORTING",
     "EVIDENCE_STATE_RETRIEVED_UNASSESSED", "EVIDENCE_STATE_UNAVAILABLE", "FOLLOW_UP_ELIGIBLE_STATES",

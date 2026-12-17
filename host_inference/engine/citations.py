@@ -71,10 +71,40 @@ def _canonical_dedup_key(item: dict[str, Any], ev_state: str) -> tuple[str, ...]
 
 def assign_canonical_citations(citations: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
     """Assign code-owned canonical S1, S2, ... IDs with verified URLs and evidence states."""
+    return assign_canonical_citations_with_remap(citations)[0]
+
+
+def assign_canonical_citations_with_remap(
+    citations: list[dict[str, Any]] | None,
+) -> tuple[list[dict[str, Any]], dict[str, str]]:
+    """Canonical S-ID assignment that also returns an old-id -> canonical-id remap.
+
+    ``[S#]`` tags in a draft were written against the *pre-canonical* IDs. When this
+    dedup collapses entries or the numbering shifts, those tags would silently drift
+    (stripped even though their evidence survived, or pointing at the wrong source).
+    The returned remap lets callers rewrite the tags so each keeps pointing at the
+    same evidence. An old ID that maps to more than one surviving entry (ambiguous
+    input IDs) is omitted rather than guessed.
+    """
     if not isinstance(citations, list):
-        return []
+        return [], {}
     canonical: list[dict[str, Any]] = []
     seen_keys: set[tuple[str, ...]] = set()
+    key_survivor: dict[tuple[str, ...], str] = {}
+    remap: dict[str, str] = {}
+
+    def _record_remap(old_id: str, new_id: str) -> None:
+        if not old_id:
+            return
+        previous = remap.get(old_id)
+        if previous is None:
+            # Identity mappings are recorded too: they are what makes a later
+            # conflicting mapping for the same old ID detectable as ambiguous.
+            remap[old_id] = new_id
+        elif previous != new_id:
+            # The same old ID referred to two distinct entries; rewriting is ambiguous.
+            remap[old_id] = ""
+
     for raw in citations:
         if not isinstance(raw, dict):
             continue
@@ -145,17 +175,40 @@ def assign_canonical_citations(citations: list[dict[str, Any]] | None) -> list[d
         item["pages_differ"] = prov["pages_differ"]
 
         key = _canonical_dedup_key(item, ev_state)
+        old_eid = str(item.get("evidence_id") or "").strip()
         if key in seen_keys:
+            _record_remap(old_eid, key_survivor[key])
             continue
         seen_keys.add(key)
 
         eid = f"S{len(canonical) + 1}"
+        key_survivor[key] = eid
         item["evidence_id"] = eid
+        _record_remap(old_eid, eid)
         if not item.get("label"):
             page_part = f", {prov['page_display']}" if prov["page_display"] else ""
             item["label"] = f"[{eid}: {clean_title}{page_part}]"
         canonical.append(item)
-    return canonical
+    return canonical, {old: new for old, new in remap.items() if new and new != old}
+
+
+def rewrite_citation_tags(text: str, remap: dict[str, str]) -> str:
+    """Rewrite ``[S#]``/``[P#]`` tags in ``text`` through an old-id -> canonical-id remap.
+
+    Tags not present in the remap are left untouched; unknown IDs are later handled by
+    :func:`validate_response_citations` exactly as before.
+    """
+    if not text or not remap:
+        return text
+
+    def _replace(match: re.Match[str]) -> str:
+        tag = match.group(1)
+        new_tag = remap.get(tag)
+        if not new_tag or new_tag == tag:
+            return match.group(0)
+        return match.group(0).replace(tag, new_tag, 1)
+
+    return _CITATION_TAG_RE.sub(_replace, text)
 
 
 def validate_response_citations(

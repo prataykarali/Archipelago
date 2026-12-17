@@ -26,6 +26,11 @@ from . import (
     telemetry,
 )
 from .access_profile import is_open_access_profile, strip_institutional_payload
+from .citations import (
+    assign_canonical_citations_with_remap,
+    rewrite_citation_tags,
+    validate_response_citations,
+)
 from .citation_format import (
     SOURCE_KIND_VERIFIED_FULL_TEXT,
     citation_link,
@@ -169,6 +174,44 @@ def _should_invoke_live_synthesis(
             return True
         return bool(_TASK_SYNTHESIS_CUE_RE.search(query))
     return False
+
+
+def _stream_meta_json(meta: dict) -> str:
+    """Serialize a terminal ``[STREAM_META:{...}]`` payload safely (F5).
+
+    The chat route splits the event at the *first* ``]``, so a literal ``]`` inside a
+    string value (final text routinely contains ``[S1]`` tags) would truncate the JSON.
+    Bracket characters in the embedded final text are escaped as ``\\u005b``/``\\u005d``,
+    which ``json.loads`` decodes transparently on both server and browser side.
+    """
+    final_text = meta.pop("final_text", None)
+    body = json.dumps(meta)
+    if final_text is not None:
+        escaped = json.dumps(final_text).replace("[", "\\u005b").replace("]", "\\u005d")
+        body = body[:-1] + f', "final_text": {escaped}' + "}"
+    return body
+
+
+def _verified_hops_from_payload(payload: dict, anchor_id: str | None) -> int:
+    """Derive verified graph hops from actual multi-hop path evidence (F7).
+
+    The count comes from the ``verify_path_evidence`` records carried on the payload
+    (``multi_hop.paths[*].hops[*].edge_verified``), never from fixture-graph adjacency:
+    an anchor with candidate prerequisites/unlocks but zero verified path edges must not
+    report two verified hops. A resolved anchor with no path evidence counts as a single
+    grounded hop; no anchor counts as zero.
+    """
+    if not anchor_id:
+        return 0
+    verified_path_edges = 0
+    multi_hop_info = payload.get("multi_hop")
+    if isinstance(multi_hop_info, dict):
+        for path in multi_hop_info.get("paths") or []:
+            hop_rows = path.get("hops") if isinstance(path, dict) else None
+            for hop in hop_rows or []:
+                if isinstance(hop, dict) and hop.get("edge_verified"):
+                    verified_path_edges += 1
+    return verified_path_edges if verified_path_edges else 1
 
 
 def _format_retrieved_passages(citations: list[dict]) -> str:
@@ -565,6 +608,16 @@ class Engine:
         payload["citations"] = sanitize_citations(
             payload.get("citations"), open_access_only=oa_only
         )
+        # F1: canonicalize the S-IDs *before* the reply text is consumed downstream.
+        # assign_canonical_citations dedups and renumbers; without this pre-pass any
+        # [S#] tag already present in the draft (or shown to the provider prompt) would
+        # drift when the canonical pass later renumbers. Duplicate IDs are remapped
+        # into the text so every tag keeps pointing at the same evidence.
+        payload["citations"], citation_id_remap = assign_canonical_citations_with_remap(
+            payload["citations"]
+        )
+        if citation_id_remap:
+            text = rewrite_citation_tags(text, citation_id_remap)
         evidence_backed = has_verified_full_text_citations(payload["citations"])
         payload["evidence_backed"] = evidence_backed
         payload["verified_citation_count"] = sum(
@@ -595,11 +648,9 @@ class Engine:
             if payload.get("anchor_concept")
             else None
         )
-        hops = (
-            2
-            if (anchor_id and (payload.get("prerequisites") or payload.get("unlocks")))
-            else (1 if anchor_id else 0)
-        )
+        # F7: verified hops come from actual multi-hop path evidence, never from
+        # fixture-graph adjacency alone.
+        hops = _verified_hops_from_payload(payload, anchor_id)
         payload["trace"] = build_grounding_trace(
             route=route,
             anchor_id=anchor_id,
@@ -628,9 +679,9 @@ class Engine:
         # Imported here rather than at module scope: the routing layer is only needed once a
         # response actually exists, and a module-level import would pull engine.intent into
         # the answer engine's import cycle for no benefit.
-        from engine.intent_modes import mode_title, profile_from_payload
+        from engine.intent_modes import ResponseMode, mode_title, profile_from_payload
         from engine.response_policy import decide
-        from engine.response_scrubber import scrub
+        from engine.response_scrubber import ScrubOutcome, scrub
         from engine.response_templates_v2 import template_id_for
 
         # Batch 1 signals. Produced here because this is the first point at which both the
@@ -706,8 +757,16 @@ class Engine:
             for cite in payload["citations"]
             if isinstance(cite, dict) and cite.get("title")
         ]
+        deterministic_text = text
         scrubbed = scrub(text, payload["citations"], known_ids, protected_titles=protected)
-        text = scrubbed.text
+        if scrubbed.outcome is ScrubOutcome.UNREPAIRABLE:
+            # F6: an UNREPAIRABLE scrub result must never be shipped silently. Prefer the
+            # deterministic pre-scrub text (engine-authored and already passed through
+            # strip_unsupported_citations) over the unrepairable generated text; the
+            # unrepairable outcome stays recorded on the payload below.
+            text = deterministic_text
+        else:
+            text = scrubbed.text
         if scrubbed.removed:
             removed_set = set(scrubbed.removed)
             payload["citations"] = [
@@ -715,6 +774,10 @@ class Engine:
                 for c in payload.get("citations", [])
                 if str(c.get("doc_id") or c.get("id") or "") not in removed_set
             ]
+            if scrubbed.outcome is ScrubOutcome.UNREPAIRABLE:
+                # The fallback text may still carry tags for citations the scrubber just
+                # dropped from the closed registry; validate them against what remains.
+                text, _ = validate_response_citations(text, payload["citations"])
 
         mode_val = int(decision.mode)
         status_map = {
@@ -814,7 +877,18 @@ class Engine:
         is_insufficient_ungrounded = (
             payload.get("response_status") == "INSUFFICIENT" and not evidence_backed
         )
-        if bounded_without_passages or is_insufficient_ungrounded:
+        # F4: recomputing the response status needs the mode helpers, imported lazily
+        # for the same import-cycle reason as in answer().
+        from engine.intent_modes import ResponseMode, mode_title
+        from engine.response_scrubber import ScrubOutcome, scrub
+        from engine.response_templates_v2 import template_id_for
+
+        # F4: a DISCONNECTED-style deterministic answer is composed without passage
+        # support by design, so the forced-abstention override below must not overwrite it.
+        deterministic_no_passage_answer = route == "DISCONNECTED"
+        if (
+            bounded_without_passages or is_insufficient_ungrounded
+        ) and not deterministic_no_passage_answer:
             if (result.get("extra") or {}).get("reason") != "v5_zero_serving_eligible":
                 anchor_label = str((payload.get("anchor_concept") or {}).get("label") or "").strip()
                 adjacent_note = (
@@ -841,6 +915,23 @@ class Engine:
             payload_trace["source_document_ids"] = []
             payload_trace["passage_ids"] = []
             payload_trace["evidence_backed"] = False
+            # F4: response_mode/response_status/claim_support were computed in answer()
+            # against the pre-override text and citations; recompute them so the turn
+            # cannot carry a SUPPORTED status over an abstention body.
+            payload["claim_support"] = verify_claim_support(
+                grounded_text, payload.get("citations") or [], stream_status="complete"
+            )
+            payload_trace["claim_support_status"] = payload["claim_support"]["status"]
+            if payload.get("response_status") != "INSUFFICIENT":
+                payload["response_mode"] = int(ResponseMode.ABSTENTION)
+                payload["response_status"] = "INSUFFICIENT"
+                payload["response_mode_title"] = mode_title(ResponseMode.ABSTENTION)
+                payload["response_template_id"] = template_id_for(ResponseMode.ABSTENTION)
+                payload["abstention_rationale"] = (
+                    "forced abstention: no verified full-text evidence supports a grounded answer"
+                )
+                payload_trace["response_mode"] = payload["response_mode"]
+                payload_trace["response_status"] = payload["response_status"]
         plan = build_reply_plan(query, route, payload, reply_template_id)
         payload["reply_plan"] = plan
         payload["reply_template"] = plan["primary_template"]
@@ -1238,6 +1329,45 @@ class Engine:
         if yielded_len < MIN_STREAMED_CHARS_BEFORE_DRAFT_APPEND and grounded_text:
             yield "\n\n" + grounded_text
             emitted_text += "\n\n" + grounded_text
+        # F5: streamed deltas only get control-token stripping; the FULL final text must
+        # pass through the same unsupported-citation and scrubber pipeline as the
+        # non-streaming path before it is treated as the shipped answer.
+        final_text, final_stripped = strip_unsupported_citations(
+            emitted_text, payload.get("citations") or []
+        )
+        stream_citations = [c for c in (payload.get("citations") or []) if isinstance(c, dict)]
+        final_known_ids: set[str] = (
+            {
+                row["doc_id"]
+                for row in getattr(self.catalog, "passages", [])
+                if isinstance(row, dict) and row.get("doc_id")
+            }
+            if str(candidate_info.get("corpus_version") or "").startswith("corpus_v4_3_")
+            else set()
+        )
+        if not final_known_ids:
+            final_known_ids = {
+                str(c.get("doc_id")) for c in stream_citations if c.get("doc_id")
+            }
+        final_protected = [str(c.get("title")) for c in stream_citations if c.get("title")]
+        final_scrubbed = scrub(
+            final_text,
+            stream_citations,
+            final_known_ids,
+            protected_titles=final_protected,
+        )
+        if final_scrubbed.outcome is ScrubOutcome.UNREPAIRABLE:
+            # F5/F6: never ship unscrubbed text; fall back to the deterministic draft.
+            final_text = grounded_text
+        else:
+            final_text = final_scrubbed.text
+        if final_stripped:
+            stripped_str = ", ".join(dict.fromkeys(final_stripped))
+            yield (
+                "\n\n> **Citation hygiene notice:** inline citation marker(s) "
+                f"`{stripped_str}` in the streamed response were not backed by verified "
+                "full-text corpus records and have been removed from the final text."
+            )
         sci_audit = audit_scientific_response(
             emitted_text,
             query=query,
@@ -1247,7 +1377,7 @@ class Engine:
         if sci_audit["qualification_note"]:
             yield sci_audit["qualification_note"]
         claim_report = verify_claim_support(
-            emitted_text,
+            final_text,
             payload.get("citations") or [],
             stream_status="complete",
         )
@@ -1275,7 +1405,7 @@ class Engine:
             yield "\n\n" + "\n".join(unique_link_lines)
         yield (
             "\n[STREAM_META:"
-            + json.dumps(
+            + _stream_meta_json(
                 {
                     "provider_status": "complete",
                     "fallback_reason": payload["fallback_reason"],
@@ -1286,6 +1416,10 @@ class Engine:
                     "claim_support_status": claim_report["status"],
                     "math_validation_passed": sci_audit["passed"],
                     "validated": bool(claim_report["validated"] and sci_audit["passed"]),
+                    # F5: the corrected final text (unsupported citations stripped and
+                    # scrubber applied) ships in the final/complete event so consumers
+                    # can persist it instead of the raw concatenated deltas.
+                    "final_text": final_text,
                 }
             )
             + "]\n"
