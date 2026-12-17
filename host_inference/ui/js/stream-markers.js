@@ -1,5 +1,10 @@
 // Incremental stream control-marker parser safe across arbitrary network chunk boundaries.
 const MARKER_TAIL_GUARD = 512;
+// A started-but-unclosed control-marker frame is held back no matter how long
+// it has grown, so raw JSON can never leak into the rendered answer. The
+// hold-back is capped so a pathological unterminated frame cannot buffer forever.
+const MARKER_HOLD_LIMIT = 65536;
+const MARKER_PREFIXES = ['[STREAM_META:', '[STAGE_EVENT:', '[STREAM_'];
 const STREAM_STATUS_RE = /\[(STREAM_TRUNCATED|STREAM_INCOMPLETE):([a-zA-Z0-9_-]+)\]/g;
 const STREAM_META_RE = /\[STREAM_META:(\{[^\n]*\})\]/g;
 const STAGE_EVENT_RE = /\[STAGE_EVENT:(\{[^\n]*\})\]/g;
@@ -8,10 +13,25 @@ const STAGE_EVENT_RE = /\[STAGE_EVENT:(\{[^\n]*\})\]/g;
  * Split ``incoming`` into a safe-to-consume prefix and a trailing guard slice
  * so terminal markers ([STREAM_DONE], [STREAM_TRUNCATED:*], [STREAM_INCOMPLETE:*],
  * [MODEL_REWRITE], [CLEAN]) split across chunks are reassembled before parsing.
+ * A [STREAM_META:... or [STAGE_EVENT:... frame longer than MARKER_TAIL_GUARD that
+ * has not seen its closing ']' yet is also held back (up to MARKER_HOLD_LIMIT).
  */
 export function splitSafeStreamChunk(buffered, { finalFlush = false } = {}) {
     if (!buffered) return { ready: '', remainder: '' };
     if (finalFlush) return { ready: buffered, remainder: '' };
+    let markerStart = -1;
+    for (const prefix of MARKER_PREFIXES) {
+        const idx = buffered.lastIndexOf(prefix);
+        if (idx !== -1 && buffered.indexOf(']', idx) === -1) {
+            markerStart = markerStart === -1 ? idx : Math.min(markerStart, idx);
+        }
+    }
+    if (markerStart !== -1 && buffered.length - markerStart <= MARKER_HOLD_LIMIT) {
+        return {
+            ready: buffered.slice(0, markerStart),
+            remainder: buffered.slice(markerStart),
+        };
+    }
     const lastBracket = buffered.lastIndexOf('[');
     if (lastBracket === -1) {
         return { ready: buffered, remainder: '' };

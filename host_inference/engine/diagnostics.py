@@ -11,6 +11,7 @@ from itertools import pairwise
 
 from .nodes import node_public
 from .pathfinder import SEARCH_ALGORITHM, learning_path
+from .patterns import DIAG_RE
 
 # Diagnostic / adaptive-quiz caps.
 MCQ_DISTRACTORS = 3
@@ -25,12 +26,24 @@ DISTRACTOR_POOL = 8
 
 
 def diagnostic_intro(engine, cid: str) -> str:
-    """Introduce the short adaptive prerequisite diagnostic."""
+    """Introduce the short adaptive prerequisite diagnostic.
+
+    A before/first/prerequisite question ("I want to learn X, what should I
+    study first?") must not root the checkpoint at the target itself: the
+    checkpoint starts at the immediate prerequisite stored in the graph, and
+    falls back to the anchor when no prerequisite edge exists. The before/first
+    cue detection reuses the existing DIAG_RE cue list (read-only).
+    """
     graph = engine.graph
-    pres = graph.prereqs(cid, 2)[:4] or [cid]
+    root = cid
+    if DIAG_RE.search(str(getattr(graph, "_query", ""))):
+        pres = graph.prereqs(cid, 1)
+        if pres:
+            root = pres[0]
+    pres = graph.prereqs(root, 2)[:4] or [root]
     names = ", ".join(graph.label(p) for p in pres)
     return (
-        f"**Diagnostic checkpoint for {graph.label(cid)}.** "
+        f"**Diagnostic checkpoint for {graph.label(root)}.** "
         "Full text generation is paused. Answer three to six checks on the prerequisite nodes, "
         f"then the personalized graph is drawn from your ticks and gaps.\n\n"
         f"Upstream nodes in the checkpoint: {names}.\n\n"

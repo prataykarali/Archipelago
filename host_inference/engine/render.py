@@ -8,6 +8,8 @@ from .graph import LibraryGraph
 
 # How many upstream / downstream neighbours a one-line lineage shows.
 LINEAGE_NEIGHBOURS = 2
+# How many prerequisite hops the ordered learning sequence may walk.
+MAX_PREREQ_CHAIN_DEPTH = 6
 # How many neighbours the multi-line neighborhood block lists.
 NEIGHBOURHOOD_LIMIT = 4
 
@@ -72,13 +74,33 @@ def normalize_markdown_headings(text: str) -> str:
     return cleaned.strip()
 
 
-def preserve_special_terms(text: str, query: str = "") -> str:
-    """Preserve special characters in technical terms like ``B+ Tree``."""
+def graph_label_set(graph: LibraryGraph) -> frozenset[str]:
+    """Every distinct human-readable concept label in ``graph``."""
+    return frozenset(graph.label(cid) for cid in graph.nodes)
+
+
+def preserve_special_terms(
+    text: str, query: str = "", protected_labels: frozenset[str] | set[str] | None = None
+) -> str:
+    """Preserve special characters in technical terms like ``B+ Tree``.
+
+    A token sequence that exactly matches a distinct known concept label of the
+    graph is never rewritten: the query mentioning ``B+ Tree`` must not corrupt
+    a genuinely different graph label such as ``B Tree``. Without a label set
+    the historical rewrite behavior is kept.
+    """
     if not text:
         return ""
-    if query and _BPLUS_QUERY_RE.search(query):
-        text = _B_TREE_STRIPPED_RE.sub(r"B+ \1", text)
-    return text
+    if not (query and _BPLUS_QUERY_RE.search(query)):
+        return text
+    protected = {" ".join(str(label).lower().split()) for label in (protected_labels or ())}
+
+    def _rewrite(match: re.Match[str]) -> str:
+        if " ".join(match.group(0).lower().split()) in protected:
+            return match.group(0)
+        return f"B+ {match.group(1)}"
+
+    return _B_TREE_STRIPPED_RE.sub(_rewrite, text)
 
 
 def deduplicate_sections(text: str) -> str:
@@ -108,9 +130,13 @@ def deduplicate_sections(text: str) -> str:
     return _MULTI_BLANK_RE.sub("\n\n", cleaned).strip()
 
 
-def clean_reply_markdown(text: str, query: str = "") -> str:
+def clean_reply_markdown(
+    text: str, query: str = "", protected_labels: frozenset[str] | set[str] | None = None
+) -> str:
     """Apply heading normalization, special-term preservation, and section deduplication."""
-    return deduplicate_sections(preserve_special_terms(normalize_markdown_headings(text), query))
+    return deduplicate_sections(
+        preserve_special_terms(normalize_markdown_headings(text), query, protected_labels)
+    )
 
 
 # Privately used names kept for the original call sites in engine.py.

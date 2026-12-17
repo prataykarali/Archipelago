@@ -623,6 +623,19 @@ def route(self, query: str) -> tuple[str, str, str | None, dict]:
     if research_topic is not None:
         return research_topic
 
+    # A prerequisite question ("What are the prerequisites for studying X?")
+    # used to fall through to GRAPH_SYNTHESIS, which at most showed a
+    # two-neighbour lineage line. With a single anchor concept it is its own
+    # contract: render the ordered prerequisite chain for that anchor.
+    # Multi-concept prerequisite questions keep the multi-hop path below.
+    if prereq_request and len(anchors) == 1 and anchors[0] in graph.nodes:
+        return (
+            "PREREQ_SEQUENCE",
+            compose.prerequisite_sequence(self, anchors[0]),
+            anchors[0],
+            {"score": max(best_score, 0.9), "reason": "prerequisite_sequence"},
+        )
+
     _RESOURCE_CLAUSE_RE = re.compile(
         r"\s+(?:and|,)\s+(?:show|suggest|recommend|list|find|give(?:\s+me)?)\s+"
         r"(?:a\s+|an\s+|the\s+|relevant\s+|actual\s+|indexed\s+|any\s+|some\s+)*"
@@ -863,11 +876,21 @@ def route(self, query: str) -> tuple[str, str, str | None, dict]:
             known_ids = list(dict.fromkeys(known_ids))
             parts = [compose.synthesis(self, cid) for cid in known_ids[:2]]
             draft = "\n\n".join(parts) if parts else ""
-            note = (
-                f"**{left_text.strip(' ?.')}** and **{right_text.strip(' ?.')}** are foundational academic "
-                "topics not fully indexed as standalone graph nodes in the local catalog. "
-                "This comparison uses general foundational knowledge rather than local catalog citations."
-            )
+            # State the resolution truthfully: when both fragments collapsed to
+            # one indexed node, say so; only when nothing is indexed claim the
+            # topics are "not fully indexed".
+            if known_ids:
+                note = (
+                    f"Both comparison terms resolve to the same indexed catalog node, "
+                    f"**{graph.label(known_ids[0])}**; the catalog does not index them as two "
+                    "distinct standalone concepts, so no side-by-side matrix is available."
+                )
+            else:
+                note = (
+                    f"**{left_text.strip(' ?.')}** and **{right_text.strip(' ?.')}** are foundational academic "
+                    "topics not fully indexed as standalone graph nodes in the local catalog. "
+                    "This comparison uses general foundational knowledge rather than local catalog citations."
+                )
             return (
                 "GENERAL_EXPLANATION",
                 f"{draft}\n\n{note}".strip(),

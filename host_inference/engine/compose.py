@@ -15,7 +15,15 @@ from .compose_catalog import library_inventory_reply as library_inventory_reply
 from .compose_catalog import paper_lookup_reply as paper_lookup_reply
 from .constants import KILL_SWITCH, PORTALS, SCHEDULE, SHELF
 from .multi_hop import VERIFIED_CONCEPT_FOUNDATIONS
-from .render import arrow, clean_reply_markdown, lineage, neighborhood_block, preserve_special_terms
+from .render import (
+    MAX_PREREQ_CHAIN_DEPTH,
+    arrow,
+    clean_reply_markdown,
+    graph_label_set,
+    lineage,
+    neighborhood_block,
+    preserve_special_terms,
+)
 
 # Comparative matrix cells are trimmed to keep the table readable.
 MATRIX_CELL_CHARS = 180
@@ -64,10 +72,34 @@ def split_pair(query: str):
     return None
 
 
+def _label_exact_hit(engine, fragment: str) -> str | None:
+    """Concept id whose graph label equals ``fragment`` (whitespace/case only).
+
+    The '+' in ``B+ Tree`` is significant: ``B Tree`` and ``B+ Tree`` are
+    distinct indexed labels, so this comparison deliberately keeps the plus
+    sign and never folds punctuation.
+    """
+    frag_norm = " ".join((fragment or "").lower().split())
+    if not frag_norm:
+        return None
+    candidates = [frag_norm]
+    if frag_norm.endswith("s") and not frag_norm.endswith("ss"):
+        candidates.append(frag_norm[:-1])
+    for cid in engine.graph.nodes:
+        if " ".join(engine.graph.label(cid).lower().split()) in candidates:
+            return cid
+    return None
+
+
 def resolve_fragment(engine, fragment: str) -> tuple[str | None, bool]:
     """Resolve a query fragment to a known concept id (preserving special terms like B+ Tree)."""
     if _BPLUS_FRAGMENT_RE.search(fragment or "") and "b_plus_tree" in engine.graph.nodes:
         return "b_plus_tree", True
+    # An exact graph-label match wins over alias-based phrase hits and the
+    # rank fallback, which can collapse near-homonyms ("B Tree" -> "B+ Tree").
+    exact = _label_exact_hit(engine, fragment)
+    if exact:
+        return exact, True
     hits = engine.graph.phrase_hits(fragment)
     if hits:
         return hits[0], True
@@ -78,7 +110,14 @@ def resolve_fragment(engine, fragment: str) -> tuple[str | None, bool]:
             return hits_sing[0], True
     ranked = engine.graph.rank(fragment, top_k=1)
     if ranked and ranked[0][0] >= KILL_SWITCH:
-        return ranked[0][1], True
+        cid = ranked[0][1]
+        # Reject a rank-fallback hit whose graph label differs from the
+        # fragment (whitespace/case normalization only): a cosine match onto a
+        # near-homonym label is not evidence the fragment is that concept.
+        if " ".join(engine.graph.label(cid).lower().split()) == " ".join(
+            fragment.strip().lower().split()
+        ):
+            return cid, True
     return None, False
 
 
@@ -91,18 +130,55 @@ def synthesis(engine, cid: str) -> str:
     cite = graph.citation(cid)
     formula = graph.formula(cid)
     query = str(getattr(graph, "_query", ""))
-    label = preserve_special_terms(graph.label(cid), query)
+    labels = graph_label_set(graph)
+    label = preserve_special_terms(graph.label(cid), query, labels)
     lines = [f"**{label}.** {summary} {cite}".strip()]
     if formula and _MECHANISM_OR_EXAMPLE_RE.search(query):
         lines.extend(["", "**How it works.**", formula])
-    if re.search(r"\b(prerequisite|learning path|roadmap|before|after|connect)\b", query, re.I):
+    if re.search(
+        r"\b(prerequisites?|prereqs?|learning path|roadmap|before|after|connect)\b", query, re.I
+    ):
         lines.extend(
             ["", "**Catalog learning path (edge claims pending review).**", lineage(graph, cid)]
         )
     link = engine.pearson_line(cid)
     if link:
         lines.extend(["", link])
-    return clean_reply_markdown("\n".join(lines), query)
+    return clean_reply_markdown("\n".join(lines), query, labels)
+
+
+def prerequisite_sequence(engine, cid: str) -> str:
+    """Render the honest ordered prerequisite chain for ``cid``.
+
+    The sequence walks the indexed graph's prerequisite edges from the anchor
+    concept backwards, cites each step's edge source, and is labelled as
+    fixture/catalog structure with edge claims pending review. Nothing is
+    invented beyond the stored edges.
+    """
+    graph = engine.graph
+    chain = [cid]
+    for _depth in range(MAX_PREREQ_CHAIN_DEPTH):
+        nxt = next((p for p in graph.prereqs(chain[-1], 1) if p not in chain), None)
+        if nxt is None:
+            break
+        chain.append(nxt)
+    ordered = list(reversed(chain))
+    lines = [
+        f"**Learning sequence for {graph.label(cid)}** "
+        "(based on the indexed catalog graph structure; edge claims pending review).",
+        "",
+    ]
+    for step, step_cid in enumerate(ordered, start=1):
+        cite = graph.citation(step_cid)
+        cite_part = f" {cite}" if cite else ""
+        role = " (the concept you asked about)" if step_cid == cid else ""
+        lines.append(f"{step}. **{graph.label(step_cid)}**{role}{cite_part}")
+    if len(ordered) == 1:
+        lines.append(
+            f"No prerequisite edges are stored for {graph.label(cid)} in the indexed catalog "
+            "graph, so no prior step can be listed."
+        )
+    return clean_reply_markdown("\n".join(lines), str(getattr(graph, "_query", "")), graph_label_set(graph))
 
 
 def _step_relation_label(kind: str) -> str:
@@ -141,8 +217,9 @@ def matrix(
     """Render the comparative matrix for two concepts."""
     graph = engine.graph
     query = str(getattr(graph, "_query", ""))
-    left = preserve_special_terms(left_name or graph.label(a), query)
-    right = preserve_special_terms(right_name or graph.label(b), query)
+    labels = graph_label_set(graph)
+    left = preserve_special_terms(left_name or graph.label(a), query, labels)
+    right = preserve_special_terms(right_name or graph.label(b), query, labels)
 
     def cell(cid: str) -> str:
         return (graph.nodes[cid].get("summary") or graph.label(cid)).strip()[:MATRIX_CELL_CHARS]
@@ -335,10 +412,29 @@ def matrix(
         cites = f"{graph.citation(a, 1)} {graph.citation(b, 2)}"
     else:
         data_l, data_r = cell(a), cell(b)
-        search_l = search_r = "Retrieved from the indexed concept summary only."
-        io_l = io_r = "Textbook pages cited below."
-        recall_l = recall_r = "Limited to indexed chunks; no unstated guarantee."
-        cites = f"{graph.citation(a, 1)} {graph.citation(b, 2)}"
+        # Honest per-axis fallback: each column states its own entity, and a
+        # cell is left blank of evidence rather than filled with identical
+        # placeholder prose on both sides.
+        data_l = data_l or f"Not evidenced in the indexed corpus for {left}; comparison unavailable."
+        data_r = data_r or f"Not evidenced in the indexed corpus for {right}; comparison unavailable."
+        search_l = f"Not evidenced in the indexed corpus for {left}; comparison unavailable."
+        search_r = f"Not evidenced in the indexed corpus for {right}; comparison unavailable."
+        io_l = f"Not evidenced in the indexed corpus for {left}; comparison unavailable."
+        io_r = f"Not evidenced in the indexed corpus for {right}; comparison unavailable."
+        recall_l = f"Limited to indexed chunks for {left}; no unstated guarantee."
+        recall_r = f"Limited to indexed chunks for {right}; no unstated guarantee."
+        # Per-cell citations stay only for cells actually backed by the
+        # entity's retrieved summary; the placeholder axes are uncited.
+        has_summary_l = bool((graph.nodes[a].get("summary") or "").strip())
+        has_summary_r = bool((graph.nodes[b].get("summary") or "").strip())
+        cites = " ".join(
+            part
+            for part in (
+                graph.citation(a, 1) if has_summary_l else "",
+                graph.citation(b, 2) if has_summary_r else "",
+            )
+            if part
+        )
     lines = [
         f"**Comparative matrix: {left} × {right}**",  # noqa: RUF001
         "",
