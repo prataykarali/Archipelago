@@ -6,6 +6,7 @@ from collections import deque
 import re
 from typing import Any
 
+from .graph import ACCEPTED_EDGE_REVIEW_STATUSES
 from .multi_hop_concepts import (
     DEFAULT_MAX_HOPS,
     PairwisePath,
@@ -42,13 +43,64 @@ def required_hops_for_query(query: str) -> int:
     return 1
 
 
+#: Edge-record fields that may carry relation-level supporting evidence. Only
+#: evidence stored on the edge itself covers the *relation*; the endpoints'
+#: document lists say what each concept is, not that the relation holds.
+_RELATION_EVIDENCE_KEYS = (
+    "supporting_doc_ids",
+    "relation_doc_ids",
+    "evidence_doc_ids",
+    "doc_ids",
+    "evidence",
+    "supporting_sources",
+    "sources",
+    "text_passage",
+)
+
+
+def _stored_edge_record(graph, edge: RelationshipEdge) -> dict[str, Any] | None:
+    """Look up the stored edge record behind a traversal hop (either direction)."""
+    records = getattr(graph, "edge_records", None)
+    if not isinstance(records, dict):
+        return None
+    relation = str(edge.relation or "").upper()
+    for src, dst in ((edge.from_id, edge.to_id), (edge.to_id, edge.from_id)):
+        record = records.get((src, dst, relation))
+        if isinstance(record, dict):
+            return record
+    return None
+
+
+def _relation_doc_ids(record: dict[str, Any]) -> list[str]:
+    """Doc ids of edge-level evidence covering the relation itself (fail closed)."""
+    doc_ids: set[str] = set()
+    for key in _RELATION_EVIDENCE_KEYS:
+        value = record.get(key)
+        if isinstance(value, str):
+            if value.strip():
+                doc_ids.add(value.strip())
+        elif isinstance(value, dict):
+            if value.get("doc_id"):
+                doc_ids.add(str(value["doc_id"]))
+        elif isinstance(value, list):
+            for item in value:
+                if isinstance(item, dict):
+                    if item.get("doc_id"):
+                        doc_ids.add(str(item["doc_id"]))
+                elif isinstance(item, str) and item.strip():
+                    doc_ids.add(item.strip())
+    return sorted(doc_ids)
+
+
 def verify_path_evidence(graph, path: list[RelationshipEdge]) -> list[dict[str, Any]]:
     """Bind independent evidence to every hop (§9, §12).
 
     A stored graph edge is a *claim about structure*, never proof that a relationship is
-    scientifically established. A hop counts as verified only when at least one of its
-    endpoints carries source records with a ``doc_id``; otherwise it is reported as
-    ``graph_edge_unverified`` and must not be presented as established fact.
+    scientifically established. A hop counts as verified only when the relationship
+    itself carries supporting evidence on its stored edge record: either edge-level
+    evidence passages/doc ids, or a claim-level accepted review status. The mere
+    presence of source documents on an *endpoint* does not verify the relation and
+    fails closed to ``graph_edge_unverified``.
 
     ``required_hops`` is deliberately absent here: how many hops a question needs is
     decided in Stage 1 from the question's structure, never from how much was retrieved.
@@ -67,20 +119,26 @@ def verify_path_evidence(graph, path: list[RelationshipEdge]) -> list[dict[str, 
         )
 
     for edge in path:
+        record = _stored_edge_record(graph, edge)
         from_docs = _doc_ids(edge.from_id)
         to_docs = _doc_ids(edge.to_id)
-        supporting = sorted(set(from_docs) | set(to_docs))
+        endpoint_docs = sorted(set(from_docs) | set(to_docs))
+        relation_doc_ids = _relation_doc_ids(record) if record else []
+        review_status = str((record or {}).get("review_status") or "").upper()
+        claim_reviewed = review_status in ACCEPTED_EDGE_REVIEW_STATUSES
+        edge_verified = bool(relation_doc_ids or claim_reviewed)
         verified.append(
             {
                 "from_id": edge.from_id,
                 "to_id": edge.to_id,
                 "relation": edge.relation,
                 "is_reverse": getattr(edge, "is_reverse", False),
-                "edge_verified": bool(supporting),
-                "evidence_status": "graph_edge_verified" if supporting else "graph_edge_unverified",
-                "human_verified": False,
-                "validation_state": "candidate_unreviewed",
-                "doc_ids": supporting,
+                "edge_verified": edge_verified,
+                "evidence_status": "graph_edge_verified" if edge_verified else "graph_edge_unverified",
+                "human_verified": claim_reviewed,
+                "validation_state": "accepted" if claim_reviewed else "candidate_unreviewed",
+                "doc_ids": relation_doc_ids,
+                "endpoint_doc_ids": endpoint_docs,
             }
         )
 

@@ -56,6 +56,12 @@ from .text import embed
 from .withdrawal import best_live_source, withdrawn_documents
 
 
+#: Review statuses that count as claim-level accepted. Anything else — including
+#: a missing ``review_status`` field — is recorded as pending review, never as
+#: accepted (fail closed).
+ACCEPTED_EDGE_REVIEW_STATUSES = frozenset({"ACCEPTED", "VERIFIED_GOLD", "ADJUDICATED_GOLD"})
+
+
 class LibraryGraph:
     """Queryable view over one exported concept graph."""
 
@@ -127,6 +133,12 @@ class LibraryGraph:
         self.inn: dict[str, list[tuple[str, str]]] = {}
         self.edge_records: dict[tuple[str, str, str], dict] = {}
         self.quarantined_edges: list[dict] = []
+        # Honest review ledger: ``review_status`` is read from the export instead
+        # of assuming every traversable edge is accepted. Non-accepted edges stay
+        # loadable as structure (traversal of the diagnostic fixture graph is
+        # unchanged) but are recorded as pending, never counted as accepted.
+        self.edge_review_counts = {"accepted": 0, "pending": 0, "quarantined": 0}
+        self.pending_review_edges = 0
         raw_edges = [
             edge
             for edge in (raw.get("edges") or [])
@@ -148,10 +160,17 @@ class LibraryGraph:
             )
             if reason:
                 self.quarantined_edges.append({**edge, "quarantine_reason": reason})
+                self.edge_review_counts["quarantined"] += 1
                 continue
             self.out.setdefault(src, []).append((kind, dst))
             self.inn.setdefault(dst, []).append((kind, src))
             self.edge_records[(src, dst, kind)] = edge
+            review_status = str(edge.get("review_status") or "").upper()
+            if review_status in ACCEPTED_EDGE_REVIEW_STATUSES:
+                self.edge_review_counts["accepted"] += 1
+            else:
+                self.edge_review_counts["pending"] += 1
+                self.pending_review_edges += 1
         self._emb = {cid: embed(self._blob(node)) for cid, node in self.nodes.items()}
         self._chunk_provenance_index = build_chunk_provenance_index(self.nodes)
         self._label_index = []

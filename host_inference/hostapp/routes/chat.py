@@ -34,6 +34,7 @@ from engine.suggestions import (
     DEFAULT_SUGGESTION_COUNT,
     build_suggestions_payload,
 )
+from engine.runtime_manifest import load_runtime_manifest
 from flask import Flask, current_app, jsonify, request
 from host_roadmap import build_quiz, build_roadmap
 
@@ -60,6 +61,57 @@ TELEMETRY_NO_CONTENT = 204
 # the browser, decides where a long stream stops: a deadline cut yields an
 # explicit STREAM_INCOMPLETE frame, while a client abort silently drops the tail.
 CHAT_REQUEST_DEADLINE_SECONDS = 70.0
+
+
+#: InferencePipeline stage names kept for frontend stream-marker consumers. The
+#: live chat path is the legacy Engine (``Engine.answer``/``stream_chat``); the
+#: I1-I9 pipeline never executes, so its markers report ``skipped`` honestly.
+_LEGACY_PIPELINE_STAGES = (
+    "I1_interpret_plan",
+    "I2_retrieve",
+    "I6_qualify",
+    "I7_sufficiency",
+    "I8_synthesize",
+    "I9_verify",
+)
+
+
+def _legacy_stage_event(stage: str, request_id: str) -> str:
+    """Honest [STAGE_EVENT] marker for a pipeline stage that did not run.
+
+    The event names are kept because the frontend stream-marker parser collects
+    them (``window._lastChatMetadata.stage_events``), but ``status`` is
+    ``skipped`` with the legacy execution path named: no fabricated completion.
+    """
+    return "\n[STAGE_EVENT:" + json.dumps(
+        {
+            "stage": stage,
+            "status": "skipped",
+            "pipeline": "legacy_engine",
+            "detail": "not executed on the legacy Engine path",
+            "request_id": request_id,
+        }
+    ) + "]\n"
+
+
+def _graph_contribution_fields() -> dict[str, object]:
+    """Manifest-derived graph contribution, honest in both directions (fail closed)."""
+    manifest = load_runtime_manifest()
+    accepted = int(manifest.v5_accepted_semantic_edges or 0)
+    return {
+        "graph_used": bool(accepted > 0 and manifest.allow_verified_graph_hops),
+        "accepted_semantic_edges": accepted,
+    }
+
+
+def _v5_limitation_line() -> str:
+    """Corpus limitation stated from the runtime manifest, never hardcoded."""
+    manifest = load_runtime_manifest()
+    return (
+        f"V5 corpus has {int(manifest.v5_serving_eligible_passages or 0)} "
+        f"serving-eligible passages and {int(manifest.v5_accepted_semantic_edges or 0)} "
+        "accepted semantic edges."
+    )
 
 
 def _sanitize_history(raw_history: object) -> list[dict[str, str]]:
@@ -676,9 +728,26 @@ def register(app: Flask, ctx: AppContext) -> None:
             try:
                 payload = dict(prepared.get("payload") or {})
                 payload.setdefault("evidence_qualification_status", "legacy_bounded_candidate" if oa_only else "fixture_bounded")
-                payload.setdefault("graph_contribution", {"graph_used": False, "accepted_semantic_edges": 0})
-                payload.setdefault("graph_validation_state", {"v5_accepted_semantic_edges": 0, "graph_qualified": False})
-                payload.setdefault("limitations", ["V5 corpus has 0 serving-eligible passages and 0 accepted semantic edges."])
+                contribution = _graph_contribution_fields()
+                existing_contribution = payload.get("graph_contribution")
+                if isinstance(existing_contribution, dict):
+                    existing_contribution.update(contribution)
+                else:
+                    payload["graph_contribution"] = {
+                        "hops": 0,
+                        "verified_hops": 0,
+                        **contribution,
+                    }
+                validation_state = {
+                    "v5_accepted_semantic_edges": contribution["accepted_semantic_edges"],
+                    "graph_qualified": contribution["graph_used"],
+                }
+                existing_state = payload.get("graph_validation_state")
+                if isinstance(existing_state, dict):
+                    existing_state.update(validation_state)
+                else:
+                    payload["graph_validation_state"] = validation_state
+                payload.setdefault("limitations", [_v5_limitation_line()])
                 payload.setdefault("abstention_rationale", payload.get("policy_rationale"))
                 sanitized_initial = sanitize_citations(
                     payload.get("citations"), open_access_only=oa_only
@@ -711,14 +780,14 @@ def register(app: Flask, ctx: AppContext) -> None:
                     annotate_trace(payload, timing=payload["stage_timings_ms"])
                     payload["trace"]["evidence_backed"] = payload["evidence_backed"]
                     yield json.dumps(payload) + STREAM_MARKER
-                    for st_name in ("I1_interpret_plan", "I2_retrieve", "I6_qualify", "I7_sufficiency", "I8_synthesize"):
-                        yield f"\n[STAGE_EVENT:{json.dumps({'stage': st_name, 'status': 'done', 'request_id': request_id})}]\n"
+                    for st_name in _LEGACY_PIPELINE_STAGES[:5]:
+                        yield _legacy_stage_event(st_name, request_id)
                     clean_text, _removed = validate_response_citations(
                         str(prepared.get("text") or ""),
                         canonical_citations,
                     )
                     yield clean_text
-                    yield f"\n[STAGE_EVENT:{json.dumps({'stage': 'I9_verify', 'status': 'done', 'request_id': request_id})}]\n"
+                    yield _legacy_stage_event("I9_verify", request_id)
                     total_now = round((time.perf_counter() - t_req_start) * 1000, 1)
                     yield (
                         "\n[STREAM_META:"
@@ -831,16 +900,8 @@ def register(app: Flask, ctx: AppContext) -> None:
                                 meta["trace"]["evidence_backed"] = evidence_backed
                                 captured_meta = dict(meta)
                             yield json.dumps(meta) + STREAM_MARKER
-                            for st_name in (
-                                "I1_interpret_plan",
-                                "I2_retrieve",
-                                "I6_qualify",
-                                "I7_sufficiency",
-                                "I8_synthesize",
-                            ):
-                                yield (
-                                    f"\n[STAGE_EVENT:{json.dumps({'stage': st_name, 'status': 'done', 'request_id': request_id})}]\n"
-                                )
+                            for st_name in _LEGACY_PIPELINE_STAGES[:5]:
+                                yield _legacy_stage_event(st_name, request_id)
                             if rest:
                                 yield rest
                                 captured_prose.append(rest)
@@ -944,7 +1005,7 @@ def register(app: Flask, ctx: AppContext) -> None:
                                     "text": full_text,
                                 },
                             )
-                yield f"\n[STAGE_EVENT:{json.dumps({'stage': 'I9_verify', 'status': 'done', 'request_id': request_id})}]\n"
+                yield _legacy_stage_event("I9_verify", request_id)
                 import os as _os
 
                 audit_path = _os.environ.get("ARCHIPELAGO_AUDIT_LOG_PATH", "").strip()

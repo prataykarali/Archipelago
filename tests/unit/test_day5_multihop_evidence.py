@@ -11,6 +11,15 @@ epistemic rules directly:
 
 from __future__ import annotations
 
+from pathlib import Path
+import sys
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+if str(REPO_ROOT / "host_inference") not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT / "host_inference"))
+
 from engine.multi_hop import (
     find_directed_and_undirected_path,
     required_hops_for_query,
@@ -25,6 +34,7 @@ class FakeGraph:
         self.out: dict[str, list[tuple[str, str]]] = {}
         self.inn: dict[str, list[tuple[str, str]]] = {}
         self.nodes: dict[str, dict[str, object]] = {}
+        self.edge_records: dict[tuple[str, str, str], dict[str, object]] = {}
 
     def label(self, node_id: str) -> str:
         return str((self.nodes.get(node_id) or {}).get("label") or node_id)
@@ -35,9 +45,17 @@ class FakeGraph:
             "sources": [{"doc_id": doc} for doc in doc_ids],
         }
 
-    def add_edge(self, source: str, target: str, relation: str) -> None:
+    def add_edge(
+        self,
+        source: str,
+        target: str,
+        relation: str,
+        record: dict[str, object] | None = None,
+    ) -> None:
         self.out.setdefault(source, []).append((relation, target))
         self.inn.setdefault(target, []).append((relation, source))
+        if record is not None:
+            self.edge_records[(source, target, relation)] = record
 
 
 def _chain_graph() -> FakeGraph:
@@ -72,8 +90,10 @@ def test_one_paper_can_carry_a_two_hop_chain() -> None:
 
     hops = verify_path_evidence(graph, path.hops)
     assert len(hops) == 2
-    assert all(hop["edge_verified"] for hop in hops)
-    assert all(hop["doc_ids"] == ["paper_one.pdf"] for hop in hops)
+    # Endpoint documents alone are NOT relation evidence: fail closed.
+    assert all(not hop["edge_verified"] for hop in hops)
+    assert all(hop["doc_ids"] == [] for hop in hops)
+    assert all(hop["endpoint_doc_ids"] == ["paper_one.pdf"] for hop in hops)
 
 
 def test_reversed_edge_is_reported_as_reverse_not_forward_support() -> None:
@@ -111,11 +131,11 @@ def test_edge_without_corpus_evidence_is_unverified() -> None:
     assert hops[0]["doc_ids"] == []
 
 
-def test_per_endpoint_rule_verifies_a_hop_from_either_endpoint() -> None:
-    """Documented RULE: a hop is verified when EITHER endpoint carries sources.
+def test_endpoint_source_presence_alone_does_not_verify_a_hop() -> None:
+    """Documented RULE (tightened): endpoint documents do not prove the relation.
 
-    This is weaker than edge-level verification: b's documents do not prove the
-    b->c relation. The status name reflects that, and edge-level proof is an open item.
+    b's documents say what b is; they do not verify the b->c relation. A hop is
+    verified only when the edge record itself carries relation-level evidence.
     """
     graph = FakeGraph()
     graph.add_node("a", ["p1.pdf"])
@@ -128,10 +148,81 @@ def test_per_endpoint_rule_verifies_a_hop_from_either_endpoint() -> None:
     hops = verify_path_evidence(graph, path.hops)
 
     assert len(hops) == 2
-    assert hops[0]["edge_verified"] is True
-    assert hops[1]["edge_verified"] is True, (
-        "hop b->c is supported by b's source records; verification is per-endpoint"
+    assert hops[0]["edge_verified"] is False
+    assert hops[1]["edge_verified"] is False, (
+        "hop b->c has endpoint sources but no edge-level evidence; fail closed"
     )
+
+
+def test_hop_verified_by_edge_level_supporting_doc_ids() -> None:
+    """Edge-level evidence passages on the stored record verify the relation."""
+    graph = FakeGraph()
+    graph.add_node("a", [])
+    graph.add_node("b", [])
+    graph.add_edge(
+        "a",
+        "b",
+        "REQUIRES",
+        record={"review_status": "PENDING_REVIEW", "supporting_doc_ids": ["p9.pdf"]},
+    )
+
+    path = find_directed_and_undirected_path(graph, "a", "b", max_hops=2)
+    hops = verify_path_evidence(graph, path.hops)
+
+    assert hops[0]["edge_verified"] is True
+    assert hops[0]["evidence_status"] == "graph_edge_verified"
+    assert hops[0]["doc_ids"] == ["p9.pdf"]
+
+
+def test_hop_verified_by_accepted_claim_review() -> None:
+    """An accepted claim-level review status is the strongest deterministic signal."""
+    graph = FakeGraph()
+    graph.add_node("a", [])
+    graph.add_node("b", [])
+    graph.add_edge("a", "b", "REQUIRES", record={"review_status": "ACCEPTED"})
+
+    path = find_directed_and_undirected_path(graph, "a", "b", max_hops=2)
+    hops = verify_path_evidence(graph, path.hops)
+
+    assert hops[0]["edge_verified"] is True
+    assert hops[0]["human_verified"] is True
+    assert hops[0]["validation_state"] == "accepted"
+
+
+def test_pending_review_stays_unverified_despite_endpoint_documents() -> None:
+    """PENDING_REVIEW with endpoint sources is still an unverified hop (fail closed)."""
+    graph = FakeGraph()
+    graph.add_node("a", ["p1.pdf"])
+    graph.add_node("b", ["p2.pdf"])
+    graph.add_edge("a", "b", "REQUIRES", record={"review_status": "PENDING_REVIEW"})
+
+    path = find_directed_and_undirected_path(graph, "a", "b", max_hops=2)
+    hops = verify_path_evidence(graph, path.hops)
+
+    assert hops[0]["edge_verified"] is False
+    assert hops[0]["validation_state"] == "candidate_unreviewed"
+
+
+def test_reverse_hop_finds_the_stored_edge_record() -> None:
+    """A hop traversed backwards is verified from the stored forward record."""
+    graph = FakeGraph()
+    graph.add_node("a", [])
+    graph.add_node("b", [])
+    graph.add_edge(
+        "a",
+        "b",
+        "UNLOCKS",
+        record={"review_status": "PENDING_REVIEW", "sources": [{"doc_id": "p7.pdf"}]},
+    )
+
+    forward = find_directed_and_undirected_path(graph, "a", "b", max_hops=2)
+    backward = find_directed_and_undirected_path(graph, "b", "a", max_hops=2)
+
+    forward_hops = verify_path_evidence(graph, forward.hops)
+    backward_hops = verify_path_evidence(graph, backward.hops)
+    assert forward_hops[0]["doc_ids"] == ["p7.pdf"]
+    assert backward_hops[0]["edge_verified"] is True
+    assert backward_hops[0]["doc_ids"] == ["p7.pdf"]
 
 
 # ── question-derived hop depth (§9 critical distinction) ────────────────────
@@ -163,4 +254,5 @@ def test_hop_depth_is_independent_of_retrieval_volume() -> None:
 
     assert required_hops_for_query("What is a B+ tree?") == 1
     assert len(path.hops) == 1
-    assert len(hops[0]["doc_ids"]) == 5, "five sources still support exactly one hop"
+    assert len(hops[0]["endpoint_doc_ids"]) == 5, "five endpoint sources still one hop"
+    assert hops[0]["doc_ids"] == [], "endpoint sources are not relation evidence"
