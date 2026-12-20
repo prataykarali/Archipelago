@@ -50,7 +50,8 @@
     const style = document.createElement("style");
     style.id = "f2-bridge-styles";
     style.textContent = `
-      .f2-shell { background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(167, 139, 250, 0.28); border-radius: 16px; backdrop-filter: blur(16px); box-shadow: 0 12px 40px rgba(2, 6, 23, 0.45); }
+      .f2-shell { font-family: Inter, ui-sans-serif, system-ui, sans-serif; background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(167, 139, 250, 0.28); border-radius: 16px; backdrop-filter: blur(16px); box-shadow: 0 12px 40px rgba(2, 6, 23, 0.45); }
+      .f2-shell * { font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
       .f2-pill { padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; border: 1px solid rgba(148, 163, 184, 0.28); background: rgba(30, 41, 59, 0.65); color: #cbd5e1; cursor: pointer; transition: all .15s ease; white-space: nowrap; }
       .f2-pill:hover { border-color: rgba(167, 139, 250, 0.7); color: #f8fafc; background: rgba(79, 70, 229, 0.28); }
       .f2-pill.is-active { background: rgba(124, 58, 237, 0.35); border-color: rgba(196, 181, 253, 0.75); color: #fff; }
@@ -216,7 +217,7 @@
     const qTitle = el("div", "text-sm font-semibold text-white", data.query_text || state.lastQuery);
     const meta = el("div", "flex flex-wrap items-center gap-2 text-[11px] font-mono");
     meta.appendChild(el("span", `px-2.5 py-0.5 rounded-full font-bold f2-badge-${data.ui_badge || "VERIFIED"}`, data.ui_badge || "VERIFIED"));
-    meta.appendChild(el("span", "text-slate-300", `Epoch #${data.corpus_epoch_id} · ${data.ui_arm} · ${Number(data.latency_ms || 0).toFixed(1)} ms`));
+    meta.appendChild(el("span", "text-slate-300", `Epoch #${data.corpus_epoch_id} · ${state.uiArm} · ${Number(data.latency_ms || 0).toFixed(1)} ms`));
     head.append(qTitle, meta);
     card.appendChild(head);
 
