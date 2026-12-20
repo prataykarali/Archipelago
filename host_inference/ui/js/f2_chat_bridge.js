@@ -271,6 +271,34 @@
       )
     );
 
+    // Live AI Synthesis panel (XKIRO primary -> NVIDIA NIM fallback, suppressed on Gate G2 abstention)
+    const syn = data.llm_synthesis;
+    if (syn && syn.text) {
+      const isLive = syn.status === "LIVE_SYNTHESIZED";
+      const isAbstain = syn.status === "ABSTAINED_GATE_G2";
+      const boxCls = isLive
+        ? "rounded-xl border border-violet-400/40 bg-violet-500/10 p-3 text-xs text-slate-100 space-y-1.5"
+        : isAbstain
+          ? "rounded-xl border border-slate-500/45 bg-slate-800/60 p-3 text-xs text-slate-200 space-y-1"
+          : "rounded-xl border border-cyan-500/35 bg-cyan-950/35 p-3 text-xs text-slate-200 space-y-1";
+      const synBox = el("div", boxCls);
+      synBox.id = "f2-llm-synthesis";
+      const synHead = el("div", "flex flex-wrap items-center justify-between gap-2");
+      synHead.appendChild(el("span", "font-semibold text-violet-200", "Evidence-Grounded AI Synthesis"));
+      const pillText = isLive
+        ? `Live AI · ${syn.provider} (${syn.model}) · ${Number(syn.latency_ms || 0).toFixed(0)} ms`
+        : isAbstain
+          ? "Gate G2 Abstained · LLM Suppressed"
+          : "Deterministic Grounded Fallback";
+      const pillCls = isLive
+        ? "px-2 py-0.5 rounded-full text-[10px] font-mono bg-emerald-500/20 text-emerald-200 border border-emerald-400/40"
+        : "px-2 py-0.5 rounded-full text-[10px] font-mono bg-slate-800 text-slate-200 border border-slate-600/60";
+      synHead.appendChild(el("span", pillCls, pillText));
+      synBox.appendChild(synHead);
+      synBox.appendChild(el("p", "text-[12px] leading-relaxed text-slate-100 whitespace-pre-wrap", syn.text));
+      card.appendChild(synBox);
+    }
+
     // Tier-1 Risk Strip (auto-expanded for Arm C, homonym, OOD, or poison leak)
     const qa = data.query_analysis || {};
     const gn = data.graph_navigation || {};

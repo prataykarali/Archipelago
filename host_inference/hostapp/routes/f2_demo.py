@@ -13,6 +13,7 @@ import secrets
 import sqlite3
 from typing import Any
 
+from f2.inference.live_llm import get_llm_status, synthesize_f2_answer
 from f2.session_runtime import get_f2_runtime, sanitize_session_id
 from f2.storage.schema import stable_id
 from flask import Flask, Response, jsonify, request
@@ -65,6 +66,10 @@ def register(app: Flask, _ctx: AppContext) -> None:
         runtime = get_f2_runtime()
         return jsonify(runtime.get_epoch_status(_session_from_request())), 200
 
+    @app.get("/api/v1/llm/status")
+    def f2_llm_status() -> tuple[Response, int]:
+        return jsonify(get_llm_status()), 200
+
     @app.post("/api/v1/query")
     def f2_query() -> tuple[Response, int]:
         payload = request.get_json(silent=True) or {}
@@ -99,6 +104,8 @@ def register(app: Flask, _ctx: AppContext) -> None:
             modality_filter=modality,
             session_id=_session_from_request(payload),
         )
+        if bool(payload.get("synthesize", True)):
+            result["llm_synthesis"] = synthesize_f2_answer(result)
         return jsonify(result), 200
 
     @app.post("/api/v1/quarantine")

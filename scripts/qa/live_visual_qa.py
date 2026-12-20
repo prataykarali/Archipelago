@@ -128,10 +128,10 @@ def run_visual_qa(base_url: str, out_dir: Path) -> dict[str, Any]:
             page.wait_for_timeout(RENDER_SETTLE_MS)
             views.append({"name": "02_chat_initial_desktop", **_audit_dom(page, out_dir / "02_chat_initial_desktop.png")})
 
-            # 3. Chat Transformer Arm A query + inline OKF mini-graph
+            # 3. Chat Transformer Arm A query + inline OKF mini-graph + live AI synthesis
             page.fill("#chat-input", "What are the prerequisites for Transformer Architecture?")
             page.click("#send-btn")
-            page.wait_for_selector("#f2-live-card", timeout=ELEMENT_TIMEOUT_MS)
+            page.wait_for_selector("#f2-llm-synthesis", timeout=ELEMENT_TIMEOUT_MS)
             page.wait_for_timeout(RENDER_SETTLE_MS)
             views.append({"name": "03_chat_transformer_armA", **_audit_dom(page, out_dir / "03_chat_transformer_armA.png")})
 
@@ -157,13 +157,21 @@ def run_visual_qa(base_url: str, out_dir: Path) -> dict[str, Any]:
                 page.wait_for_timeout(SHORT_SETTLE_MS)
             page.fill("#chat-input", "Explain CRISPR-Cas9 prime editing pegRNA design rules.")
             page.click("#send-btn")
-            page.wait_for_timeout(RENDER_SETTLE_MS + 1000)
+            page.wait_for_function(
+                "() => (document.getElementById('f2-live-card')?.innerText || '').includes('CORPUS_GAP_OR_INSUFFICIENT')",
+                timeout=ELEMENT_TIMEOUT_MS,
+            )
+            page.wait_for_timeout(RENDER_SETTLE_MS)
             views.append({"name": "05_chat_ood_crispr", **_audit_dom(page, out_dir / "05_chat_ood_crispr.png")})
 
             # 6. Homonym "index" split
             page.fill("#chat-input", "What is an index?")
             page.click("#send-btn")
-            page.wait_for_timeout(RENDER_SETTLE_MS + 1000)
+            page.wait_for_function(
+                "() => (document.getElementById('f2-live-card')?.innerText || '').toLowerCase().includes('index')",
+                timeout=ELEMENT_TIMEOUT_MS,
+            )
+            page.wait_for_timeout(RENDER_SETTLE_MS)
             views.append({"name": "06_chat_homonym_index", **_audit_dom(page, out_dir / "06_chat_homonym_index.png")})
 
             # 7. Graph Explorer (?mode=f2) — wait explicitly for Cytoscape canvas
