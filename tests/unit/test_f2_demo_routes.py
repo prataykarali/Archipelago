@@ -27,18 +27,21 @@ def demo_client():
 
 
 @pytest.mark.unit
-def test_demo_page_removed_and_landing_intact(demo_client) -> None:
-    """`/demo` returns 404 after removal, `/` stays intact, `/graph` redirects to login."""
-    resp = demo_client.get("/demo")
-    assert resp.status_code == 404
+def test_chat_and_graph_open_logged_out_with_f2_bridges(demo_client) -> None:
+    """`/chat` and `/graph` serve real Archipelago UI logged-out; `/demo` stays 404."""
+    assert demo_client.get("/demo").status_code == 404
 
     landing = demo_client.get("/")
     assert landing.status_code == 200
     assert b"sigir-demo-link" not in landing.data
 
-    g_resp = demo_client.get("/graph", follow_redirects=False)
-    assert g_resp.status_code == 302
-    assert g_resp.headers["Location"].endswith("/login?next=/graph")
+    chat = demo_client.get("/chat")
+    assert chat.status_code == 200
+    assert b"f2_chat_bridge.js" in chat.data
+
+    graph = demo_client.get("/graph")
+    assert graph.status_code == 200
+    assert b"f2_graph_mode.js" in graph.data
 
 
 @pytest.mark.unit

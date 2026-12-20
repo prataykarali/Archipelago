@@ -20,7 +20,7 @@ from flask import (
     send_from_directory,
 )
 
-from ..config import AUTH_GATED_PAGES, ELEVATED_ROLES, GRAPH_ALLOWED_ROLES, PAGE_FILES, UI
+from ..config import AUTH_GATED_PAGES, ELEVATED_ROLES, PAGE_FILES, UI
 from ..context import AppContext
 from ..page_fragments import assembled_page
 from ..research_pages import PAGE_DETAILS, render_research_page
@@ -67,14 +67,11 @@ def register(app: Flask, ctx: AppContext) -> None:
         return _page("chat")
 
     @app.get("/graph")
+    @app.get("/graph/")
     def graph_page():
-        if ctx.auth.required():
-            principal, _error = ctx.auth.principal()
-            if principal is None:
-                return redirect("/login?next=/graph")
-            if principal.get("role") not in GRAPH_ALLOWED_ROLES:
-                return redirect("/chat")
-        return redirect("/academic/graph")
+        resp = make_response(send_from_directory(UI, GRAPH_PAGE_FILE))
+        resp.headers["Cache-Control"] = "public, max-age=60"
+        return resp
 
     @app.get("/research")
     @app.get("/research/")

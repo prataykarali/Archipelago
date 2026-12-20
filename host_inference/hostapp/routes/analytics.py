@@ -21,7 +21,7 @@ from archipelago.scholarly.intelligence.analytics import (
 )
 from archipelago.scholarly.intelligence.storage import hosted_store
 
-from ..config import ELEVATED_ROLES, LIBRARIAN_ROLES, UI
+from ..config import ELEVATED_ROLES, GRAPH_ALLOWED_ROLES, LIBRARIAN_ROLES, UI
 from ..context import AppContext
 from ..koha_bridge import load_koha_snapshot
 from ..user_traffic import summarize_user_traffic
@@ -216,7 +216,7 @@ def register(app: Flask, ctx: AppContext) -> None:
 
     @app.get("/academic/graph")
     def academic_graph_page() -> ResponseReturnValue:
-        denied = _guard_html("/academic/graph", ELEVATED_ROLES)
+        denied = _guard_html("/academic/graph", GRAPH_ALLOWED_ROLES)
         if denied is not None:
             return denied
         resp = make_response(send_from_directory(UI, "academic_graph.html"))

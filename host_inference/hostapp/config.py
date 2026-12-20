@@ -42,7 +42,11 @@ PUBLIC_API = frozenset(
         "/api/research/health",
         "/api/research/eval-suites",
         "/api/reply-templates",
+        "/api/chat",
         "/api/chat/suggestions",
+        "/api/graph/hubs",
+        "/api/graph/page",
+        "/api/graph/subgraph",
         "/api/library/data",
         "/api/library/koha",
         "/api/research/intake/metrics",
@@ -104,8 +108,8 @@ PAGE_FILES = {
 # page. Elevated surfaces (the graph console, librarian import) stay gated in
 # their own routes. Set ARCHIPELAGO_OPEN_READING=0 to restore mandatory
 # sessions for these pages.
-# Open reading: chat and library are accessible without authentication
-AUTH_GATED_PAGES = frozenset({"chat"})
+# Open reading: chat and graph are accessible logged-out for SIGIR 2027 evaluation.
+AUTH_GATED_PAGES: frozenset[str] = frozenset()
 
 SESSION_COOKIE_NAME = "archipelago_token"
 CSRF_COOKIE_NAME = "archipelago_csrf"

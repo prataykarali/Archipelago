@@ -627,11 +627,14 @@
 
     window.addEventListener('load', async () => {
       const { config } = await window.archipelagoAuthReady;
+      const params = new URLSearchParams(location.search);
+      if (params.get('mode') === 'f2' || !params.get('target_id')) {
+        return;
+      }
       if (config?.required) {
-        const principal = await window.archipelagoAuthorizePage(['faculty', 'librarian', 'administrator']);
+        const principal = await window.archipelagoAuthorizePage(['faculty', 'librarian', 'administrator', 'sigirguest']);
         if (!principal) return;
       }
-      const params = new URLSearchParams(location.search);
       const targetId = params.get('target_id');
       const initial = params.get('q');
       if (targetId) {
@@ -644,5 +647,6 @@
       }
     });
   </script>
+  <script defer src="/js/f2_graph_mode.js"></script>
 </body>
 </html>

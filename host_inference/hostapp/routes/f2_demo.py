@@ -159,13 +159,6 @@ def register(app: Flask, _ctx: AppContext) -> None:
 
     @app.post("/api/v1/irb/session")
     def f2_irb_create() -> tuple[Response, int]:
-        if os.getenv("VERCEL") and os.getenv("ARCHIPELAGO_IRB_ENABLED") != "1":
-            return jsonify(
-                {
-                    "error": "irb_disabled_on_serverless",
-                    "detail": "IRB session logging is disabled on ephemeral serverless demo hosts.",
-                }
-            ), 501
         payload = request.get_json(silent=True) or {}
         code = str(payload.get("participant_code") or "").strip()
         if len(code) < 2 or len(code) > 64:
@@ -176,24 +169,28 @@ def register(app: Flask, _ctx: AppContext) -> None:
         persona = str(payload.get("persona_task_id") or "")[:64]
         pseudo = stable_id("part", _scrub_pii(code))
         sid = f"sess_{secrets.token_hex(12)}"
-        get_f2_runtime().create_irb_session(pseudo, sid, ui_arm, persona)
+        ephemeral = bool(os.getenv("VERCEL") and os.getenv("ARCHIPELAGO_IRB_ENABLED") != "1")
+        if not ephemeral:
+            get_f2_runtime().create_irb_session(pseudo, sid, ui_arm, persona)
         return jsonify(
             {
                 "session_id": sid,
                 "participant_pseudonym": pseudo,
                 "ui_arm": ui_arm,
                 "pii_scrubbed": True,
+                "ephemeral_demo_session": ephemeral,
             }
         ), 200
 
     @app.delete("/api/v1/irb/session/<session_id>")
     def f2_irb_erase(session_id: str) -> tuple[Response, int]:
-        if os.getenv("VERCEL") and os.getenv("ARCHIPELAGO_IRB_ENABLED") != "1":
-            return jsonify(
-                {
-                    "error": "irb_disabled_on_serverless",
-                    "detail": "IRB session erasure is only active when persistent IRB storage is enabled.",
-                }
-            ), 501
-        get_f2_runtime().erase_irb_session(session_id)
-        return jsonify({"status": "ERASED", "session_id": session_id}), 200
+        ephemeral = bool(os.getenv("VERCEL") and os.getenv("ARCHIPELAGO_IRB_ENABLED") != "1")
+        if not ephemeral:
+            get_f2_runtime().erase_irb_session(session_id)
+        return jsonify(
+            {
+                "status": "ERASED",
+                "session_id": session_id,
+                "ephemeral_demo_session": ephemeral,
+            }
+        ), 200

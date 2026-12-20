@@ -203,6 +203,8 @@ def register(app: Flask, ctx: AppContext) -> None:
     """Register the graph neighborhood route on ``app``."""
 
     def _require_graph_auth(*, elevated: bool = False) -> ResponseReturnValue | None:
+        if not elevated:
+            return None
         if not ctx.auth.required():
             return None
         principal = getattr(request, "archipelago_principal", None)
@@ -212,7 +214,7 @@ def register(app: Flask, ctx: AppContext) -> None:
             err = ""
         if principal is None or not principal.get("id"):
             return jsonify({"error": "unauthorized", "detail": err or "Authentication required"}), 401
-        if elevated and principal.get("role") not in GRAPH_ALLOWED_ROLES:
+        if principal.get("role") not in GRAPH_ALLOWED_ROLES:
             return jsonify({"error": "forbidden", "detail": "Elevated role required"}), 403
         return None
 
