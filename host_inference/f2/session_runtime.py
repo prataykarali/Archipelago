@@ -14,6 +14,7 @@ import logging
 import os
 from pathlib import Path
 import re
+import secrets
 import shutil
 import sqlite3
 import tempfile
@@ -41,9 +42,10 @@ DEFAULT_SESSION_ID = "default"
 SAFE_SESSION_RE = re.compile(r"^[A-Za-z0-9_-]{4,64}$")
 TOKEN_RE = re.compile(r"(?u)\b\w\w+\b")
 logger = logging.getLogger(__name__)
-MAX_SESSION_DBS = 32
+MAX_SESSION_DBS = 10 if os.getenv("VERCEL") else 32
 CANONICAL_EPOCH_SEED = 3
 ALLOWED_ACTIONS = frozenset({"QUARANTINED", "REINSTATED"})
+IRB_DB_PATH = SESSION_ROOT / "irb_telemetry_isolated.sqlite"
 
 
 class _NumpyTfidfVectorizer:
@@ -226,6 +228,15 @@ class F2SessionRuntime:
         self._sessions: dict[str, _SessionEntry] = {}
         SESSION_ROOT.mkdir(parents=True, exist_ok=True)
 
+    def _cleanup_db_files(self, db_path: Path) -> None:
+        """Remove SQLite main file, WAL/SHM sidecars, and per-session artifacts dir."""
+        for candidate in (db_path, Path(f"{db_path}-wal"), Path(f"{db_path}-shm")):
+            try:
+                candidate.unlink(missing_ok=True)
+            except OSError as exc:
+                logger.warning("Failed to remove F2 session file %s: %s", candidate, exc)
+        shutil.rmtree(SESSION_ROOT / f"{db_path.stem}_artifacts", ignore_errors=True)
+
     def _evict_if_needed(self) -> None:
         while len(self._sessions) >= MAX_SESSION_DBS:
             oldest_key = min(self._sessions, key=lambda k: self._sessions[k].last_used)
@@ -234,11 +245,7 @@ class F2SessionRuntime:
                 entry.ing.con.close()
             except sqlite3.Error as exc:
                 logger.warning("Failed to close evicted F2 session DB: %s", exc)
-            if entry.db_path.is_file():
-                try:
-                    entry.db_path.unlink()
-                except OSError as exc:
-                    logger.warning("Failed to remove evicted F2 session DB: %s", exc)
+            self._cleanup_db_files(entry.db_path)
 
     def _ensure_session(self, session_id: str | None) -> tuple[str, _SessionEntry]:
         sid = sanitize_session_id(session_id)
@@ -300,29 +307,11 @@ class F2SessionRuntime:
                 "parity_verified": True,
             }
 
-    def run_query(
-        self,
-        *,
-        query_text: str,
-        architecture_mode: str,
-        ablation_profile_id: str,
-        ui_arm: str,
-        top_k: int,
-        modality_filter: str | None,
-        session_id: str | None,
-    ) -> dict[str, Any]:
+    def run_query(self, *, query_text: str, architecture_mode: str, ablation_profile_id: str, ui_arm: str, top_k: int, modality_filter: str | None, session_id: str | None) -> dict[str, Any]:
         """Execute an F2 query against the caller's session-scoped engine."""
         sid, entry = self._ensure_session(session_id)
         with self._lock:
-            result = entry.inf.query(
-                query_text=query_text,
-                architecture_mode=architecture_mode,
-                ablation_profile_id=ablation_profile_id,
-                top_k=top_k,
-                modality_filter=modality_filter,
-                session_id=None,
-                ui_arm=ui_arm,
-            )
+            result = entry.inf.query(query_text=query_text, architecture_mode=architecture_mode, ablation_profile_id=ablation_profile_id, top_k=top_k, modality_filter=modality_filter, session_id=None, ui_arm=ui_arm)
             result["session_id"] = sid
             return result
 
@@ -379,7 +368,7 @@ class F2SessionRuntime:
                 "quarantine_id, relationship_id, action, trigger_reason, actor, evidence_snapshot_json, prior_state, new_state, effective_epoch_id, notes, created_at"
                 ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))",
                 (
-                    f"qnt_{relationship_id}_{int(time.time() * 1000)}",
+                    f"qnt_{relationship_id}_{int(time.time() * 1000)}_{secrets.token_hex(4)}",
                     relationship_id,
                     action,
                     trigger_reason,
@@ -417,37 +406,51 @@ class F2SessionRuntime:
                     old.ing.con.close()
                 except sqlite3.Error as exc:
                     logger.warning("Failed to close reset F2 session DB: %s", exc)
-                if old.db_path.is_file():
-                    old.db_path.unlink()
+                self._cleanup_db_files(old.db_path)
             return self.get_epoch_status(sid)
+
+    def _open_irb_con(self) -> sqlite3.Connection:
+        if not IRB_DB_PATH.is_file():
+            shutil.copy2(self._canonical_db, IRB_DB_PATH)
+        con = sqlite3.connect(str(IRB_DB_PATH), check_same_thread=False)
+        con.execute("PRAGMA foreign_keys = ON")
+        return con
 
     def create_irb_session(
         self, participant_pseudonym: str, session_id: str, ui_arm: str, persona_task_id: str
     ) -> None:
-        """Persist a pseudonymized IRB session row inside the demo SQLite store."""
-        _, entry = self._ensure_session(DEFAULT_SESSION_ID)
+        """Persist a pseudonymized IRB session row in an isolated SQLite store."""
         with self._lock:
-            entry.ing.con.execute(
-                "INSERT OR REPLACE INTO navigation_sessions("
-                "session_id, participant_pseudonym, ui_arm, persona_task_id, started_at, pii_scrubbed, erased"
-                ") VALUES (?, ?, ?, ?, datetime('now'), 1, 0)",
-                (session_id, participant_pseudonym, ui_arm, persona_task_id),
-            )
-            entry.ing.con.commit()
+            con = self._open_irb_con()
+            try:
+                con.execute(
+                    "INSERT INTO navigation_sessions("
+                    "session_id, participant_pseudonym, ui_arm, persona_task_id, started_at, pii_scrubbed, erased"
+                    ") VALUES (?, ?, ?, ?, datetime('now'), 1, 0)",
+                    (session_id, participant_pseudonym, ui_arm, persona_task_id),
+                )
+                con.commit()
+            finally:
+                con.close()
 
     def erase_irb_session(self, session_id: str) -> None:
-        """Hard-erase an IRB session's telemetry and pseudonym."""
-        _, entry = self._ensure_session(DEFAULT_SESSION_ID)
+        """Hard-erase an IRB session's telemetry and pseudonym from the isolated store."""
         with self._lock:
-            cur = entry.ing.con.cursor()
-            cur.execute("DELETE FROM provenance_disclosure_events WHERE session_id = ?", (session_id,))
-            cur.execute("DELETE FROM retrieval_events WHERE session_id = ?", (session_id,))
-            cur.execute(
-                "UPDATE navigation_sessions SET participant_pseudonym = '[ERASED]', erased = 1, ended_at = datetime('now') "
-                "WHERE session_id = ?",
-                (session_id,),
-            )
-            entry.ing.con.commit()
+            con = self._open_irb_con()
+            try:
+                cur = con.cursor()
+                cur.execute(
+                    "DELETE FROM provenance_disclosure_events WHERE session_id = ?", (session_id,)
+                )
+                cur.execute("DELETE FROM retrieval_events WHERE session_id = ?", (session_id,))
+                cur.execute(
+                    "UPDATE navigation_sessions SET participant_pseudonym = '[ERASED]', erased = 1, ended_at = datetime('now') "
+                    "WHERE session_id = ?",
+                    (session_id,),
+                )
+                con.commit()
+            finally:
+                con.close()
 
     def build_okf_graph_slice(
         self,

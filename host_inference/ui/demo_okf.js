@@ -9,7 +9,7 @@
   function getSessionId() {
     let sid = sessionStorage.getItem(SESSION_KEY);
     if (!sid || !/^[A-Za-z0-9_-]{4,64}$/.test(sid)) {
-      sid = "rev_" + Math.random().toString(36).slice(2, 12);
+      sid = "rev_" + (window.crypto?.randomUUID ? crypto.randomUUID().replaceAll("-", "").slice(0, 12) : Date.now().toString(36));
       sessionStorage.setItem(SESSION_KEY, sid);
     }
     return sid;
@@ -43,6 +43,10 @@
 
   async function refreshEpoch() {
     const r = await fetch(`/api/v1/epoch?session_id=${encodeURIComponent(SID)}`, { cache: "no-store" });
+    if (!r.ok) {
+      setStatus(`Failed to load CorpusEpoch (HTTP ${r.status}).`);
+      return null;
+    }
     const d = await r.json();
     const badge = document.getElementById("epoch-badge");
     badge.textContent = `CorpusEpoch #${d.corpus_epoch_id} | ${d.source_count} sources | ${d.verified_active_count} ver + ${d.contested_active_count} con | ${d.quarantined_relationship_count} quar`;
@@ -309,6 +313,10 @@
     if (domain) params.set("domain", domain);
 
     const r = await fetch(`/api/v1/graph/okf?${params.toString()}`, { cache: "no-store" });
+    if (!r.ok) {
+      setStatus(`Failed to load OKF graph (HTTP ${r.status}).`);
+      return;
+    }
     const d = await r.json();
     const domSel = document.getElementById("graph-domain");
     if (domSel.options.length <= 1 && d.counts && Array.isArray(d.counts.domains)) {

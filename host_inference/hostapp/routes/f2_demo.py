@@ -7,7 +7,10 @@ copies under `/tmp`. Never touches Supabase auth or private `Library_books`.
 
 from __future__ import annotations
 
+import os
 import re
+import secrets
+import sqlite3
 from typing import Any
 
 from f2.session_runtime import get_f2_runtime, sanitize_session_id
@@ -27,6 +30,16 @@ DEFAULT_GRAPH_NODES = 96
 DEFAULT_UI_ARM = "ARCHIPELAGO_F2"
 ALLOWED_UI_ARMS = frozenset({"ARCHIPELAGO_F2", "HYBRID_RRF_UI", "STATIC_PROVENANCE_UI"})
 ALLOWED_ARCH_MODES = frozenset({"R-B+G1..G4", "R-B", "R-A", "Hybrid_RRF_Rerank"})
+ALLOWED_ABLATIONS = frozenset({"FULL_F2", "ABL-06_NO_QUARANTINE"})
+ALLOWED_MODALITIES = frozenset(
+    {
+        "OPEN_TEXTBOOK",
+        "SCHOLARLY_PAPER",
+        "OER_LECTURE_NOTE",
+        "TECH_WEB_DOC",
+        "LIBRARY_HOLDING_METADATA_ONLY",
+    }
+)
 ALLOWED_ACTIONS = frozenset({"QUARANTINED", "REINSTATED"})
 EMAIL_RE = re.compile(r"[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+")
 PHONE_RE = re.compile(r"\b\d{3}[-.\s]?\d{3}[-.\s]?\d{4}\b")
@@ -73,13 +86,19 @@ def register(app: Flask, _ctx: AppContext) -> None:
         arch_mode = str(payload.get("architecture_mode") or "R-B+G1..G4")
         if arch_mode not in ALLOWED_ARCH_MODES:
             arch_mode = "R-B+G1..G4"
-        ablation = str(payload.get("ablation_profile_id") or "FULL_F2")[:64]
+        ablation = str(payload.get("ablation_profile_id") or "FULL_F2")
+        if ablation not in ALLOWED_ABLATIONS:
+            ablation = "FULL_F2"
         try:
             top_k = max(MIN_TOP_K, min(MAX_TOP_K, int(payload.get("top_k", DEFAULT_TOP_K))))
         except (TypeError, ValueError):
             top_k = DEFAULT_TOP_K
         modality_filter = payload.get("modality_filter")
-        modality = str(modality_filter) if isinstance(modality_filter, str) and modality_filter else None
+        modality = (
+            str(modality_filter)
+            if isinstance(modality_filter, str) and modality_filter in ALLOWED_MODALITIES
+            else None
+        )
         result = get_f2_runtime().run_query(
             query_text=_scrub_pii(query),
             architecture_mode=arch_mode,
@@ -113,6 +132,8 @@ def register(app: Flask, _ctx: AppContext) -> None:
             return jsonify(res), 200
         except KeyError as exc:
             return jsonify({"error": "not_found", "detail": str(exc)}), 404
+        except (ValueError, sqlite3.IntegrityError) as exc:
+            return jsonify({"error": "conflict", "detail": str(exc)}), 409
 
     @app.post("/api/v1/reset")
     def f2_reset() -> tuple[Response, int]:
@@ -147,6 +168,13 @@ def register(app: Flask, _ctx: AppContext) -> None:
 
     @app.post("/api/v1/irb/session")
     def f2_irb_create() -> tuple[Response, int]:
+        if os.getenv("VERCEL") and os.getenv("ARCHIPELAGO_IRB_ENABLED") != "1":
+            return jsonify(
+                {
+                    "error": "irb_disabled_on_serverless",
+                    "detail": "IRB session logging is disabled on ephemeral serverless demo hosts.",
+                }
+            ), 501
         payload = request.get_json(silent=True) or {}
         code = str(payload.get("participant_code") or "").strip()
         if len(code) < 2 or len(code) > 64:
@@ -156,7 +184,7 @@ def register(app: Flask, _ctx: AppContext) -> None:
             return jsonify({"error": "invalid_ui_arm"}), 400
         persona = str(payload.get("persona_task_id") or "")[:64]
         pseudo = stable_id("part", _scrub_pii(code))
-        sid = stable_id("sess", pseudo, persona or DEFAULT_UI_ARM)
+        sid = f"sess_{secrets.token_hex(12)}"
         get_f2_runtime().create_irb_session(pseudo, sid, ui_arm, persona)
         return jsonify(
             {
@@ -169,5 +197,12 @@ def register(app: Flask, _ctx: AppContext) -> None:
 
     @app.delete("/api/v1/irb/session/<session_id>")
     def f2_irb_erase(session_id: str) -> tuple[Response, int]:
+        if os.getenv("VERCEL") and os.getenv("ARCHIPELAGO_IRB_ENABLED") != "1":
+            return jsonify(
+                {
+                    "error": "irb_disabled_on_serverless",
+                    "detail": "IRB session erasure is only active when persistent IRB storage is enabled.",
+                }
+            ), 501
         get_f2_runtime().erase_irb_session(session_id)
         return jsonify({"status": "ERASED", "session_id": session_id}), 200
