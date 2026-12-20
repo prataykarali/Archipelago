@@ -125,6 +125,7 @@
       });
       edgeBox.appendChild(btn);
     }
+    edgeBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 
   async function loadF2Graph(focus = "Transformer") {
@@ -186,7 +187,7 @@
     f2Cy = window.cytoscape({
       container,
       elements: [...nodeEls, ...edgeEls],
-      layout: { name: "preset", fit: true, padding: 48 },
+      layout: { name: "preset", fit: true, padding: window.innerWidth > 760 ? 52 : 28 },
       minZoom: 0.25,
       maxZoom: 2.5,
       style: [
@@ -194,15 +195,27 @@
         { selector: "node.target-node", style: { "background-color": "#4F46E5", "border-color": "#C4B5FD", "border-width": 2.8, "font-size": 13, padding: "16px", "underlay-color": "#818CF8", "underlay-padding": 12, "underlay-opacity": 0.48 } },
         { selector: "edge", style: { width: 2, "line-color": "#34D399", "target-arrow-color": "#34D399", "target-arrow-shape": "triangle", "curve-style": "bezier", label: "" } },
         { selector: "edge[qualification_state = 'CONTESTED_ACTIVE']", style: { "line-color": "#FBBF24", "target-arrow-color": "#FBBF24", "line-style": "dashed" } },
-        { selector: "edge[qualification_state = 'REVERSIBLY_QUARANTINED']", style: { "line-color": "#F87171", "target-arrow-color": "#F87171", "line-style": "dotted" } },
+        { selector: "edge[qualification_state = 'REVERSIBLY_QUARANTINED']", style: { "line-color": "#F87171", "target-arrow-color": "#F87171", "line-style": "dashed", "line-dash-pattern": [6, 5], width: 2.2 } },
         { selector: "edge[qualification_state = 'RESOURCE_LINK']", style: { "line-color": "rgba(148,163,184,0.34)", width: 1.2, "target-arrow-shape": "none" } },
       ],
     });
+    if (window.innerWidth > 760) {
+      const panelW = document.querySelector(".graph-panel")?.getBoundingClientRect().width || 360;
+      f2Cy.fit(undefined, 54);
+      const availW = Math.max(320, container.clientWidth - panelW - 24);
+      const scale = Math.min(1, availW / Math.max(1, container.clientWidth));
+      f2Cy.zoom(f2Cy.zoom() * scale * 0.96);
+      f2Cy.center();
+      f2Cy.panBy({ x: -Math.round((panelW + 12) / 2), y: 0 });
+    } else {
+      f2Cy.fit(undefined, 24);
+      f2Cy.panBy({ x: 0, y: -Math.round(window.innerHeight * 0.14) });
+    }
     f2Cy.on("tap", "node", (evt) => inspectNode(evt.target.data()));
     f2Cy.on("tap", "edge", (evt) => inspectEdge(evt.target.data()));
     inspectNode(anchor.data);
-    if (status) status.textContent = `F2 OKF · ${nodeEls.length} clean radial nodes · ${edgeEls.length} links (${d.counts.active_relationships} active · ${d.counts.quarantined_relationships} quarantined)`;
-    if (ver) ver.textContent = `Archipelago F2 Canonical · CorpusEpoch #${d.corpus_epoch_id} · Prataykarali/Archipelago_docs`;
+    if (status) status.textContent = `F2 OKF · ${nodeEls.length} radial nodes · ${edgeEls.length} shown links (slice: ${d.counts.active_relationships} active · ${d.counts.quarantined_relationships} quarantined)`;
+    if (ver) ver.textContent = `Archipelago F2 Canonical · Corpus Epoch #${d.corpus_epoch_id} · Prataykarali/Archipelago_docs`;
   }
 
   function injectToggleControl() {

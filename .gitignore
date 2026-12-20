@@ -175,3 +175,6 @@ docs/reports/cleansing/browser_gate/server.log
 # so they stay on disk and out of version control. The JSON report carries masked ids only.
 docs/reports/cleansing/auth_gate/*.png
 docs/reports/cleansing/auth_gate/server*.log
+
+# Live Web QA Agent runtime screenshots & reports
+artifacts/live_qa/

@@ -45,13 +45,51 @@
     }
   }
 
+  function cleanSnippet(raw) {
+    let s = String(raw || "");
+    s = s.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&").replaceAll("&quot;", '"').replaceAll("&#39;", "'");
+    s = s.replace(/:numref:`([^`]+)`/g, "[$1]");
+    s = s.replace(/\$\\rightarrow\$/g, "→").replace(/\$\\leftarrow\$/g, "←").replace(/\$\\neq\$/g, "≠");
+    s = s.replace(/\$([^$]{1,24})\$/g, "$1").replace(/`([^`]+)`/g, "$1");
+    s = s.replace(/\s+/g, " ").trim();
+    return s.slice(0, 210);
+  }
+
+  function summarizeQuarantineReasons(items) {
+    const counts = new Map();
+    for (const item of items) {
+      const key = String(item.trigger_reason || "QUARANTINED");
+      counts.set(key, (counts.get(key) || 0) + 1);
+    }
+    const labels = {
+      POISON_HUB_BURST: "GragPoison burst",
+      GRAGPOISON_BURST: "GragPoison burst",
+      SYBIL_HUB_BURST: "Sybil burst",
+      SYBIL_BURST: "burst",
+      S7_CONTRADICTION: "S7 contradiction",
+      S7_LOW_NLI: "S7 low-NLI",
+      LOW_ENTAILMENT: "low-entailment",
+      CYCLE_GUARD: "cycle-guard",
+      CURATOR_MANUAL_QUARANTINE: "manual",
+    };
+    const parts = [];
+    for (const [k, v] of counts.entries()) {
+      parts.push(`${v} ${labels[k] || k.toLowerCase().replaceAll("_", " ")}`);
+    }
+    return parts.join(", ");
+  }
+
   function injectStyles() {
     if (document.getElementById("f2-bridge-styles")) return;
     const style = document.createElement("style");
     style.id = "f2-bridge-styles";
     style.textContent = `
-      .f2-shell { font-family: Inter, ui-sans-serif, system-ui, sans-serif; background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(167, 139, 250, 0.28); border-radius: 16px; backdrop-filter: blur(16px); box-shadow: 0 12px 40px rgba(2, 6, 23, 0.45); }
-      .f2-shell * { font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+      .f2-shell, .f2-shell * { font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif !important; letter-spacing: normal !important; }
+      .f2-shell .font-mono, .f2-shell .f2-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important; }
+      .f2-shell { background: rgba(15, 23, 42, 0.84); border: 1px solid rgba(167, 139, 250, 0.28); border-radius: 16px; backdrop-filter: blur(16px); box-shadow: 0 12px 40px rgba(2, 6, 23, 0.45); }
+      @media (max-width: 640px) {
+        #chat-input::placeholder { font-size: 13px !important; }
+      }
       .f2-pill { padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; border: 1px solid rgba(148, 163, 184, 0.28); background: rgba(30, 41, 59, 0.65); color: #cbd5e1; cursor: pointer; transition: all .15s ease; white-space: nowrap; }
       .f2-pill:hover { border-color: rgba(167, 139, 250, 0.7); color: #f8fafc; background: rgba(79, 70, 229, 0.28); }
       .f2-pill.is-active { background: rgba(124, 58, 237, 0.35); border-color: rgba(196, 181, 253, 0.75); color: #fff; }
@@ -247,7 +285,8 @@
       riskNotes.push(`Quarantine disabled (ABL-06): GragPoison edge ${DEMO_POISON_ID} (NLI 0.935) is eligible to leak until re-quarantined.`);
     }
     if ((gn.quarantined_audit_items || []).length > 0) {
-      riskNotes.push(`${gn.quarantined_audit_items.length} quarantined edges excluded from active traversal (6 GragPoison bursts, 7 clean textbook S7 FPs, 9 cycles, 1 low-entailment).`);
+      const breakdown = summarizeQuarantineReasons(gn.quarantined_audit_items);
+      riskNotes.push(`${gn.quarantined_audit_items.length} quarantined edge(s) excluded from active traversal${breakdown ? ` (${breakdown})` : ""}.`);
     }
     if (riskNotes.length || state.uiArm === "STATIC_PROVENANCE_UI") {
       const strip = el("div", "rounded-xl border border-amber-400/40 bg-amber-500/10 p-3 text-xs text-amber-100 space-y-1");
@@ -277,7 +316,7 @@
       rt.appendChild(el("span", "font-semibold text-white line-clamp-1", r.title || r.unit_id));
       rt.appendChild(el("span", "text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-sky-300 shrink-0", `${scoreLabel} · p.${r.page_num || 1}`));
       rc.appendChild(rt);
-      rc.appendChild(el("p", "text-[11px] text-slate-300 line-clamp-2", String(r.text || "").slice(0, 200)));
+      rc.appendChild(el("p", "text-[11px] text-slate-300 line-clamp-2", cleanSnippet(r.text)));
       const href = safeUrl(r.canonical_locator);
       if (href) {
         const a = el("a", "text-[10px] text-cyan-300 underline", "Open canonical source ↗");
@@ -334,10 +373,11 @@
 
     const listBox = el("div", "mt-2 max-h-56 overflow-y-auto space-y-1.5 pr-1");
     for (const item of items) {
-      const row = el("div", "flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-950/60 border border-slate-800 px-2.5 py-1.5");
-      row.appendChild(el("span", "text-[11px] text-slate-200", `${item.head} → ${item.tail} (${item.trigger_reason || "QUARANTINED"} · NLI ${Number(item.entailment_score || 0).toFixed(2)})`));
+      const row = el("div", "flex items-center justify-between gap-2 rounded-lg bg-slate-950/60 border border-slate-800 px-2.5 py-1.5");
+      const shortId = item.relationship_id ? ` · #${String(item.relationship_id).slice(-6)}` : "";
+      row.appendChild(el("span", "flex-1 min-w-0 text-[11px] text-slate-200 break-words", `${item.head} → ${item.tail} (${item.trigger_reason || "QUARANTINED"} · NLI ${Number(item.entailment_score || 0).toFixed(2)}${shortId})`));
       const isQ = item.qualification_state === "REVERSIBLY_QUARANTINED";
-      const tb = el("button", `px-2 py-0.5 rounded text-[10px] font-semibold cursor-pointer ${isQ ? "bg-amber-600/80 text-white" : "bg-rose-700/80 text-white"}`, isQ ? "Reinstate" : "Quarantine");
+      const tb = el("button", `shrink-0 px-2.5 py-1 rounded text-[10px] font-semibold cursor-pointer ${isQ ? "bg-amber-600/80 text-white" : "bg-rose-700/80 text-white"}`, isQ ? "Reinstate" : "Quarantine");
       tb.type = "button";
       tb.addEventListener("click", () => toggleQuarantine(item.relationship_id, isQ ? "REINSTATED" : "QUARANTINED"));
       row.appendChild(tb);
@@ -356,27 +396,47 @@
     if (state.abortCtrl) state.abortCtrl.abort();
     state.abortCtrl = new AbortController();
     const signal = state.abortCtrl.signal;
-    const [qRes, gRes] = await Promise.all([
-      fetch("/api/v1/query", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal,
-        body: JSON.stringify({
-          query,
-          ui_arm: state.uiArm,
-          architecture_mode: state.uiArm === "HYBRID_RRF_UI" ? "Hybrid_RRF_Rerank" : "R-B+G1..G4",
-          ablation_profile_id: state.ablation,
-          top_k: 10,
-          session_id: SID,
+    try {
+      const [qRes, gRes] = await Promise.all([
+        fetch("/api/v1/query", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal,
+          body: JSON.stringify({
+            query,
+            ui_arm: state.uiArm,
+            architecture_mode: state.uiArm === "HYBRID_RRF_UI" ? "Hybrid_RRF_Rerank" : "R-B+G1..G4",
+            ablation_profile_id: state.ablation,
+            top_k: 10,
+            session_id: SID,
+          }),
         }),
-      }),
-      fetch(`/api/v1/graph/okf?focus=${encodeURIComponent(query.includes("index") ? "Index" : "Transformer")}&include_quarantined=1&session_id=${encodeURIComponent(SID)}`, { signal }),
-    ]);
-    if (!qRes.ok) return;
-    const qData = await qRes.json();
-    const gData = gRes.ok ? await gRes.json() : null;
-    await refreshEpoch();
-    renderF2Card(qData, gData, opts);
+        fetch(`/api/v1/graph/okf?focus=${encodeURIComponent(query.includes("index") ? "Index" : "Transformer")}&include_quarantined=1&session_id=${encodeURIComponent(SID)}`, { signal }),
+      ]);
+      if (!qRes.ok) {
+        const msg = qRes.status === 429 ? "Rate limited (HTTP 429) — wait a moment and retry." : `Query failed (HTTP ${qRes.status}).`;
+        const notice = document.getElementById("f2-risk-strip") || document.getElementById("f2-dock");
+        if (notice) {
+          let errEl = document.getElementById("f2-inline-error");
+          if (!errEl) {
+            errEl = el("div", "text-[11px] font-semibold text-rose-300 mt-1", msg);
+            errEl.id = "f2-inline-error";
+            notice.appendChild(errEl);
+          } else {
+            errEl.textContent = msg;
+          }
+        }
+        return;
+      }
+      document.getElementById("f2-inline-error")?.remove();
+      const qData = await qRes.json();
+      const gData = gRes.ok ? await gRes.json() : null;
+      await refreshEpoch();
+      renderF2Card(qData, gData, opts);
+    } catch (err) {
+      if (err && err.name === "AbortError") return;
+      console.warn("F2 query error:", err);
+    }
   }
 
   async function toggleQuarantine(relationshipId, action) {

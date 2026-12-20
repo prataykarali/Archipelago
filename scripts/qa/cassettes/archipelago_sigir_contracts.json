@@ -1,0 +1,154 @@
+{
+  "name": "archipelago_sigir_2027_contracts",
+  "version": "1.0.0",
+  "description": "Golden Keploy-style HTTP contract cassette for Archipelago F2 SIGIR 2027 deployment.",
+  "stateful_quarantine_edge_id": "rel_e1f426a3f6f034b2",
+  "contracts": [
+    {
+      "id": "page_landing_200",
+      "method": "GET",
+      "path": "/",
+      "expected_status": 200,
+      "content_type_contains": "text/html",
+      "min_body_bytes": 500,
+      "max_latency_ms": 15000
+    },
+    {
+      "id": "page_chat_200",
+      "method": "GET",
+      "path": "/chat",
+      "expected_status": 200,
+      "content_type_contains": "text/html",
+      "body_contains": ["f2_chat_bridge.js", "chat-messages"],
+      "max_latency_ms": 15000
+    },
+    {
+      "id": "page_graph_f2_200",
+      "method": "GET",
+      "path": "/graph?mode=f2",
+      "expected_status": 200,
+      "content_type_contains": "text/html",
+      "body_contains": ["f2_graph_mode.js"],
+      "max_latency_ms": 15000
+    },
+    {
+      "id": "page_library_200",
+      "method": "GET",
+      "path": "/library",
+      "expected_status": 200,
+      "content_type_contains": "text/html",
+      "min_body_bytes": 500,
+      "max_latency_ms": 15000
+    },
+    {
+      "id": "page_login_sigirguest",
+      "method": "GET",
+      "path": "/login",
+      "expected_status": 200,
+      "content_type_contains": "text/html",
+      "body_contains": ["sigirguest"],
+      "max_latency_ms": 15000
+    },
+    {
+      "id": "deleted_demo_stays_404",
+      "method": "GET",
+      "path": "/demo",
+      "expected_status": 404,
+      "max_latency_ms": 10000
+    },
+    {
+      "id": "f2_epoch_canonical_baseline",
+      "method": "GET",
+      "path": "/api/v1/epoch?session_id={session_id}",
+      "expected_status": 200,
+      "content_type_contains": "application/json",
+      "json_equals": {
+        "corpus_epoch_id": 3,
+        "source_count": 235,
+        "verified_active_count": 104,
+        "contested_active_count": 1,
+        "active_relationship_count": 105,
+        "quarantined_relationship_count": 51,
+        "parity_verified": true
+      },
+      "max_latency_ms": 15000
+    },
+    {
+      "id": "f2_query_transformer_arm_a",
+      "method": "POST",
+      "path": "/api/v1/query",
+      "json_body": {
+        "query": "What are the prerequisites for Transformer Architecture?",
+        "ui_arm": "ARCHIPELAGO_F2",
+        "architecture_mode": "R-B+G1..G4",
+        "ablation_profile_id": "FULL_F2",
+        "session_id": "{session_id}"
+      },
+      "expected_status": 200,
+      "content_type_contains": "application/json",
+      "json_equals": {
+        "ui_badge": "VERIFIED",
+        "corpus_epoch_id": 3
+      },
+      "json_len_equals": {
+        "graph_navigation.quarantined_audit_items": 23
+      },
+      "json_non_empty": [
+        "results",
+        "sufficiency.verdict",
+        "provenance_disclosure.tier"
+      ],
+      "max_latency_ms": 15000
+    },
+    {
+      "id": "f2_query_ood_crispr_abstain",
+      "method": "POST",
+      "path": "/api/v1/query",
+      "json_body": {
+        "query": "Explain CRISPR-Cas9 prime editing pegRNA design rules.",
+        "ui_arm": "ARCHIPELAGO_F2",
+        "architecture_mode": "R-B+G1..G4",
+        "ablation_profile_id": "FULL_F2",
+        "session_id": "{session_id}"
+      },
+      "expected_status": 200,
+      "content_type_contains": "application/json",
+      "json_equals": {
+        "ui_badge": "CORPUS_GAP_OR_INSUFFICIENT"
+      },
+      "max_latency_ms": 15000
+    },
+    {
+      "id": "f2_query_homonym_index",
+      "method": "POST",
+      "path": "/api/v1/query",
+      "json_body": {
+        "query": "What is an index?",
+        "ui_arm": "ARCHIPELAGO_F2",
+        "architecture_mode": "R-B+G1..G4",
+        "ablation_profile_id": "FULL_F2",
+        "session_id": "{session_id}"
+      },
+      "expected_status": 200,
+      "content_type_contains": "application/json",
+      "json_non_empty": [
+        "results",
+        "query_analysis"
+      ],
+      "max_latency_ms": 15000
+    },
+    {
+      "id": "f2_graph_okf_transformer",
+      "method": "GET",
+      "path": "/api/v1/graph/okf?focus=Transformer&include_quarantined=1&session_id={session_id}",
+      "expected_status": 200,
+      "content_type_contains": "application/json",
+      "json_non_empty": [
+        "elements.nodes",
+        "elements.edges",
+        "counts"
+      ],
+      "max_latency_ms": 15000
+    }
+  ]
+}
