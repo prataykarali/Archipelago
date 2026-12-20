@@ -27,16 +27,18 @@ def demo_client():
 
 
 @pytest.mark.unit
-def test_demo_page_and_graph_redirect_without_login(demo_client) -> None:
-    """`/demo` returns 200 logged out and `/graph` routes logged-out visitors to `/demo#graph`."""
+def test_demo_page_removed_and_landing_intact(demo_client) -> None:
+    """`/demo` returns 404 after removal, `/` stays intact, `/graph` redirects to login."""
     resp = demo_client.get("/demo")
-    assert resp.status_code == 200
-    assert b"Archipelago F2" in resp.data
-    assert b"demo_okf.js" in resp.data
+    assert resp.status_code == 404
+
+    landing = demo_client.get("/")
+    assert landing.status_code == 200
+    assert b"sigir-demo-link" not in landing.data
 
     g_resp = demo_client.get("/graph", follow_redirects=False)
     assert g_resp.status_code == 302
-    assert g_resp.headers["Location"].endswith("/demo#graph")
+    assert g_resp.headers["Location"].endswith("/login?next=/graph")
 
 
 @pytest.mark.unit

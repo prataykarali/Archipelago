@@ -13,7 +13,7 @@ from typing import Any
 from flask import Flask, jsonify, request
 from flask.typing import ResponseReturnValue
 
-from ..config import ELEVATED_ROLES
+from ..config import GRAPH_ALLOWED_ROLES
 from ..context import AppContext
 
 MAX_NODES_DEFAULT = 30
@@ -212,7 +212,7 @@ def register(app: Flask, ctx: AppContext) -> None:
             err = ""
         if principal is None or not principal.get("id"):
             return jsonify({"error": "unauthorized", "detail": err or "Authentication required"}), 401
-        if elevated and principal.get("role") not in ELEVATED_ROLES:
+        if elevated and principal.get("role") not in GRAPH_ALLOWED_ROLES:
             return jsonify({"error": "forbidden", "detail": "Elevated role required"}), 403
         return None
 

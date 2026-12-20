@@ -6,9 +6,9 @@ const LOGIN_PATH = "/login";
 // Pages anyone may read without signing in.
 const OPEN_PATHS = new Set(["/", "/landing", "/library", "/chat", "/research"]);
 const CHAT_DRAFT_KEY = "archipelago_pending_chat_draft";
-const STUDENT_ROUTES = new Set(["/chat", "/library", "/demo"]);
-const SIGIR_GUEST_ROUTES = new Set(["/chat", "/library", "/demo", "/graph"]);
-const STAFF_ROUTES = new Set(["/chat", "/library", "/demo", "/graph", "/research"]);
+const STUDENT_ROUTES = new Set(["/chat", "/library"]);
+const SIGIR_GUEST_ROUTES = new Set(["/chat", "/library", "/graph"]);
+const STAFF_ROUTES = new Set(["/chat", "/library", "/graph", "/research"]);
 const AUTH_CHANNEL_NAME = "archipelago_auth_channel";
 const LOGOUT_STORAGE_KEY = "archipelago_logout_broadcast";
 const ACTIVE_PRINCIPAL_KEY = "archipelago_active_principal_id";

@@ -1,8 +1,8 @@
-"""Public zero-login SIGIR 2027 Archipelago F2 Demo & OKF Graph routes.
+"""Public zero-login SIGIR 2027 Archipelago F2 JSON API routes.
 
-Serves `/demo` (logged-out, incognito-ready) and `/api/v1/*` backed by the
-open-license 235-record canonical SQLite bundle with session-scoped mutable
-copies under `/tmp`. Never touches Supabase auth or private `Library_books`.
+Serves `/api/v1/*` backed by the open-license 235-record canonical SQLite bundle
+with session-scoped mutable copies under `/tmp`. Never touches Supabase auth or
+private `Library_books`.
 """
 
 from __future__ import annotations
@@ -15,12 +15,10 @@ from typing import Any
 
 from f2.session_runtime import get_f2_runtime, sanitize_session_id
 from f2.storage.schema import stable_id
-from flask import Flask, Response, jsonify, make_response, request, send_from_directory
+from flask import Flask, Response, jsonify, request
 
-from ..config import UI
 from ..context import AppContext
 
-DEMO_PAGE_FILE = "demo.html"
 MAX_QUERY_CHARS = 512
 MIN_TOP_K = 1
 MAX_TOP_K = 30
@@ -60,14 +58,7 @@ def _session_from_request(payload: dict[str, Any] | None = None) -> str:
 
 
 def register(app: Flask, _ctx: AppContext) -> None:
-    """Register zero-login Archipelago F2 demo routes on ``app``."""
-
-    @app.get("/demo")
-    @app.get("/demo/")
-    def f2_demo_page() -> Response:
-        resp = make_response(send_from_directory(UI, DEMO_PAGE_FILE))
-        resp.headers["Cache-Control"] = "public, max-age=60"
-        return resp
+    """Register Archipelago F2 API routes on ``app``."""
 
     @app.get("/api/v1/epoch")
     def f2_epoch() -> tuple[Response, int]:
