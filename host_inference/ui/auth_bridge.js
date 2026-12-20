@@ -6,8 +6,9 @@ const LOGIN_PATH = "/login";
 // Pages anyone may read without signing in.
 const OPEN_PATHS = new Set(["/", "/landing", "/library", "/chat", "/research"]);
 const CHAT_DRAFT_KEY = "archipelago_pending_chat_draft";
-const STUDENT_ROUTES = new Set(["/chat", "/library"]);
-const STAFF_ROUTES = new Set(["/chat", "/library", "/graph", "/research"]);
+const STUDENT_ROUTES = new Set(["/chat", "/library", "/demo"]);
+const SIGIR_GUEST_ROUTES = new Set(["/chat", "/library", "/demo", "/graph"]);
+const STAFF_ROUTES = new Set(["/chat", "/library", "/demo", "/graph", "/research"]);
 const AUTH_CHANNEL_NAME = "archipelago_auth_channel";
 const LOGOUT_STORAGE_KEY = "archipelago_logout_broadcast";
 const ACTIVE_PRINCIPAL_KEY = "archipelago_active_principal_id";
@@ -683,8 +684,8 @@ window.archipelagoAuthorizePage = async (allowedRoles) => {
 };
 
 window.archipelagoRouteForRole = (role, requestedPath) => {
-  const allowed = role === "student" ? STUDENT_ROUTES : STAFF_ROUTES;
-  return allowed.has(requestedPath) || (role !== 'student' && requestedPath.startsWith('/research/')) ? requestedPath : "/chat";
+  const allowed = role === "student" ? STUDENT_ROUTES : (role === "sigirguest" ? SIGIR_GUEST_ROUTES : STAFF_ROUTES);
+  return allowed.has(requestedPath) || (role !== 'student' && role !== 'sigirguest' && requestedPath.startsWith('/research/')) ? requestedPath : "/chat";
 };
 
 window.archipelagoMountNavigation = async () => {
@@ -714,7 +715,7 @@ window.archipelagoMountNavigation = async () => {
 
   // Role badge
   const roleBadge = document.createElement("span");
-  const roleColors = { administrator: "#ec4899", librarian: "#10b981", faculty: "#f59e0b", student: "#a78bfa" };
+  const roleColors = { administrator: "#ec4899", librarian: "#10b981", faculty: "#f59e0b", sigirguest: "#38bdf8", student: "#a78bfa" };
   roleBadge.style.cssText = `padding:3px 8px;border-radius:999px;background:${roleColors[principal.role] || "#a78bfa"}22;border:1px solid ${roleColors[principal.role] || "#a78bfa"}55;color:${roleColors[principal.role] || "#a78bfa"};font-weight:700;font-size:10px;text-transform:uppercase;letter-spacing:0.05em;`;
   roleBadge.textContent = `${principal.role}: ${principal.username || ""}`;
   nav.appendChild(roleBadge);

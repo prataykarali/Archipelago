@@ -50,7 +50,7 @@ PUBLIC_API = frozenset(
         "/api/research/intake/scheduled",
     }
 )
-PUBLIC_API_PREFIXES: tuple[str, ...] = ()
+PUBLIC_API_PREFIXES: tuple[str, ...] = ("/api/v1/",)
 
 # Ingestion only ever runs on the local library workstation.
 INGESTION_PREFIXES = ("/api/ingest", "/api/documents", "/api/manual")
@@ -86,9 +86,10 @@ ALLOWED_ORIGINS = frozenset(
     )
 )
 
-AUTH_ROLES = frozenset({"student", "faculty", "librarian", "administrator"})
+AUTH_ROLES = frozenset({"student", "faculty", "librarian", "administrator", "sigirguest"})
 # Roles permitted to open the graph page and import library holdings.
 ELEVATED_ROLES = frozenset({"faculty", "librarian", "administrator"})
+GRAPH_ALLOWED_ROLES = ELEVATED_ROLES | frozenset({"sigirguest"})
 LIBRARIAN_ROLES = frozenset({"librarian", "administrator"})
 
 PAGE_FILES = {
@@ -96,6 +97,7 @@ PAGE_FILES = {
     "chat": "index.html",
     "library": "library.html",
     "login": "login.html",
+    "demo": "demo.html",
 }
 # Pages that require a session when auth is enabled.
 # Reading and asking are open to every campus user, so chat and the library are

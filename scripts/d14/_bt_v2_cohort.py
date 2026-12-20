@@ -410,7 +410,7 @@ def write_big_test_v2_markdown(
             f"- Cold-start load (cached Arctic matrix + BM25 index): `{bt10['cold_start_seconds']}s` | Total suite runtime: `{bt10['total_suite_seconds']}s`",
             f"- Peak GPU VRAM: `{bt10['peak_gpu_vram_mb']} MiB` | Peak CPU RSS: `{bt10['peak_cpu_rss_mb']} MiB`",
             "",
-            "## HF Push Readiness Checklist (`Prataykarali/graphier` & `Prataykarali/Library_books`)",
+            "## HF Push Readiness Checklist (`Prataykarali/Archipelago_docs` & `Prataykarali/Library_books`)",
             "",
             f"- [{'x' if engineering_pass else ' '}] Gate 4 engineering & safety checks {result['verdicts']['ENGINEERING_AND_SAFETY_VERDICT']} (`{bt05['total_leakage_events']}` leakage, `kuzu_zero_mutation={bt01['r06_kuzu_zero_mutation_sha256_parity']}`, `reproducible={bt11['bit_exact_reproducible']}`, `dense_available={bt06['dense_encoder_available']}`)",
             "- [ ] **BLOCKER 1 (Rights / Gate 1 for Production `main`):** `FIX01H` `production_allowlist=0` (`9,848` passages quarantined; `30` sources on targeted review; root software `LICENSE` pending) — production `main` remains untouched; verified snapshots push only to an isolated **private candidate branch** excluding all quarantined/private texts.",

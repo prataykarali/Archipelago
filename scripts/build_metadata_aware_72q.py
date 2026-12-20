@@ -1560,7 +1560,7 @@ def main() -> None:
         f"| `backend_release_sha` | `{live_ver['backend_release_sha']}` | `/api/research/version` |",
         f"| `corpus_release_id` | `{live_ver['corpus_release_id']}` | `/api/research/version` |",
         f"| `hf_library_revision` | `{live_ver['hf_library_revision']}` | `Prataykarali/Library_books` |",
-        f"| `hf_graphier_revision` | `{live_ver['hf_graphier_revision']}` | `Prataykarali/graphier` |",
+        f"| `hf_graphier_revision` | `{live_ver['hf_graphier_revision']}` | `Prataykarali/Archipelago_docs` |",
         f"| `runtime_graph_version` | `{live_ver['runtime_graph_version']}` (`{live_ver['runtime_concepts']}` concepts) | `/api/research/version` |",
         f"| `schema_version` | `{live_ver['schema_version']}` | `/api/research/version` |",
         f"| `policy_version` | `{live_ver['policy_version']}` | `/api/research/version` |",

@@ -18,7 +18,7 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parents[2]
 LIBRARY_REPO = "Prataykarali/Library_books"
 LIBRARY_REV = "0bd19a9b115ddf76cb9d0a918243e5bf3a2603c7"
-GRAPH_REPO = "Prataykarali/graphier"
+GRAPH_REPO = "Prataykarali/Archipelago_docs"
 GRAPH_REV = "3aa89d8875c9ad673ee86c39b76fb15b57399efe"
 
 

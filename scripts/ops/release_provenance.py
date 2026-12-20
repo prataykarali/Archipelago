@@ -39,7 +39,7 @@ from archipelago.release.provenance import build_provenance, render_report  # no
 try:
     from hf_revision import GRAPH_REPO, GRAPH_REVISION, LIBRARY_REPO, LIBRARY_REVISION
 except ImportError:  # pragma: no cover
-    GRAPH_REPO = "Prataykarali/graphier"
+    GRAPH_REPO = "Prataykarali/Archipelago_docs"
     LIBRARY_REPO = "Prataykarali/Library_books"
     GRAPH_REVISION = "3aa89d8875c9ad673ee86c39b76fb15b57399efe"
     LIBRARY_REVISION = "0bd19a9b115ddf76cb9d0a918243e5bf3a2603c7"

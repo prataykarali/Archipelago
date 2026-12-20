@@ -13,6 +13,7 @@ from . import (
     analytics,
     auth,
     chat,
+    f2_demo,
     graph,
     ingest,
     library,
@@ -31,6 +32,7 @@ from . import (
 
 MODULES = (
     pages,
+    f2_demo,
     analytics,
     graph,
     auth,

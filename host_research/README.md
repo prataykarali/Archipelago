@@ -19,7 +19,7 @@ Both projects use the same Supabase Auth and data. `SUPABASE_URL`,
 `SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_SECRET_KEY` are encrypted production
 variables on the second project. `CRON_SECRET` protects daily scheduled checks.
 The Hugging Face datasets stay `Prataykarali/Library_books` for books and papers
-and `Prataykarali/graphier` for graph artifacts.
+and `Prataykarali/Archipelago_docs` for graph artifacts.
 
 The second project's root shows a choice page. A signed-in staff member can
 choose “Continue with existing Archipelago session” on its sign-in page; an

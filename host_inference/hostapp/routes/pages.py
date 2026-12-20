@@ -71,10 +71,10 @@ def register(app: Flask, ctx: AppContext) -> None:
         if ctx.auth.required():
             principal, _error = ctx.auth.principal()
             if principal is None:
-                return redirect("/login?next=/graph")
-            if principal.get("role") not in ELEVATED_ROLES:
-                return redirect("/chat")
-        return redirect("/academic/graph")
+                return redirect("/demo#graph")
+            if principal.get("role") in ELEVATED_ROLES:
+                return redirect("/academic/graph")
+        return redirect("/demo#graph")
 
     @app.get("/research")
     @app.get("/research/")

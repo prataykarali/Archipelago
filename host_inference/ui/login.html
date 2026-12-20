@@ -32,6 +32,7 @@
         <option value="faculty">Faculty</option>
         <option value="librarian">Librarian</option>
         <option value="administrator">Administrator</option>
+        <option value="sigirguest">SIGIR Evaluator Guest</option>
       </select>
       <label for="username">Username / enrollment number</label>
       <input id="username" autocomplete="username" maxlength="64" placeholder="Username or enrollment number" required>
@@ -116,7 +117,10 @@
         return fallback.href;
       }
 
-      const allowedPrefixes = ["/chat", "/library", "/read", "/open", "/reader.html"];
+      const allowedPrefixes = ["/chat", "/library", "/read", "/open", "/reader.html", "/demo"];
+      if (role === "sigirguest") {
+        allowedPrefixes.push("/graph");
+      }
       if (["faculty", "librarian", "administrator"].includes(role)) {
         allowedPrefixes.push("/research", "/graph");
       }

@@ -441,7 +441,7 @@ def run_dry_run(fix01h_path: Path, out_dir: Path) -> dict[str, Any]:
             "## Explicit Scope Limits & Next Gate Before Sealed BIG TEST V2 / D15 / HF Push",
             "",
             "- **Scope Honesty:** This run validates safety-chain wiring, fail-closed `FIX01H` enforcement against the real 80-source manifest, read-only Kùzu 0.11.3 Cypher parity on an ephemeral R06-DDL fixture, and honest offline dense abstention. Full 23,352-passage V5 indexing, real 272 MB R06 Kùzu verification, and live GPU `Snowflake/snowflake-arctic-embed-m@fc74610d` dense scoring must run on Colab GPU (local host has 13 GiB free disk / 4 GB VRAM).",
-            "- **STOP GATE REMAINS ACTIVE:** Sealed `recovery_02d03d` (96 passages), `D15` (50 queries), `D14.15` (24 challenges), and Hugging Face pushes (`Prataykarali/graphier`, `Prataykarali/Library_books`) remain **LOCKED** pending:",
+            "- **STOP GATE REMAINS ACTIVE:** Sealed `recovery_02d03d` (96 passages), `D15` (50 queries), `D14.15` (24 challenges), and Hugging Face pushes (`Prataykarali/Archipelago_docs`, `Prataykarali/Library_books`) remain **LOCKED** pending:",
             "  1. Pre-test freeze manifest & explicit owner unlock (plus resolving EGM Design Critic C1-C5),",
             "  2. Real neural dense weights staged on Colab/local for `Snowflake/snowflake-arctic-embed-m` (`fc74610d`),",
             "  3. `hf auth login` + Gate 1 rights clearance before any HF writes.",

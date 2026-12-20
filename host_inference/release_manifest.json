@@ -10,6 +10,8 @@
   "hf_library_repo": "Prataykarali/Library_books",
   "hf_library_revision": "0bd19a9b115ddf76cb9d0a918243e5bf3a2603c7",
   "hf_docs_repo": "Prataykarali/Archipelago_docs",
+  "hf_docs_revision": "d68c981a60f1eaf71193b8275b63fbdb3a3965c7",
+  "hf_f2_canonical_path": "canonical_f2/",
   "hf_candidate_branch": "sigir2027-verified-v5-1",
   "hf_candidate_library_sha": "1a6fb1f43f9f6735019521125f3d2cbf9f6e7bc8",
   "graph_database_version": {

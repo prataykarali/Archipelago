@@ -55,3 +55,7 @@ urllib3==2.8.0
     # via requests
 werkzeug==3.1.9
     # via flask
+networkx==3.6.1
+    # via -r host_inference/requirements.in
+rank-bm25==0.2.2
+    # via -r host_inference/requirements.in

@@ -7,6 +7,7 @@ __pycache__
 *.pyc
 *.sqlite3
 *.sqlite
+!fixtures/archipelago_f2_canonical.sqlite
 *.db
 *.bak
 *.old

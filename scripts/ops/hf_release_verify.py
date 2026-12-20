@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Verify the two private SIGIR 2027 Hugging Face releases are actually usable.
 
-Checks, for ``Prataykarali/Library_books`` and ``Prataykarali/graphier``:
+Checks, for ``Prataykarali/Library_books`` and ``Prataykarali/Archipelago_docs``:
 
 1. the pinned revision in ``host_inference/hf_revision.py`` exists and is the
    tip of ``main`` / ``sigir2027-layout-v1``;
@@ -40,7 +40,7 @@ sys.path.insert(0, str(REPO_ROOT / "host_inference"))
 try:
     from hf_revision import GRAPH_REPO, GRAPH_REVISION, LIBRARY_REPO, LIBRARY_REVISION
 except ImportError:  # pragma: no cover - defensive when run from another cwd
-    GRAPH_REPO = "Prataykarali/graphier"
+    GRAPH_REPO = "Prataykarali/Archipelago_docs"
     LIBRARY_REPO = "Prataykarali/Library_books"
     GRAPH_REVISION = "3aa89d8875c9ad673ee86c39b76fb15b57399efe"
     LIBRARY_REVISION = "0bd19a9b115ddf76cb9d0a918243e5bf3a2603c7"
