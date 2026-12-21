@@ -141,6 +141,26 @@ def run_visual_qa(base_url: str, out_dir: Path) -> dict[str, Any]:
             )
             views.append({"name": "03_chat_transformer_armA", **_audit_dom(page, out_dir / "03_chat_transformer_armA.png")})
 
+            # 3b. Personalized Diagnostic Q&A (3 MCQs) -> Graded Roadmap + Mastery Graph
+            quiz_btn = page.locator("#f2-start-quiz-btn")
+            if quiz_btn.count() > 0:
+                quiz_btn.scroll_into_view_if_needed()
+                quiz_btn.click()
+                page.wait_for_selector("#f2-submit-quiz-btn", timeout=40000)
+                page.evaluate(
+                    """() => {
+                        document.querySelectorAll('#f2-quiz-body input[type="radio"][value="A"]').forEach((r) => {
+                            r.click();
+                        });
+                    }"""
+                )
+                page.click("#f2-submit-quiz-btn")
+                page.wait_for_selector("#f2-personalized-cy canvas", timeout=ELEMENT_TIMEOUT_MS)
+                page.locator("#f2-personalized-roadmap").scroll_into_view_if_needed()
+                page.wait_for_timeout(RENDER_SETTLE_MS)
+                checks["personalized_quiz_roadmap"] = True
+                views.append({"name": "03b_chat_personalized_quiz_roadmap", **_audit_dom(page, out_dir / "03b_chat_personalized_quiz_roadmap.png")})
+
             # 4. Switch to Arm C + expand Tier-2 audit drawer + scroll card bottom into view
             arm_c = page.locator('[data-f2-arm="STATIC_PROVENANCE_UI"]')
             if arm_c.count() > 0:

@@ -152,6 +152,23 @@
         "counts"
       ],
       "max_latency_ms": 15000
+    },
+    {
+      "id": "f2_quiz_generate_transformer",
+      "method": "POST",
+      "path": "/api/v1/quiz/generate",
+      "json_body": {
+        "topic": "Transformer Architecture",
+        "num_questions": 3,
+        "session_id": "{session_id}"
+      },
+      "expected_status": 200,
+      "content_type_contains": "application/json",
+      "json_non_empty": [
+        "questions",
+        "status"
+      ],
+      "max_latency_ms": 20000
     }
   ]
 }

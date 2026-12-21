@@ -561,6 +561,7 @@
     card.appendChild(details);
 
     container.appendChild(card);
+    window.archipelagoF2Quiz?.mount(card, data, SID);
     card.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 

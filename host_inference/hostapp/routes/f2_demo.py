@@ -14,6 +14,7 @@ import sqlite3
 from typing import Any
 
 from f2.inference.live_llm import get_llm_status, synthesize_f2_answer
+from f2.inference.personalized_quiz import evaluate_personalized_quiz, generate_personalized_quiz
 from f2.session_runtime import get_f2_runtime, sanitize_session_id
 from f2.storage.schema import stable_id
 from flask import Flask, Response, jsonify, request
@@ -69,6 +70,46 @@ def register(app: Flask, _ctx: AppContext) -> None:
     @app.get("/api/v1/llm/status")
     def f2_llm_status() -> tuple[Response, int]:
         return jsonify(get_llm_status()), 200
+
+    @app.post("/api/v1/quiz/generate")
+    def f2_quiz_generate() -> tuple[Response, int]:
+        payload = request.get_json(silent=True) or {}
+        topic = str(payload.get("topic") or "").strip()
+        if not topic or len(topic) > MAX_QUERY_CHARS:
+            return jsonify({"error": "invalid_topic", "detail": "Topic must be 1..512 chars."}), 400
+        try:
+            num_q = max(1, min(5, int(payload.get("num_questions", 3))))
+        except (TypeError, ValueError):
+            num_q = 3
+        query_result = payload.get("query_result")
+        if not isinstance(query_result, dict):
+            query_result = get_f2_runtime().run_query(
+                query_text=_scrub_pii(topic),
+                architecture_mode="R-B+G1..G4",
+                ablation_profile_id="FULL_F2",
+                ui_arm=DEFAULT_UI_ARM,
+                top_k=DEFAULT_TOP_K,
+                modality_filter=None,
+                session_id=_session_from_request(payload),
+            )
+        return jsonify(
+            generate_personalized_quiz(
+                _scrub_pii(topic), query_result=query_result, num_questions=num_q
+            )
+        ), 200
+
+    @app.post("/api/v1/quiz/evaluate")
+    def f2_quiz_evaluate() -> tuple[Response, int]:
+        payload = request.get_json(silent=True) or {}
+        topic = str(payload.get("topic") or "Topic").strip()[:MAX_QUERY_CHARS]
+        questions = payload.get("questions")
+        answers = payload.get("answers")
+        if not isinstance(questions, list) or not questions:
+            return jsonify({"error": "invalid_questions", "detail": "Non-empty questions list required."}), 400
+        ans_dict = answers if isinstance(answers, dict) else {}
+        return jsonify(
+            evaluate_personalized_quiz(_scrub_pii(topic), questions=questions, answers=ans_dict)
+        ), 200
 
     @app.post("/api/v1/query")
     def f2_query() -> tuple[Response, int]:
