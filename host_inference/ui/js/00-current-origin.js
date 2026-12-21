@@ -51,7 +51,7 @@
             const start = activeKey || 'hi';
             return AVATAR_STORY.map((clip) => {
                 const hidden = clip.key === start ? '' : ' is-hidden';
-                return `<video data-avatar-clip="${clip.key}" class="avatar-clip${hidden}" src="${clip.src}" poster="${AVATAR_POSTER}" muted playsinline webkit-playsinline preload="auto"></video>`;
+                return `<video data-avatar-clip="${clip.key}" class="avatar-clip${hidden}" src="${clip.src}" poster="${AVATAR_POSTER}" muted playsinline webkit-playsinline preload="none"></video>`;
             }).join('\n');
         }
 

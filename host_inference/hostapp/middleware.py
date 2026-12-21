@@ -360,10 +360,10 @@ def register_middleware(app: Flask, ctx: AppContext) -> None:
         )
         if (request.path.startswith("/api/") or has_auth) and not _is_static_asset_path(request.path):
             existing_cc = response.headers.get("Cache-Control", "")
-            if not existing_cc or ("no-store" not in existing_cc and "public" not in existing_cc):
+            if has_auth or not existing_cc or ("no-store" not in existing_cc and "public" not in existing_cc):
                 response.headers["Cache-Control"] = "private, no-store"
-            response.headers["CDN-Cache-Control"] = "no-store"
-            response.headers["Surrogate-Control"] = "no-store"
+                response.headers["CDN-Cache-Control"] = "no-store"
+                response.headers["Surrogate-Control"] = "no-store"
         if request.path.startswith(("/api/", "/chat", "/login", "/research", "/academic", "/librarian", "/analytics")):
             response.headers.setdefault("X-Robots-Tag", "noindex, nofollow")
         response.headers["X-Content-Type-Options"] = "nosniff"

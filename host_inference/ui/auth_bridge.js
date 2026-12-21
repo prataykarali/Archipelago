@@ -490,6 +490,10 @@ window.fetch = async (input, init) => {
 
 window.archipelagoAuthReady = (async () => {
   purgeStaleSupabaseLocalStorage();
+  const currentPath = window.location.pathname.replace(/\/$/, "") || "/";
+  if (OPEN_PATHS.has(currentPath) && !hasClientSessionHint()) {
+    return { config: { configured: false, required: false }, supabase: null };
+  }
   const config = await loadConfig();
   if (config.configured) {
     void loadSupabaseCreateClient().then((createClient) => {

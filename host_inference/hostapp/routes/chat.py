@@ -312,11 +312,14 @@ def register(app: Flask, ctx: AppContext) -> None:
         candidate = active_passages(getattr(ctx.engine, "catalog", None))
         if candidate is not None:
             info = ctx.engine.catalog.candidate_passages_info
-            return jsonify(
+            resp = jsonify(
                 suggestions_payload(
                     candidate, str(info["corpus_version"]), str(info["sha256"]), ctx.engine.graph
                 )
             )
+            resp.headers["Cache-Control"] = "public, max-age=300, stale-while-revalidate=86400"
+            resp.headers["CDN-Cache-Control"] = "public, s-maxage=3600, stale-while-revalidate=86400"
+            return resp
         raw_count = request.args.get("count")
         try:
             count = int(raw_count) if raw_count is not None else DEFAULT_SUGGESTION_COUNT
@@ -330,7 +333,10 @@ def register(app: Flask, ctx: AppContext) -> None:
             except ValueError:
                 seed = None
         graph = getattr(ctx.engine, "graph", None)
-        return jsonify(build_suggestions_payload(graph, count=count, seed=seed))
+        resp = jsonify(build_suggestions_payload(graph, count=count, seed=seed))
+        resp.headers["Cache-Control"] = "public, max-age=300, stale-while-revalidate=86400"
+        resp.headers["CDN-Cache-Control"] = "public, s-maxage=3600, stale-while-revalidate=86400"
+        return resp
 
     @app.post("/api/chat/export")
     def chat_export_evidence():

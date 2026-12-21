@@ -54,6 +54,9 @@ def register(app: Flask, ctx: AppContext) -> None:
             resp = make_response(send_from_directory(UI, PAGE_FILES[name]))
         if name in AUTH_GATED_PAGES or name == "login":
             resp.headers["Cache-Control"] = "private, no-store"
+        elif name in {"landing", "chat"}:
+            resp.headers["Cache-Control"] = "public, max-age=60, stale-while-revalidate=86400"
+            resp.headers["CDN-Cache-Control"] = "public, s-maxage=3600, stale-while-revalidate=86400"
         return resp
 
     @app.get("/")
@@ -70,7 +73,8 @@ def register(app: Flask, ctx: AppContext) -> None:
     @app.get("/graph/")
     def graph_page():
         resp = make_response(send_from_directory(UI, GRAPH_PAGE_FILE))
-        resp.headers["Cache-Control"] = "public, max-age=60"
+        resp.headers["Cache-Control"] = "public, max-age=60, stale-while-revalidate=86400"
+        resp.headers["CDN-Cache-Control"] = "public, s-maxage=3600, stale-while-revalidate=86400"
         return resp
 
     @app.get("/research")
