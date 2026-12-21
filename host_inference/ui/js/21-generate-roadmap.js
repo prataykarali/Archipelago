@@ -249,7 +249,7 @@ import { renderChatHistory } from './20--compact-history.js';
         try {
             if (typeof setupFilterButtons === 'function') setupFilterButtons();
             if (typeof renderBookStack === 'function') renderBookStack();
-            if (typeof renderChatHistory === 'function') renderChatHistory();
+            if (window.archipelagoUserId && typeof renderChatHistory === 'function') renderChatHistory();
         } catch (err) {
             console.error('Catalog init failed:', err);
         }

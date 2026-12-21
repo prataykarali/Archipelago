@@ -187,12 +187,12 @@
     f2Cy = window.cytoscape({
       container,
       elements: [...nodeEls, ...edgeEls],
-      layout: { name: "preset", fit: true, padding: window.innerWidth > 760 ? 52 : 28 },
+      layout: { name: "preset", fit: true, padding: window.innerWidth > 760 ? 44 : 20 },
       minZoom: 0.25,
       maxZoom: 2.5,
       style: [
-        { selector: "node", style: { shape: "round-rectangle", "background-color": "data(node_bg)", "border-width": 2, "border-color": "data(node_border)", label: "data(label)", color: "#F8FAFC", "font-size": 11, "font-weight": 700, "text-wrap": "wrap", "text-max-width": 132, "text-valign": "center", "text-halign": "center", width: "label", height: "label", padding: "11px", "underlay-color": "data(node_border)", "underlay-opacity": 0.2, "underlay-padding": 6, "underlay-shape": "roundrectangle" } },
-        { selector: "node.target-node", style: { "background-color": "#4F46E5", "border-color": "#C4B5FD", "border-width": 2.8, "font-size": 13, padding: "16px", "underlay-color": "#818CF8", "underlay-padding": 12, "underlay-opacity": 0.48 } },
+        { selector: "node", style: { shape: "round-rectangle", "background-color": "data(node_bg)", "border-width": 2.2, "border-color": "data(node_border)", label: "data(label)", color: "#F8FAFC", "font-size": 13, "font-weight": 700, "text-wrap": "wrap", "text-max-width": 152, "text-valign": "center", "text-halign": "center", width: "label", height: "label", padding: "13px", "underlay-color": "data(node_border)", "underlay-opacity": 0.2, "underlay-padding": 6, "underlay-shape": "roundrectangle" } },
+        { selector: "node.target-node", style: { "background-color": "#4F46E5", "border-color": "#C4B5FD", "border-width": 3, "font-size": 15, padding: "18px", "underlay-color": "#818CF8", "underlay-padding": 12, "underlay-opacity": 0.48 } },
         { selector: "edge", style: { width: 2, "line-color": "#34D399", "target-arrow-color": "#34D399", "target-arrow-shape": "triangle", "curve-style": "bezier", label: "" } },
         { selector: "edge[qualification_state = 'CONTESTED_ACTIVE']", style: { "line-color": "#FBBF24", "target-arrow-color": "#FBBF24", "line-style": "dashed" } },
         { selector: "edge[qualification_state = 'REVERSIBLY_QUARANTINED']", style: { "line-color": "#F87171", "target-arrow-color": "#F87171", "line-style": "dashed", "line-dash-pattern": [6, 5], width: 2.2 } },

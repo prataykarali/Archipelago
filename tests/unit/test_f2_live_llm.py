@@ -76,7 +76,22 @@ def test_xkiro_primary_synthesizes_and_sanitizes(monkeypatch: pytest.MonkeyPatch
     assert res["provider"] == "xkiro"
     assert "<script>" not in res["text"]
     assert "Attention Mechanism" in res["text"]
+    assert len(res["cited_sources"]) == 1
+    assert res["cited_sources"][0]["index"] == 1
+    assert res["cited_sources"][0]["url_kind"] == "arxiv_lookup"
     assert mock_post.call_count == 1
+
+
+@pytest.mark.unit
+def test_resolve_source_links_canonical_and_workspace() -> None:
+    """HTTP URLs stay canonical; workspace:// papers build honest arXiv/Scholar links."""
+    c = live_llm.resolve_source_links("https://d2l.ai/chapter_attention/transformer.html", "D2L")
+    assert c["url_kind"] == "canonical"
+    assert c["url"] == "https://d2l.ai/chapter_attention/transformer.html"
+    w = live_llm.resolve_source_links("workspace://literature/post-graph-rag.pdf", "post-graph-rag")
+    assert w["url_kind"] == "arxiv_lookup"
+    assert "arxiv.org/search/" in w["url"]
+    assert "scholar.google.com/scholar?" in w["scholar_url"]
 
 
 @pytest.mark.unit

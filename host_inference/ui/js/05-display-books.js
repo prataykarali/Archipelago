@@ -253,6 +253,13 @@ function displayBooks() {
 async function renderBookStack() {
     displayBooks();
 
+    const hasAuthHint = Boolean(
+        window.archipelagoUserId ||
+        window.archipelagoHasSessionHint?.() ||
+        document.cookie.includes('archipelago_csrf=')
+    );
+    if (!hasAuthHint) return;
+
     try {
         const res = await fetch(API_HOST + '/api/catalog/all');
         if (res.ok) {

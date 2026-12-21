@@ -9,13 +9,21 @@
         async function updateHeaderAuthProfile() {
             try {
                 let user = null;
-                try {
-                    const resp = await fetch("/api/auth/me", { cache: "no-store" });
-                    if (resp.ok) {
-                        const serverUser = await resp.json();
-                        if (serverUser?.authenticated === true && serverUser.role) user = serverUser;
-                    }
-                } catch (_) {}
+                const hasHint = Boolean(
+                    window.archipelagoHasSessionHint?.() ||
+                    window.archipelagoUserId ||
+                    document.cookie.includes("archipelago_csrf=") ||
+                    localStorage.getItem("archipelago_local_user")
+                );
+                if (hasHint) {
+                    try {
+                        const resp = await fetch("/api/auth/me", { cache: "no-store" });
+                        if (resp.ok) {
+                            const serverUser = await resp.json();
+                            if (serverUser?.authenticated === true && serverUser.role) user = serverUser;
+                        }
+                    } catch (_) {}
+                }
 
                 const badge = document.getElementById("user-profile-badge");
                 const loginLink = document.getElementById("auth-login-link");

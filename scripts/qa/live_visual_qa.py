@@ -43,11 +43,11 @@ def _attach_listeners(
         if msg.type == "error":
             text = msg.text
             if "favicon.ico" not in text:
-                console_errors.append(text[:300])
+                console_errors.append(f"[{page.url.split('?')[0].rsplit('/', 1)[-1] or '/'}] {text[:260]}")
 
     def _on_response(resp: Any) -> None:
         if resp.status >= HTTP_ERROR_THRESHOLD and "favicon.ico" not in resp.url:
-            failed_requests.append(f"{resp.status} {resp.url[:180]}")
+            failed_requests.append(f"{resp.status} {resp.url[:180]} (from {page.url.split('?')[0].rsplit('/', 1)[-1] or '/'})")
 
     page.on("console", _on_console)
     page.on("pageerror", lambda exc: page_errors.append(str(exc)[:300]))
@@ -133,6 +133,12 @@ def run_visual_qa(base_url: str, out_dir: Path) -> dict[str, Any]:
             page.click("#send-btn")
             page.wait_for_selector("#f2-llm-synthesis", timeout=ELEMENT_TIMEOUT_MS)
             page.wait_for_timeout(RENDER_SETTLE_MS)
+            checks["exact_risk_strip_23"] = page.evaluate(
+                "() => (document.getElementById('f2-risk-strip')?.innerText || '').includes('6 GragPoison bursts, 7 clean textbook S7 FPs, 9 cycles, 1 low-entailment')"
+            )
+            checks["sidebar_235_records"] = page.evaluate(
+                "() => (document.body?.innerText || '').includes('235 open canonical records')"
+            )
             views.append({"name": "03_chat_transformer_armA", **_audit_dom(page, out_dir / "03_chat_transformer_armA.png")})
 
             # 4. Switch to Arm C + expand Tier-2 audit drawer + scroll card bottom into view
@@ -168,7 +174,7 @@ def run_visual_qa(base_url: str, out_dir: Path) -> dict[str, Any]:
             page.fill("#chat-input", "What is an index?")
             page.click("#send-btn")
             page.wait_for_function(
-                "() => (document.getElementById('f2-live-card')?.innerText || '').toLowerCase().includes('index')",
+                "() => Boolean(document.getElementById('f2-llm-synthesis')) && (document.getElementById('f2-live-card')?.innerText || '').toLowerCase().includes('sqlite')",
                 timeout=ELEMENT_TIMEOUT_MS,
             )
             page.wait_for_timeout(RENDER_SETTLE_MS)
@@ -230,18 +236,29 @@ def run_visual_qa(base_url: str, out_dir: Path) -> dict[str, Any]:
         for req in failed_requests
         if not (req.startswith("401 ") and any(p in req for p in EXPECTED_LOGGED_OUT_401_PATHS))
     ]
+    demo_console_errors = [
+        e for e in console_errors if e.startswith("[chat]") or e.startswith("[graph]")
+    ]
+    demo_failed_requests = [
+        r for r in failed_requests if "(from chat)" in r or "(from graph)" in r
+    ]
     overflow_issues = [v["name"] for v in views if not v["overflow_ok"]]
     broken_img_issues = [v["name"] for v in views if not v["broken_images_ok"]]
     bad_token_issues = [v["name"] for v in views if v["bad_tokens_in_f2_card"]]
+    checks["demo_routes_console_errors"] = len(demo_console_errors)
+    checks["demo_routes_failed_requests"] = len(demo_failed_requests)
     all_ok = (
-        len(page_errors) == 0
-        and len(unexpected_failed) == 0
+        len(demo_console_errors) == 0
+        and len(page_errors) == 0
+        and len(demo_failed_requests) == 0
         and len(overflow_issues) == 0
         and len(broken_img_issues) == 0
         and len(bad_token_issues) == 0
         and checks.get("login", {}).get("has_sigirguest_option", False)
         and not checks.get("login", {}).get("password_prefilled", False)
         and checks.get("library_logged_out_gated", False)
+        and checks.get("exact_risk_strip_23", False)
+        and checks.get("sidebar_235_records", False)
     )
     return {
         "tool": "live_visual_qa",

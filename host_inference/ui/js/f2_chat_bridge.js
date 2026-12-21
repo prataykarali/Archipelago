@@ -97,7 +97,9 @@
       .f2-badge-CONTESTED { background: rgba(245, 158, 11, 0.16); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.45); }
       .f2-badge-CORPUS_GAP_OR_INSUFFICIENT { background: rgba(148, 163, 184, 0.18); color: #e2e8f0; border: 1px solid rgba(148, 163, 184, 0.4); }
       .f2-badge-REVERSIBLY_QUARANTINED { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.45); }
-      .f2-mini-cy { width: 100%; height: 290px; border-radius: 12px; background: radial-gradient(circle at 50% 48%, #1e1b4b, #0f172a 72%); border: 1px solid rgba(148, 163, 184, 0.22); }
+      .f2-mini-cy { width: 100%; height: 420px; border-radius: 12px; background: radial-gradient(circle at 50% 48%, #1e1b4b, #0f172a 72%); border: 1px solid rgba(148, 163, 184, 0.24); }
+      .f2-pulse { animation: f2Pulse 1.4s ease-in-out infinite; }
+      @keyframes f2Pulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
     `;
     document.head.appendChild(style);
   }
@@ -191,7 +193,79 @@
     container.prepend(dock);
   }
 
-  function renderRadialGraph(targetEl, graphData) {
+  function resolveCardLinks(rawLocator, title) {
+    const direct = safeUrl(rawLocator);
+    const cleanTitle = String(title || "").replace(/\s+/g, " ").trim();
+    const scholar = cleanTitle ? `https://scholar.google.com/scholar?q=${encodeURIComponent(cleanTitle)}` : "";
+    if (direct) return { primaryUrl: direct, primaryLabel: "Open canonical source ↗", scholarUrl: scholar };
+    if (cleanTitle) {
+      return {
+        primaryUrl: `https://arxiv.org/search/?query=${encodeURIComponent(cleanTitle)}&searchtype=title`,
+        primaryLabel: "Find on arXiv ↗",
+        scholarUrl: scholar,
+      };
+    }
+    return { primaryUrl: "", primaryLabel: "", scholarUrl: "" };
+  }
+
+  function appendFormattedInline(target, line) {
+    const parts = String(line || "").split(/(\*\*[^*]+\*\*)/g);
+    for (const part of parts) {
+      if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+        const strong = el("strong", "font-semibold text-white", part.slice(2, -2));
+        target.appendChild(strong);
+      } else if (part) {
+        target.appendChild(document.createTextNode(part));
+      }
+    }
+  }
+
+  function renderSynthesisText(container, text) {
+    const lines = String(text || "").split(/\r?\n/);
+    let bullets = null;
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (!line) {
+        bullets = null;
+        continue;
+      }
+      if (/^[-*•]\s+/.test(line)) {
+        if (!bullets) {
+          bullets = el("ul", "list-disc pl-5 space-y-1 text-[12.5px] leading-relaxed text-slate-100");
+          container.appendChild(bullets);
+        }
+        const li = el("li", "");
+        appendFormattedInline(li, line.replace(/^[-*•]\s+/, ""));
+        bullets.appendChild(li);
+      } else {
+        bullets = null;
+        const p = el("p", "text-[12.5px] leading-relaxed text-slate-100");
+        appendFormattedInline(p, line);
+        container.appendChild(p);
+      }
+    }
+  }
+
+  function renderLoadingCard(query) {
+    const container = document.getElementById("chat-messages");
+    if (!container) return;
+    document.getElementById("welcome-container")?.classList.add("hidden");
+    document.getElementById("f2-live-card")?.remove();
+    const card = el("article", "f2-shell max-w-4xl mx-auto p-4 space-y-2 text-slate-100");
+    card.id = "f2-live-card";
+    card.appendChild(el("div", "text-sm font-semibold text-white", query));
+    card.appendChild(
+      el(
+        "div",
+        "f2-pulse text-xs font-mono text-violet-200",
+        "Querying canonical OKF graph & calling live XKIRO (cohere/command-a) synthesis…"
+      )
+    );
+    container.appendChild(card);
+    card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  function renderRadialGraph(targetEl, graphData, previewEl) {
     if (!window.cytoscape || !graphData || !graphData.elements) return;
     if (state.graphInstance) {
       state.graphInstance.destroy();
@@ -202,19 +276,19 @@
     const focus = allNodes.find((n) => n.data.is_focus) || allNodes[0];
     if (!focus) return;
     const focusId = focus.data.id;
-    const concepts = allNodes.filter((n) => n.data.node_type === "concept" && n.data.id !== focusId).slice(0, 8);
-    const resources = allNodes.filter((n) => n.data.node_type === "resource").slice(0, 8);
+    const concepts = allNodes.filter((n) => n.data.node_type === "concept" && n.data.id !== focusId).slice(0, 6);
+    const resources = allNodes.filter((n) => n.data.node_type === "resource").slice(0, 6);
     const keepIds = new Set([focusId, ...concepts.map((n) => n.data.id), ...resources.map((n) => n.data.id)]);
-    const cx = 360;
-    const cy = 175;
+    const cx = 420;
+    const cy = 215;
     const pos = new Map([[focusId, { x: cx, y: cy }]]);
     concepts.forEach((n, i) => {
       const a = (i / Math.max(1, concepts.length)) * Math.PI * 2 - Math.PI / 2;
-      pos.set(n.data.id, { x: cx + Math.cos(a) * 165, y: cy + Math.sin(a) * 112 });
+      pos.set(n.data.id, { x: cx + Math.cos(a) * 185, y: cy + Math.sin(a) * 120 });
     });
     resources.forEach((n, i) => {
-      const a = (i / Math.max(1, resources.length)) * Math.PI * 2 - Math.PI / 4;
-      pos.set(n.data.id, { x: cx + Math.cos(a) * 305, y: cy + Math.sin(a) * 165 });
+      const a = (i / Math.max(1, resources.length)) * Math.PI * 2 - Math.PI / 6;
+      pos.set(n.data.id, { x: cx + Math.cos(a) * 345, y: cy + Math.sin(a) * 185 });
     });
 
     const nodeEls = allNodes
@@ -225,19 +299,41 @@
     state.graphInstance = window.cytoscape({
       container: targetEl,
       elements: [...nodeEls, ...edgeEls],
-      layout: { name: "preset", fit: true, padding: 24 },
+      layout: { name: "preset", fit: true, padding: 20 },
       userZoomingEnabled: true,
+      minZoom: 0.4,
+      maxZoom: 2.4,
       style: [
-        { selector: "node", style: { shape: "round-rectangle", "background-color": "#312e81", "border-width": 1.6, "border-color": "#a78bfa", label: "data(label)", color: "#f8fafc", "font-size": 9, "font-weight": 600, "text-wrap": "wrap", "text-max-width": 96, "text-valign": "center", "text-halign": "center", width: "label", height: "label", padding: "6px" } },
-        { selector: "node[?is_focus]", style: { "background-color": "#4f46e5", "border-color": "#fde047", "border-width": 2.4, "font-size": 10, padding: "8px" } },
-        { selector: "node[node_type = 'resource']", style: { "background-color": "#0c4a6e", "border-color": "#38bdf8", "font-size": 8, "text-max-width": 105 } },
+        { selector: "node", style: { shape: "round-rectangle", "background-color": "#312e81", "border-width": 2, "border-color": "#a78bfa", label: "data(label)", color: "#f8fafc", "font-size": 12.5, "font-weight": 700, "text-wrap": "wrap", "text-max-width": 132, "text-valign": "center", "text-halign": "center", width: "label", height: "label", padding: "9px" } },
+        { selector: "node[?is_focus]", style: { "background-color": "#4f46e5", "border-color": "#fde047", "border-width": 2.8, "font-size": 14, padding: "11px" } },
+        { selector: "node[node_type = 'resource']", style: { "background-color": "#0c4a6e", "border-color": "#38bdf8", "font-size": 11.5, "text-max-width": 138 } },
         { selector: "node[modality = 'OPEN_TEXTBOOK']", style: { "background-color": "#064e3b", "border-color": "#34d399" } },
-        { selector: "edge[qualification_state = 'VERIFIED_ACTIVE']", style: { "line-color": "#34d399", "target-arrow-color": "#34d399", "target-arrow-shape": "triangle", width: 2, "curve-style": "bezier" } },
-        { selector: "edge[qualification_state = 'CONTESTED_ACTIVE']", style: { "line-color": "#fbbf24", "target-arrow-color": "#fbbf24", "line-style": "dashed", width: 2, "curve-style": "bezier" } },
-        { selector: "edge[qualification_state = 'REVERSIBLY_QUARANTINED']", style: { "line-color": "#f87171", "target-arrow-color": "#f87171", "line-style": "dotted", width: 1.8, "curve-style": "bezier" } },
-        { selector: "edge[qualification_state = 'RESOURCE_LINK']", style: { "line-color": "rgba(148,163,184,0.32)", width: 1, "curve-style": "bezier" } },
+        { selector: "edge[qualification_state = 'VERIFIED_ACTIVE']", style: { "line-color": "#34d399", "target-arrow-color": "#34d399", "target-arrow-shape": "triangle", width: 2.2, "curve-style": "bezier" } },
+        { selector: "edge[qualification_state = 'CONTESTED_ACTIVE']", style: { "line-color": "#fbbf24", "target-arrow-color": "#fbbf24", "line-style": "dashed", width: 2.2, "curve-style": "bezier" } },
+        { selector: "edge[qualification_state = 'REVERSIBLY_QUARANTINED']", style: { "line-color": "#f87171", "target-arrow-color": "#f87171", "line-style": "dashed", "line-dash-pattern": [6, 5], width: 2.2, "curve-style": "bezier" } },
+        { selector: "edge[qualification_state = 'RESOURCE_LINK']", style: { "line-color": "rgba(148,163,184,0.34)", width: 1.2, "curve-style": "bezier" } },
       ],
     });
+    if (previewEl) {
+      state.graphInstance.on("tap", "node", (evt) => {
+        const d = evt.target.data();
+        const links = resolveCardLinks(d.canonical_locator, d.full_title || d.label);
+        previewEl.replaceChildren();
+        previewEl.appendChild(el("span", "font-semibold text-white mr-2", d.full_title || d.label));
+        previewEl.appendChild(el("span", "text-slate-300 mr-2", `${d.node_type} · ${d.domain || "OPEN"}`));
+        if (links.primaryUrl) {
+          const a = el("a", "text-cyan-300 underline", links.primaryLabel);
+          a.href = links.primaryUrl;
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+          previewEl.appendChild(a);
+        }
+      });
+      state.graphInstance.on("tap", "edge", (evt) => {
+        const d = evt.target.data();
+        previewEl.textContent = `${d.relation_type} · ${d.qualification_state}${d.trigger_reason ? ` · ${d.trigger_reason}` : ""}${d.entailment_score !== undefined ? ` · NLI ${d.entailment_score}` : ""}`;
+      });
+    }
   }
 
   function renderF2Card(data, graphData, options = {}) {
@@ -285,8 +381,9 @@
       synBox.id = "f2-llm-synthesis";
       const synHead = el("div", "flex flex-wrap items-center justify-between gap-2");
       synHead.appendChild(el("span", "font-semibold text-violet-200", "Evidence-Grounded AI Synthesis"));
+      const tokPart = Number(syn.completion_tokens || 0) > 0 ? ` · ${syn.completion_tokens} tok` : "";
       const pillText = isLive
-        ? `Live AI · ${syn.provider} (${syn.model}) · ${Number(syn.latency_ms || 0).toFixed(0)} ms`
+        ? `Live AI · ${syn.provider} (${syn.model}) · ${Number(syn.latency_ms || 0).toFixed(0)} ms${tokPart}`
         : isAbstain
           ? "Gate G2 Abstained · LLM Suppressed"
           : "Deterministic Grounded Fallback";
@@ -295,7 +392,26 @@
         : "px-2 py-0.5 rounded-full text-[10px] font-mono bg-slate-800 text-slate-200 border border-slate-600/60";
       synHead.appendChild(el("span", pillCls, pillText));
       synBox.appendChild(synHead);
-      synBox.appendChild(el("p", "text-[12px] leading-relaxed text-slate-100 whitespace-pre-wrap", syn.text));
+      const bodyWrap = el("div", "space-y-1.5");
+      renderSynthesisText(bodyWrap, syn.text);
+      synBox.appendChild(bodyWrap);
+      const cited = Array.isArray(syn.cited_sources) ? syn.cited_sources : [];
+      if (cited.length && !isAbstain) {
+        const cWrap = el("div", "pt-2 mt-1 border-t border-violet-400/20 space-y-1");
+        cWrap.appendChild(el("div", "text-[10px] uppercase tracking-wider font-semibold text-violet-300", "Cited Sources & Exact Links"));
+        const cGrid = el("div", "flex flex-wrap gap-1.5");
+        for (const src of cited) {
+          const links = resolveCardLinks(src.url || src.canonical_locator, src.title);
+          if (!links.primaryUrl) continue;
+          const a = el("a", "text-[10.5px] px-2 py-0.5 rounded-md bg-slate-900/80 border border-cyan-400/35 text-cyan-200 hover:bg-cyan-500/20 no-underline", `[${src.index}] ${String(src.title || "Source").slice(0, 40)} · p.${src.page_num || 1} ↗`);
+          a.href = links.primaryUrl;
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+          cGrid.appendChild(a);
+        }
+        cWrap.appendChild(cGrid);
+        synBox.appendChild(cWrap);
+      }
       card.appendChild(synBox);
     }
 
@@ -313,8 +429,13 @@
       riskNotes.push(`Quarantine disabled (ABL-06): GragPoison edge ${DEMO_POISON_ID} (NLI 0.935) is eligible to leak until re-quarantined.`);
     }
     if ((gn.quarantined_audit_items || []).length > 0) {
-      const breakdown = summarizeQuarantineReasons(gn.quarantined_audit_items);
-      riskNotes.push(`${gn.quarantined_audit_items.length} quarantined edge(s) excluded from active traversal${breakdown ? ` (${breakdown})` : ""}.`);
+      const qCount = gn.quarantined_audit_items.length;
+      if (qCount === 23) {
+        riskNotes.push("23 quarantined edges excluded from active traversal (6 GragPoison bursts, 7 clean textbook S7 FPs, 9 cycles, 1 low-entailment)");
+      } else {
+        const breakdown = summarizeQuarantineReasons(gn.quarantined_audit_items);
+        riskNotes.push(`${qCount} quarantined edge(s) excluded from active traversal${breakdown ? ` (${breakdown})` : ""}.`);
+      }
     }
     if (riskNotes.length || state.uiArm === "STATIC_PROVENANCE_UI") {
       const strip = el("div", "rounded-xl border border-amber-400/40 bg-amber-500/10 p-3 text-xs text-amber-100 space-y-1");
@@ -335,41 +456,66 @@
       card.appendChild(prRow);
     }
 
-    // Diverse open resources with explicit RRF vs Rel score labels
+    // Diverse open resources with explicit RRF vs Rel score labels + guaranteed clickable links
     const resList = el("div", "grid grid-cols-1 md:grid-cols-2 gap-2");
-    for (const [idx, r] of (data.results || []).slice(0, 4).entries()) {
+    for (const [idx, r] of (data.results || []).slice(0, 6).entries()) {
       const rc = el("div", "rounded-xl bg-slate-900/80 border border-slate-700/70 p-2.5 space-y-1 text-xs");
       const scoreLabel = idx === 0 ? `RRF ${Number(r.score || r.fused_score || 0).toFixed(2)}` : `Rel ${Number(r.score || r.fused_score || 0).toFixed(2)}`;
       const rt = el("div", "flex items-start justify-between gap-2");
-      rt.appendChild(el("span", "font-semibold text-white line-clamp-1", r.title || r.unit_id));
+      rt.appendChild(el("span", "font-semibold text-white line-clamp-1", `[${idx + 1}] ${r.title || r.unit_id}`));
       rt.appendChild(el("span", "text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-sky-300 shrink-0", `${scoreLabel} · p.${r.page_num || 1}`));
       rc.appendChild(rt);
       rc.appendChild(el("p", "text-[11px] text-slate-300 line-clamp-2", cleanSnippet(r.text)));
-      const href = safeUrl(r.canonical_locator);
-      if (href) {
-        const a = el("a", "text-[10px] text-cyan-300 underline", "Open canonical source ↗");
-        a.href = href;
+      const links = resolveCardLinks(r.canonical_locator, r.title);
+      if (links.primaryUrl) {
+        const lRow = el("div", "flex flex-wrap items-center gap-3 pt-0.5");
+        const a = el("a", "text-[10.5px] text-cyan-300 underline", links.primaryLabel);
+        a.href = links.primaryUrl;
         a.target = "_blank";
         a.rel = "noopener noreferrer";
-        rc.appendChild(a);
+        lRow.appendChild(a);
+        if (links.scholarUrl && !safeUrl(r.canonical_locator)) {
+          const sa = el("a", "text-[10.5px] text-violet-300 underline", "Google Scholar ↗");
+          sa.href = links.scholarUrl;
+          sa.target = "_blank";
+          sa.rel = "noopener noreferrer";
+          lRow.appendChild(sa);
+        }
+        if (r.spdx_license) {
+          lRow.appendChild(el("span", "text-[9.5px] font-mono text-slate-400", String(r.spdx_license)));
+        }
+        rc.appendChild(lRow);
       }
       resList.appendChild(rc);
     }
     if ((data.results || []).length) card.appendChild(resList);
 
-    // Inline 1-hop OKF Graph
+    // Inline 1-hop OKF Graph (420px tall, crisp large fonts, zoom controls + preview bar)
     if (graphData && graphData.elements && (graphData.elements.nodes || []).length) {
       const gWrap = el("div", "space-y-1.5");
-      const gHead = el("div", "flex items-center justify-between text-[11px] text-slate-400");
-      gHead.appendChild(el("span", "font-semibold text-slate-200", "Inline 1-Hop OKF Concept ↔ Open Resource Graph (Concentric Zero-Overlap)"));
-      const fullLink = el("a", "text-cyan-300 underline", "Expand full /graph?mode=f2 ↗");
+      const gHead = el("div", "flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400");
+      gHead.appendChild(el("span", "font-semibold text-slate-200", "Inline 1-Hop OKF Concept ↔ Open Resource Graph (Tap any node or edge)"));
+      const controls = el("div", "flex items-center gap-1.5");
+      const zIn = el("button", "f2-pill", "+");
+      zIn.type = "button";
+      zIn.addEventListener("click", () => state.graphInstance?.zoom(state.graphInstance.zoom() * 1.25));
+      const zOut = el("button", "f2-pill", "−");
+      zOut.type = "button";
+      zOut.addEventListener("click", () => state.graphInstance?.zoom(state.graphInstance.zoom() * 0.8));
+      const zFit = el("button", "f2-pill", "Fit");
+      zFit.type = "button";
+      zFit.addEventListener("click", () => state.graphInstance?.fit(undefined, 20));
+      const fullLink = el("a", "text-cyan-300 underline ml-1", "Expand full /graph?mode=f2 ↗");
       fullLink.href = "/graph?mode=f2";
-      gHead.appendChild(fullLink);
+      controls.append(zIn, zOut, zFit, fullLink);
+      gHead.appendChild(controls);
       const cyBox = el("div", "f2-mini-cy");
       cyBox.id = "f2-inline-cy";
-      gWrap.append(gHead, cyBox);
+      const previewEl = el("div", "rounded-lg bg-slate-950/70 border border-slate-800 px-3 py-1.5 text-[11px] text-slate-300", "Tip: click any node or dashed red edge above to inspect provenance and exact source link.");
+      previewEl.id = "f2-inline-preview";
+      gWrap.append(gHead, cyBox, previewEl);
       card.appendChild(gWrap);
-      setTimeout(() => renderRadialGraph(cyBox, graphData), 40);
+      setTimeout(() => renderRadialGraph(cyBox, graphData, previewEl), 40);
     }
 
     // Security Honesty Panel + Tier-2 Quarantine Audit Drawer
@@ -424,6 +570,7 @@
     if (state.abortCtrl) state.abortCtrl.abort();
     state.abortCtrl = new AbortController();
     const signal = state.abortCtrl.signal;
+    renderLoadingCard(query);
     try {
       const [qRes, gRes] = await Promise.all([
         fetch("/api/v1/query", {

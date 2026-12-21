@@ -110,6 +110,17 @@ function recordVerifiedSession(principal) {
   }
 }
 
+function hasClientSessionHint() {
+  return Boolean(
+    window.archipelagoUserId ||
+    cachedAccessToken ||
+    readCookie("archipelago_csrf") ||
+    sessionStorage.getItem(AUTH_ME_CACHE_KEY) ||
+    localStorage.getItem("archipelago_local_user")
+  );
+}
+window.archipelagoHasSessionHint = hasClientSessionHint;
+
 async function passiveSessionRecheck({ force = false } = {}) {
   if (isHandlingLogout || isPageUnloading || document.visibilityState === "hidden") return;
   if (passiveCheckInFlight) return;
@@ -122,13 +133,7 @@ async function passiveSessionRecheck({ force = false } = {}) {
   try {
     const { config } = await window.archipelagoAuthReady;
     if (!config || config.required === false) return;
-    const hasVisibleAuthUi = Boolean(
-      window.archipelagoUserId ||
-      document.querySelector("#archipelago-role-navigation") ||
-      document.querySelector("#user-profile-badge") ||
-      sessionStorage.getItem(AUTH_ME_CACHE_KEY)
-    );
-    if (!hasVisibleAuthUi) return;
+    if (!hasClientSessionHint()) return;
     const response = await fetch("/api/auth/me", {
       cache: "no-store",
       credentials: "same-origin",
@@ -158,12 +163,7 @@ async function sendUserInteractionKeepalive() {
   if (keepaliveInFlight) return;
   const now = Date.now();
   if (now - lastKeepaliveAt < USER_KEEPALIVE_MIN_GAP_MS) return;
-  const hasSession = Boolean(
-    window.archipelagoUserId ||
-    document.querySelector("#user-profile-badge") ||
-    sessionStorage.getItem(AUTH_ME_CACHE_KEY)
-  );
-  if (!hasSession) return;
+  if (!hasClientSessionHint()) return;
   lastKeepaliveAt = now;
   keepaliveInFlight = true;
   const controller = new AbortController();
@@ -622,6 +622,8 @@ if (window.location.pathname === "/chat") {
 window.archipelagoRequireSession = async () => {
   const { config, supabase } = await window.archipelagoAuthReady;
   if (config?.required === false) return null;
+  const currentPath = window.location.pathname.replace(/\/$/, "") || "/";
+  if (OPEN_PATHS.has(currentPath) && !hasClientSessionHint()) return null;
   let verificationUnavailable = false;
   try {
     let session = null;
@@ -692,6 +694,8 @@ window.archipelagoMountNavigation = async () => {
   let principal = null;
   {
     await window.archipelagoAuthReady;
+    const currentPath = window.location.pathname.replace(/\/$/, "") || "/";
+    if (OPEN_PATHS.has(currentPath) && !hasClientSessionHint()) return;
     try {
       const response = await fetch("/api/auth/me", { credentials: "same-origin" });
       if (response.ok) {

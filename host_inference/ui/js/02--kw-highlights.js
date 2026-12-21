@@ -157,7 +157,12 @@ import { state } from './00-state.js';
         }
 
         // Dynamically load full Pearson manifest with all slugs and doc_ ids (no subscriptionId stored client-side).
-        if (typeof window !== 'undefined' && typeof fetch === 'function') {
+        const _hasAuthHint = typeof window !== 'undefined' && Boolean(
+            window.archipelagoUserId ||
+            window.archipelagoHasSessionHint?.() ||
+            (typeof document !== 'undefined' && document.cookie.includes('archipelago_csrf='))
+        );
+        if (_hasAuthHint && typeof fetch === 'function') {
         fetch('/data/catalogs/pearson_bookshelf.json').then(r => r.json()).then(data => {
             if (data && data.books) {
                 for (const b of data.books) {
