@@ -82,7 +82,30 @@ def test_f2_epoch_query_quarantine_reset_and_okf_graph(demo_client) -> None:
         },
     )
     assert ood.status_code == 200
-    assert ood.get_json()["sufficiency"]["verdict"] == "INSUFFICIENT_ABSTAIN"
+    od_json = ood.get_json()
+    assert od_json["ui_badge"] == "CORPUS_GAP"
+    assert od_json["sufficiency"]["verdict"] == "INSUFFICIENT_ABSTAIN"
+    assert od_json["llm_synthesis"]["status"] == "ABSTAINED_GATE_G2"
+    assert "0 open resources" in od_json["cpu_trigger_summary"]
+    assert "LLM suppressed" in od_json["cpu_trigger_summary"]
+    assert "0.5966" not in od_json["cpu_trigger_summary"]
+
+    time.sleep(0.08)
+    nei = demo_client.post(
+        "/api/v1/query",
+        json={
+            "query": "Exact FDA medical device clearance number for B-Tree Indexing firmware inside implanted cardiac pacemakers",
+            "session_id": sid,
+        },
+    )
+    assert nei.status_code == 200
+    nei_json = nei.get_json()
+    assert nei_json["ui_badge"] == "INSUFFICIENT_SUPPORT"
+    assert nei_json["coverage"]["coverage_class"] == "PARTIAL"
+    assert nei_json["coverage"]["inventory_resource_count"] > 0
+    assert nei_json["sufficiency"]["p_sufficient"] < 0.56
+    assert nei_json["llm_synthesis"]["status"] == "ABSTAINED_GATE_G2"
+    assert "LLM suppressed" in nei_json["cpu_trigger_summary"]
 
     time.sleep(0.08)
     q1 = demo_client.post(

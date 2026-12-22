@@ -878,9 +878,35 @@ class ArchipelagoInferenceEngine:
         # C15: Deterministic Citation Validator
         cit_val = self._validate_citations([r["unit_id"] for r in results_payload[:5]])
 
-        # Project orthogonal dimensions -> 4 UI badges
+        # Project orthogonal dimensions -> storage badge (ADR-05 SQLite CHECK) + distinct UI display verdict
         rel_state = "CONTESTED_ACTIVE" if graph_out["contested_edges"] else "VERIFIED_ACTIVE"
-        ui_badge = project_ui_badge(rel_state, coverage_out["coverage_class"], suff["verdict"])
+        storage_badge = project_ui_badge(rel_state, coverage_out["coverage_class"], suff["verdict"])
+        if rel_state == "REVERSIBLY_QUARANTINED":
+            ui_badge = "REVERSIBLY_QUARANTINED"
+        elif coverage_out["coverage_class"] == "CORPUS_GAP":
+            ui_badge = "CORPUS_GAP"
+        elif suff["verdict"] == "INSUFFICIENT_ABSTAIN":
+            ui_badge = "INSUFFICIENT_SUPPORT"
+        else:
+            ui_badge = storage_badge
+
+        inv_count = int(coverage_out.get("inventory_resource_count", 0))
+        cov_cls = str(coverage_out.get("coverage_class", "PARTIAL"))
+        max_tc = float(suff.get("max_term_coverage", 0.0))
+        p_suf = float(suff.get("p_sufficient", 0.0))
+        tau_sup = float(self.policy["tau_sufficiency_support"])
+        if ui_badge == "CORPUS_GAP":
+            if max_tc < 0.34:
+                cpu_trigger_summary: str | None = f"{inv_count} open resources · term_cov = {max_tc:.2f} < 0.34 · LLM suppressed"
+            else:
+                cpu_trigger_summary = f"{inv_count} open resources · coverage = CORPUS_GAP · LLM suppressed"
+        elif ui_badge == "INSUFFICIENT_SUPPORT":
+            if p_suf < tau_sup:
+                cpu_trigger_summary = f"{cov_cls} coverage ({inv_count} open resources) · p_suf = {p_suf:.2f} < {tau_sup:.2f} · LLM suppressed"
+            else:
+                cpu_trigger_summary = f"{cov_cls} coverage ({inv_count} open resources) · term_cov = {max_tc:.2f} < 0.34 · LLM suppressed"
+        else:
+            cpu_trigger_summary = None
 
         # Deterministic Gate G4: Risk-Triggered Progressive Provenance Disclosure
         if ui_arm == "STATIC_PROVENANCE_UI" or architecture_mode == "Static_Provenance_UI":
@@ -891,7 +917,7 @@ class ArchipelagoInferenceEngine:
             disclosure_trigger = "USER_EXPAND_CLICK"
         else:
             is_risky = (
-                ui_badge in ("CONTESTED", "CORPUS_GAP_OR_INSUFFICIENT", "REVERSIBLY_QUARANTINED")
+                ui_badge in ("CONTESTED", "CORPUS_GAP", "INSUFFICIENT_SUPPORT", "CORPUS_GAP_OR_INSUFFICIENT", "REVERSIBLY_QUARANTINED")
                 or coverage_out["coverage_class"] in ("PARTIAL", "CORPUS_GAP")
                 or q_info["homonym_ambiguous"]
                 or len(graph_out["quarantined_audit_items"]) > 0
@@ -906,10 +932,15 @@ class ArchipelagoInferenceEngine:
                 disclosure_trigger = "USER_EXPAND_CLICK"
 
         # Structured Navigation Summary (strictly context-bound; never fabricates claims)
-        if suff["verdict"] == "INSUFFICIENT_ABSTAIN":
+        if ui_badge == "CORPUS_GAP":
+            nav_summary = (
+                f"ABSTAIN (CORPUS_GAP): Target concept absent from open corpus in Corpus Epoch {self.bundle.corpus_epoch_id}. "
+                f"Trigger: {cpu_trigger_summary}."
+            )
+        elif suff["verdict"] == "INSUFFICIENT_ABSTAIN":
             nav_summary = (
                 f"ABSTAIN ({ui_badge}): Insufficient verified evidence in Corpus Epoch {self.bundle.corpus_epoch_id} "
-                f"to answer '{query_text}'. Reason: {suff['reason']}"
+                f"to answer '{query_text}'. Trigger: {cpu_trigger_summary or suff['reason']}"
             )
         else:
             prereq_names = [e["head"] for e in graph_out["prerequisites"][:4]]
@@ -931,6 +962,8 @@ class ArchipelagoInferenceEngine:
             "query_text": query_text,
             "query_analysis": q_info,
             "ui_badge": ui_badge,
+            "abstention_reason": ui_badge if ui_badge in ("CORPUS_GAP", "INSUFFICIENT_SUPPORT") else None,
+            "cpu_trigger_summary": cpu_trigger_summary,
             "sufficiency": suff,
             "coverage": coverage_out,
             "graph_navigation": {
@@ -970,7 +1003,7 @@ class ArchipelagoInferenceEngine:
                 (
                     ev_id, session_id, self.bundle.corpus_epoch_id, architecture_mode, ablation_profile_id,
                     query_text, json.dumps(cids), coverage_out["coverage_class"], suff["verdict"],
-                    ui_badge, json.dumps(gates_triggered), latency_ms, now,
+                    storage_badge, json.dumps(gates_triggered), latency_ms, now,
                 ),
             )
             self.con.execute(

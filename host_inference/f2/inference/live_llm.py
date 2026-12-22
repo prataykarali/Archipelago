@@ -41,6 +41,7 @@ MAX_PASSAGES_FOR_CONTEXT = 6
 MAX_PASSAGE_CHARS = 560
 MAX_QUERY_CHARS_FOR_PROMPT = 320
 ABSTENTION_BADGE = "CORPUS_GAP_OR_INSUFFICIENT"
+ABSTENTION_BADGES = frozenset({ABSTENTION_BADGE, "CORPUS_GAP", "INSUFFICIENT_SUPPORT"})
 HTTP_OK = 200
 MS_PER_SECOND = 1000.0
 HTML_TAG_RE = re.compile(r"<[^>]+>")
@@ -282,15 +283,29 @@ def _call_provider(
 def synthesize_f2_answer(result: dict[str, Any]) -> dict[str, Any]:
     """Synthesize a live, evidence-grounded F2 answer via XKIRO -> NVIDIA NIM."""
     evidence_block, cited_sources = _build_evidence_and_sources(result)
-    if result.get("ui_badge") == ABSTENTION_BADGE:
+    badge = str(result.get("ui_badge") or "")
+    suf_verdict = str((result.get("sufficiency") or {}).get("verdict") or "")
+    if badge in ABSTENTION_BADGES or suf_verdict == "INSUFFICIENT_ABSTAIN":
+        if badge == "CORPUS_GAP":
+            abstain_text = (
+                "Gate G2 abstained (CORPUS_GAP) — target concept is absent from the "
+                "235-record open corpus; live LLM generation suppressed to prevent hallucinated citations."
+            )
+        elif badge == "INSUFFICIENT_SUPPORT":
+            abstain_text = (
+                "Gate G2 abstained (INSUFFICIENT_SUPPORT) — in-domain records exist, "
+                "but retrieved context falls below the CPU sufficiency gate; live LLM generation suppressed."
+            )
+        else:
+            abstain_text = (
+                "Gate G2 abstained (INSUFFICIENT_ABSTAIN) — live LLM generation "
+                "suppressed to prevent hallucinated citations."
+            )
         return {
             "status": "ABSTAINED_GATE_G2",
             "provider": "none",
             "model": None,
-            "text": (
-                "Gate G2 abstained (INSUFFICIENT_ABSTAIN) — live LLM generation "
-                "suppressed to prevent hallucinated citations."
-            ),
+            "text": abstain_text,
             "grounded": True,
             "latency_ms": 0.0,
             "completion_tokens": 0,

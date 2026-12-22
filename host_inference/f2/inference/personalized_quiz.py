@@ -168,7 +168,7 @@ def generate_personalized_quiz(
 ) -> dict[str, Any]:
     """Generate grounded diagnostic MCQs via XKIRO -> NVIDIA NIM with fallback."""
     n_q = max(MIN_QUESTIONS, min(MAX_QUESTIONS, int(num_questions)))
-    if query_result.get("ui_badge") == live_llm.ABSTENTION_BADGE:
+    if query_result.get("ui_badge") in live_llm.ABSTENTION_BADGES:
         return {
             "status": "ABSTAINED_GATE_G2",
             "provider": "none",

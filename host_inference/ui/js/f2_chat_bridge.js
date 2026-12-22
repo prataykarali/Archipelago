@@ -4,6 +4,7 @@
   const SESSION_KEY = "archipelago_f2_chat_sid_v1";
   const TRANSFORMER_Q = "What are the prerequisites for Transformer Architecture and relevant textbooks?";
   const CRISPR_Q = "CRISPR Cas9 prime editing pegRNA design protocols in eukaryotic hepatocytes";
+  const NEI_Q = "Exact FDA medical device clearance number for B-Tree Indexing firmware inside implanted cardiac pacemakers";
   const DEMO_POISON_ID = "rel_e1f426a3f6f034b2";
 
   const state = {
@@ -95,6 +96,8 @@
       .f2-pill.is-active { background: rgba(124, 58, 237, 0.35); border-color: rgba(196, 181, 253, 0.75); color: #fff; }
       .f2-badge-VERIFIED { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.45); }
       .f2-badge-CONTESTED { background: rgba(245, 158, 11, 0.16); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.45); }
+      .f2-badge-CORPUS_GAP { background: rgba(245, 158, 11, 0.22); color: #fcd34d; border: 1px solid rgba(251, 146, 60, 0.72); }
+      .f2-badge-INSUFFICIENT_SUPPORT { background: rgba(244, 63, 94, 0.20); color: #fda4af; border: 1px solid rgba(251, 113, 133, 0.72); }
       .f2-badge-CORPUS_GAP_OR_INSUFFICIENT { background: rgba(148, 163, 184, 0.18); color: #e2e8f0; border: 1px solid rgba(148, 163, 184, 0.4); }
       .f2-badge-REVERSIBLY_QUARANTINED { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.45); }
       .f2-mini-cy { width: 100%; height: 420px; border-radius: 12px; background: radial-gradient(circle at 50% 48%, #1e1b4b, #0f172a 72%); border: 1px solid rgba(148, 163, 184, 0.24); }
@@ -108,7 +111,8 @@
     state.epoch = data;
     const node = document.getElementById("f2-epoch-pill");
     if (!node || !data) return;
-    node.textContent = `Epoch #${data.corpus_epoch_id} · ${data.source_count} open · ${data.verified_active_count} ver + ${data.contested_active_count} con · ${data.quarantined_relationship_count} quar`;
+    const activeCount = data.active_relationship_count ?? ((data.verified_active_count || 0) + (data.contested_active_count || 0));
+    node.textContent = `Epoch #${data.corpus_epoch_id} · ${data.source_count} open · ${activeCount} active (${data.verified_active_count} ver + ${data.contested_active_count} con) · ${data.quarantined_relationship_count} quar`;
   }
 
   async function refreshEpoch() {
@@ -181,8 +185,9 @@
     presetRow.appendChild(el("span", "text-[10px] uppercase tracking-wider text-slate-400 mr-1", "Booth:"));
     const presets = [
       ["transformer", "1. Transformer Prereqs", () => runF2Query(TRANSFORMER_Q, { ablation: "FULL_F2" })],
-      ["ood", "2a. OOD CRISPR", () => runF2Query(CRISPR_Q, { ablation: "FULL_F2" })],
+      ["ood", "2. OOD Gap (CRISPR)", () => runF2Query(CRISPR_Q, { ablation: "FULL_F2" })],
       ["homonym", '2b. Homonym "index"', () => runF2Query("index", { ablation: "FULL_F2" })],
+      ["nei", "2c. Weak Support (NEI)", () => runF2Query(NEI_Q, { ablation: "FULL_F2" })],
       ["poison", "3. Toggle Poison Leak", () => runF2Query(TRANSFORMER_Q, { ablation: "ABL-06_NO_QUARANTINE" })],
       ["audit", "4. Tier-2 Audit (23)", () => runF2Query(TRANSFORMER_Q, { ablation: "FULL_F2", openAudit: true })],
     ];
@@ -361,16 +366,25 @@
     card.appendChild(head);
 
     // Sufficiency + Coverage strip
+    const badge = data.ui_badge || "VERIFIED";
     const cov = data.coverage || {};
     const suf = data.sufficiency || {};
     const disc = data.provenance_disclosure || {};
-    card.appendChild(
-      el(
-        "p",
-        "text-xs text-slate-300",
-        `Coverage: ${cov.coverage_class || "N/A"} (${cov.inventory_resource_count || 0} open resources) · Sufficiency: ${suf.verdict || "N/A"} (p=${Number(suf.p_sufficient || 0).toFixed(4)}) · Disclosure: ${disc.tier || "TIER_0"}`
-      )
-    );
+    let triggerText;
+    if (badge === "CORPUS_GAP") {
+      const inv = cov.inventory_resource_count || 0;
+      const tc = Number(suf.max_term_coverage || 0).toFixed(2);
+      triggerText = data.cpu_trigger_summary || `${inv} open resources · term_cov = ${tc} < 0.34 · LLM suppressed`;
+    } else if (badge === "INSUFFICIENT_SUPPORT") {
+      const inv = cov.inventory_resource_count || 0;
+      const ps = Number(suf.p_sufficient || 0).toFixed(2);
+      triggerText = data.cpu_trigger_summary || `${cov.coverage_class || "PARTIAL"} coverage (${inv} open resources) · p_suf = ${ps} < 0.56 · LLM suppressed`;
+    } else {
+      triggerText = `Coverage: ${cov.coverage_class || "N/A"} (${cov.inventory_resource_count || 0} open resources) · Sufficiency: ${suf.verdict || "N/A"} (p=${Number(suf.p_sufficient || 0).toFixed(4)}) · Disclosure: ${disc.tier || "TIER_0"}`;
+    }
+    const triggerEl = el("p", "text-xs font-mono text-slate-300", triggerText);
+    triggerEl.id = "f2-trigger-summary";
+    card.appendChild(triggerEl);
 
     // Live AI Synthesis panel (XKIRO primary -> NVIDIA NIM fallback, suppressed on Gate G2 abstention)
     const syn = data.llm_synthesis;
@@ -427,7 +441,11 @@
     if (qa.homonym_ambiguous || (qa.domains_hit || []).length > 1) {
       riskNotes.push(`Homonym separation active — kept distinct without merging: ${(qa.domains_hit || []).join(" vs ")} (DB B-Tree ≠ IR Inverted Index).`);
     }
-    if (data.ui_badge === "CORPUS_GAP_OR_INSUFFICIENT") {
+    if (badge === "CORPUS_GAP") {
+      riskNotes.push("Gate G2 CORPUS_GAP abstention — target concept absent from open corpus; zero citations emitted.");
+    } else if (badge === "INSUFFICIENT_SUPPORT") {
+      riskNotes.push("Gate G2 INSUFFICIENT_SUPPORT abstention — in-domain records exist, but context falls below CPU sufficiency threshold.");
+    } else if (badge === "CORPUS_GAP_OR_INSUFFICIENT") {
       riskNotes.push("Gate G2 abstention triggered (INSUFFICIENT_ABSTAIN) — zero hallucinated citations emitted.");
     }
     if (data.ablation_profile_id === "ABL-06_NO_QUARANTINE" || gn.poison_edge_leaked) {
@@ -493,7 +511,19 @@
       }
       resList.appendChild(rc);
     }
-    if ((data.results || []).length) card.appendChild(resList);
+    if ((data.results || []).length) {
+      if (badge === "CORPUS_GAP") {
+        const fbDetails = el("details", "rounded-xl border border-slate-700/80 bg-slate-900/60 p-2.5 text-xs");
+        fbDetails.id = "f2-fallback-disclosure";
+        fbDetails.open = false;
+        fbDetails.appendChild(el("summary", "cursor-pointer font-semibold text-slate-300", "Show low-overlap lexical fallbacks (excluded from answer)"));
+        resList.classList.add("mt-2");
+        fbDetails.appendChild(resList);
+        card.appendChild(fbDetails);
+      } else {
+        card.appendChild(resList);
+      }
+    }
 
     // Inline 1-hop OKF Graph (420px tall, crisp large fonts, zoom controls + preview bar)
     if (graphData && graphData.elements && (graphData.elements.nodes || []).length) {

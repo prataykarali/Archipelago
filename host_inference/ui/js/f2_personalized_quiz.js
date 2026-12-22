@@ -220,7 +220,7 @@
   }
 
   function mount(card, data, sid) {
-    if (!card || !data || data.ui_badge === "CORPUS_GAP_OR_INSUFFICIENT") return;
+    if (!card || !data || ["CORPUS_GAP_OR_INSUFFICIENT", "CORPUS_GAP", "INSUFFICIENT_SUPPORT"].includes(data.ui_badge)) return;
     if (card.querySelector("#f2-quiz-section")) return;
     const topic = data.query_text || "Transformer Architecture";
 

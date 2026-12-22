@@ -46,12 +46,13 @@ def _mock_response(status_code: int, content: str) -> MagicMock:
 
 
 @pytest.mark.unit
-def test_gate_g2_abstention_suppresses_llm(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("badge", ["CORPUS_GAP_OR_INSUFFICIENT", "CORPUS_GAP", "INSUFFICIENT_SUPPORT"])
+def test_gate_g2_abstention_suppresses_llm(monkeypatch: pytest.MonkeyPatch, badge: str) -> None:
     """Abstained queries must never invoke external LLM providers."""
     mock_post = MagicMock()
     monkeypatch.setattr(live_llm.requests, "post", mock_post)
     monkeypatch.setenv("XKIRO_API_KEY", "test-xkiro")
-    res = live_llm.synthesize_f2_answer({"ui_badge": "CORPUS_GAP_OR_INSUFFICIENT"})
+    res = live_llm.synthesize_f2_answer({"ui_badge": badge})
     assert res["status"] == "ABSTAINED_GATE_G2"
     assert res["provider"] == "none"
     mock_post.assert_not_called()
