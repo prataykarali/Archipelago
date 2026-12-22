@@ -44,6 +44,7 @@ _NO_CACHE_ASSET_SUFFIXES = (
     "04-start-new-chat.js",
     "06-header-video-layer-disabled.css",
     "13-d11-b-ux-readability.css",
+    "14-d12-ui-3d.css",
 )
 
 

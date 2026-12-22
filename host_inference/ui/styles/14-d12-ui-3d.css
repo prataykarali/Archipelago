@@ -76,7 +76,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.45rem;
+  gap: 0.25rem;
 }
 
 .welcome-avatar-label,
@@ -97,15 +97,14 @@
 }
 
 #welcome-avatar.welcome-avatar {
-  --avatar-size: 8.25rem !important;
-  width: 8.25rem !important;
-  height: 8.25rem !important;
-  border: 2.5px solid rgba(216, 180, 254, 0.95) !important;
+  --avatar-size: 4rem !important;
+  width: 4rem !important;
+  height: 4rem !important;
+  border: 2px solid rgba(216, 180, 254, 0.95) !important;
   box-shadow:
-    0 0 0 2px rgba(139, 92, 246, 0.35),
-    0 0 26px rgba(168, 85, 247, 0.56),
-    0 0 52px rgba(139, 92, 246, 0.3),
-    inset 0 0 12px rgba(0, 0, 0, 0.35) !important;
+    0 0 0 2px rgba(139, 92, 246, 0.32),
+    0 0 18px rgba(168, 85, 247, 0.46),
+    inset 0 0 8px rgba(0, 0, 0, 0.3) !important;
   transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
   transform: translateZ(0);
 }

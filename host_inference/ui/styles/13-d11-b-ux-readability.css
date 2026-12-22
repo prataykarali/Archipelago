@@ -174,20 +174,33 @@ select {
 
 .welcome-areas-list {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.25rem 0.75rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+@media (max-width: 900px) {
+  .welcome-areas-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .welcome-area-item {
   display: flex;
   align-items: baseline;
-  gap: 0.45rem;
-  font-size: 0.8125rem;
-  line-height: 1.45;
+  gap: 0.35rem;
+  font-size: 0.72rem;
+  line-height: 1.25;
   color: #e2e8f0;
+  min-width: 0;
+}
+
+.welcome-area-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .welcome-area-index {
