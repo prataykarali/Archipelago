@@ -34,7 +34,24 @@ _PUBLIC_STATIC_SUFFIXES = (
 )
 
 
+_NO_CACHE_ASSET_SUFFIXES = (
+    "f2_chat_bridge.js",
+    "f2_personalized_quiz.js",
+    "f2_graph_mode.js",
+    "js/index.js",
+    "01--hide-welcome-with-transitio.js",
+    "03-wrap-library-inventory-secti.js",
+    "04-start-new-chat.js",
+    "06-header-video-layer-disabled.css",
+    "13-d11-b-ux-readability.css",
+)
+
+
 def _apply_public_asset_cache(resp, filename: str = "") -> None:
+    if filename.lower().endswith(_NO_CACHE_ASSET_SUFFIXES):
+        resp.headers["Cache-Control"] = "no-cache, must-revalidate"
+        resp.headers["CDN-Cache-Control"] = "no-cache, must-revalidate"
+        return
     resp.headers["Cache-Control"] = f"public, max-age={STATIC_CACHE_MAX_AGE}, stale-while-revalidate=86400"
     resp.headers["CDN-Cache-Control"] = f"public, s-maxage={CDN_CACHE_MAX_AGE}, stale-while-revalidate=604800"
 _BLOCKED_EXTENSIONS = (
@@ -157,7 +174,11 @@ def register(app: Flask, ctx: AppContext) -> None:
                 return redirect(f"/login?next={next_path}")
         if filename in {"index.html", "library.html"}:
             resp = make_response(assembled_page(UI, filename))
-            resp.headers["Cache-Control"] = "private, no-store"
+            if filename == "index.html":
+                resp.headers["Cache-Control"] = "no-cache, must-revalidate"
+                resp.headers["CDN-Cache-Control"] = "no-cache, must-revalidate"
+            else:
+                resp.headers["Cache-Control"] = "private, no-store"
             return resp
         if _safe_file_under(UI, filename):
             resp = send_from_directory(UI, filename)

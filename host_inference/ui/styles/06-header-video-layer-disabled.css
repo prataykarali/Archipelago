@@ -245,8 +245,8 @@
         /* Welcome heading — larger, luminous lavender-white */
         #welcome-container .welcome-title,
         .welcome-title.shine-text {
-            font-size: clamp(1.85rem, 4.2vw, 2.85rem) !important;
-            line-height: 1.2 !important;
+            font-size: clamp(1.5rem, 2.8vw, 2.15rem) !important;
+            line-height: 1.15 !important;
             letter-spacing: 0.03em !important;
             color: #f5f3ff !important;
             -webkit-text-fill-color: #f5f3ff;
@@ -272,9 +272,9 @@
         /* Welcome subtitle — bright white so it stays readable on the dotted bg */
         #welcome-subtitle,
         #welcome-container #welcome-subtitle {
-            font-size: clamp(0.95rem, 1.8vw, 1.15rem) !important;
-            line-height: 1.65 !important;
-            max-width: 36rem !important;
+            font-size: clamp(0.875rem, 1.25vw, 0.98rem) !important;
+            line-height: 1.45 !important;
+            max-width: 50rem !important;
             color: #ffffff !important;
             -webkit-text-fill-color: #ffffff !important;
             -webkit-text-stroke: 0 !important;

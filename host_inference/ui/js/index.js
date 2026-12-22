@@ -1,10 +1,10 @@
 // Auto-split from ui/chat/index.html — module entry point.
 // Import order preserves the original top-level evaluation order.
 import './00-current-origin.js';
-import './01--hide-welcome-with-transitio.js';
+import './01--hide-welcome-with-transitio.js?v=sigir2027_r3';
 import './02--kw-highlights.js';
-import './03-wrap-library-inventory-secti.js';
-import './04-start-new-chat.js';
+import './03-wrap-library-inventory-secti.js?v=sigir2027_r3';
+import './04-start-new-chat.js?v=sigir2027_r3';
 import './05-display-books.js';
 import './06-open-book-or-unavailable.js';
 import './07-open-page-viewer-modal.js';

@@ -271,7 +271,7 @@ import { applyCorpusProfileUi } from './22-welcome-suggestions.js';
             if (input) {
                 input.disabled = false;
                 input.classList.remove('opacity-40');
-                input.placeholder = 'Ask AIML, books, library hours, e-resources…';
+                input.placeholder = 'Ask an AI/ML research question or click a BOOTH preset above...';
             }
             if (send) {
                 send.disabled = state.isGenerating;

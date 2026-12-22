@@ -49,7 +49,7 @@ function startNewChat() {
 
     const welcome = document.createElement('div');
     welcome.id = 'welcome-container';
-    welcome.className = 'w-full max-w-4xl mx-auto flex flex-col items-center justify-center text-center py-3 md:py-5 gap-4';
+    welcome.className = 'w-full max-w-4xl mx-auto flex flex-col items-center justify-center text-center py-1 md:py-1.5 gap-2.5';
     welcome.removeAttribute('aria-hidden');
     welcome.dataset.exiting = '0';
     welcome.innerHTML = `
@@ -60,10 +60,10 @@ function startNewChat() {
                 ${buildAvatarClipsHtml('hi')}
             </div>
         </div>
-        <!-- ShineText + TypewriterText -->
+        <!-- Static, non-clipped hero copy -->
         <div>
             <h2 class="welcome-title shine-text font-extrabold tracking-tight">Welcome to Archipelago</h2>
-            <p id="welcome-subtitle" class="typewriter-cursor mt-2.5 mx-auto leading-relaxed"></p>
+            <p id="welcome-subtitle" class="mt-1.5 mx-auto leading-snug done is-static">Provenance-first, quarantine-governed research RAG over 235 open-license AI/ML records.</p>
         </div>
         <!-- D11-B-UX: Clean dark-purple welcome card with numbered knowledge areas & shuffled suggestions -->
         <section id="welcome-suggestions-card" class="welcome-suggestions-card" aria-label="Knowledge areas and suggested questions"></section>
@@ -126,7 +126,7 @@ function startNewChat() {
     const sendBtn = document.getElementById('send-btn');
     if (sendBtn) { sendBtn.disabled = false; sendBtn.classList.remove('opacity-50'); }
     const input = document.getElementById('chat-input');
-    if (input) { input.disabled = false; input.classList.remove('opacity-40'); input.placeholder = 'Ask AIML, books, library hours, e-resources…'; input.value = ''; input.style.height = 'auto'; input.style.overflowY = 'hidden'; }
+    if (input) { input.disabled = false; input.classList.remove('opacity-40'); input.placeholder = 'Ask an AI/ML research question or click a BOOTH preset above...'; input.value = ''; input.style.height = 'auto'; input.style.overflowY = 'hidden'; }
     window._lastChatMetadata = null;
     const citationsPlac = document.getElementById('citations-placeholder');
     const citationsList = document.getElementById('citations-list');

@@ -37,8 +37,8 @@ import { citationPageUrl, citationTitle, getResponseCitations } from './02--kw-h
             }
         })();
 
-        // ── 3. TypewriterText — welcome subtitle (loops: type → pause → erase → repeat)
-        window.WELCOME_SUBTITLE_TEXT = 'A high-fidelity local RAG research tool. Ask questions to query the concept database, traverse topology, and receive streamed synthesis answers.';
+        // ── 3. Static welcome title & subtitle (no clipping / no typewriter loop)
+        window.WELCOME_SUBTITLE_TEXT = 'Provenance-first, quarantine-governed research RAG over 235 open-license AI/ML records.';
 
         window._welcomeTypewriterTimer = null;
         window._welcomeTitleTimer = null;
@@ -51,88 +51,21 @@ import { citationPageUrl, citationTitle, getResponseCitations } from './02--kw-h
                 clearTimeout(window._welcomeTitleTimer);
                 window._welcomeTitleTimer = null;
             }
-            const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-            if (reduced) {
-                titleEl.textContent = fullTitle;
-                titleEl.classList.remove('typewriter-cursor');
-                return;
-            }
-            titleEl.classList.add('typewriter-cursor');
-            titleEl.textContent = '';
-            let i = 0;
-            function stepTitle() {
-                if (!titleEl.isConnected) {
-                    window._welcomeTitleTimer = null;
-                    return;
-                }
-                i += 1;
-                titleEl.textContent = fullTitle.slice(0, i);
-                if (i < fullTitle.length) {
-                    window._welcomeTitleTimer = setTimeout(stepTitle, 42);
-                } else {
-                    titleEl.classList.remove('typewriter-cursor');
-                    window._welcomeTitleTimer = null;
-                }
-            }
-            stepTitle();
+            titleEl.textContent = fullTitle;
+            titleEl.classList.remove('typewriter-cursor');
         }
 
         window.startWelcomeTypewriter = function startWelcomeTypewriter(el) {
             if (!el) return;
             const titleEl = document.querySelector('#welcome-container .welcome-title');
             startTitleTypewriter(titleEl);
-            const text = window.WELCOME_SUBTITLE_TEXT;
             if (window._welcomeTypewriterTimer) {
                 clearTimeout(window._welcomeTypewriterTimer);
                 window._welcomeTypewriterTimer = null;
             }
-            const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-            if (reduced) {
-                el.textContent = text;
-                el.classList.add('done', 'is-static');
-                return;
-            }
-            el.classList.remove('done', 'is-static');
-            el.textContent = '';
-            const TYPE_MS = 22;
-            const ERASE_MS = 12;
-            const HOLD_FULL_MS = 2600;
-            const HOLD_EMPTY_MS = 480;
-            // `shown` = number of characters currently visible
-            let shown = 0;
-            let erasing = false;
-            function tick() {
-                // Abort if the node was removed (e.g. chat started)
-                if (!el.isConnected) {
-                    window._welcomeTypewriterTimer = null;
-                    return;
-                }
-                if (!erasing) {
-                    shown += 1;
-                    el.textContent = text.slice(0, shown);
-                    if (shown < text.length) {
-                        window._welcomeTypewriterTimer = setTimeout(tick, TYPE_MS);
-                    } else {
-                        // Fully typed — hold, then erase
-                        window._welcomeTypewriterTimer = setTimeout(() => {
-                            erasing = true;
-                            tick();
-                        }, HOLD_FULL_MS);
-                    }
-                } else {
-                    shown -= 1;
-                    el.textContent = text.slice(0, Math.max(shown, 0));
-                    if (shown > 0) {
-                        window._welcomeTypewriterTimer = setTimeout(tick, ERASE_MS);
-                    } else {
-                        erasing = false;
-                        shown = 0;
-                        el.textContent = '';
-                        window._welcomeTypewriterTimer = setTimeout(tick, HOLD_EMPTY_MS);
-                    }
-                }
-            }
-            window._welcomeTypewriterTimer = setTimeout(tick, 320);
+            el.textContent = window.WELCOME_SUBTITLE_TEXT;
+            el.classList.remove('typewriter-cursor');
+            el.classList.add('done', 'is-static');
         };
 
         (function initTypewriter() {

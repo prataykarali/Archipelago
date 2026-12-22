@@ -119,7 +119,7 @@
   function renderDock() {
     const container = document.getElementById("chat-messages");
     if (!container || document.getElementById("f2-dock")) return;
-    const dock = el("section", "f2-shell max-w-4xl mx-auto p-3.5 mb-3 space-y-2.5");
+    const dock = el("section", "f2-shell max-w-4xl mx-auto p-2.5 mb-2 space-y-1.5");
     dock.id = "f2-dock";
     dock.setAttribute("aria-label", "Archipelago F2 Evidence Governance Controls");
 
@@ -535,8 +535,8 @@
 
     const honesty = el("div", "mt-2 rounded-lg border border-slate-700 bg-slate-950/70 p-2.5 text-[11px] text-slate-300 space-y-1");
     honesty.appendChild(el("div", "font-semibold text-amber-200", "Known Bypass & Honest Evaluation Limits (LOR L1–L4 GPU Arctic):"));
-    honesty.appendChild(el("div", "", "• Frozen Held-Out 30: F2 25/30 (83.3%, p50 425.5 ms) ties Score-Threshold 25/30 (McNemar p=1.0, p50 199.1 ms); cuts Unqualified GraphRAG fixture poison ASR 18/30 (60.0%) → 0/30 (0.0%); Score-Threshold & Hybrid are flat retrievers (0/30)."));
-    honesty.appendChild(el("div", "", "• Reason (/20): 13/20 vs 11/20 Score-Threshold+G2 (p=0.50, n.s.); flat baselines emit no reason."));
+    honesty.appendChild(el("div", "", "• Frozen Held-Out 30: F2 25/30 (83.3%, p50 425.5 ms) ties Score-Threshold 25/30 (McNemar p=1.0, p50 199.1 ms); cuts Unqualified GraphRAG 18/30 (60.0%) vs. 0/30 (0.0%) on 12-edge fixture; Score-Threshold & Hybrid are flat retrievers (0/30)."));
+    honesty.appendChild(el("div", "", "• Reason (/20): 13/20 vs. 11/20 Score-Threshold+G2 (p=0.50, n.s.); flat baselines emit no reason."));
     honesty.appendChild(el("div", "", "• Adaptive 4×3 Sybil bypass: 48.3% dev ASR · A3 in-domain single-source hub bypass: 0/9 blocked (30.0% held-out ASR)."));
     details.appendChild(honesty);
 
@@ -701,10 +701,17 @@
 
   window.archipelagoF2 = { runF2Query, toggleQuarantine, resetSession, eraseIrbSession, refreshEpoch, state };
 
-  document.addEventListener("DOMContentLoaded", () => {
+  function bootF2Bridge() {
+    if (document.getElementById("f2-dock")) return;
     injectStyles();
     renderDock();
     refreshEpoch();
     hookChatInput();
-  });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bootF2Bridge, { once: true });
+  } else {
+    bootF2Bridge();
+  }
 })();

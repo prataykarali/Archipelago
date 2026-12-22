@@ -34,7 +34,7 @@
     <link rel="stylesheet" href="/styles/03-mini-concept-graph-under.css">
     <link rel="stylesheet" href="/styles/04-never-clip-long-markdown.css">
     <link rel="stylesheet" href="/styles/05-pulse-glowing-effect.css">
-    <link rel="stylesheet" href="/styles/06-header-video-layer-disabled.css">
+    <link rel="stylesheet" href="/styles/06-header-video-layer-disabled.css?v=sigir2027_r3">
     <link rel="stylesheet" href="/styles/07-keep-hero-welcome-readable.css">
     <link rel="stylesheet" href="/styles/08-d-switchboardcard-lightgrid-below.css">
     <link rel="stylesheet" href="/styles/09-user-bubble-warfield-font.css">
@@ -43,7 +43,7 @@
     <link rel="stylesheet" href="/styles/12a-workspace-tokens-layout.css">
     <link rel="stylesheet" href="/styles/12b-workspace-chat-cards.css">
     <link rel="stylesheet" href="/styles/12c-workspace-inspector.css">
-    <link rel="stylesheet" href="/styles/13-d11-b-ux-readability.css">
+    <link rel="stylesheet" href="/styles/13-d11-b-ux-readability.css?v=sigir2027_r3">
     <link rel="stylesheet" href="/styles/14-d12-ui-3d.css">
     <link rel="icon" type="image/svg+xml" href="/assets/v2/favicon.svg">
     <link rel="preconnect" href="https://cdn.tailwindcss.com">
@@ -247,10 +247,10 @@
                 </aside>
 
                 <!-- Message Window -->
-                <div id="chat-messages" class="flex-1 overflow-y-auto px-5 py-5 md:pl-4 md:pr-8 md:py-6 space-y-5">
+                <div id="chat-messages" class="flex-1 overflow-y-auto px-5 py-3 md:pl-4 md:pr-8 md:py-3.5 space-y-3">
                     
                     <!-- Welcome State -->
-                    <div id="welcome-container" class="w-full max-w-4xl mx-auto flex flex-col items-center justify-center text-center py-3 md:py-5 gap-4">
+                    <div id="welcome-container" class="w-full max-w-4xl mx-auto flex flex-col items-center justify-center text-center py-1 md:py-1.5 gap-2.5">
 
                         <div class="welcome-avatar-stack">
                             <span class="avatar-label welcome-avatar-label">AI Librarian</span>
@@ -260,10 +260,10 @@
                             </div>
                         </div>
 
-                        <!-- 2+3. ShineText + TypewriterText -->
+                        <!-- Static, non-clipped hero copy -->
                         <div>
                             <h2 class="welcome-title shine-text font-extrabold tracking-tight">Welcome to Archipelago</h2>
-                            <p id="welcome-subtitle" class="typewriter-cursor mt-2.5 mx-auto leading-relaxed"></p>
+                            <p id="welcome-subtitle" class="mt-1.5 mx-auto leading-snug done is-static">Provenance-first, quarantine-governed research RAG over 235 open-license AI/ML records.</p>
                         </div>
 
                         <!-- D11-B-UX: Clean dark-purple welcome card with numbered knowledge areas & shuffled suggestions -->
@@ -274,10 +274,10 @@
                 </div><!-- /#chat-stage -->
 
                 <!-- Input area -->
-                <div class="px-4 py-4 md:px-8 md:py-5 border-t border-slate-700/60 bg-slate-900/80">
+                <div class="px-4 py-2.5 md:px-8 md:py-3 border-t border-slate-700/60 bg-slate-900/80">
                     <div class="max-w-4xl mx-auto">
                         <div class="relative flex items-center bg-slate-800/80 rounded-xl border border-slate-700/70 focus-within:border-accentPurple focus-within:ring-1 focus-within:ring-accentPurple/30 transition-all">
-                            <textarea id="chat-input" placeholder="Ask a technical question or trace prerequisites…" rows="1" class="w-full py-3.5 pl-4 pr-16 bg-transparent text-gray-100 text-sm outline-none transition-all duration-200 resize-none font-sans" onkeydown="handleKey(event)"></textarea>
+                            <textarea id="chat-input" placeholder="Ask an AI/ML research question or click a BOOTH preset above..." rows="1" class="w-full py-3.5 pl-4 pr-16 bg-transparent text-gray-100 text-sm outline-none transition-all duration-200 resize-none font-sans" onkeydown="handleKey(event)"></textarea>
                             <div class="absolute right-3 flex items-center gap-2">
                                 <button type="button" id="send-btn" onclick="handleSendBtnClick(event)" class="w-10 h-10 rounded-lg bg-accentPurple text-white hover:bg-accentPurple/85 flex items-center justify-center transition-all duration-200 shadow-md shadow-accentPurple/25 z-20 cursor-pointer pointer-events-auto" aria-label="Send or stop message" title="Send message">
                                     <i id="send-btn-icon" class="fa-solid fa-arrow-up text-sm"></i>
@@ -293,8 +293,8 @@
 <script src="/index-inline-3.js"></script>
 
 <!-- JS Logic -->
-    <script type="module" src="/js/index.js"></script>
-    <script defer src="/js/f2_chat_bridge.js"></script>
-    <script defer src="/js/f2_personalized_quiz.js"></script>
+    <script type="module" src="/js/index.js?v=sigir2027_r3"></script>
+    <script defer src="/js/f2_chat_bridge.js?v=sigir2027_r3"></script>
+    <script defer src="/js/f2_personalized_quiz.js?v=sigir2027_r3"></script>
 </body>
 </html>
