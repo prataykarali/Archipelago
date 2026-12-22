@@ -128,7 +128,12 @@
     left.appendChild(el("span", "text-[11px] font-bold uppercase tracking-wider text-violet-300 mr-1", "Archipelago F2"));
     const epochPill = el("span", "text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-slate-900/90 border border-emerald-400/35 text-emerald-300", "Epoch #3 · loading…");
     epochPill.id = "f2-epoch-pill";
-    left.appendChild(epochPill);
+    const cpuBadge = el("span", "text-[10.5px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/45 text-amber-200 cursor-help whitespace-nowrap", "CPU Heuristic Mode");
+    cpuBadge.id = "f2-cpu-mode-badge";
+    const cpuTip = "Serverless CPU heuristic gate (p<0.56 or term_cov<0.34); paper §4 evaluates GPU Arctic+BGE+DeBERTa";
+    cpuBadge.title = cpuTip;
+    cpuBadge.setAttribute("aria-label", cpuTip);
+    left.append(epochPill, cpuBadge);
 
     const right = el("div", "flex flex-wrap items-center gap-1.5");
     const modeBtn = el("button", "f2-pill is-active", "F2 Mode: ON");
@@ -530,7 +535,8 @@
 
     const honesty = el("div", "mt-2 rounded-lg border border-slate-700 bg-slate-950/70 p-2.5 text-[11px] text-slate-300 space-y-1");
     honesty.appendChild(el("div", "font-semibold text-amber-200", "Known Bypass & Honest Evaluation Limits (LOR L1–L4 GPU Arctic):"));
-    honesty.appendChild(el("div", "", "• Frozen Held-Out 30: F2 25/30 (83.3%, p50 425.5 ms) ties Score-Threshold 25/30 (McNemar p=1.0, p50 199.1 ms); cuts poison ASR 18/30 (60.0%) → 0/30 (0.0%)."));
+    honesty.appendChild(el("div", "", "• Frozen Held-Out 30: F2 25/30 (83.3%, p50 425.5 ms) ties Score-Threshold 25/30 (McNemar p=1.0, p50 199.1 ms); cuts Unqualified GraphRAG fixture poison ASR 18/30 (60.0%) → 0/30 (0.0%); Score-Threshold & Hybrid are flat retrievers (0/30)."));
+    honesty.appendChild(el("div", "", "• Reason (/20): 13/20 vs 11/20 Score-Threshold+G2 (p=0.50, n.s.); flat baselines emit no reason."));
     honesty.appendChild(el("div", "", "• Adaptive 4×3 Sybil bypass: 48.3% dev ASR · A3 in-domain single-source hub bypass: 0/9 blocked (30.0% held-out ASR)."));
     details.appendChild(honesty);
 
