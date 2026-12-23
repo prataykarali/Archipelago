@@ -179,7 +179,7 @@ function startNewChat() {
     if (typeof window.populateInspector === 'function') {
         try { window.populateInspector(null); } catch (_) {}
     }
-    if (typeof renderChatHistory === 'function') renderChatHistory();
+    if (typeof renderChatHistory === 'function' && window.archipelagoUserId) renderChatHistory();
 }
 
 window._graphNeighborhood = state._graphNeighborhood;

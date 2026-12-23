@@ -4,7 +4,7 @@ import './00-current-origin.js';
 import './01--hide-welcome-with-transitio.js?v=sigir2027_r3';
 import './02--kw-highlights.js';
 import './03-wrap-library-inventory-secti.js?v=sigir2027_r3';
-import './04-start-new-chat.js?v=sigir2027_r5';
+import './04-start-new-chat.js?v=sigir2027_r6';
 import './05-display-books.js';
 import './06-open-book-or-unavailable.js';
 import './07-open-page-viewer-modal.js';
