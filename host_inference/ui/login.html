@@ -34,7 +34,7 @@
         <option value="administrator">Administrator</option>
       </select>
       <label for="username">Username / enrollment number</label>
-      <input id="username" autocomplete="username" maxlength="64" placeholder="Username or enrollment number" required>
+      <input id="username" autocomplete="username" maxlength="64" placeholder="student, faculty, librarian, admin, or sigirguest" required>
       <label for="password">Password</label>
       <input id="password" type="password" autocomplete="current-password" placeholder="Your password" required>
       <div id="message" role="status" aria-live="polite"></div>
@@ -49,6 +49,13 @@
 
   <script type="module">
     const EMAIL_DOMAIN = ".iem.archipelago.invalid";
+    const ROLE_DEFAULT_USERNAMES = {
+      student: "student",
+      faculty: "faculty",
+      librarian: "librarian",
+      administrator: "admin",
+    };
+    const DEFAULT_USERNAMES_SET = new Set(Object.values(ROLE_DEFAULT_USERNAMES));
     const USERNAME_PATTERN = /^[A-Za-z0-9._-]{3,64}$/;
     const form = document.querySelector("#login-form");
     const message = document.querySelector("#message");
@@ -56,6 +63,18 @@
     const usernameInput = document.querySelector("#username");
     const passwordInput = document.querySelector("#password");
     const submitBtn = form.querySelector("button[type='submit']");
+
+    function syncDefaultUsernameForRole() {
+      const current = usernameInput.value.trim().toLowerCase();
+      if (!current || DEFAULT_USERNAMES_SET.has(current)) {
+        const nextDefault = ROLE_DEFAULT_USERNAMES[roleSelect.value];
+        if (nextDefault) {
+          usernameInput.value = nextDefault;
+        }
+      }
+    }
+    roleSelect.addEventListener("change", syncDefaultUsernameForRole);
+    syncDefaultUsernameForRole();
     const urlParams = new URLSearchParams(window.location.search);
     const requestedNext = urlParams.get("next") || "/chat";
     const isTimeout = urlParams.has("timeout");
