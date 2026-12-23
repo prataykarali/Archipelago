@@ -13,6 +13,13 @@ import secrets
 import sqlite3
 from typing import Any
 
+from f2.ephemeral_state import (
+    EPHEMERAL_STATE_COOKIE,
+    EPHEMERAL_STATE_HEADER,
+    default_ephemeral_state,
+    parse_ephemeral_state,
+    serialize_cookie_state,
+)
 from f2.inference.live_llm import get_llm_status, synthesize_f2_answer
 from f2.inference.personalized_quiz import evaluate_personalized_quiz, generate_personalized_quiz
 from f2.session_runtime import get_f2_runtime, sanitize_session_id
@@ -59,13 +66,42 @@ def _session_from_request(payload: dict[str, Any] | None = None) -> str:
     return sanitize_session_id(str(raw) if raw is not None else None)
 
 
+def _ephemeral_state_from_request() -> dict[str, Any] | None:
+    return parse_ephemeral_state(
+        request.headers.get(EPHEMERAL_STATE_HEADER),
+        request.cookies.get(EPHEMERAL_STATE_COOKIE),
+    )
+
+
+def _json_no_store(
+    payload: dict[str, Any],
+    status: int = 200,
+    cookie_state: dict[str, Any] | None = None,
+) -> tuple[Response, int]:
+    resp = jsonify(payload)
+    resp.headers["Cache-Control"] = "no-store, max-age=0"
+    if cookie_state is not None:
+        resp.set_cookie(
+            EPHEMERAL_STATE_COOKIE,
+            serialize_cookie_state(cookie_state),
+            path="/",
+            samesite="Lax",
+            httponly=False,
+        )
+    return resp, status
+
+
 def register(app: Flask, _ctx: AppContext) -> None:
     """Register Archipelago F2 API routes on ``app``."""
 
     @app.get("/api/v1/epoch")
     def f2_epoch() -> tuple[Response, int]:
         runtime = get_f2_runtime()
-        return jsonify(runtime.get_epoch_status(_session_from_request())), 200
+        data = runtime.get_epoch_status(
+            _session_from_request(),
+            ephemeral_state=_ephemeral_state_from_request(),
+        )
+        return _json_no_store(data)
 
     @app.get("/api/v1/llm/status")
     def f2_llm_status() -> tuple[Response, int]:
@@ -91,6 +127,7 @@ def register(app: Flask, _ctx: AppContext) -> None:
                 top_k=DEFAULT_TOP_K,
                 modality_filter=None,
                 session_id=_session_from_request(payload),
+                ephemeral_state=_ephemeral_state_from_request(),
             )
         return jsonify(
             generate_personalized_quiz(
@@ -144,10 +181,11 @@ def register(app: Flask, _ctx: AppContext) -> None:
             top_k=top_k,
             modality_filter=modality,
             session_id=_session_from_request(payload),
+            ephemeral_state=_ephemeral_state_from_request(),
         )
         if bool(payload.get("synthesize", True)):
             result["llm_synthesis"] = synthesize_f2_answer(result)
-        return jsonify(result), 200
+        return _json_no_store(result)
 
     @app.post("/api/v1/quarantine")
     def f2_quarantine() -> tuple[Response, int]:
@@ -167,8 +205,9 @@ def register(app: Flask, _ctx: AppContext) -> None:
                 actor=actor,
                 reason=reason,
                 session_id=_session_from_request(payload),
+                ephemeral_state=_ephemeral_state_from_request(),
             )
-            return jsonify(res), 200
+            return _json_no_store(res, cookie_state=res.get("state"))
         except KeyError as exc:
             return jsonify({"error": "not_found", "detail": str(exc)}), 404
         except (ValueError, sqlite3.IntegrityError) as exc:
@@ -178,7 +217,7 @@ def register(app: Flask, _ctx: AppContext) -> None:
     def f2_reset() -> tuple[Response, int]:
         payload = request.get_json(silent=True) or {}
         status = get_f2_runtime().reset_session(_session_from_request(payload))
-        return jsonify({"status": "RESET_OK", **status}), 200
+        return _json_no_store({"status": "RESET_OK", **status}, cookie_state=default_ephemeral_state())
 
     @app.get("/api/v1/graph/okf")
     def f2_okf_graph() -> tuple[Response, int]:
@@ -202,8 +241,9 @@ def register(app: Flask, _ctx: AppContext) -> None:
             domain_filter=domain,
             include_quarantined=include_q,
             max_nodes=max_nodes,
+            ephemeral_state=_ephemeral_state_from_request(),
         )
-        return jsonify(graph), 200
+        return _json_no_store(graph)
 
     @app.post("/api/v1/irb/session")
     def f2_irb_create() -> tuple[Response, int]:
@@ -235,10 +275,11 @@ def register(app: Flask, _ctx: AppContext) -> None:
         ephemeral = bool(os.getenv("VERCEL") and os.getenv("ARCHIPELAGO_IRB_ENABLED") != "1")
         if not ephemeral:
             get_f2_runtime().erase_irb_session(session_id)
-        return jsonify(
+        return _json_no_store(
             {
                 "status": "ERASED",
                 "session_id": session_id,
                 "ephemeral_demo_session": ephemeral,
-            }
-        ), 200
+            },
+            cookie_state=default_ephemeral_state(),
+        )

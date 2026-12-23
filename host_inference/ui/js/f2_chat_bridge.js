@@ -2,6 +2,11 @@
   "use strict";
 
   const SESSION_KEY = "archipelago_f2_chat_sid_v1";
+  const STATE_STORAGE_KEY = "f2_ephemeral_state";
+  const STATE_COOKIE_NAME = "f2_ephemeral_state";
+  const CANONICAL_EPOCH_SEED = 3;
+  const ALLOWED_OVERRIDE_STATES = new Set(["VERIFIED_ACTIVE", "REVERSIBLY_QUARANTINED"]);
+  const SAFE_REL_ID_RE = /^rel_[a-f0-9]{8,32}$/;
   const TRANSFORMER_Q = "What are the prerequisites for Transformer Architecture and relevant textbooks?";
   const CRISPR_Q = "CRISPR Cas9 prime editing pegRNA design protocols in eukaryotic hepatocytes";
   const NEI_Q = "Exact FDA medical device clearance number for B-Tree Indexing firmware inside implanted cardiac pacemakers";
@@ -28,6 +33,76 @@
     return sid;
   }
   const SID = getSid();
+
+  function defaultEphemeralState() {
+    return { epoch: CANONICAL_EPOCH_SEED, overrides: {} };
+  }
+
+  function normalizeEphemeralState(raw) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return defaultEphemeralState();
+    const rawEpoch = Number(raw.epoch);
+    const epoch = Number.isInteger(rawEpoch) && rawEpoch >= CANONICAL_EPOCH_SEED ? rawEpoch : CANONICAL_EPOCH_SEED;
+    const overrides = {};
+    if (raw.overrides && typeof raw.overrides === "object" && !Array.isArray(raw.overrides)) {
+      for (const [k, v] of Object.entries(raw.overrides)) {
+        if (SAFE_REL_ID_RE.test(k) && ALLOWED_OVERRIDE_STATES.has(v)) {
+          overrides[k] = v;
+        }
+      }
+    }
+    return { epoch, overrides };
+  }
+
+  function readCookieState() {
+    try {
+      const prefix = `${STATE_COOKIE_NAME}=`;
+      const parts = String(document.cookie || "").split(";");
+      for (const part of parts) {
+        const trimmed = part.trim();
+        if (trimmed.startsWith(prefix)) {
+          const decoded = decodeURIComponent(trimmed.slice(prefix.length));
+          return normalizeEphemeralState(JSON.parse(decoded));
+        }
+      }
+    } catch {
+      return null;
+    }
+    return null;
+  }
+
+  function readEphemeralState() {
+    try {
+      const raw = localStorage.getItem(STATE_STORAGE_KEY);
+      if (raw) return normalizeEphemeralState(JSON.parse(raw));
+    } catch {
+      // fall through to cookie
+    }
+    return readCookieState() || defaultEphemeralState();
+  }
+
+  function writeEphemeralState(nextState) {
+    const normalized = normalizeEphemeralState(nextState);
+    const serialized = JSON.stringify(normalized);
+    try {
+      localStorage.setItem(STATE_STORAGE_KEY, serialized);
+    } catch {
+      // ignore storage quota errors
+    }
+    try {
+      document.cookie = `${STATE_COOKIE_NAME}=${encodeURIComponent(serialized)}; Path=/; SameSite=Lax`;
+    } catch {
+      // ignore cookie errors
+    }
+    return normalized;
+  }
+
+  function resetEphemeralState() {
+    return writeEphemeralState(defaultEphemeralState());
+  }
+
+  function ephemeralHeaders(extra = {}) {
+    return { ...extra, "X-F2-State": JSON.stringify(readEphemeralState()) };
+  }
 
   function el(tag, cls, text) {
     const n = document.createElement(tag);
@@ -109,6 +184,7 @@
 
   function updateEpochPill(data) {
     state.epoch = data;
+    if (data && data.state) writeEphemeralState(data.state);
     const node = document.getElementById("f2-epoch-pill");
     if (!node || !data) return;
     const activeCount = data.active_relationship_count ?? ((data.verified_active_count || 0) + (data.contested_active_count || 0));
@@ -116,7 +192,10 @@
   }
 
   async function refreshEpoch() {
-    const r = await fetch(`/api/v1/epoch?session_id=${encodeURIComponent(SID)}`, { cache: "no-store" });
+    const r = await fetch(`/api/v1/epoch?session_id=${encodeURIComponent(SID)}`, {
+      cache: "no-store",
+      headers: ephemeralHeaders(),
+    });
     if (r.ok) updateEpochPill(await r.json());
   }
 
@@ -745,7 +824,8 @@
       const [qRes, gRes] = await Promise.all([
         fetch("/api/v1/query", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          cache: "no-store",
+          headers: ephemeralHeaders({ "Content-Type": "application/json" }),
           signal,
           body: JSON.stringify({
             query,
@@ -756,7 +836,11 @@
             session_id: SID,
           }),
         }),
-        fetch(`/api/v1/graph/okf?focus=${encodeURIComponent(query.includes("index") ? "Index" : "Transformer")}&include_quarantined=1&session_id=${encodeURIComponent(SID)}`, { signal }),
+        fetch(`/api/v1/graph/okf?focus=${encodeURIComponent(query.includes("index") ? "Index" : "Transformer")}&include_quarantined=1&session_id=${encodeURIComponent(SID)}`, {
+          cache: "no-store",
+          headers: ephemeralHeaders(),
+          signal,
+        }),
       ]);
       if (!qRes.ok) {
         const msg = qRes.status === 429 ? "Rate limited (HTTP 429) — wait a moment and retry." : `Query failed (HTTP ${qRes.status}).`;
@@ -787,7 +871,8 @@
   async function toggleQuarantine(relationshipId, action) {
     const r = await fetch("/api/v1/quarantine", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      cache: "no-store",
+      headers: ephemeralHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({
         relationship_id: relationshipId,
         action,
@@ -798,6 +883,7 @@
     });
     if (!r.ok) return;
     const d = await r.json();
+    if (d.state) writeEphemeralState(d.state);
     if (d.epoch) updateEpochPill(d.epoch);
     await runF2Query(state.lastQuery, {
       ablation: action === "REINSTATED" ? "ABL-06_NO_QUARANTINE" : "FULL_F2",
@@ -806,33 +892,53 @@
   }
 
   async function resetSession() {
+    resetEphemeralState();
     const r = await fetch("/api/v1/reset", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      cache: "no-store",
+      headers: ephemeralHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ session_id: SID }),
     });
-    if (r.ok) updateEpochPill(await r.json());
+    if (r.ok) {
+      const d = await r.json();
+      resetEphemeralState();
+      updateEpochPill(d);
+    }
     await runF2Query(TRANSFORMER_Q, { ablation: "FULL_F2" });
   }
 
   async function eraseIrbSession() {
     const btn = document.getElementById("f2-erase-btn");
+    resetEphemeralState();
     if (!state.irbSessionId) {
       const cr = await fetch("/api/v1/irb/session", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        cache: "no-store",
+        headers: ephemeralHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ participant_code: "sigir_reviewer", ui_arm: state.uiArm }),
       });
       if (cr.ok) state.irbSessionId = (await cr.json()).session_id;
     }
     if (state.irbSessionId) {
-      const dr = await fetch(`/api/v1/irb/session/${encodeURIComponent(state.irbSessionId)}`, { method: "DELETE" });
+      const dr = await fetch(`/api/v1/irb/session/${encodeURIComponent(state.irbSessionId)}`, {
+        method: "DELETE",
+        cache: "no-store",
+        headers: ephemeralHeaders(),
+      });
       if (dr.ok && btn) {
         btn.textContent = "Session Erased ✓";
         state.irbSessionId = "";
         setTimeout(() => { btn.textContent = "Erase Session"; }, 2500);
       }
     }
+    const rst = await fetch("/api/v1/reset", {
+      method: "POST",
+      cache: "no-store",
+      headers: ephemeralHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ session_id: SID }),
+    });
+    resetEphemeralState();
+    if (rst.ok) updateEpochPill(await rst.json());
   }
 
   function hookChatInput() {

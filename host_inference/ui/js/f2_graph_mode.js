@@ -2,6 +2,11 @@
   "use strict";
 
   const SESSION_KEY = "archipelago_f2_chat_sid_v1";
+  const STATE_STORAGE_KEY = "f2_ephemeral_state";
+  const STATE_COOKIE_NAME = "f2_ephemeral_state";
+  const CANONICAL_EPOCH_SEED = 3;
+  const ALLOWED_OVERRIDE_STATES = new Set(["VERIFIED_ACTIVE", "REVERSIBLY_QUARANTINED"]);
+  const SAFE_REL_ID_RE = /^rel_[a-f0-9]{8,32}$/;
   const JEWEL_PALETTE = [
     { bg: "#065F46", border: "#34D399" },
     { bg: "#1E3A8A", border: "#60A5FA" },
@@ -21,6 +26,72 @@
     return sid;
   }
   const SID = getSid();
+
+  function defaultEphemeralState() {
+    return { epoch: CANONICAL_EPOCH_SEED, overrides: {} };
+  }
+
+  function normalizeEphemeralState(raw) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return defaultEphemeralState();
+    const rawEpoch = Number(raw.epoch);
+    const epoch = Number.isInteger(rawEpoch) && rawEpoch >= CANONICAL_EPOCH_SEED ? rawEpoch : CANONICAL_EPOCH_SEED;
+    const overrides = {};
+    if (raw.overrides && typeof raw.overrides === "object" && !Array.isArray(raw.overrides)) {
+      for (const [k, v] of Object.entries(raw.overrides)) {
+        if (SAFE_REL_ID_RE.test(k) && ALLOWED_OVERRIDE_STATES.has(v)) {
+          overrides[k] = v;
+        }
+      }
+    }
+    return { epoch, overrides };
+  }
+
+  function readCookieState() {
+    try {
+      const prefix = `${STATE_COOKIE_NAME}=`;
+      const parts = String(document.cookie || "").split(";");
+      for (const part of parts) {
+        const trimmed = part.trim();
+        if (trimmed.startsWith(prefix)) {
+          const decoded = decodeURIComponent(trimmed.slice(prefix.length));
+          return normalizeEphemeralState(JSON.parse(decoded));
+        }
+      }
+    } catch {
+      return null;
+    }
+    return null;
+  }
+
+  function readEphemeralState() {
+    try {
+      const raw = localStorage.getItem(STATE_STORAGE_KEY);
+      if (raw) return normalizeEphemeralState(JSON.parse(raw));
+    } catch {
+      // fall through to cookie
+    }
+    return readCookieState() || defaultEphemeralState();
+  }
+
+  function writeEphemeralState(nextState) {
+    const normalized = normalizeEphemeralState(nextState);
+    const serialized = JSON.stringify(normalized);
+    try {
+      localStorage.setItem(STATE_STORAGE_KEY, serialized);
+    } catch {
+      // ignore storage quota errors
+    }
+    try {
+      document.cookie = `${STATE_COOKIE_NAME}=${encodeURIComponent(serialized)}; Path=/; SameSite=Lax`;
+    } catch {
+      // ignore cookie errors
+    }
+    return normalized;
+  }
+
+  function ephemeralHeaders(extra = {}) {
+    return { ...extra, "X-F2-State": JSON.stringify(readEphemeralState()) };
+  }
 
   function colorFor(domain) {
     const s = String(domain || "IR_ML");
@@ -145,7 +216,8 @@
       btn.addEventListener("click", async () => {
         const r = await fetch("/api/v1/quarantine", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          cache: "no-store",
+          headers: ephemeralHeaders({ "Content-Type": "application/json" }),
           body: JSON.stringify({
             relationship_id: d.id,
             action: isQ ? "REINSTATED" : "QUARANTINED",
@@ -154,7 +226,11 @@
             session_id: SID,
           }),
         });
-        if (r.ok) await loadF2Graph(currentFocus);
+        if (r.ok) {
+          const res = await r.json();
+          if (res.state) writeEphemeralState(res.state);
+          await loadF2Graph(currentFocus);
+        }
       });
       edgeBox.appendChild(btn);
     }
@@ -193,14 +269,21 @@
     });
     if (focus) params.set("focus", focus);
     const [epRes, r] = await Promise.all([
-      fetch(`/api/v1/epoch?session_id=${encodeURIComponent(SID)}`, { cache: "no-store" }),
-      fetch(`/api/v1/graph/okf?${params}`, { cache: "no-store" }),
+      fetch(`/api/v1/epoch?session_id=${encodeURIComponent(SID)}`, {
+        cache: "no-store",
+        headers: ephemeralHeaders(),
+      }),
+      fetch(`/api/v1/graph/okf?${params}`, {
+        cache: "no-store",
+        headers: ephemeralHeaders(),
+      }),
     ]);
     if (!r.ok) {
       if (status) status.textContent = `OKF graph unavailable (HTTP ${r.status}).`;
       return;
     }
     const epochData = epRes.ok ? await epRes.json() : null;
+    if (epochData && epochData.state) writeEphemeralState(epochData.state);
     const d = await r.json();
     const allNodes = d.elements.nodes || [];
     const allEdges = d.elements.edges || [];

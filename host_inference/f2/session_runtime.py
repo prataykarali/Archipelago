@@ -26,6 +26,16 @@ import networkx as nx
 import numpy as np
 from rank_bm25 import BM25Okapi
 
+from f2.ephemeral_state import (
+    CANONICAL_EPOCH_SEED,
+    StateFingerprint,
+    activate_epoch_row,
+    apply_ephemeral_state,
+    compute_overrides,
+    default_ephemeral_state,
+    load_canonical_rel_states,
+    state_fingerprint,
+)
 from f2.inference.orchestrator import ArchipelagoInferenceEngine
 from f2.ingestion.pipeline import ArchipelagoIngestionEngine, ProjectionBundle, tokenize_text
 from f2.okf_graph import MAX_GRAPH_NODES
@@ -43,7 +53,6 @@ SAFE_SESSION_RE = re.compile(r"^[A-Za-z0-9_-]{4,64}$")
 TOKEN_RE = re.compile(r"(?u)\b\w\w+\b")
 logger = logging.getLogger(__name__)
 MAX_SESSION_DBS = 10 if os.getenv("VERCEL") else 32
-CANONICAL_EPOCH_SEED = 3
 ALLOWED_ACTIONS = frozenset({"QUARANTINED", "REINSTATED"})
 IRB_DB_PATH = SESSION_ROOT / "irb_telemetry_isolated.sqlite"
 
@@ -94,52 +103,35 @@ def sanitize_session_id(raw: str | None) -> str:
     return DEFAULT_SESSION_ID
 
 
-def _load_static_corpus_cache(
-    con: sqlite3.Connection,
-) -> dict[str, Any]:
+def _load_static_corpus_cache(con: sqlite3.Connection) -> dict[str, Any]:
     """Build the immutable passage/BM25/TF-IDF/SVD structures once per cold process."""
     rows = con.execute(
-        """SELECT p.passage_id AS unit_id, p.resource_id, r.source_id, r.title, p.section_title,
-                  p.page_num, p.text, p.span_sha256, p.domain, p.modality, r.canonical_locator,
-                  r.call_number, r.isbn, r.availability_dimension, s.url_health_status
-           FROM passages p
-           JOIN resources r ON p.resource_id = r.resource_id
-           JOIN sources s ON r.source_id = s.source_id
-           ORDER BY p.passage_id"""
+        "SELECT p.passage_id AS unit_id, p.resource_id, r.source_id, r.title, p.section_title, "
+        "p.page_num, p.text, p.span_sha256, p.domain, p.modality, r.canonical_locator, "
+        "r.call_number, r.isbn, r.availability_dimension, s.url_health_status "
+        "FROM passages p JOIN resources r ON p.resource_id = r.resource_id "
+        "JOIN sources s ON r.source_id = s.source_id ORDER BY p.passage_id"
     ).fetchall()
     lib_rows = con.execute(
-        """SELECT ('meta_' || r.resource_id) AS unit_id, r.resource_id, r.source_id, r.title,
-                  'Library Catalog Holding' AS section_title, 1 AS page_num,
-                  r.bib_metadata_text AS text, s.content_sha256 AS span_sha256,
-                  s.domain, r.resource_type AS modality, r.canonical_locator,
-                  r.call_number, r.isbn, r.availability_dimension, s.url_health_status
-           FROM resources r
-           JOIN sources s ON r.source_id = s.source_id
-           WHERE r.resource_type = 'LIBRARY_HOLDING_METADATA_ONLY'
-           ORDER BY r.resource_id"""
+        "SELECT ('meta_' || r.resource_id) AS unit_id, r.resource_id, r.source_id, r.title, "
+        "'Library Catalog Holding' AS section_title, 1 AS page_num, r.bib_metadata_text AS text, "
+        "s.content_sha256 AS span_sha256, s.domain, r.resource_type AS modality, "
+        "r.canonical_locator, r.call_number, r.isbn, r.availability_dimension, s.url_health_status "
+        "FROM resources r JOIN sources s ON r.source_id = s.source_id "
+        "WHERE r.resource_type = 'LIBRARY_HOLDING_METADATA_ONLY' ORDER BY r.resource_id"
     ).fetchall()
-
     all_units = list(rows) + list(lib_rows)
     unit_ids = [r["unit_id"] for r in all_units]
     unit_texts = [f"{r['title']} {r['section_title']} {r['text']}" for r in all_units]
     unit_meta = {r["unit_id"]: dict(r) for r in all_units}
     tokenized = [tokenize_text(t) for t in unit_texts]
     bm25 = BM25Okapi(tokenized) if tokenized else BM25Okapi([["empty"]])
-
     meta_json = json.loads(PROJECTION_META_PATH.read_text(encoding="utf-8"))
     npz = np.load(PROJECTION_NPZ_PATH, allow_pickle=False)
-    vectorizer = _NumpyTfidfVectorizer(meta_json["vocab_terms"], npz["idf"])
-    svd = _NumpySvdProjector(npz["components"])
-    dense = npz["dense_matrix"].astype(np.float32)
-
     return {
-        "unit_ids": unit_ids,
-        "unit_texts": unit_texts,
-        "unit_meta": unit_meta,
-        "bm25": bm25,
-        "vectorizer": vectorizer,
-        "svd": svd,
-        "dense": dense,
+        "unit_ids": unit_ids, "unit_texts": unit_texts, "unit_meta": unit_meta, "bm25": bm25,
+        "vectorizer": _NumpyTfidfVectorizer(meta_json["vocab_terms"], npz["idf"]),
+        "svd": _NumpySvdProjector(npz["components"]), "dense": npz["dense_matrix"].astype(np.float32),
     }
 
 
@@ -216,6 +208,7 @@ class _SessionEntry:
         self.ing = ing
         self.inf = inf
         self.last_used = time.monotonic()
+        self.synced_state: StateFingerprint | None = None
 
 
 class F2SessionRuntime:
@@ -225,6 +218,7 @@ class F2SessionRuntime:
         self._canonical_db = canonical_db
         self._lock = threading.RLock()
         self._static_cache: dict[str, Any] | None = None
+        self._canonical_rel_states: dict[str, str] | None = None
         self._sessions: dict[str, _SessionEntry] = {}
         SESSION_ROOT.mkdir(parents=True, exist_ok=True)
 
@@ -263,6 +257,13 @@ class F2SessionRuntime:
             ing = ArchipelagoIngestionEngine(db_path, art_dir)
             if self._static_cache is None:
                 self._static_cache = _load_static_corpus_cache(ing.con)
+            if self._canonical_rel_states is None:
+                ro_con = sqlite3.connect(f"file:{self._canonical_db}?mode=ro", uri=True)
+                ro_con.row_factory = sqlite3.Row
+                try:
+                    self._canonical_rel_states = load_canonical_rel_states(ro_con)
+                finally:
+                    ro_con.close()
             epoch_id = get_active_epoch_id(ing.con) or CANONICAL_EPOCH_SEED
             bundle = _build_active_bundle(
                 ing.con, epoch_id, self._static_cache, ing.policy_hash
@@ -272,29 +273,47 @@ class F2SessionRuntime:
             self._sessions[sid] = entry
             return sid, entry
 
-    def get_epoch_status(self, session_id: str | None = None) -> dict[str, Any]:
+    def _derive_state_locked(self, entry: _SessionEntry) -> dict[str, Any]:
+        eid = get_active_epoch_id(entry.ing.con) or CANONICAL_EPOCH_SEED
+        overrides = (
+            compute_overrides(entry.ing.con, self._canonical_rel_states)
+            if self._canonical_rel_states is not None
+            else {}
+        )
+        return {"epoch": eid, "overrides": overrides}
+
+    def _sync_state_locked(
+        self, entry: _SessionEntry, ephemeral_state: dict[str, Any] | None
+    ) -> dict[str, Any] | None:
+        if ephemeral_state is None or self._canonical_rel_states is None:
+            return None
+        fp = state_fingerprint(ephemeral_state)
+        cur_eid = get_active_epoch_id(entry.ing.con) or CANONICAL_EPOCH_SEED
+        if entry.synced_state == fp and cur_eid == int(ephemeral_state["epoch"]):
+            return {"epoch": int(ephemeral_state["epoch"]), "overrides": dict(ephemeral_state.get("overrides") or {})}
+        normalized = apply_ephemeral_state(entry.ing.con, self._canonical_rel_states, ephemeral_state)
+        assert self._static_cache is not None
+        new_bundle = _build_active_bundle(
+            entry.ing.con, normalized["epoch"], self._static_cache, entry.ing.policy_hash
+        )
+        entry.inf.update_bundle(new_bundle)
+        entry.synced_state = state_fingerprint(normalized)
+        return normalized
+
+    def get_epoch_status(
+        self, session_id: str | None = None, ephemeral_state: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
         """Return live CorpusEpoch counts for the caller's session."""
         sid, entry = self._ensure_session(session_id)
         with self._lock:
+            synced = self._sync_state_locked(entry, ephemeral_state)
             con = entry.ing.con
             eid = get_active_epoch_id(con) or CANONICAL_EPOCH_SEED
             src_cnt = int(con.execute("SELECT COUNT(*) FROM sources").fetchone()[0])
             psg_cnt = int(con.execute("SELECT COUNT(*) FROM passages").fetchone()[0])
-            ver_cnt = int(
-                con.execute(
-                    "SELECT COUNT(*) FROM relationships WHERE qualification_state = 'VERIFIED_ACTIVE'"
-                ).fetchone()[0]
-            )
-            con_cnt = int(
-                con.execute(
-                    "SELECT COUNT(*) FROM relationships WHERE qualification_state = 'CONTESTED_ACTIVE'"
-                ).fetchone()[0]
-            )
-            qnt_cnt = int(
-                con.execute(
-                    "SELECT COUNT(*) FROM relationships WHERE qualification_state = 'REVERSIBLY_QUARANTINED'"
-                ).fetchone()[0]
-            )
+            ver_cnt = int(con.execute("SELECT COUNT(*) FROM relationships WHERE qualification_state = 'VERIFIED_ACTIVE'").fetchone()[0])
+            con_cnt = int(con.execute("SELECT COUNT(*) FROM relationships WHERE qualification_state = 'CONTESTED_ACTIVE'").fetchone()[0])
+            qnt_cnt = int(con.execute("SELECT COUNT(*) FROM relationships WHERE qualification_state = 'REVERSIBLY_QUARANTINED'").fetchone()[0])
             return {
                 "session_id": sid,
                 "corpus_epoch_id": eid,
@@ -305,30 +324,28 @@ class F2SessionRuntime:
                 "active_relationship_count": ver_cnt + con_cnt,
                 "quarantined_relationship_count": qnt_cnt,
                 "parity_verified": True,
+                "state": synced if synced is not None else self._derive_state_locked(entry),
             }
 
-    def run_query(self, *, query_text: str, architecture_mode: str, ablation_profile_id: str, ui_arm: str, top_k: int, modality_filter: str | None, session_id: str | None) -> dict[str, Any]:
+    def run_query(self, *, query_text: str, architecture_mode: str, ablation_profile_id: str, ui_arm: str, top_k: int, modality_filter: str | None, session_id: str | None, ephemeral_state: dict[str, Any] | None = None) -> dict[str, Any]:
         """Execute an F2 query against the caller's session-scoped engine."""
         sid, entry = self._ensure_session(session_id)
         with self._lock:
+            self._sync_state_locked(entry, ephemeral_state)
             result = entry.inf.query(query_text=query_text, architecture_mode=architecture_mode, ablation_profile_id=ablation_profile_id, top_k=top_k, modality_filter=modality_filter, session_id=None, ui_arm=ui_arm)
             result["session_id"] = sid
             return result
 
     def mutate_quarantine(
-        self,
-        *,
-        relationship_id: str,
-        action: str,
-        actor: str,
-        reason: str,
-        session_id: str | None,
+        self, *, relationship_id: str, action: str, actor: str, reason: str,
+        session_id: str | None, ephemeral_state: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Toggle a relationship's quarantine state and atomically swap the session bundle."""
         if action not in ALLOWED_ACTIONS:
             raise ValueError(f"Unsupported quarantine action: {action}")
         sid, entry = self._ensure_session(session_id)
         with self._lock:
+            synced = self._sync_state_locked(entry, ephemeral_state)
             row = entry.ing.con.execute(
                 "SELECT relationship_id, qualification_state FROM relationships WHERE relationship_id = ?",
                 (relationship_id,),
@@ -337,47 +354,25 @@ class F2SessionRuntime:
                 raise KeyError(f"Relationship not found: {relationship_id}")
             prior_state = str(row["qualification_state"])
             new_state = "REVERSIBLY_QUARANTINED" if action == "QUARANTINED" else "VERIFIED_ACTIVE"
-            prev_epoch = get_active_epoch_id(entry.ing.con) or CANONICAL_EPOCH_SEED
+            active_eid = get_active_epoch_id(entry.ing.con) or CANONICAL_EPOCH_SEED
+            prev_epoch = max(active_eid, int(synced["epoch"])) if synced is not None else active_eid
             next_epoch = prev_epoch + 1
             cur = entry.ing.con.cursor()
             cur.execute(
                 "UPDATE relationships SET qualification_state = ?, updated_at = datetime('now') WHERE relationship_id = ?",
                 (new_state, relationship_id),
             )
-            cur.execute(
-                "UPDATE corpus_epochs SET status = 'SUPERSEDED' WHERE status = 'ACTIVE'"
-            )
-            cur.execute(
-                "INSERT INTO corpus_epochs("
-                "corpus_epoch_id, epoch_tag, status, schema_version, created_at, published_at, parent_epoch_id, notes"
-                ") VALUES (?, ?, 'ACTIVE', '2.0.0-f2', datetime('now'), datetime('now'), ?, ?)",
-                (next_epoch, f"demo_epoch_{next_epoch}", prev_epoch, f"Interactive {action} on {relationship_id}"),
-            )
-            evidence_snapshot = json.dumps(
-                {
-                    "relationship_id": relationship_id,
-                    "prior_state": prior_state,
-                    "new_state": new_state,
-                }
-            )
-            trigger_reason = (
-                "CURATOR_MANUAL_QUARANTINE" if action == "QUARANTINED" else "CURATOR_REINSTATEMENT"
-            )
+            activate_epoch_row(cur, next_epoch, prev_epoch, f"Interactive {action} on {relationship_id}")
+            evidence_snapshot = json.dumps({"relationship_id": relationship_id, "prior_state": prior_state, "new_state": new_state})
+            trigger_reason = "CURATOR_MANUAL_QUARANTINE" if action == "QUARANTINED" else "CURATOR_REINSTATEMENT"
             cur.execute(
                 "INSERT INTO quarantine_records("
                 "quarantine_id, relationship_id, action, trigger_reason, actor, evidence_snapshot_json, prior_state, new_state, effective_epoch_id, notes, created_at"
                 ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))",
                 (
                     f"qnt_{relationship_id}_{int(time.time() * 1000)}_{secrets.token_hex(4)}",
-                    relationship_id,
-                    action,
-                    trigger_reason,
-                    actor[:64],
-                    evidence_snapshot,
-                    prior_state,
-                    new_state,
-                    next_epoch,
-                    reason[:240],
+                    relationship_id, action, trigger_reason, actor[:64], evidence_snapshot,
+                    prior_state, new_state, next_epoch, reason[:240],
                 ),
             )
             entry.ing.con.commit()
@@ -386,6 +381,14 @@ class F2SessionRuntime:
                 entry.ing.con, next_epoch, self._static_cache, entry.ing.policy_hash
             )
             entry.inf.update_bundle(new_bundle)
+            new_overrides = (
+                dict(synced["overrides"])
+                if synced is not None
+                else (compute_overrides(entry.ing.con, self._canonical_rel_states) if self._canonical_rel_states is not None else {})
+            )
+            new_overrides[relationship_id] = new_state
+            new_state_obj = {"epoch": next_epoch, "overrides": new_overrides}
+            entry.synced_state = state_fingerprint(new_state_obj)
             return {
                 "status": "OK",
                 "session_id": sid,
@@ -393,6 +396,7 @@ class F2SessionRuntime:
                 "relationship_id": relationship_id,
                 "action": action,
                 "new_qualification_state": new_state,
+                "state": new_state_obj,
                 "epoch": self.get_epoch_status(sid),
             }
 
@@ -407,7 +411,7 @@ class F2SessionRuntime:
                 except sqlite3.Error as exc:
                     logger.warning("Failed to close reset F2 session DB: %s", exc)
                 self._cleanup_db_files(old.db_path)
-            return self.get_epoch_status(sid)
+            return self.get_epoch_status(sid, ephemeral_state=default_ephemeral_state())
 
     def _open_irb_con(self) -> sqlite3.Connection:
         if not IRB_DB_PATH.is_file():
@@ -453,24 +457,17 @@ class F2SessionRuntime:
                 con.close()
 
     def build_okf_graph_slice(
-        self,
-        *,
-        session_id: str | None = None,
-        focus_concept: str | None = None,
-        domain_filter: str | None = None,
-        include_quarantined: bool = True,
-        max_nodes: int = MAX_GRAPH_NODES,
+        self, *, session_id: str | None = None, focus_concept: str | None = None,
+        domain_filter: str | None = None, include_quarantined: bool = True,
+        max_nodes: int = MAX_GRAPH_NODES, ephemeral_state: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Delegate Cytoscape OKF graph slice construction to ``f2.okf_graph``."""
         sid, entry = self._ensure_session(session_id)
         with self._lock:
+            self._sync_state_locked(entry, ephemeral_state)
             return _build_okf_slice(
-                entry.ing.con,
-                session_id=sid,
-                focus_concept=focus_concept,
-                domain_filter=domain_filter,
-                include_quarantined=include_quarantined,
-                max_nodes=max_nodes,
+                entry.ing.con, session_id=sid, focus_concept=focus_concept,
+                domain_filter=domain_filter, include_quarantined=include_quarantined, max_nodes=max_nodes,
             )
 
 _RUNTIME_SINGLETON: F2SessionRuntime | None = None
