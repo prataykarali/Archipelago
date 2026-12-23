@@ -202,7 +202,7 @@
         </div>
 
         <div>
-          <label class="block text-[11px] font-mono text-white/60 mb-1 uppercase">Username</label>
+          <label class="block text-[11px] font-mono text-white/60 mb-1 uppercase">Username or Email</label>
           <input type="text" id="modal-username" required placeholder="student, faculty, librarian, or admin" class="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-white/20 text-white text-xs focus:outline-none focus:border-purple-400 placeholder-white/30" />
         </div>
 
@@ -283,13 +283,37 @@
 
     // ── Auth Modal Functions ──
     let targetDestination = "/chat";
+    const LANDING_ROLE_USERNAMES = {
+      student: "student",
+      faculty: "faculty",
+      librarian: "librarian",
+      administrator: "admin",
+    };
+    const LANDING_DEFAULT_USERNAMES = new Set(Object.values(LANDING_ROLE_USERNAMES));
+
+    function sanitizeLandingTarget(candidate) {
+      return typeof candidate === "string" && /^\/(?!\/|\\)/.test(candidate) ? candidate : "/chat";
+    }
+
+    function syncModalDefaultUsername() {
+      const roleEl = document.getElementById("modal-role");
+      const userEl = document.getElementById("modal-username");
+      if (!roleEl || !userEl) return;
+      const current = userEl.value.trim().toLowerCase();
+      if (!current || LANDING_DEFAULT_USERNAMES.has(current)) {
+        userEl.value = LANDING_ROLE_USERNAMES[roleEl.value] || "";
+      }
+    }
+
+    document.getElementById("modal-role")?.addEventListener("change", syncModalDefaultUsername);
 
     function openAuthModal(mode, target = "/chat") {
-      targetDestination = target;
+      targetDestination = sanitizeLandingTarget(target);
       const fullLoginLink = document.getElementById("modal-full-login-link");
       if (fullLoginLink) {
         fullLoginLink.href = `/login?next=${encodeURIComponent(targetDestination)}`;
       }
+      syncModalDefaultUsername();
       const modal = document.getElementById('auth-modal');
       if (modal) modal.classList.remove('hidden');
     }
@@ -299,6 +323,20 @@
       if (modal) modal.classList.add('hidden');
     }
 
+    async function getLandingAuthConfig() {
+      if (window.archipelagoAuthReady) {
+        try {
+          const ready = await window.archipelagoAuthReady;
+          if (ready?.config?.configured && ready.config.url && ready.config.publishableKey) {
+            return ready.config;
+          }
+        } catch (_) {}
+      }
+      const resp = await fetch("/api/auth/config", { cache: "no-store", credentials: "same-origin" });
+      if (!resp.ok) throw new Error("Sign-in configuration could not be loaded.");
+      return await resp.json();
+    }
+
     async function handleLandingAuthSubmit(e) {
       e.preventDefault();
       const msg = document.getElementById("modal-auth-msg");
@@ -306,36 +344,58 @@
       const username = document.getElementById("modal-username").value.trim();
       const password = document.getElementById("modal-password").value;
 
-      const roleUsernames = {student: "student", faculty: "faculty", librarian: "librarian", administrator: "admin"};
-      if (username.toLowerCase() !== roleUsernames[role]) {
-        if (msg) msg.textContent = "Choose the account type that matches your username.";
+      if (!username) {
+        if (msg) msg.textContent = "Please enter your username or email.";
         return;
       }
 
       if (msg) msg.textContent = "Authenticating...";
 
       try {
-        const { config, supabase } = await window.archipelagoAuthReady;
-        if (!config?.configured || !supabase) throw new Error("Supabase sign-in is not configured.");
-        const email = `${username.toLowerCase()}@${role}.iem.archipelago.invalid`;
-        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
-
-        // Establish session cookie with backend
-        if (data?.session) {
-          const sessionResponse = await fetch("/api/auth/session", {
-            method: "POST",
-            headers: { Authorization: `Bearer ${data.session.access_token}` },
-            credentials: "same-origin"
-          });
-          const verified = await sessionResponse.json().catch(() => ({}));
-          if (!sessionResponse.ok || verified.authenticated !== true || verified.role !== role) {
-            await supabase.auth.signOut();
-            throw new Error(verified.detail || "This account is not enabled for Archipelago.");
-          }
+        const config = await getLandingAuthConfig();
+        if (!config?.configured || !config?.url || !config?.publishableKey) {
+          throw new Error("Supabase sign-in is not configured.");
+        }
+        const email = username.includes("@")
+          ? username.toLowerCase()
+          : `${username.toLowerCase()}@${role}.iem.archipelago.invalid`;
+        const tokenResp = await fetch(`${config.url.replace(/\/+$/, "")}/auth/v1/token?grant_type=password`, {
+          method: "POST",
+          headers: {
+            apikey: config.publishableKey,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ email, password }),
+        });
+        const tokenData = await tokenResp.json().catch(() => ({}));
+        if (!tokenResp.ok || !tokenData?.access_token) {
+          throw new Error(tokenData?.error_description || tokenData?.msg || "Invalid username or password.");
         }
 
-        window.location.assign(targetDestination);
+        const sessionResponse = await fetch("/api/auth/session", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${tokenData.access_token}` },
+          credentials: "same-origin",
+        });
+        const verified = await sessionResponse.json().catch(() => ({}));
+        if (!sessionResponse.ok || verified.authenticated !== true) {
+          throw new Error(verified.detail || "Could not establish session.");
+        }
+        if (verified.role !== role) {
+          await fetch("/api/auth/session", { method: "DELETE", credentials: "same-origin" });
+          throw new Error("The selected account type does not match your assigned role.");
+        }
+        try {
+          sessionStorage.setItem("archipelago_me_cache_v1", JSON.stringify({ ts: Date.now(), principal: verified }));
+          for (let i = localStorage.length - 1; i >= 0; i -= 1) {
+            const k = localStorage.key(i);
+            if (k && (/^sb-.*-auth-token/i.test(k) || k === "supabase.auth.token")) {
+              localStorage.removeItem(k);
+            }
+          }
+        } catch (_) {}
+
+        window.location.assign(sanitizeLandingTarget(targetDestination));
       } catch (err) {
         if (msg) msg.textContent = err?.message || "Sign-in failed. Please try again.";
       }

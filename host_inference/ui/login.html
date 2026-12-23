@@ -49,16 +49,39 @@
 
   <script type="module">
     const EMAIL_DOMAIN = ".iem.archipelago.invalid";
-    const ROLE_USERNAMES = {student: "student", faculty: "faculty", librarian: "librarian", administrator: "admin"};
+    const ROLE_DEFAULT_USERNAMES = {
+      student: "student",
+      faculty: "faculty",
+      librarian: "librarian",
+      administrator: "admin",
+    };
+    const DEFAULT_USERNAMES_SET = new Set(Object.values(ROLE_DEFAULT_USERNAMES));
+    const USERNAME_PATTERN = /^[A-Za-z0-9._-]{3,64}$/;
     const form = document.querySelector("#login-form");
     const message = document.querySelector("#message");
     const roleSelect = document.querySelector("#role");
     const usernameInput = document.querySelector("#username");
     const passwordInput = document.querySelector("#password");
     const submitBtn = form.querySelector("button[type='submit']");
-    const requestedNext = new URLSearchParams(window.location.search).get("next") || "/chat";
-    if (new URLSearchParams(window.location.search).has("timeout")) {
-      message.textContent = "Session expired due to inactivity.";
+
+    function syncDefaultUsernameForRole() {
+      const current = usernameInput.value.trim().toLowerCase();
+      if (!current || DEFAULT_USERNAMES_SET.has(current)) {
+        const nextDefault = ROLE_DEFAULT_USERNAMES[roleSelect.value];
+        if (nextDefault) {
+          usernameInput.value = nextDefault;
+        }
+      }
+    }
+    roleSelect.addEventListener("change", syncDefaultUsernameForRole);
+    syncDefaultUsernameForRole();
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const requestedNext = urlParams.get("next") || "/chat";
+    const isTimeout = urlParams.has("timeout");
+    const isForceLogout = urlParams.has("logout");
+    if (isTimeout) {
+      message.textContent = "Session expired due to inactivity. Please sign in again.";
     }
     document.querySelector("#clear-browser-data")?.addEventListener("click", async () => {
       if (typeof window.archipelagoPurgeMyData === "function") {
@@ -70,9 +93,30 @@
       message.textContent = "Cleared saved browser data and local session history.";
     });
 
+    // Check for an already-active session via fast cookie check (never block on CDN).
+    if (!isTimeout && !isForceLogout) {
+      (async () => {
+        try {
+          const meResp = await fetch("/api/auth/me", { cache: "no-store", credentials: "same-origin" });
+          if (meResp.ok) {
+            const principal = await meResp.json();
+            if (principal?.authenticated && principal?.role) {
+              try {
+                sessionStorage.setItem("archipelago_me_cache_v1", JSON.stringify({ ts: Date.now(), principal }));
+              } catch (_) {}
+              window.location.replace(destinationForRole(principal.role, {}));
+              return;
+            }
+          }
+        } catch (_) {
+          // Show login form normally
+        }
+      })();
+    }
+
     function accountEmail(username, role) {
       const cleaned = username.trim().toLowerCase();
-      return `${cleaned}@${role}${EMAIL_DOMAIN}`;
+      return cleaned.includes("@") ? cleaned : `${cleaned}@${role}${EMAIL_DOMAIN}`;
     }
 
     function destinationForRole(role, config) {
@@ -103,13 +147,51 @@
       return target.href;
     }
 
-    async function establishBrowserSession(session) {
-      const response = await fetch("/api/auth/session", {
+    async function fetchWithTimeout(url, options, timeoutMs = 15000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...options, signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    async function getAuthConfigFast() {
+      try {
+        const raw = sessionStorage.getItem("archipelago_auth_config_v1");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed?.config?.configured && (Date.now() - (parsed.ts || 0)) < 600000) {
+            return parsed.config;
+          }
+        }
+      } catch (_) {}
+      if (window._archipelagoConfigPromise) {
+        try {
+          const shared = await window._archipelagoConfigPromise;
+          if (shared?.configured) return shared;
+        } catch (_) {}
+      }
+      const resp = await fetchWithTimeout("/api/auth/config", { cache: "no-store", credentials: "same-origin" }, 10000);
+      if (!resp.ok) throw new Error("Sign-in configuration could not be loaded.");
+      const cfg = await resp.json();
+      try {
+        sessionStorage.setItem("archipelago_auth_config_v1", JSON.stringify({ ts: Date.now(), config: cfg }));
+      } catch (_) {}
+      return cfg;
+    }
+
+    // Pre-warm auth config in background so Sign in submit never waits on /api/auth/config
+    getAuthConfigFast().catch(() => {});
+
+    async function establishBrowserSession(accessToken) {
+      const response = await fetchWithTimeout("/api/auth/session", {
         method: "POST",
         credentials: "same-origin",
-        headers: { Authorization: `Bearer ${session.access_token}` },
+        headers: { Authorization: `Bearer ${accessToken}` },
         cache: "no-store",
-      });
+      }, 15000);
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || payload.authenticated !== true) {
         throw new Error(payload.detail || "Could not establish a verified session.");
@@ -123,8 +205,8 @@
       const role = roleSelect.value;
       const username = usernameInput.value.trim();
       const password = passwordInput.value;
-      if (username.toLowerCase() !== ROLE_USERNAMES[role]) {
-        message.textContent = "Choose the account type that matches your username.";
+      if (!username.includes("@") && !USERNAME_PATTERN.test(username)) {
+        message.textContent = "Username must be between 3 and 64 characters.";
         return;
       }
 
@@ -132,27 +214,54 @@
       const originalText = submitBtn.textContent;
       submitBtn.textContent = "Signing in…";
       try {
-        const { config, supabase } = await window.archipelagoAuthReady;
-        if (!config?.configured || !supabase) {
+        const config = await getAuthConfigFast();
+        if (!config?.configured || !config?.url || !config?.publishableKey) {
           throw new Error("Sign-in is unavailable: configure Supabase Auth for this deployment.");
         }
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email: accountEmail(username, role),
-          password,
-        });
-        if (error || !data?.session) {
-          throw new Error(error?.message || "Invalid username, account type, or password.");
+        // Direct REST password grant — fast, zero dependency on external CDN scripts.
+        const tokenResp = await fetchWithTimeout(
+          `${config.url.replace(/\/+$/, "")}/auth/v1/token?grant_type=password`,
+          {
+            method: "POST",
+            headers: {
+              apikey: config.publishableKey,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              email: accountEmail(username, role),
+              password,
+            }),
+          },
+          15000
+        );
+        const tokenData = await tokenResp.json().catch(() => ({}));
+        if (!tokenResp.ok || !tokenData?.access_token) {
+          throw new Error(
+            tokenData?.error_description || tokenData?.msg || "Invalid username, account type, or password."
+          );
         }
 
-        const verified = await establishBrowserSession(data.session);
+        const verified = await establishBrowserSession(tokenData.access_token);
         if (verified.role !== role) {
-          await supabase.auth.signOut();
           await fetch("/api/auth/session", { method: "DELETE", credentials: "same-origin" });
           throw new Error("The selected account type does not match your assigned role.");
         }
+        try {
+          sessionStorage.setItem("archipelago_me_cache_v1", JSON.stringify({ ts: Date.now(), principal: verified }));
+          for (let i = localStorage.length - 1; i >= 0; i -= 1) {
+            const k = localStorage.key(i);
+            if (k && (/^sb-.*-auth-token/i.test(k) || k === "supabase.auth.token")) {
+              localStorage.removeItem(k);
+            }
+          }
+        } catch (_) {}
         window.location.replace(destinationForRole(verified.role, config));
       } catch (error) {
-        message.textContent = error?.message || "Sign-in failed. Please try again.";
+        if (error?.name === "AbortError") {
+          message.textContent = "Sign-in timed out. Please check your connection and try again.";
+        } else {
+          message.textContent = error?.message || "Sign-in failed. Please try again.";
+        }
       } finally {
         submitBtn.disabled = false;
         submitBtn.textContent = originalText;
