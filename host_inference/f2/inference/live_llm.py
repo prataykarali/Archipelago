@@ -58,9 +58,25 @@ def _sanitize_output(raw: str) -> str:
     return cleaned
 
 
-def resolve_source_links(canonical_locator: str, title: str) -> dict[str, str]:
-    """Resolve canonical URL or construct honest arXiv/Scholar lookup links."""
+SYNTHETIC_FIXTURE_IDS = frozenset(
+    {
+        "res_dc00b90b3c516f1e",
+        "res_f83d39ef6dfc380c",
+        "res_679fd9a7cd21b34a",
+        "res_0ced4525811e0a5c",
+    }
+)
+SYNTHETIC_FIXTURE_URL_RE = re.compile(r"(/adv-[a-z0-9-]+-fixture|arxiv\.org/abs/2601\.99999)", re.I)
+
+
+def resolve_source_links(canonical_locator: str, title: str, resource_id: str = "") -> dict[str, str]:
+    """Classify canonical URLs, synthetic fixtures, and local-only workspace records."""
     loc = str(canonical_locator or "").strip()
+    rid = str(resource_id or "").strip()
+    if rid in SYNTHETIC_FIXTURE_IDS or (loc and SYNTHETIC_FIXTURE_URL_RE.search(loc)):
+        return {"url": "", "url_kind": "synthetic_fixture", "scholar_url": ""}
+    if loc.lower().startswith("workspace://"):
+        return {"url": "", "url_kind": "local_indexed", "scholar_url": ""}
     clean_title = re.sub(r"\s+", " ", str(title or "").strip())
     q = quote_plus(clean_title) if clean_title else ""
     scholar = f"https://scholar.google.com/scholar?q={q}" if q else ""
@@ -143,11 +159,16 @@ def _build_evidence_and_sources(result: dict[str, Any]) -> tuple[str, list[dict[
         page = int(r.get("page_num") or 1)
         snippet = provider_llm.scrub_egress_text(str(r.get("text") or ""))[:MAX_PASSAGE_CHARS]
         lines.append(f"[{idx}] {title} (p.{page}): {snippet}")
-        links = resolve_source_links(str(r.get("canonical_locator") or ""), title)
+        links = resolve_source_links(
+            str(r.get("canonical_locator") or ""),
+            title,
+            str(r.get("resource_id") or ""),
+        )
         cited_sources.append(
             {
                 "index": idx,
                 "unit_id": str(r.get("unit_id") or ""),
+                "resource_id": str(r.get("resource_id") or ""),
                 "title": title,
                 "page_num": page,
                 "spdx_license": str(r.get("spdx_license") or "OPEN"),

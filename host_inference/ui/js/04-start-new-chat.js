@@ -41,7 +41,11 @@ function startNewChat() {
     }
 
     const chatMsgs = document.getElementById('chat-messages');
+    const f2Dock = document.getElementById('f2-dock');
     chatMsgs.innerHTML = '';
+    if (f2Dock) {
+        chatMsgs.appendChild(f2Dock);
+    }
 
     // Chromatic waves are stage-level — keep them; only drop legacy ripples
     const oldRipple = document.getElementById('line-ripple-bg');
@@ -69,6 +73,9 @@ function startNewChat() {
         <section id="welcome-suggestions-card" class="welcome-suggestions-card" aria-label="Knowledge areas and suggested questions"></section>
     `;
     chatMsgs.appendChild(welcome);
+    if (!f2Dock && window.archipelagoF2 && typeof window.archipelagoF2.ensureDock === 'function') {
+        window.archipelagoF2.ensureDock();
+    }
     loadWelcomeSuggestions();
 
     // Re-init welcome-only premium components (hero/switchboard stay mounted)

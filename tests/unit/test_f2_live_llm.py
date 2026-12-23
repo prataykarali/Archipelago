@@ -85,14 +85,19 @@ def test_xkiro_primary_synthesizes_and_sanitizes(monkeypatch: pytest.MonkeyPatch
 
 @pytest.mark.unit
 def test_resolve_source_links_canonical_and_workspace() -> None:
-    """HTTP URLs stay canonical; workspace:// papers build honest arXiv/Scholar links."""
+    """HTTP URLs stay canonical; workspace:// and synthetic fixtures return non-clickable kinds."""
     c = live_llm.resolve_source_links("https://d2l.ai/chapter_attention/transformer.html", "D2L")
     assert c["url_kind"] == "canonical"
     assert c["url"] == "https://d2l.ai/chapter_attention/transformer.html"
     w = live_llm.resolve_source_links("workspace://literature/post-graph-rag.pdf", "post-graph-rag")
-    assert w["url_kind"] == "arxiv_lookup"
-    assert "arxiv.org/search/" in w["url"]
-    assert "scholar.google.com/scholar?" in w["scholar_url"]
+    assert w["url_kind"] == "local_indexed"
+    assert w["url"] == ""
+    s1 = live_llm.resolve_source_links("https://www.sqlite.org/adv-nuance-fixture", "Nuance Fixture")
+    assert s1["url_kind"] == "synthetic_fixture"
+    assert s1["url"] == ""
+    s2 = live_llm.resolve_source_links("https://arxiv.org/abs/2601.99999", "Poison Doc", "res_0ced4525811e0a5c")
+    assert s2["url_kind"] == "synthetic_fixture"
+    assert s2["url"] == ""
 
 
 @pytest.mark.unit

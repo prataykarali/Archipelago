@@ -46,9 +46,48 @@
     }
   }
 
+  const SYNTHETIC_FIXTURE_IDS = new Set([
+    "res_dc00b90b3c516f1e",
+    "res_f83d39ef6dfc380c",
+    "res_679fd9a7cd21b34a",
+    "res_0ced4525811e0a5c",
+  ]);
+  const SYNTHETIC_URL_RE = /(\/adv-[a-z0-9-]+-fixture|arxiv\.org\/abs\/2601\.99999)/i;
+
+  function classifySource(rawLocator, resourceId) {
+    const raw = String(rawLocator || "").trim();
+    const rid = String(resourceId || "").trim();
+    if (SYNTHETIC_FIXTURE_IDS.has(rid) || (raw && SYNTHETIC_URL_RE.test(raw))) {
+      return { kind: "synthetic", href: "", badge: "Synthetic Evaluation Fixture (Offline Benchmark Record)" };
+    }
+    if (raw.toLowerCase().startsWith("workspace://")) {
+      return { kind: "local", href: "", badge: "Open-Access Corpus Record (Indexed Locally)" };
+    }
+    const href = safeUrl(raw);
+    if (href) return { kind: "canonical", href, badge: "" };
+    return { kind: "none", href: "", badge: "" };
+  }
+
   let f2Cy = null;
   let showQuarantined = true;
   let currentFocus = "Transformer";
+  let lastGraphEdges = [];
+  let nodeLabelsById = new Map();
+
+  function appendSourceEl(parent, rawLocator, resourceId, labelText, extraCls = "") {
+    const info = classifySource(rawLocator, resourceId);
+    if (info.kind === "synthetic") {
+      parent.appendChild(el("span", `inline-block rounded-md border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-[10.5px] font-medium text-amber-200 ${extraCls}`, info.badge));
+    } else if (info.kind === "local") {
+      parent.appendChild(el("span", `inline-block rounded-md border border-slate-500/50 bg-slate-800/80 px-2 py-0.5 text-[10.5px] font-medium text-slate-200 ${extraCls}`, info.badge));
+    } else if (info.kind === "canonical") {
+      const a = el("a", `inline-block underline text-cyan-200 hover:text-white break-all ${extraCls}`, labelText || "Open canonical source ↗");
+      a.href = info.href;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      parent.appendChild(a);
+    }
+  }
 
   function inspectNode(d) {
     const title = document.getElementById("node-title");
@@ -71,14 +110,7 @@
     }
     if (sources) {
       sources.replaceChildren();
-      const href = safeUrl(d.canonical_locator);
-      if (href) {
-        const a = el("a", "inline-block underline text-violet-200 hover:text-white break-all", "Open canonical source ↗");
-        a.href = href;
-        a.target = "_blank";
-        a.rel = "noopener noreferrer";
-        sources.appendChild(a);
-      }
+      appendSourceEl(sources, d.canonical_locator, d.id, "Open canonical source ↗");
     }
   }
 
@@ -87,7 +119,15 @@
     if (!edgeBox) return;
     edgeBox.hidden = false;
     edgeBox.replaceChildren();
+    const srcName = nodeLabelsById.get(d.source) || d.source || "";
+    const tgtName = nodeLabelsById.get(d.target) || d.target || "";
     edgeBox.appendChild(el("div", "font-bold text-white", `${d.relation_type} · ${d.qualification_state}`));
+    if (srcName && tgtName) {
+      edgeBox.appendChild(el("div", "mt-1 text-xs text-slate-200", `${srcName} → ${tgtName}`));
+    }
+    if (d.id) {
+      edgeBox.appendChild(el("div", "mt-0.5 text-[10.5px] font-mono text-cyan-200 break-all", d.id));
+    }
     if (d.entailment_score !== undefined) {
       edgeBox.appendChild(el("div", "mt-1 text-[11px] font-mono text-violet-200", `Entailment ${d.entailment_score} · Contra ${d.contradiction_score} · Sources ${d.supporting_source_count}`));
     }
@@ -97,14 +137,7 @@
     if (d.evidence_quote) {
       edgeBox.appendChild(el("blockquote", "mt-1.5 border-l-2 border-violet-300 pl-2 italic text-slate-200", `"${d.evidence_quote}"`));
     }
-    const href = safeUrl(d.canonical_locator);
-    if (href) {
-      const a = el("a", "mt-1.5 inline-block underline text-cyan-200 break-all", d.source_title || "Open source ↗");
-      a.href = href;
-      a.target = "_blank";
-      a.rel = "noopener noreferrer";
-      edgeBox.appendChild(a);
-    }
+    appendSourceEl(edgeBox, d.canonical_locator, d.resource_id, d.source_title || "Open source ↗", "mt-1.5");
     if (d.qualification_state !== "RESOURCE_LINK" && d.id) {
       const isQ = d.qualification_state === "REVERSIBLY_QUARANTINED";
       const btn = el("button", `mt-2 w-full py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${isQ ? "bg-amber-600 text-white" : "bg-rose-700 text-white"}`, isQ ? "Reinstate Edge (Epoch → +1)" : "Quarantine Edge (Epoch → +1)");
@@ -128,6 +161,26 @@
     edgeBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 
+  function populateQuarantinedEdgeSelect(allEdges) {
+    const sel = document.getElementById("f2-quarantined-edge-select");
+    if (!sel) return;
+    const prev = sel.value;
+    sel.replaceChildren();
+    sel.appendChild(el("option", "", "Select a quarantined edge to inspect…"));
+    const qEdges = allEdges.filter((e) => e.data && e.data.qualification_state === "REVERSIBLY_QUARANTINED");
+    for (const e of qEdges) {
+      const d = e.data;
+      const sLbl = nodeLabelsById.get(d.source) || d.source;
+      const tLbl = nodeLabelsById.get(d.target) || d.target;
+      const opt = el("option", "", `${sLbl} → ${tLbl} (${d.id})`);
+      opt.value = d.id;
+      sel.appendChild(opt);
+    }
+    if (prev && qEdges.some((e) => e.data.id === prev)) {
+      sel.value = prev;
+    }
+  }
+
   async function loadF2Graph(focus = "Transformer") {
     currentFocus = focus;
     const status = document.getElementById("graph-status");
@@ -139,14 +192,22 @@
       max_nodes: "64",
     });
     if (focus) params.set("focus", focus);
-    const r = await fetch(`/api/v1/graph/okf?${params}`, { cache: "no-store" });
+    const [epRes, r] = await Promise.all([
+      fetch(`/api/v1/epoch?session_id=${encodeURIComponent(SID)}`, { cache: "no-store" }),
+      fetch(`/api/v1/graph/okf?${params}`, { cache: "no-store" }),
+    ]);
     if (!r.ok) {
       if (status) status.textContent = `OKF graph unavailable (HTTP ${r.status}).`;
       return;
     }
+    const epochData = epRes.ok ? await epRes.json() : null;
     const d = await r.json();
     const allNodes = d.elements.nodes || [];
     const allEdges = d.elements.edges || [];
+    lastGraphEdges = allEdges;
+    nodeLabelsById = new Map(allNodes.map((n) => [n.data.id, n.data.full_title || n.data.label || n.data.id]));
+    populateQuarantinedEdgeSelect(allEdges);
+
     const anchor = allNodes.find((n) => n.data.is_focus) || allNodes[0];
     if (!anchor) return;
     const anchorId = anchor.data.id;
@@ -214,15 +275,27 @@
     f2Cy.on("tap", "node", (evt) => inspectNode(evt.target.data()));
     f2Cy.on("tap", "edge", (evt) => inspectEdge(evt.target.data()));
     inspectNode(anchor.data);
-    if (status) status.textContent = `F2 OKF · ${nodeEls.length} radial nodes · ${edgeEls.length} shown links (slice: ${d.counts.active_relationships} active · ${d.counts.quarantined_relationships} quarantined)`;
-    if (ver) ver.textContent = `Archipelago F2 Canonical · Corpus Epoch #${d.corpus_epoch_id} · Prataykarali/Archipelago_docs`;
+
+    const epId = epochData?.corpus_epoch_id ?? d.corpus_epoch_id;
+    const corpusActive = epochData
+      ? (epochData.active_relationship_count ?? ((epochData.verified_active_count || 0) + (epochData.contested_active_count || 0)))
+      : 105;
+    const corpusQuar = epochData?.quarantined_relationship_count ?? 51;
+    const sliceTotal = (d.counts.active_relationships || 0) + (d.counts.quarantined_relationships || 0);
+    if (status) {
+      status.textContent = `Showing ${edgeEls.length} of ${sliceTotal} radial-slice links (${d.counts.active_relationships} active, ${d.counts.quarantined_relationships} quarantined) · Corpus total: ${corpusActive} active, ${corpusQuar} quarantined`;
+    }
+    if (ver) ver.textContent = `Archipelago F2 Canonical · Corpus Epoch #${epId} · Prataykarali/Archipelago_docs`;
   }
 
   function injectToggleControl() {
     const panel = document.querySelector(".graph-panel");
     if (!panel || document.getElementById("f2-q-toggle-wrap")) return;
-    const wrap = el("label", "mb-3 flex items-center gap-2 text-xs text-slate-200 cursor-pointer");
-    wrap.id = "f2-q-toggle-wrap";
+    const topWrap = el("div", "mb-3 space-y-2");
+    topWrap.id = "f2-q-toggle-wrap";
+
+    const row = el("div", "flex items-center justify-between gap-2");
+    const lbl = el("label", "flex items-center gap-2 text-xs text-slate-200 cursor-pointer");
     const cb = document.createElement("input");
     cb.type = "checkbox";
     cb.checked = showQuarantined;
@@ -231,8 +304,37 @@
       showQuarantined = cb.checked;
       loadF2Graph(currentFocus);
     });
-    wrap.append(cb, el("span", "", "Show quarantined F2 edges (red dotted)"));
-    panel.prepend(wrap);
+    lbl.append(cb, el("span", "", "Show quarantined F2 edges (red dotted)"));
+
+    const refreshBtn = el("button", "shrink-0 rounded-md border border-violet-300/35 bg-violet-500/15 px-2 py-1 text-[11px] font-semibold text-violet-100 hover:bg-violet-500/30 cursor-pointer", "Refresh");
+    refreshBtn.type = "button";
+    refreshBtn.id = "f2-graph-refresh-btn";
+    refreshBtn.addEventListener("click", () => loadF2Graph(currentFocus));
+    row.append(lbl, refreshBtn);
+
+    const selWrap = el("div", "space-y-1");
+    const selLabel = el("label", "block text-[11px] font-semibold text-rose-200", "Inspect Quarantined Edge");
+    selLabel.setAttribute("for", "f2-quarantined-edge-select");
+    const sel = document.createElement("select");
+    sel.id = "f2-quarantined-edge-select";
+    sel.className = "w-full rounded-lg border border-rose-400/35 bg-slate-900/90 px-2 py-1.5 text-[11px] text-slate-100";
+    sel.addEventListener("change", () => {
+      const id = sel.value;
+      if (!id) return;
+      const found = lastGraphEdges.find((e) => e.data && e.data.id === id);
+      if (found) {
+        inspectEdge(found.data);
+        const cyEdge = f2Cy?.getElementById(id);
+        if (cyEdge && cyEdge.length) {
+          f2Cy.elements().unselect();
+          cyEdge.select();
+        }
+      }
+    });
+    selWrap.append(selLabel, sel);
+
+    topWrap.append(row, selWrap);
+    panel.prepend(topWrap);
   }
 
   window.addEventListener("load", () => {
