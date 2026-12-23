@@ -230,12 +230,13 @@
             <option value="faculty">Faculty (Chat & Library)</option>
             <option value="librarian">Librarian (Full Access)</option>
             <option value="administrator">Administrator (Full Access)</option>
+            <option value="sigirguest">SIGIR Evaluator Guest</option>
           </select>
         </div>
 
         <div>
           <label class="block text-[11px] font-mono text-white/60 mb-1 uppercase">Username or Email</label>
-          <input type="text" id="modal-username" required placeholder="sigirguest or username" class="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-white/20 text-white text-xs focus:outline-none focus:border-purple-400 placeholder-white/30" />
+          <input type="text" id="modal-username" required placeholder="student, faculty, librarian, admin, or sigirguest" class="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-white/20 text-white text-xs focus:outline-none focus:border-purple-400 placeholder-white/30" />
         </div>
 
         <div>
@@ -287,12 +288,34 @@
       return typeof candidate === "string" && /^\/(?!\/|\\)/.test(candidate) ? candidate : "/chat";
     }
 
+    const LANDING_ROLE_USERNAMES = {
+      student: "student",
+      faculty: "faculty",
+      librarian: "librarian",
+      administrator: "admin",
+      sigirguest: "sigir2027",
+    };
+    const LANDING_DEFAULT_USERNAMES = new Set(Object.values(LANDING_ROLE_USERNAMES));
+
+    function syncModalDefaultUsername() {
+      const roleEl = document.getElementById("modal-role");
+      const userEl = document.getElementById("modal-username");
+      if (!roleEl || !userEl) return;
+      const current = userEl.value.trim().toLowerCase();
+      if (!current || LANDING_DEFAULT_USERNAMES.has(current)) {
+        userEl.value = LANDING_ROLE_USERNAMES[roleEl.value] || "";
+      }
+    }
+
+    document.getElementById("modal-role")?.addEventListener("change", syncModalDefaultUsername);
+
     function openAuthModal(mode, target = "/chat") {
       targetDestination = sanitizeLandingTarget(target);
       const fullLoginLink = document.getElementById("modal-full-login-link");
       if (fullLoginLink) {
         fullLoginLink.href = `/login?next=${encodeURIComponent(targetDestination)}`;
       }
+      syncModalDefaultUsername();
       const modal = document.getElementById('auth-modal');
       if (modal) modal.classList.remove('hidden');
     }
@@ -339,8 +362,16 @@
           headers: { Authorization: `Bearer ${tokenData.access_token}` },
           credentials: "same-origin",
         });
-        if (!sessResp.ok) throw new Error("Could not establish session.");
+        const verified = await sessResp.json().catch(() => ({}));
+        if (!sessResp.ok || verified.authenticated !== true) {
+          throw new Error(verified.detail || "Could not establish session.");
+        }
+        if (verified.role !== role) {
+          await fetch("/api/auth/session", { method: "DELETE", credentials: "same-origin" });
+          throw new Error("The selected account type does not match your assigned role.");
+        }
         try {
+          sessionStorage.setItem("archipelago_me_cache_v1", JSON.stringify({ ts: Date.now(), principal: verified }));
           for (let i = localStorage.length - 1; i >= 0; i -= 1) {
             const k = localStorage.key(i);
             if (k && (/^sb-.*-auth-token/i.test(k) || k === "supabase.auth.token")) {
