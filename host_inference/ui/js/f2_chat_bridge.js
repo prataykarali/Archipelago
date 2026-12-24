@@ -155,6 +155,8 @@
       .f2-shell, .f2-shell * { font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif !important; letter-spacing: normal !important; }
       .f2-shell .font-mono, .f2-shell .f2-mono, .f2-shell code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important; }
       .f2-shell { background: rgba(15, 23, 42, 0.86); border: 1px solid rgba(167, 139, 250, 0.28); border-radius: 16px; backdrop-filter: blur(16px); box-shadow: 0 12px 36px rgba(2, 6, 23, 0.42); }
+      #f2-dock { position: relative; z-index: 50; }
+      #f2-live-card { position: relative; z-index: 1; }
       .f2-pill { padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; border: 1px solid rgba(148, 163, 184, 0.28); background: rgba(30, 41, 59, 0.65); color: #cbd5e1; cursor: pointer; transition: all .15s ease; white-space: nowrap; }
       .f2-pill:hover { border-color: rgba(167, 139, 250, 0.7); color: #f8fafc; background: rgba(79, 70, 229, 0.28); }
       .f2-pill.is-active { background: rgba(124, 58, 237, 0.4); border-color: rgba(196, 181, 253, 0.8); color: #fff; }
