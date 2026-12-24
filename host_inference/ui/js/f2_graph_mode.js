@@ -378,7 +378,7 @@
     if (status) {
       status.textContent = `Showing ${edgeEls.length} of ${sliceTotal} radial-slice links (${d.counts.active_relationships} active, ${d.counts.quarantined_relationships} quarantined) · Corpus total: ${corpusActive} active, ${corpusQuar} quarantined`;
     }
-    if (ver) ver.textContent = `Archipelago F2 Canonical · Corpus Epoch #${epId} · Prataykarali/Archipelago_docs`;
+    if (ver) ver.textContent = `Archipelago F2 Canonical · Corpus Epoch #${epId}`;
     const legend = document.querySelector('[aria-label="Relationship colors"]');
     if (legend) {
       const contested = epochData?.contested_active_count ?? 1;

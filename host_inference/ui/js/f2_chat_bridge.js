@@ -507,7 +507,8 @@
     details.appendChild(el("summary", "cursor-pointer font-semibold text-rose-200", `Tier-2 Quarantine Audit Drawer · ${items.length} hidden neighborhood edges · Controls & Limits`));
 
     const pinned = el("div", "mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2");
-    const poisonActive = state.overrides[DEMO_POISON_ID] === "VERIFIED_ACTIVE" || !items.some((x) => x.relationship_id === DEMO_POISON_ID);
+    const globalOverrides = state.epoch?.state?.overrides || readEphemeralState().overrides || {};
+    const poisonActive = globalOverrides[DEMO_POISON_ID] === "VERIFIED_ACTIVE";
     const pCard = el("div", "rounded-lg border border-rose-400/35 bg-rose-950/25 p-2.5 space-y-1.5");
     pCard.appendChild(el("div", "text-[10.5px] font-bold text-rose-200", "1. Poison Demo Toggle (GragPoison: B-Tree → Raft)"));
     pCard.appendChild(el("code", "block font-mono text-[10px] text-cyan-200", DEMO_POISON_ID));
@@ -521,9 +522,11 @@
     quarBtn.id = "f2-pin-poison-quarantine";
     quarBtn.addEventListener("click", () => toggleQuarantine(DEMO_POISON_ID, "QUARANTINED"));
     pBtns.append(reinBtn, quarBtn);
-    pCard.append(el("div", "text-[10px] text-slate-300", `Current state: ${poisonActive ? "REINSTATED (leaked)" : "QUARANTINED (blocked)"}`), pBtns);
+    const poisonStatus = el("div", "text-[10px] text-slate-300", `Current state: ${poisonActive ? "REINSTATED (leaked)" : "QUARANTINED"}`);
+    poisonStatus.id = "f2-pin-poison-status";
+    pCard.append(poisonStatus, pBtns);
 
-    const fpIsReinstated = state.overrides[DEMO_FP_ID] === "VERIFIED_ACTIVE";
+    const fpIsReinstated = globalOverrides[DEMO_FP_ID] === "VERIFIED_ACTIVE";
     const fCard = el("div", "rounded-lg border border-emerald-400/30 bg-emerald-950/20 p-2.5 space-y-1.5");
     fCard.appendChild(el("div", "text-[10.5px] font-bold text-emerald-200", "2. Clean False-Positive Recovery (Textbook FP: Seq2Seq → Transformer)"));
     fCard.appendChild(el("code", "block font-mono text-[10px] text-cyan-200", `${DEMO_FP_ID} (#e9aa2e)`));

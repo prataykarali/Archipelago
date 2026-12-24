@@ -101,10 +101,7 @@
                     <img id="header-graph-btn-img" src="/ui/assets/graph_btn.png" class="w-full h-full object-contain transition-all duration-200" alt="Graph toggle">
                     <span id="graph-toggle-label" class="sr-only">Graph: ON</span>
                 </button>
-                <a href="/library" id="header-books-btn" class="w-10 h-10 flex items-center justify-center transition-all duration-200 hover:scale-105 cursor-pointer" title="Library Books &amp; Holdings" aria-label="Library Books">
-                    <img src="/ui/assets/book_btn.png" class="w-full h-full object-contain" alt="Library Books">
-                </a>
-                <button type="button" id="toggle-left-sidebar-btn" onclick="toggleLeftSidebar()" class="w-10 h-10 flex items-center justify-center transition-all duration-200 hover:scale-105 cursor-pointer" title="Library menu" aria-label="Toggle library menu">
+                <button type="button" id="toggle-left-sidebar-btn" onclick="toggleLeftSidebar()" class="w-10 h-10 flex items-center justify-center transition-all duration-200 hover:scale-105 cursor-pointer" title="Graph menu" aria-label="Toggle menu">
                     <img src="/ui/assets/library_btn.png" class="w-full h-full object-contain" alt="Library menu">
                 </button>
                 <button type="button" id="toggle-pipeline-btn" onclick="togglePipeline()" class="w-10 h-10 flex items-center justify-center transition-all duration-200 hover:scale-105 cursor-pointer" title="Pipeline breakdown" aria-label="Toggle pipeline breakdown">
@@ -167,26 +164,15 @@
                     </div>
                 </div>
 
-                <!-- Academic & Institutional Quick Access -->
-                <div class="flex-1 flex flex-col gap-3 min-h-[180px]">
+                <!-- Graph Explorer Quick Access -->
+                <div class="flex-1 flex flex-col gap-3 min-h-[120px]">
                     <div class="flex items-center justify-between">
                         <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider flex items-center gap-2">
-                            <i class="fa-solid fa-building-columns text-accentPurple text-xs"></i>
-                            <span>Library &amp; Research</span>
+                            <i class="fa-solid fa-diagram-project text-accentPurple text-xs"></i>
+                            <span>Graph Explorer</span>
                         </h3>
                     </div>
                     <div class="space-y-2 text-xs">
-                        <a href="/library" class="p-3 rounded-xl bg-slate-800/60 border border-slate-700/60 hover:border-accentPurple/50 hover:bg-slate-800 text-gray-200 flex items-center justify-between transition-all group">
-                            <div class="flex items-center gap-2.5">
-                                <img src="/assets/v2/icon_library_opac.svg" class="w-5 h-5 object-contain" alt="OPAC">
-                                <div>
-                                    <p class="font-bold text-xs text-white group-hover:text-amber-300">Open-Access Library</p>
-                                    <p class="text-[10px] text-gray-400">Browse 235 open canonical records &amp; provenance</p>
-                                </div>
-                            </div>
-                            <i class="fa-solid fa-chevron-right text-[10px] text-gray-500 group-hover:text-white transition-colors"></i>
-                        </a>
-
                         <a href="/graph?mode=f2" target="_blank" rel="noopener" class="p-3 rounded-xl bg-slate-800/60 border border-slate-700/60 hover:border-accentCyan/50 hover:bg-slate-800 text-gray-200 flex items-center justify-between transition-all group">
                             <div class="flex items-center gap-2.5">
                                 <img src="/assets/v2/icon_concept_graph.svg" class="w-5 h-5 object-contain" alt="Graph Explorer">
@@ -196,17 +182,6 @@
                                 </div>
                             </div>
                             <i class="fa-solid fa-arrow-up-right-from-square text-[10px] text-gray-500 group-hover:text-white transition-colors"></i>
-                        </a>
-
-                        <a href="/research" class="p-3 rounded-xl bg-slate-800/60 border border-slate-700/60 hover:border-accentPink/50 hover:bg-slate-800 text-gray-200 flex items-center justify-between transition-all group">
-                            <div class="flex items-center gap-2.5">
-                                <img src="/assets/v2/icon_research_papers.svg" class="w-5 h-5 object-contain" alt="Research">
-                                <div>
-                                    <p class="font-bold text-xs text-white group-hover:text-pink-300">Research Intelligence</p>
-                                    <p class="text-[10px] text-gray-400">Multi-provider literature synthesis</p>
-                                </div>
-                            </div>
-                            <i class="fa-solid fa-chevron-right text-[10px] text-gray-500 group-hover:text-white transition-colors"></i>
                         </a>
                     </div>
                 </div>
@@ -294,7 +269,7 @@
 <!-- JS Logic -->
     <script type="module" src="/js/index.js?v=sigir2027_r8"></script>
     <script defer src="/js/f2_inspector_bridge.js?v=sigir2027_r8"></script>
-    <script defer src="/js/f2_chat_bridge.js?v=sigir2027_r9"></script>
+    <script defer src="/js/f2_chat_bridge.js?v=sigir2027_r10"></script>
     <script defer src="/js/f2_personalized_quiz.js?v=sigir2027_r8"></script>
 </body>
 </html>

@@ -44,7 +44,7 @@
   <header class="border-b border-slate-700/70 bg-[#0F172A]">
     <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5 sm:py-4">
       <a href="/chat" class="font-semibold tracking-wide text-[#F1F5F9]">Archipelago <span class="text-[#CBD5E1]">/ Knowledge Graph</span></a>
-      <nav class="flex flex-wrap gap-3 text-sm text-[#CBD5E1] sm:gap-4"><a href="/chat" class="py-1 hover:text-[#F1F5F9]">Chat</a><a href="/library" class="py-1 hover:text-[#F1F5F9]">Library</a><a href="/research" class="py-1 hover:text-[#F1F5F9]">Research</a><a href="#library-details" class="py-1 hover:text-[#F1F5F9]">Library details</a></nav>
+      <nav class="flex flex-wrap gap-3 text-sm text-[#CBD5E1] sm:gap-4"><a href="/chat" class="py-1 hover:text-[#F1F5F9]">Chat</a><a href="/graph?mode=f2" class="py-1 font-semibold text-[#F1F5F9]">Full Graph</a></nav>
     </div>
   </header>
   <main class="mx-auto max-w-7xl px-5 py-8">
@@ -89,32 +89,17 @@
           <div id="node-actions" class="mt-4 flex flex-wrap gap-2" hidden>
             <button id="explore-node" type="button" class="touch-target cursor-pointer rounded-xl border border-fuchsia-300/50 bg-fuchsia-500/20 px-3 py-2 text-xs font-semibold text-white hover:bg-fuchsia-500/30">Explore Concept ↗</button>
             <a id="ask-archipelago" href="/chat" class="touch-target inline-flex items-center rounded-xl border border-violet-300/40 bg-violet-500/20 px-3 py-2 text-xs font-semibold text-violet-100 hover:bg-violet-500/30">Ask Archipelago</a>
-            <a id="view-sources" href="/library" class="touch-target inline-flex items-center rounded-xl border border-white/20 bg-white/5 px-3 py-2 text-xs font-semibold text-white/90 hover:bg-white/10">View Sources</a>
+            <a id="view-sources" href="/library" hidden class="touch-target inline-flex items-center rounded-xl border border-white/20 bg-white/5 px-3 py-2 text-xs font-semibold text-white/90 hover:bg-white/10">View Sources</a>
             <a id="take-quiz" href="/chat" hidden class="touch-target inline-flex items-center rounded-xl border border-emerald-300/40 bg-emerald-500/20 px-3 py-2 text-xs font-semibold text-emerald-100 hover:bg-emerald-500/30">Take Quiz</a>
           </div>
           <div id="node-relationships" class="mt-4 space-y-3 text-xs"></div>
           <div id="node-sources" class="mt-4 space-y-1 text-xs leading-5 text-violet-100"></div>
         </div>
         <div id="edge-details" class="mt-4 rounded-xl border border-violet-300/25 bg-violet-500/10 p-3 text-xs leading-5 text-violet-100" hidden></div>
-        <p class="mt-5 text-xs leading-5 text-white/45">Graph data comes from the deployed library inventory. This explorer is read-only; catalog and graph updates are handled by the librarian ingestion workflow.</p>
+        <p class="mt-5 text-xs leading-5 text-white/45">Archipelago F2 canonical open-license OKF graph (235 records). Click any node or edge to inspect provenance or toggle reversible quarantine.</p>
       </aside>
     </div>
-    <section id="library-details" class="mx-auto max-w-7xl px-5 py-10" aria-labelledby="koha-title">
-      <p class="text-xs font-bold uppercase tracking-[.22em] text-violet-300">Academic atlas / library details</p>
-      <h2 id="koha-title" class="mt-2 text-3xl font-bold text-white">Koha catalogue exports</h2>
-      <p id="koha-status" role="status" class="mt-2 text-sm text-amber-200">Checking the latest authorized export…</p>
-      <div id="koha-counts" class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"></div>
-      <div class="mt-6 rounded-2xl border border-violet-300/20 bg-[#171337] p-5">
-        <label for="koha-kind" class="text-sm font-semibold">Dataset</label>
-        <select id="koha-kind" class="touch-target ml-2 rounded-lg border border-violet-300/30 bg-[#100a2c] p-2 text-white"><option value="holdings">Holdings</option><option value="journal_issues">Journal issues</option><option value="subject_counts">Subject counts</option><option value="subject_titles">Subject titles</option></select>
-        <label for="koha-search" class="sr-only">Search Koha metadata</label>
-        <input id="koha-search" placeholder="Search catalogue metadata" class="touch-target mt-4 w-full rounded-lg border border-violet-300/30 bg-[#100a2c] p-3 text-white">
-        <p id="koha-results" class="my-3 text-xs text-white/60"></p>
-        <div class="max-h-[460px] overflow-auto"><table class="w-full min-w-[650px] text-left text-xs"><thead id="koha-head" class="sticky top-0 bg-[#171337] text-violet-200"></thead><tbody id="koha-body" class="divide-y divide-white/10"></tbody></table></div>
-      </div>
-    </section>
   </main>
-  <script src="/academic_koha.js" defer></script>
   <script>
     let cy;
     let currentTarget = '';
@@ -648,6 +633,6 @@
       }
     });
   </script>
-  <script defer src="/js/f2_graph_mode.js?v=sigir2027_r8"></script>
+  <script defer src="/js/f2_graph_mode.js?v=sigir2027_r10"></script>
 </body>
 </html>
