@@ -27,8 +27,8 @@ import { drawHorizontalSVG } from './19-draw-horizontal-svg.js';
             const cardWrapper = zone;
 
             const anchorLabel = _nodeLabel(anchor) || 'Concept Node';
-            const anchorSummary = _nodeSummary(anchor) || 'UNVERIFIED FIXTURE — UI NAVIGATION ONLY — 0 V5 ACCEPTED SEMANTIC EDGES.';
-            const fixtureCaveatBanner = 'UNVERIFIED FIXTURE — UI NAVIGATION ONLY — 0 V5 ACCEPTED SEMANTIC EDGES';
+            const anchorSummary = _nodeSummary(anchor) || 'Screened concept node in Archipelago F2 OKF graph.';
+            const fixtureCaveatBanner = 'Archipelago F2 · Evidence-Governed OKF Graph';
             const formatConceptList = (items, maxCount = 3) => {
                 if (!items || !items.length) return 'None indexed';
                 const names = items.slice(0, maxCount).map(_nodeLabel);

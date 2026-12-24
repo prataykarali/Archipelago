@@ -187,7 +187,7 @@
                             <i class="fa-solid fa-chevron-right text-[10px] text-gray-500 group-hover:text-white transition-colors"></i>
                         </a>
 
-                        <a href="/academic/graph" target="_blank" rel="noopener" class="p-3 rounded-xl bg-slate-800/60 border border-slate-700/60 hover:border-accentCyan/50 hover:bg-slate-800 text-gray-200 flex items-center justify-between transition-all group">
+                        <a href="/graph?mode=f2" target="_blank" rel="noopener" class="p-3 rounded-xl bg-slate-800/60 border border-slate-700/60 hover:border-accentCyan/50 hover:bg-slate-800 text-gray-200 flex items-center justify-between transition-all group">
                             <div class="flex items-center gap-2.5">
                                 <img src="/assets/v2/icon_concept_graph.svg" class="w-5 h-5 object-contain" alt="Graph Explorer">
                                 <div>
@@ -276,7 +276,7 @@
                 <div class="px-4 py-2.5 md:px-8 md:py-3 border-t border-slate-700/60 bg-slate-900/80">
                     <div class="max-w-4xl mx-auto">
                         <div class="relative flex items-center bg-slate-800/80 rounded-xl border border-slate-700/70 focus-within:border-accentPurple focus-within:ring-1 focus-within:ring-accentPurple/30 transition-all">
-                            <textarea id="chat-input" placeholder="Ask an AI/ML research question or click a BOOTH preset above..." rows="1" class="w-full py-3.5 pl-4 pr-16 bg-transparent text-gray-100 text-sm outline-none transition-all duration-200 resize-none font-sans" onkeydown="handleKey(event)"></textarea>
+                            <textarea id="chat-input" placeholder="Ask a research question or pick an example above..." rows="1" class="w-full py-3.5 pl-4 pr-16 bg-transparent text-gray-100 text-sm outline-none transition-all duration-200 resize-none font-sans" onkeydown="handleKey(event)"></textarea>
                             <div class="absolute right-3 flex items-center gap-2">
                                 <button type="button" id="send-btn" onclick="handleSendBtnClick(event)" class="w-10 h-10 rounded-lg bg-accentPurple text-white hover:bg-accentPurple/85 flex items-center justify-center transition-all duration-200 shadow-md shadow-accentPurple/25 z-20 cursor-pointer pointer-events-auto" aria-label="Send or stop message" title="Send message">
                                     <i id="send-btn-icon" class="fa-solid fa-arrow-up text-sm"></i>
@@ -292,8 +292,9 @@
 <script src="/index-inline-3.js"></script>
 
 <!-- JS Logic -->
-    <script type="module" src="/js/index.js?v=sigir2027_r6"></script>
-    <script defer src="/js/f2_chat_bridge.js?v=sigir2027_r7"></script>
-    <script defer src="/js/f2_personalized_quiz.js?v=sigir2027_r5"></script>
+    <script type="module" src="/js/index.js?v=sigir2027_r8"></script>
+    <script defer src="/js/f2_inspector_bridge.js?v=sigir2027_r8"></script>
+    <script defer src="/js/f2_chat_bridge.js?v=sigir2027_r8"></script>
+    <script defer src="/js/f2_personalized_quiz.js?v=sigir2027_r8"></script>
 </body>
 </html>

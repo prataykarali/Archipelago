@@ -17,7 +17,7 @@ Inspector
 <div class="px-4 pb-2">
     <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-accentPurple/10 border border-accentPurple/20 text-[9px] font-bold text-accentPurple/80 w-fit select-none">
         <i class="fa-solid fa-magnifying-glass-chart text-[8px]"></i>
-        <span id="retrieval-mode-indicator">Bounded Corpus Retrieval (V5 Graph Disabled)</span>
+        <span id="retrieval-mode-indicator">Archipelago F2 · Evidence-Governed OKF Graph</span>
     </div>
 </div>
 
@@ -44,22 +44,21 @@ Inspector
 
 <!-- ── Graph pane ── -->
 <div id="inspector-pane-graph" class="hidden flex-1 flex flex-col gap-3.5 px-4 py-3 overflow-y-auto" role="tabpanel">
-    <div class="px-2.5 py-1.5 rounded-lg bg-slate-900/75 border border-slate-700/60 text-[10px] font-mono text-slate-400" data-testid="fixture-inspector-graph-caveat">
-        UNVERIFIED FIXTURE — UI NAVIGATION ONLY — 0 V5 ACCEPTED SEMANTIC EDGES
-    </div>
+    <!-- Live Archipelago F2 provenance inspector populated when clicking inline graph nodes/edges -->
+    <div id="f2-inspector-live" class="hidden flex-col gap-3"></div>
     <!-- Active Concept Topology & SVG -->
     <div id="topology-placeholder" class="p-4 rounded-xl bg-slate-800/50 border border-slate-700/60 text-left flex flex-col gap-2.5">
         <div class="flex items-center gap-3">
             <img src="/assets/v2/graph_empty_state.svg" class="w-10 h-10 object-contain opacity-85 shrink-0" alt="Concept Graph">
             <div>
-                <p class="text-xs font-bold text-gray-100">Concept Graph Overview (Fixture)</p>
-                <p class="text-[10px] text-gray-400">631 fixture concepts · 0 V5 accepted semantic edges</p>
+                <p class="text-xs font-bold text-gray-100">Archipelago F2 OKF Inspector</p>
+                <p class="text-[10px] text-gray-400">235 open canonical records · 105 active · 51 quarantined</p>
             </div>
         </div>
-        <p class="text-[11px] text-gray-300 leading-relaxed">Ask any technical question to inspect its resolved concept neighborhood, candidate prerequisite chains, and linked sources here.</p>
+        <p class="text-[11px] text-gray-300 leading-relaxed">Click any node or edge (green active or red dashed quarantined) in the inline OKF graph to inspect live status, verbatim supporting quote, canonical open-license source, or toggle single-edge quarantine.</p>
         <div class="pt-1 flex flex-wrap gap-2">
-            <a href="/academic/graph" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-accentPurple/20 hover:bg-accentPurple/35 border border-accentPurple/40 text-[10px] font-bold text-purple-200 transition-colors">
-                <span>Open Full Graph Explorer</span>
+            <a href="/graph?mode=f2" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-accentPurple/20 hover:bg-accentPurple/35 border border-accentPurple/40 text-[10px] font-bold text-purple-200 transition-colors">
+                <span>Open Full OKF Graph</span>
                 <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i>
             </a>
         </div>
@@ -81,31 +80,31 @@ Inspector
             <h4 id="graph-node-title" class="text-sm font-bold text-white truncate">Concept Name</h4>
             <p id="graph-node-summary" class="text-xs text-gray-300 line-clamp-2 leading-snug">Summary text...</p>
             <div class="pt-1 flex items-center justify-between">
-                <a id="graph-node-explore-link" href="/academic/graph" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 text-[10px] font-bold text-accentPurple hover:text-accentPink transition-colors">
-                    <span>Explore in Graph Explorer</span>
+                <a id="graph-node-explore-link" href="/graph?mode=f2" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 text-[10px] font-bold text-accentPurple hover:text-accentPink transition-colors">
+                    <span>Explore in Full OKF Graph</span>
                     <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i>
                 </a>
             </div>
         </div>
 
-        <!-- Candidate OKF Relationships (Review Pending — 0 accepted V5 edges) -->
+        <!-- Screened OKF Relationships -->
         <div class="space-y-1.5 text-xs">
             <div class="p-2.5 rounded-xl bg-slate-800/50 border border-slate-700/60 flex flex-col gap-1">
-                <span class="text-[9px] font-bold text-accentPurple uppercase tracking-wider">↑ REQUIRES (Candidate / Review Pending · 0 V5 Accepted)</span>
+                <span class="text-[9px] font-bold text-accentPurple uppercase tracking-wider">↑ REQUIRES (Screened Prerequisites)</span>
                 <div id="okf-rel-requires" class="flex flex-wrap gap-1">
                     <span class="text-[10px] text-gray-500 italic">None indexed</span>
                 </div>
             </div>
 
             <div class="p-2.5 rounded-xl bg-slate-800/50 border border-slate-700/60 flex flex-col gap-1">
-                <span class="text-[9px] font-bold text-emerald-400 uppercase tracking-wider">↓ UNLOCKS (Candidate / Review Pending)</span>
+                <span class="text-[9px] font-bold text-emerald-400 uppercase tracking-wider">↓ UNLOCKS (Downstream Concepts)</span>
                 <div id="okf-rel-unlocks" class="flex flex-wrap gap-1">
                     <span class="text-[10px] text-gray-500 italic">None indexed</span>
                 </div>
             </div>
 
             <div class="p-2.5 rounded-xl bg-slate-800/50 border border-slate-700/60 flex flex-col gap-1">
-                <span class="text-[9px] font-bold text-accentCyan uppercase tracking-wider">◈ CONNECTS (Candidate / Review Pending)</span>
+                <span class="text-[9px] font-bold text-accentCyan uppercase tracking-wider">◈ CONNECTS (Related Concepts)</span>
                 <div id="okf-rel-connects" class="flex flex-wrap gap-1">
                     <span class="text-[10px] text-gray-500 italic">None indexed</span>
                 </div>

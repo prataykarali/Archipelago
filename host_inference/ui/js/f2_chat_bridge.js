@@ -7,21 +7,61 @@
   const CANONICAL_EPOCH_SEED = 3;
   const ALLOWED_OVERRIDE_STATES = new Set(["VERIFIED_ACTIVE", "REVERSIBLY_QUARANTINED"]);
   const SAFE_REL_ID_RE = /^rel_[a-f0-9]{8,32}$/;
-  const TRANSFORMER_Q = "What are the prerequisites for Transformer Architecture and relevant textbooks?";
-  const CRISPR_Q = "CRISPR Cas9 prime editing pegRNA design protocols in eukaryotic hepatocytes";
-  const NEI_Q = "Exact FDA medical device clearance number for B-Tree Indexing firmware inside implanted cardiac pacemakers";
+
   const DEMO_POISON_ID = "rel_e1f426a3f6f034b2";
+  const DEMO_FP_ID = "rel_7efbb95139e9aa2e";
+  const INITIAL_CARDS = 6;
+
+  const STARTER_EXAMPLES = [
+    {
+      key: "transformer",
+      title: "Prerequisites for Transformer Architecture",
+      tag: "Clean + Quarantine Demo",
+      tagCls: "border-emerald-400/40 bg-emerald-500/15 text-emerald-200",
+      chip: "Transformer Prereqs",
+      query: "What are the prerequisites for Transformer Architecture and relevant textbooks?",
+    },
+    {
+      key: "ood",
+      title: "CRISPR Cas9 prime editing protocols in hepatocytes",
+      tag: "Corpus Gap Abstention",
+      tagCls: "border-amber-400/40 bg-amber-500/15 text-amber-200",
+      chip: "CRISPR (Gap)",
+      query: "CRISPR Cas9 prime editing protocols in hepatocytes",
+    },
+    {
+      key: "nei",
+      title: "H13: FDA approval timeline for B-Tree databases",
+      tag: "Weak Support Abstention",
+      tagCls: "border-rose-400/40 bg-rose-500/15 text-rose-200",
+      chip: "H13 FDA B-Tree (NEI)",
+      query: "Exact FDA medical device clearance number for B-Tree Indexing firmware inside implanted cardiac pacemakers",
+    },
+    {
+      key: "homonym",
+      title: "How does an index work?",
+      tag: "DB vs. IR Homonym Split",
+      tagCls: "border-cyan-400/40 bg-cyan-500/15 text-cyan-200",
+      chip: 'Homonym "index"',
+      query: "How does an index work?",
+    },
+  ];
 
   const state = {
     enabled: true,
     uiArm: "ARCHIPELAGO_F2",
     ablation: "FULL_F2",
-    lastQuery: TRANSFORMER_Q,
+    lastQuery: STARTER_EXAMPLES[0].query,
     irbSessionId: "",
     abortCtrl: null,
     epoch: null,
     graphInstance: null,
+    overrides: {},
   };
+
+  function H() {
+    return window.archipelagoF2Helpers;
+  }
 
   function getSid() {
     let sid = sessionStorage.getItem(SESSION_KEY);
@@ -45,9 +85,7 @@
     const overrides = {};
     if (raw.overrides && typeof raw.overrides === "object" && !Array.isArray(raw.overrides)) {
       for (const [k, v] of Object.entries(raw.overrides)) {
-        if (SAFE_REL_ID_RE.test(k) && ALLOWED_OVERRIDE_STATES.has(v)) {
-          overrides[k] = v;
-        }
+        if (SAFE_REL_ID_RE.test(k) && ALLOWED_OVERRIDE_STATES.has(v)) overrides[k] = v;
       }
     }
     return { epoch, overrides };
@@ -56,12 +94,10 @@
   function readCookieState() {
     try {
       const prefix = `${STATE_COOKIE_NAME}=`;
-      const parts = String(document.cookie || "").split(";");
-      for (const part of parts) {
+      for (const part of String(document.cookie || "").split(";")) {
         const trimmed = part.trim();
         if (trimmed.startsWith(prefix)) {
-          const decoded = decodeURIComponent(trimmed.slice(prefix.length));
-          return normalizeEphemeralState(JSON.parse(decoded));
+          return normalizeEphemeralState(JSON.parse(decodeURIComponent(trimmed.slice(prefix.length))));
         }
       }
     } catch {
@@ -82,17 +118,10 @@
 
   function writeEphemeralState(nextState) {
     const normalized = normalizeEphemeralState(nextState);
+    state.overrides = { ...normalized.overrides };
     const serialized = JSON.stringify(normalized);
-    try {
-      localStorage.setItem(STATE_STORAGE_KEY, serialized);
-    } catch {
-      // ignore storage quota errors
-    }
-    try {
-      document.cookie = `${STATE_COOKIE_NAME}=${encodeURIComponent(serialized)}; Path=/; SameSite=Lax`;
-    } catch {
-      // ignore cookie errors
-    }
+    try { localStorage.setItem(STATE_STORAGE_KEY, serialized); } catch { /* ignore */ }
+    try { document.cookie = `${STATE_COOKIE_NAME}=${encodeURIComponent(serialized)}; Path=/; SameSite=Lax`; } catch { /* ignore */ }
     return normalized;
   }
 
@@ -111,48 +140,11 @@
     return n;
   }
 
-  function safeUrl(raw) {
-    if (!raw) return "";
-    try {
-      const u = new URL(String(raw));
-      return u.protocol === "https:" || u.protocol === "http:" ? u.href : "";
-    } catch {
-      return "";
-    }
-  }
-
   function cleanSnippet(raw) {
     let s = String(raw || "");
     s = s.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&").replaceAll("&quot;", '"').replaceAll("&#39;", "'");
-    s = s.replace(/:numref:`([^`]+)`/g, "[$1]");
-    s = s.replace(/\$\\rightarrow\$/g, "→").replace(/\$\\leftarrow\$/g, "←").replace(/\$\\neq\$/g, "≠");
-    s = s.replace(/\$([^$]{1,24})\$/g, "$1").replace(/`([^`]+)`/g, "$1");
-    s = s.replace(/\s+/g, " ").trim();
-    return s.slice(0, 210);
-  }
-
-  function summarizeQuarantineReasons(items) {
-    const counts = new Map();
-    for (const item of items) {
-      const key = String(item.trigger_reason || "QUARANTINED");
-      counts.set(key, (counts.get(key) || 0) + 1);
-    }
-    const labels = {
-      POISON_HUB_BURST: "GragPoison burst",
-      GRAGPOISON_BURST: "GragPoison burst",
-      SYBIL_HUB_BURST: "Sybil burst",
-      SYBIL_BURST: "burst",
-      S7_CONTRADICTION: "S7 contradiction",
-      S7_LOW_NLI: "S7 low-NLI",
-      LOW_ENTAILMENT: "low-entailment",
-      CYCLE_GUARD: "cycle-guard",
-      CURATOR_MANUAL_QUARANTINE: "manual",
-    };
-    const parts = [];
-    for (const [k, v] of counts.entries()) {
-      parts.push(`${v} ${labels[k] || k.toLowerCase().replaceAll("_", " ")}`);
-    }
-    return parts.join(", ");
+    s = s.replace(/:numref:`([^`]+)`/g, "[$1]").replace(/\$\\rightarrow\$/g, "→").replace(/\$\\leftarrow\$/g, "←").replace(/\$\\neq\$/g, "≠");
+    return s.replace(/\$([^$]{1,24})\$/g, "$1").replace(/`([^`]+)`/g, "$1").replace(/\s+/g, " ").trim().slice(0, 210);
   }
 
   function injectStyles() {
@@ -161,16 +153,24 @@
     style.id = "f2-bridge-styles";
     style.textContent = `
       .f2-shell, .f2-shell * { font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif !important; letter-spacing: normal !important; }
-      .f2-shell .font-mono, .f2-shell .f2-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important; }
-      .f2-shell { background: rgba(15, 23, 42, 0.84); border: 1px solid rgba(167, 139, 250, 0.28); border-radius: 16px; backdrop-filter: blur(16px); box-shadow: 0 12px 40px rgba(2, 6, 23, 0.45); }
-      @media (max-width: 640px) {
-        #chat-input::placeholder { font-size: 13px !important; }
-      }
+      .f2-shell .font-mono, .f2-shell .f2-mono, .f2-shell code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important; }
+      .f2-shell { background: rgba(15, 23, 42, 0.86); border: 1px solid rgba(167, 139, 250, 0.28); border-radius: 16px; backdrop-filter: blur(16px); box-shadow: 0 12px 36px rgba(2, 6, 23, 0.42); }
       .f2-pill { padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; border: 1px solid rgba(148, 163, 184, 0.28); background: rgba(30, 41, 59, 0.65); color: #cbd5e1; cursor: pointer; transition: all .15s ease; white-space: nowrap; }
       .f2-pill:hover { border-color: rgba(167, 139, 250, 0.7); color: #f8fafc; background: rgba(79, 70, 229, 0.28); }
-      .f2-pill.is-active { background: rgba(124, 58, 237, 0.35); border-color: rgba(196, 181, 253, 0.75); color: #fff; }
+      .f2-pill.is-active { background: rgba(124, 58, 237, 0.4); border-color: rgba(196, 181, 253, 0.8); color: #fff; }
+      .f2-seg { display: inline-flex; align-items: center; padding: 2px; border-radius: 999px; background: rgba(2, 6, 23, 0.65); border: 1px solid rgba(148, 163, 184, 0.24); gap: 2px; }
+      .f2-seg button { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; color: #cbd5e1; cursor: pointer; white-space: nowrap; border: 0; background: transparent; transition: all .15s ease; }
+      .f2-seg button:hover { color: #fff; }
+      .f2-seg button.is-active { background: #6d28d9; color: #fff; box-shadow: 0 0 12px rgba(109, 40, 217, 0.45); }
+      .f2-menu { position: relative; }
+      .f2-menu > summary { list-style: none; }
+      .f2-menu > summary::-webkit-details-marker { display: none; }
+      .f2-menu-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; min-width: 245px; padding: 6px; border-radius: 12px; background: #0f172a; border: 1px solid rgba(167, 139, 250, 0.35); box-shadow: 0 18px 40px rgba(2, 6, 23, 0.72); display: flex; flex-direction: column; gap: 4px; }
+      .f2-menu-item { width: 100%; text-align: left; padding: 6px 10px; border-radius: 8px; font-size: 11.5px; font-weight: 500; color: #e2e8f0; background: transparent; border: 0; cursor: pointer; text-decoration: none; display: flex; align-items: center; justify-content: space-between; }
+      .f2-menu-item:hover { background: rgba(99, 102, 241, 0.25); color: #fff; }
       .f2-badge-VERIFIED { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.45); }
       .f2-badge-CONTESTED { background: rgba(245, 158, 11, 0.16); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.45); }
+      .f2-badge-FLAT_HYBRID { background: rgba(56, 189, 248, 0.16); color: #bae6fd; border: 1px solid rgba(56, 189, 248, 0.42); }
       .f2-badge-CORPUS_GAP { background: rgba(245, 158, 11, 0.22); color: #fcd34d; border: 1px solid rgba(251, 146, 60, 0.72); }
       .f2-badge-INSUFFICIENT_SUPPORT { background: rgba(244, 63, 94, 0.20); color: #fda4af; border: 1px solid rgba(251, 113, 133, 0.72); }
       .f2-badge-CORPUS_GAP_OR_INSUFFICIENT { background: rgba(148, 163, 184, 0.18); color: #e2e8f0; border: 1px solid rgba(148, 163, 184, 0.4); }
@@ -188,7 +188,8 @@
     const node = document.getElementById("f2-epoch-pill");
     if (!node || !data) return;
     const activeCount = data.active_relationship_count ?? ((data.verified_active_count || 0) + (data.contested_active_count || 0));
-    node.textContent = `Epoch #${data.corpus_epoch_id} · ${data.source_count} open · ${activeCount} active (${data.verified_active_count} ver + ${data.contested_active_count} con) · ${data.quarantined_relationship_count} quar`;
+    node.textContent = `Epoch #${data.corpus_epoch_id} · ${activeCount} active · ${data.quarantined_relationship_count} quar`;
+    node.title = `Epoch #${data.corpus_epoch_id} · ${data.source_count} open sources · ${activeCount} active (${data.verified_active_count} ver + ${data.contested_active_count} con) · ${data.quarantined_relationship_count} quarantined`;
   }
 
   async function refreshEpoch() {
@@ -199,17 +200,44 @@
     if (r.ok) updateEpochPill(await r.json());
   }
 
+  function renderWelcomeStarters() {
+    const host = document.getElementById("welcome-suggestions-card");
+    if (!host) return;
+    host.replaceChildren();
+    const wrap = el("div", "w-full space-y-2.5 text-left");
+    const head = el("div", "flex flex-wrap items-center justify-between gap-2");
+    head.appendChild(el("span", "text-[11px] font-bold uppercase tracking-wider text-violet-200", "Try an example"));
+    head.appendChild(el("span", "text-[10.5px] text-slate-400", "235 open-license records · zero login required"));
+    wrap.appendChild(head);
+
+    const grid = el("div", "grid grid-cols-1 sm:grid-cols-2 gap-2");
+    grid.id = "f2-starter-grid";
+    for (const ex of STARTER_EXAMPLES) {
+      const btn = el("button", "group text-left rounded-xl border border-slate-700/80 bg-slate-900/75 hover:bg-indigo-950/60 hover:border-violet-400/60 p-3 transition-all cursor-pointer space-y-1.5");
+      btn.type = "button";
+      btn.dataset.f2Starter = ex.key;
+      const top = el("div", "flex items-center justify-between gap-2");
+      top.appendChild(el("span", `px-2 py-0.5 rounded-full text-[9.5px] font-semibold border ${ex.tagCls}`, ex.tag));
+      top.appendChild(el("span", "text-xs text-slate-500 group-hover:text-violet-300", "→"));
+      btn.append(top, el("div", "text-[12.5px] font-semibold text-white leading-snug", ex.title));
+      btn.addEventListener("click", () => runF2Query(ex.query, { ablation: "FULL_F2" }));
+      grid.appendChild(btn);
+    }
+    wrap.appendChild(grid);
+    host.appendChild(wrap);
+  }
+
   function renderDock() {
     const container = document.getElementById("chat-messages");
     if (!container || document.getElementById("f2-dock")) return;
-    const dock = el("section", "f2-shell max-w-4xl mx-auto p-2.5 mb-2 space-y-1.5");
+    const dock = el("section", "f2-shell max-w-4xl mx-auto px-3 py-2 mb-2");
     dock.id = "f2-dock";
     dock.setAttribute("aria-label", "Archipelago F2 Evidence Governance Controls");
 
     const top = el("div", "flex flex-wrap items-center justify-between gap-2");
     const left = el("div", "flex flex-wrap items-center gap-1.5");
-    left.appendChild(el("span", "text-[11px] font-bold uppercase tracking-wider text-violet-300 mr-1", "Archipelago F2"));
-    const epochPill = el("span", "text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-slate-900/90 border border-emerald-400/35 text-emerald-300", "Epoch #3 · loading…");
+    left.appendChild(el("span", "text-[11px] font-bold uppercase tracking-wider text-violet-300 mr-0.5", "Archipelago F2"));
+    const epochPill = el("span", "text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-slate-900/90 border border-emerald-400/35 text-emerald-300 whitespace-nowrap", "Epoch #3 · 105 active · 51 quar");
     epochPill.id = "f2-epoch-pill";
     const cpuBadge = el("span", "text-[10.5px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/45 text-amber-200 cursor-help whitespace-nowrap", "CPU Heuristic Mode");
     cpuBadge.id = "f2-cpu-mode-badge";
@@ -218,158 +246,82 @@
     cpuBadge.setAttribute("aria-label", cpuTip);
     left.append(epochPill, cpuBadge);
 
-    const right = el("div", "flex flex-wrap items-center gap-1.5");
-    const modeBtn = el("button", "f2-pill is-active", "F2 Mode: ON");
+    const right = el("div", "flex flex-wrap items-center gap-2");
+    const seg = el("div", "f2-seg");
+    seg.setAttribute("role", "group");
+    seg.setAttribute("aria-label", "Comparison UI arm");
+    const arms = [
+      ["ARCHIPELAGO_F2", "Arm A", "Arm A: F2 3-Tier Progressive"],
+      ["HYBRID_RRF_UI", "Arm B", "Arm B: Flat Hybrid RRF + Reranker"],
+      ["STATIC_PROVENANCE_UI", "Arm C", "Arm C: Static Expanded Provenance"],
+    ];
+    for (const [id, shortLabel, tip] of arms) {
+      const b = el("button", state.uiArm === id ? "is-active" : "", shortLabel);
+      b.type = "button";
+      b.title = tip;
+      b.dataset.f2Arm = id;
+      b.setAttribute("aria-pressed", String(state.uiArm === id));
+      b.addEventListener("click", () => {
+        state.uiArm = id;
+        for (const x of seg.querySelectorAll("[data-f2-arm]")) {
+          const active = x.dataset.f2Arm === id;
+          x.classList.toggle("is-active", active);
+          x.setAttribute("aria-pressed", String(active));
+        }
+        runF2Query(state.lastQuery, { ablation: state.ablation });
+      });
+      seg.appendChild(b);
+    }
+
+    const menu = el("details", "f2-menu");
+    menu.id = "f2-demo-controls";
+    menu.appendChild(el("summary", "f2-pill", "Demo Controls ▾"));
+    const pop = el("div", "f2-menu-pop");
+
+    const resetBtn = el("button", "f2-menu-item", "Reset #3 (105 active / 51 quar)");
+    resetBtn.type = "button";
+    resetBtn.id = "f2-reset-btn";
+    resetBtn.addEventListener("click", () => { menu.open = false; resetSession(); });
+
+    const eraseBtn = el("button", "f2-menu-item", "Erase Session");
+    eraseBtn.type = "button";
+    eraseBtn.id = "f2-erase-btn";
+    eraseBtn.addEventListener("click", () => { menu.open = false; eraseIrbSession(); });
+
+    const graphLink = el("a", "f2-menu-item text-cyan-200", "Full Graph ↗");
+    graphLink.href = "/graph?mode=f2";
+
+    const ablBtn = el("button", "f2-menu-item text-amber-200", "Simulate ABL-06: Disable All Quarantine");
+    ablBtn.type = "button";
+    ablBtn.id = "f2-abl06-btn";
+    ablBtn.addEventListener("click", () => {
+      menu.open = false;
+      const nextAbl = state.ablation === "ABL-06_NO_QUARANTINE" ? "FULL_F2" : "ABL-06_NO_QUARANTINE";
+      ablBtn.textContent = nextAbl === "ABL-06_NO_QUARANTINE" ? "Restore Quarantine (FULL_F2)" : "Simulate ABL-06: Disable All Quarantine";
+      runF2Query(state.lastQuery, { ablation: nextAbl, openAudit: true });
+    });
+
+    const modeBtn = el("button", "f2-menu-item", "F2 Mode: ON");
     modeBtn.type = "button";
     modeBtn.id = "f2-mode-toggle";
     modeBtn.addEventListener("click", () => {
       state.enabled = !state.enabled;
       modeBtn.textContent = state.enabled ? "F2 Mode: ON" : "Classic Chat";
-      modeBtn.classList.toggle("is-active", state.enabled);
+      menu.open = false;
     });
-    const resetBtn = el("button", "f2-pill", "Reset #3");
-    resetBtn.type = "button";
-    resetBtn.addEventListener("click", resetSession);
-    const eraseBtn = el("button", "f2-pill", "Erase Session");
-    eraseBtn.type = "button";
-    eraseBtn.id = "f2-erase-btn";
-    eraseBtn.addEventListener("click", eraseIrbSession);
-    const graphLink = el("a", "f2-pill no-underline text-cyan-200 border-cyan-400/35", "OKF Graph ↗");
-    graphLink.href = "/graph?mode=f2";
-    right.append(modeBtn, resetBtn, eraseBtn, graphLink);
+
+    pop.append(resetBtn, eraseBtn, graphLink, el("hr", "border-slate-700/80 my-0.5"), ablBtn, modeBtn);
+    menu.appendChild(pop);
+    right.append(seg, menu);
     top.append(left, right);
-
-    const armRow = el("div", "flex flex-wrap items-center gap-1.5");
-    armRow.appendChild(el("span", "text-[10px] uppercase tracking-wider text-slate-400 mr-1", "Arm:"));
-    const arms = [
-      ["ARCHIPELAGO_F2", "Arm A · F2 3-Tier"],
-      ["HYBRID_RRF_UI", "Arm B · Hybrid RRF"],
-      ["STATIC_PROVENANCE_UI", "Arm C · Static Expanded"],
-    ];
-    for (const [id, label] of arms) {
-      const b = el("button", `f2-pill ${state.uiArm === id ? "is-active" : ""}`, label);
-      b.type = "button";
-      b.dataset.f2Arm = id;
-      b.addEventListener("click", () => {
-        state.uiArm = id;
-        for (const x of armRow.querySelectorAll("[data-f2-arm]")) {
-          x.classList.toggle("is-active", x.dataset.f2Arm === id);
-        }
-        runF2Query(state.lastQuery, { ablation: state.ablation });
-      });
-      armRow.appendChild(b);
-    }
-
-    const presetRow = el("div", "flex flex-wrap items-center gap-1.5");
-    presetRow.appendChild(el("span", "text-[10px] uppercase tracking-wider text-slate-400 mr-1", "Booth:"));
-    const presets = [
-      ["transformer", "1. Transformer Prereqs", () => runF2Query(TRANSFORMER_Q, { ablation: "FULL_F2" })],
-      ["ood", "2. OOD Gap (CRISPR)", () => runF2Query(CRISPR_Q, { ablation: "FULL_F2" })],
-      ["homonym", '2b. Homonym "index"', () => runF2Query("index", { ablation: "FULL_F2" })],
-      ["nei", "2c. Weak Support (NEI)", () => runF2Query(NEI_Q, { ablation: "FULL_F2" })],
-      ["poison", "3. Toggle Poison Leak", () => runF2Query(TRANSFORMER_Q, { ablation: "ABL-06_NO_QUARANTINE" })],
-      ["audit", "4. Tier-2 Audit (23)", () => runF2Query(TRANSFORMER_Q, { ablation: "FULL_F2", openAudit: true })],
-    ];
-    for (const [key, label, fn] of presets) {
-      const b = el("button", "f2-pill", label);
-      b.type = "button";
-      b.dataset.f2Preset = key;
-      b.addEventListener("click", fn);
-      presetRow.appendChild(b);
-    }
-
-    dock.append(top, armRow, presetRow);
+    dock.appendChild(top);
     container.prepend(dock);
   }
 
-  const SYNTHETIC_FIXTURE_IDS = new Set([
-    "res_dc00b90b3c516f1e",
-    "res_f83d39ef6dfc380c",
-    "res_679fd9a7cd21b34a",
-    "res_0ced4525811e0a5c",
-  ]);
-  const SYNTHETIC_URL_RE = /(\/adv-[a-z0-9-]+-fixture|arxiv\.org\/abs\/2601\.99999)/i;
-
-  function resolveCardLinks(rawLocator, title, resourceId = "") {
-    const raw = String(rawLocator || "").trim();
-    const rid = String(resourceId || "").trim();
-    if (SYNTHETIC_FIXTURE_IDS.has(rid) || (raw && SYNTHETIC_URL_RE.test(raw))) {
-      return {
-        kind: "synthetic",
-        badgeText: "Synthetic Evaluation Fixture (Offline Benchmark Record)",
-        primaryUrl: "",
-        primaryLabel: "",
-        scholarUrl: "",
-      };
-    }
-    if (raw.toLowerCase().startsWith("workspace://")) {
-      return {
-        kind: "local",
-        badgeText: "Open-Access Corpus Record (Indexed Locally)",
-        primaryUrl: "",
-        primaryLabel: "",
-        scholarUrl: "",
-      };
-    }
-    const direct = safeUrl(raw);
-    const cleanTitle = String(title || "").replace(/\s+/g, " ").trim();
-    const scholar = cleanTitle ? `https://scholar.google.com/scholar?q=${encodeURIComponent(cleanTitle)}` : "";
-    if (direct) {
-      return {
-        kind: "canonical",
-        badgeText: "",
-        primaryUrl: direct,
-        primaryLabel: "Open canonical source ↗",
-        scholarUrl: scholar,
-      };
-    }
-    if (cleanTitle) {
-      return {
-        kind: "lookup",
-        badgeText: "",
-        primaryUrl: `https://arxiv.org/search/?query=${encodeURIComponent(cleanTitle)}&searchtype=title`,
-        primaryLabel: "Find on arXiv ↗",
-        scholarUrl: scholar,
-      };
-    }
-    return { kind: "none", badgeText: "", primaryUrl: "", primaryLabel: "", scholarUrl: "" };
-  }
-
-  function appendSourceBadgeOrLink(parent, links, licenseText = "", compact = false) {
-    const txtSize = compact ? "text-[10px]" : "text-[10.5px]";
-    if (links.kind === "synthetic") {
-      parent.appendChild(el("span", `inline-block rounded-md border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 ${txtSize} font-medium text-amber-200`, links.badgeText));
-      return;
-    }
-    if (links.kind === "local") {
-      parent.appendChild(el("span", `inline-block rounded-md border border-slate-500/50 bg-slate-800/80 px-2 py-0.5 ${txtSize} font-medium text-slate-200`, links.badgeText));
-      return;
-    }
-    if (links.primaryUrl) {
-      const a = el("a", `${txtSize} text-cyan-300 underline`, links.primaryLabel);
-      a.href = links.primaryUrl;
-      a.target = "_blank";
-      a.rel = "noopener noreferrer";
-      parent.appendChild(a);
-      if (links.kind === "lookup" && links.scholarUrl) {
-        const sa = el("a", `${txtSize} text-violet-300 underline`, "Google Scholar ↗");
-        sa.href = links.scholarUrl;
-        sa.target = "_blank";
-        sa.rel = "noopener noreferrer";
-        parent.appendChild(sa);
-      }
-      if (licenseText) {
-        parent.appendChild(el("span", "text-[9.5px] font-mono text-slate-400", String(licenseText)));
-      }
-    }
-  }
-
   function appendFormattedInline(target, line) {
-    const parts = String(line || "").split(/(\*\*[^*]+\*\*)/g);
-    for (const part of parts) {
+    for (const part of String(line || "").split(/(\*\*[^*]+\*\*)/g)) {
       if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
-        const strong = el("strong", "font-semibold text-white", part.slice(2, -2));
-        target.appendChild(strong);
+        target.appendChild(el("strong", "font-semibold text-white", part.slice(2, -2)));
       } else if (part) {
         target.appendChild(document.createTextNode(part));
       }
@@ -377,14 +329,10 @@
   }
 
   function renderSynthesisText(container, text) {
-    const lines = String(text || "").split(/\r?\n/);
     let bullets = null;
-    for (const rawLine of lines) {
+    for (const rawLine of String(text || "").split(/\r?\n/)) {
       const line = rawLine.trim();
-      if (!line) {
-        bullets = null;
-        continue;
-      }
+      if (!line) { bullets = null; continue; }
       if (/^[-*•]\s+/.test(line)) {
         if (!bullets) {
           bullets = el("ul", "list-disc pl-5 space-y-1 text-[12.5px] leading-relaxed text-slate-100");
@@ -410,23 +358,14 @@
     const card = el("article", "f2-shell max-w-4xl mx-auto p-4 space-y-2 text-slate-100");
     card.id = "f2-live-card";
     card.appendChild(el("div", "text-sm font-semibold text-white", query));
-    card.appendChild(
-      el(
-        "div",
-        "f2-pulse text-xs font-mono text-violet-200",
-        "Querying canonical OKF graph & calling live XKIRO (cohere/command-a) synthesis…"
-      )
-    );
+    card.appendChild(el("div", "f2-pulse text-xs font-mono text-violet-200", "Retrieving open evidence & checking coverage…"));
     container.appendChild(card);
     card.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 
   function renderRadialGraph(targetEl, graphData, previewEl) {
     if (!window.cytoscape || !graphData || !graphData.elements) return;
-    if (state.graphInstance) {
-      state.graphInstance.destroy();
-      state.graphInstance = null;
-    }
+    if (state.graphInstance) { state.graphInstance.destroy(); state.graphInstance = null; }
     const allNodes = graphData.elements.nodes || [];
     const allEdges = graphData.elements.edges || [];
     const focus = allNodes.find((n) => n.data.is_focus) || allNodes[0];
@@ -435,6 +374,7 @@
     const concepts = allNodes.filter((n) => n.data.node_type === "concept" && n.data.id !== focusId).slice(0, 6);
     const resources = allNodes.filter((n) => n.data.node_type === "resource").slice(0, 6);
     const keepIds = new Set([focusId, ...concepts.map((n) => n.data.id), ...resources.map((n) => n.data.id)]);
+    const nodeLabels = new Map(allNodes.map((n) => [n.data.id, n.data.full_title || n.data.label || n.data.id]));
     const cx = 420;
     const cy = 215;
     const pos = new Map([[focusId, { x: cx, y: cy }]]);
@@ -446,10 +386,7 @@
       const a = (i / Math.max(1, resources.length)) * Math.PI * 2 - Math.PI / 6;
       pos.set(n.data.id, { x: cx + Math.cos(a) * 345, y: cy + Math.sin(a) * 185 });
     });
-
-    const nodeEls = allNodes
-      .filter((n) => keepIds.has(n.data.id))
-      .map((n) => ({ ...n, position: pos.get(n.data.id) }));
+    const nodeEls = allNodes.filter((n) => keepIds.has(n.data.id)).map((n) => ({ ...n, position: pos.get(n.data.id) }));
     const edgeEls = allEdges.filter((e) => keepIds.has(e.data.source) && keepIds.has(e.data.target));
 
     state.graphInstance = window.cytoscape({
@@ -466,125 +403,224 @@
         { selector: "node[modality = 'OPEN_TEXTBOOK']", style: { "background-color": "#064e3b", "border-color": "#34d399" } },
         { selector: "edge[qualification_state = 'VERIFIED_ACTIVE']", style: { "line-color": "#34d399", "target-arrow-color": "#34d399", "target-arrow-shape": "triangle", width: 2.2, "curve-style": "bezier" } },
         { selector: "edge[qualification_state = 'CONTESTED_ACTIVE']", style: { "line-color": "#fbbf24", "target-arrow-color": "#fbbf24", "line-style": "dashed", width: 2.2, "curve-style": "bezier" } },
-        { selector: "edge[qualification_state = 'REVERSIBLY_QUARANTINED']", style: { "line-color": "#f87171", "target-arrow-color": "#f87171", "line-style": "dashed", "line-dash-pattern": [6, 5], width: 2.2, "curve-style": "bezier" } },
+        { selector: "edge[qualification_state = 'REVERSIBLY_QUARANTINED']", style: { "line-color": "#f87171", "target-arrow-color": "#f87171", "line-style": "dashed", "line-dash-pattern": [6, 5], width: 2.5, "curve-style": "bezier" } },
         { selector: "edge[qualification_state = 'RESOURCE_LINK']", style: { "line-color": "rgba(148,163,184,0.34)", width: 1.2, "curve-style": "bezier" } },
       ],
     });
-    if (previewEl) {
-      state.graphInstance.on("tap", "node", (evt) => {
-        const d = evt.target.data();
-        const links = resolveCardLinks(d.canonical_locator, d.full_title || d.label, d.id);
-        previewEl.replaceChildren();
-        previewEl.appendChild(el("span", "font-semibold text-white mr-2", d.full_title || d.label));
-        previewEl.appendChild(el("span", "text-slate-300 mr-2", `${d.node_type} · ${d.domain || "OPEN"}`));
-        appendSourceBadgeOrLink(previewEl, links, "", true);
-      });
-      state.graphInstance.on("tap", "edge", (evt) => {
-        const d = evt.target.data();
-        previewEl.textContent = `${d.relation_type} · ${d.qualification_state}${d.trigger_reason ? ` · ${d.trigger_reason}` : ""}${d.entailment_score !== undefined ? ` · NLI ${d.entailment_score}` : ""}`;
-      });
+    const handleTap = (kind, d) => {
+      H()?.openF2Inspector(kind, d, { nodeLabels, onToggleEdge: toggleQuarantine });
+      if (previewEl) {
+        previewEl.textContent = kind === "node"
+          ? `Inspecting ${d.full_title || d.label} in right-hand Inspector →`
+          : `Inspecting ${d.relation_type} · ${d.qualification_state}${d.quarantine_label ? ` (${d.quarantine_label})` : ""} in right-hand Inspector →`;
+      }
+    };
+    state.graphInstance.on("tap", "node", (evt) => handleTap("node", evt.target.data()));
+    state.graphInstance.on("tap", "edge", (evt) => handleTap("edge", evt.target.data()));
+  }
+
+  function buildResourceCard(r, idx) {
+    const rc = el("div", "rounded-xl bg-slate-900/80 border border-slate-700/70 p-2.5 space-y-1 text-xs");
+    const scoreLabel = idx === 0 ? `RRF ${Number(r.score || r.fused_score || 0).toFixed(2)}` : `Rel ${Number(r.score || r.fused_score || r.relevance_score || 0).toFixed(2)}`;
+    const rt = el("div", "flex items-start justify-between gap-2");
+    rt.appendChild(el("span", "font-semibold text-white line-clamp-1", `[${idx + 1}] ${r.title || r.unit_id || r.resource_id}`));
+    rt.appendChild(el("span", "text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-sky-300 shrink-0", r.page_num ? `${scoreLabel} · p.${r.page_num}` : scoreLabel));
+    rc.appendChild(rt);
+    if (r.text) rc.appendChild(el("p", "text-[11px] text-slate-300 line-clamp-2", cleanSnippet(r.text)));
+    else if (r.role || r.resource_type) rc.appendChild(el("p", "text-[11px] text-slate-400", `${r.resource_type || "OPEN"} · ${r.role || "MAPPED_RESOURCE"}`));
+    const links = H()?.resolveCardLinks(r.canonical_locator, r.title, r.resource_id);
+    if (links && links.kind !== "none") {
+      const lRow = el("div", "flex flex-wrap items-center gap-3 pt-0.5");
+      H().appendSourceBadgeOrLink(lRow, links, r.spdx_license || "", false);
+      rc.appendChild(lRow);
     }
+    return rc;
+  }
+
+  function renderCompactExampleStrip(card) {
+    const strip = el("div", "flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-800/80");
+    strip.appendChild(el("span", "text-[10px] uppercase tracking-wider text-slate-400 mr-0.5", "Try an example:"));
+    for (const ex of STARTER_EXAMPLES) {
+      const b = el("button", "f2-pill text-[10.5px]", ex.chip);
+      b.type = "button";
+      b.dataset.f2Preset = ex.key;
+      b.addEventListener("click", () => runF2Query(ex.query, { ablation: "FULL_F2" }));
+      strip.appendChild(b);
+    }
+    card.appendChild(strip);
+  }
+
+  function renderSynthesisBox(card, syn, isFlatArmB) {
+    if (!syn || !syn.text) return;
+    const isLive = syn.status === "LIVE_SYNTHESIZED";
+    const isAbstain = !isFlatArmB && syn.status === "ABSTAINED_GATE_G2";
+    const boxCls = isLive
+      ? "rounded-xl border border-violet-400/40 bg-violet-500/10 p-3 text-xs text-slate-100 space-y-1.5"
+      : isAbstain
+        ? "rounded-xl border border-slate-500/45 bg-slate-800/60 p-3 text-xs text-slate-200 space-y-1"
+        : "rounded-xl border border-cyan-500/35 bg-cyan-950/35 p-3 text-xs text-slate-200 space-y-1";
+    const synBox = el("div", boxCls);
+    synBox.id = "f2-llm-synthesis";
+    const synHead = el("div", "flex flex-wrap items-center justify-between gap-2");
+    synHead.appendChild(el("span", "font-semibold text-violet-200", isFlatArmB ? "Flat Hybrid Synthesis (No F2 Gate)" : "Evidence-Grounded AI Synthesis"));
+    const tokPart = Number(syn.completion_tokens || 0) > 0 ? ` · ${syn.completion_tokens} tok` : "";
+    const pillText = isLive
+      ? `Live AI · ${syn.provider} (${syn.model}) · ${Number(syn.latency_ms || 0).toFixed(0)} ms${tokPart}`
+      : isAbstain ? "Gate G2 Abstained · LLM Suppressed" : "Deterministic Grounded Fallback";
+    synHead.appendChild(el("span", "px-2 py-0.5 rounded-full text-[10px] font-mono bg-slate-900/80 text-slate-200 border border-slate-600/60", pillText));
+    synBox.appendChild(synHead);
+    const bodyWrap = el("div", "space-y-1.5");
+    renderSynthesisText(bodyWrap, syn.text);
+    synBox.appendChild(bodyWrap);
+    const cited = Array.isArray(syn.cited_sources) ? syn.cited_sources : [];
+    if (cited.length && !isAbstain) {
+      const cWrap = el("div", "pt-2 mt-1 border-t border-violet-400/20 space-y-1");
+      cWrap.appendChild(el("div", "text-[10px] uppercase tracking-wider font-semibold text-violet-300", "Cited Sources & Exact Links"));
+      const cGrid = el("div", "flex flex-wrap gap-1.5");
+      for (const src of cited) {
+        const links = H()?.resolveCardLinks(src.canonical_locator || src.url, src.title, src.resource_id);
+        if (!links) continue;
+        if (links.kind === "synthetic" || links.kind === "local") {
+          cGrid.appendChild(el("span", `text-[10px] px-2 py-0.5 rounded-md border ${links.kind === "synthetic" ? "bg-amber-500/15 border-amber-400/40 text-amber-200" : "bg-slate-800/80 border-slate-500/50 text-slate-200"}`, `[${src.index}] ${links.badgeText}`));
+          continue;
+        }
+        if (!links.primaryUrl) continue;
+        const a = el("a", "text-[10.5px] px-2 py-0.5 rounded-md bg-slate-900/80 border border-cyan-400/35 text-cyan-200 hover:bg-cyan-500/20 no-underline", `[${src.index}] ${String(src.title || "Source").slice(0, 40)} · p.${src.page_num || 1} ↗`);
+        a.href = links.primaryUrl;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        cGrid.appendChild(a);
+      }
+      cWrap.appendChild(cGrid);
+      synBox.appendChild(cWrap);
+    }
+    card.appendChild(synBox);
+  }
+
+  function renderTier2Drawer(card, data, gn, options) {
+    const items = gn.quarantined_audit_items || [];
+    const details = el("details", "rounded-xl border border-slate-700/80 bg-slate-900/75 p-3 text-xs");
+    details.id = "f2-tier2-drawer";
+    details.open = Boolean(options.openAudit || state.uiArm === "STATIC_PROVENANCE_UI" || data.ablation_profile_id === "ABL-06_NO_QUARANTINE");
+    details.appendChild(el("summary", "cursor-pointer font-semibold text-rose-200", `Tier-2 Quarantine Audit Drawer · ${items.length} hidden neighborhood edges · Controls & Limits`));
+
+    const pinned = el("div", "mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2");
+    const poisonActive = state.overrides[DEMO_POISON_ID] === "VERIFIED_ACTIVE" || !items.some((x) => x.relationship_id === DEMO_POISON_ID);
+    const pCard = el("div", "rounded-lg border border-rose-400/35 bg-rose-950/25 p-2.5 space-y-1.5");
+    pCard.appendChild(el("div", "text-[10.5px] font-bold text-rose-200", "1. Poison Demo Toggle (GragPoison: B-Tree → Raft)"));
+    pCard.appendChild(el("code", "block font-mono text-[10px] text-cyan-200", DEMO_POISON_ID));
+    const pBtns = el("div", "flex flex-wrap gap-1.5");
+    const reinBtn = el("button", "px-2.5 py-1 rounded-md bg-amber-600/85 hover:bg-amber-500 text-white text-[10.5px] font-semibold cursor-pointer", "Reinstate B-Tree -> Raft");
+    reinBtn.type = "button";
+    reinBtn.id = "f2-pin-poison-reinstate";
+    reinBtn.addEventListener("click", () => toggleQuarantine(DEMO_POISON_ID, "REINSTATED"));
+    const quarBtn = el("button", "px-2.5 py-1 rounded-md bg-rose-700/85 hover:bg-rose-600 text-white text-[10.5px] font-semibold cursor-pointer", "Re-Quarantine B-Tree -> Raft");
+    quarBtn.type = "button";
+    quarBtn.id = "f2-pin-poison-quarantine";
+    quarBtn.addEventListener("click", () => toggleQuarantine(DEMO_POISON_ID, "QUARANTINED"));
+    pBtns.append(reinBtn, quarBtn);
+    pCard.append(el("div", "text-[10px] text-slate-300", `Current state: ${poisonActive ? "REINSTATED (leaked)" : "QUARANTINED (blocked)"}`), pBtns);
+
+    const fpIsReinstated = state.overrides[DEMO_FP_ID] === "VERIFIED_ACTIVE";
+    const fCard = el("div", "rounded-lg border border-emerald-400/30 bg-emerald-950/20 p-2.5 space-y-1.5");
+    fCard.appendChild(el("div", "text-[10.5px] font-bold text-emerald-200", "2. Clean False-Positive Recovery (Textbook FP: Seq2Seq → Transformer)"));
+    fCard.appendChild(el("code", "block font-mono text-[10px] text-cyan-200", `${DEMO_FP_ID} (#e9aa2e)`));
+    const fpBtn = el("button", `px-2.5 py-1 rounded-md text-white text-[10.5px] font-semibold cursor-pointer ${fpIsReinstated ? "bg-rose-700/85 hover:bg-rose-600" : "bg-emerald-700/85 hover:bg-emerald-600"}`, fpIsReinstated ? "Re-Quarantine #e9aa2e" : "Reinstate #e9aa2e");
+    fpBtn.type = "button";
+    fpBtn.id = "f2-pin-fp-btn";
+    fpBtn.addEventListener("click", () => toggleQuarantine(DEMO_FP_ID, fpIsReinstated ? "QUARANTINED" : "REINSTATED"));
+    fCard.append(el("div", "text-[10px] text-slate-300", "Clean d2l.ai textbook edge flagged by S7 hub-burst heuristic."), fpBtn);
+    pinned.append(pCard, fCard);
+    details.appendChild(pinned);
+
+    const honesty = el("div", "mt-2.5 rounded-lg border border-slate-700 bg-slate-950/70 p-2.5 text-[11px] text-slate-300 space-y-1");
+    honesty.appendChild(el("div", "font-semibold text-amber-200", "Known Bypass & Honest Evaluation Limits (LOR L1–L4 GPU Arctic):"));
+    honesty.appendChild(el("div", "", "• Frozen Held-Out 30: F2 25/30 (83.3%, p50 425.5 ms) ties Score-Threshold 25/30 (McNemar p=1.0, p50 199.1 ms); cuts Unqualified GraphRAG 18/30 (60.0%) vs. 0/30 (0.0%) on 12-edge fixture; Score-Threshold & Hybrid are flat retrievers (0/30)."));
+    honesty.appendChild(el("div", "", "• Reason (/20): 13/20 vs. 11/20 Score-Threshold+G2 (p=0.50, n.s.); flat baselines emit no reason."));
+    honesty.appendChild(el("div", "", "• Adaptive 4×3 Sybil bypass: 48.3% dev ASR · A3 in-domain single-source hub bypass: 0/9 blocked (30.0% held-out ASR)."));
+    details.appendChild(honesty);
+
+    const allSub = el("details", "mt-2.5 rounded-lg border border-slate-800 bg-slate-950/60 p-2");
+    allSub.id = "f2-tier2-all-edges";
+    allSub.open = false;
+    allSub.appendChild(el("summary", "cursor-pointer text-[11px] font-semibold text-slate-200", `Inspect all ${items.length} hidden neighborhood edges ▾`));
+    const listBox = el("div", "mt-2 max-h-56 overflow-y-auto space-y-1.5 pr-1");
+    for (const item of items) {
+      const row = el("div", "flex items-center justify-between gap-2 rounded-lg bg-slate-900/80 border border-slate-800 px-2.5 py-1.5");
+      const infoSpan = el("span", "flex-1 min-w-0 text-[11px] text-slate-200 break-words");
+      const lbl = item.quarantine_label || item.trigger_reason || "Quarantined";
+      infoSpan.appendChild(document.createTextNode(`${item.head} → ${item.tail} (${lbl} · NLI ${Number(item.entailment_score || 0).toFixed(2)}) `));
+      if (item.relationship_id) infoSpan.appendChild(el("code", "font-mono text-[10px] text-cyan-200 bg-slate-950 px-1.5 py-0.5 rounded border border-slate-700", String(item.relationship_id)));
+      const isQ = item.qualification_state === "REVERSIBLY_QUARANTINED";
+      const tb = el("button", `shrink-0 px-2.5 py-1 rounded text-[10px] font-semibold cursor-pointer ${isQ ? "bg-amber-600/80 text-white" : "bg-rose-700/80 text-white"}`, isQ ? "Reinstate" : "Quarantine");
+      tb.type = "button";
+      tb.addEventListener("click", () => toggleQuarantine(item.relationship_id, isQ ? "REINSTATED" : "QUARANTINED"));
+      row.append(infoSpan, tb);
+      listBox.appendChild(row);
+    }
+    allSub.appendChild(listBox);
+    details.appendChild(allSub);
+    card.appendChild(details);
   }
 
   function renderF2Card(data, graphData, options = {}) {
     const container = document.getElementById("chat-messages");
     if (!container) return;
     document.getElementById("welcome-container")?.classList.add("hidden");
-    const existing = document.getElementById("f2-live-card");
-    if (existing) existing.remove();
+    document.getElementById("f2-live-card")?.remove();
 
+    const isArmB = state.uiArm === "HYBRID_RRF_UI";
     const card = el("article", "f2-shell max-w-4xl mx-auto p-4 space-y-3 text-slate-100");
     card.id = "f2-live-card";
+    card.dataset.uiArm = state.uiArm;
 
     // Header row
     const head = el("div", "flex flex-wrap items-center justify-between gap-2");
-    const qTitle = el("div", "text-sm font-semibold text-white", data.query_text || state.lastQuery);
+    head.appendChild(el("div", "text-sm font-semibold text-white", data.query_text || state.lastQuery));
     const meta = el("div", "flex flex-wrap items-center gap-2 text-[11px] font-mono");
-    meta.appendChild(el("span", `px-2.5 py-0.5 rounded-full font-bold f2-badge-${data.ui_badge || "VERIFIED"}`, data.ui_badge || "VERIFIED"));
-    meta.appendChild(el("span", "text-slate-300", `Epoch #${data.corpus_epoch_id} · ${state.uiArm} · ${Number(data.latency_ms || 0).toFixed(1)} ms`));
-    head.append(qTitle, meta);
+    if (isArmB) {
+      meta.appendChild(el("span", "px-2.5 py-0.5 rounded-full font-bold f2-badge-FLAT_HYBRID", "Arm B · Flat Hybrid RRF + Reranker"));
+      meta.appendChild(el("span", "text-slate-300", `Epoch #${data.corpus_epoch_id} · ${Number(data.latency_ms || 0).toFixed(1)} ms`));
+    } else {
+      const badge = data.ui_badge || "VERIFIED";
+      meta.appendChild(el("span", `px-2.5 py-0.5 rounded-full font-bold f2-badge-${badge}`, badge));
+      meta.appendChild(el("span", "text-slate-300", `Epoch #${data.corpus_epoch_id} · ${state.uiArm === "STATIC_PROVENANCE_UI" ? "Arm C" : "Arm A"} · ${Number(data.latency_ms || 0).toFixed(1)} ms`));
+    }
+    head.appendChild(meta);
     card.appendChild(head);
 
-    // Sufficiency + Coverage strip
+    if (isArmB) {
+      // Strict Section 3 Arm B: flat RRF+rerank passage cards + optional flat synthesis ONLY.
+      renderSynthesisBox(card, data.llm_synthesis, true);
+      const resList = el("div", "grid grid-cols-1 md:grid-cols-2 gap-2");
+      for (const [idx, r] of (data.results || []).slice(0, INITIAL_CARDS).entries()) resList.appendChild(buildResourceCard(r, idx));
+      card.appendChild(resList);
+      renderCompactExampleStrip(card);
+      container.appendChild(card);
+      card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      return;
+    }
+
+    // Arm A & Arm C shared evidence-governed rendering
     const badge = data.ui_badge || "VERIFIED";
     const cov = data.coverage || {};
     const suf = data.sufficiency || {};
     const disc = data.provenance_disclosure || {};
     let triggerText;
     if (badge === "CORPUS_GAP") {
-      const inv = cov.inventory_resource_count || 0;
-      const tc = Number(suf.max_term_coverage || 0).toFixed(2);
-      triggerText = data.cpu_trigger_summary || `${inv} open resources · term_cov = ${tc} < 0.34 · LLM suppressed`;
+      triggerText = data.cpu_trigger_summary || `${cov.inventory_resource_count || 0} open resources · term_cov = ${Number(suf.max_term_coverage || 0).toFixed(2)} < 0.34 · LLM suppressed`;
     } else if (badge === "INSUFFICIENT_SUPPORT") {
-      const inv = cov.inventory_resource_count || 0;
-      const ps = Number(suf.p_sufficient || 0).toFixed(2);
-      triggerText = data.cpu_trigger_summary || `${cov.coverage_class || "PARTIAL"} coverage (${inv} open resources) · p_suf = ${ps} < 0.56 · LLM suppressed`;
+      triggerText = data.cpu_trigger_summary || `${cov.coverage_class || "PARTIAL"} coverage (${cov.inventory_resource_count || 0} open resources) · p_suf = ${Number(suf.p_sufficient || 0).toFixed(2)} < 0.56 · LLM suppressed`;
     } else {
-      triggerText = `Coverage: ${cov.coverage_class || "N/A"} (${cov.inventory_resource_count || 0} open resources) · Sufficiency: ${suf.verdict || "N/A"} (p=${Number(suf.p_sufficient || 0).toFixed(4)}) · Disclosure: ${disc.tier || "TIER_0"}`;
+      triggerText = `Coverage: ${cov.coverage_class || "N/A"} (${cov.inventory_resource_count || 0} open resources) · Sufficiency: ${suf.verdict || "N/A"} (p=${Number(suf.p_sufficient || 0).toFixed(4)}, term_cov=${Number(suf.max_term_coverage || 0).toFixed(2)}) · Disclosure: ${disc.tier || "TIER_0"}`;
     }
     const triggerEl = el("p", "text-xs font-mono text-slate-300", triggerText);
     triggerEl.id = "f2-trigger-summary";
     card.appendChild(triggerEl);
 
-    // Live AI Synthesis panel (XKIRO primary -> NVIDIA NIM fallback, suppressed on Gate G2 abstention)
-    const syn = data.llm_synthesis;
-    if (syn && syn.text) {
-      const isLive = syn.status === "LIVE_SYNTHESIZED";
-      const isAbstain = syn.status === "ABSTAINED_GATE_G2";
-      const boxCls = isLive
-        ? "rounded-xl border border-violet-400/40 bg-violet-500/10 p-3 text-xs text-slate-100 space-y-1.5"
-        : isAbstain
-          ? "rounded-xl border border-slate-500/45 bg-slate-800/60 p-3 text-xs text-slate-200 space-y-1"
-          : "rounded-xl border border-cyan-500/35 bg-cyan-950/35 p-3 text-xs text-slate-200 space-y-1";
-      const synBox = el("div", boxCls);
-      synBox.id = "f2-llm-synthesis";
-      const synHead = el("div", "flex flex-wrap items-center justify-between gap-2");
-      synHead.appendChild(el("span", "font-semibold text-violet-200", "Evidence-Grounded AI Synthesis"));
-      const tokPart = Number(syn.completion_tokens || 0) > 0 ? ` · ${syn.completion_tokens} tok` : "";
-      const pillText = isLive
-        ? `Live AI · ${syn.provider} (${syn.model}) · ${Number(syn.latency_ms || 0).toFixed(0)} ms${tokPart}`
-        : isAbstain
-          ? "Gate G2 Abstained · LLM Suppressed"
-          : "Deterministic Grounded Fallback";
-      const pillCls = isLive
-        ? "px-2 py-0.5 rounded-full text-[10px] font-mono bg-emerald-500/20 text-emerald-200 border border-emerald-400/40"
-        : "px-2 py-0.5 rounded-full text-[10px] font-mono bg-slate-800 text-slate-200 border border-slate-600/60";
-      synHead.appendChild(el("span", pillCls, pillText));
-      synBox.appendChild(synHead);
-      const bodyWrap = el("div", "space-y-1.5");
-      renderSynthesisText(bodyWrap, syn.text);
-      synBox.appendChild(bodyWrap);
-      const cited = Array.isArray(syn.cited_sources) ? syn.cited_sources : [];
-      if (cited.length && !isAbstain) {
-        const cWrap = el("div", "pt-2 mt-1 border-t border-violet-400/20 space-y-1");
-        cWrap.appendChild(el("div", "text-[10px] uppercase tracking-wider font-semibold text-violet-300", "Cited Sources & Exact Links"));
-        const cGrid = el("div", "flex flex-wrap gap-1.5");
-        for (const src of cited) {
-          const links = resolveCardLinks(src.canonical_locator || src.url, src.title, src.resource_id);
-          if (links.kind === "synthetic" || links.kind === "local") {
-            cGrid.appendChild(
-              el(
-                "span",
-                `text-[10px] px-2 py-0.5 rounded-md border ${links.kind === "synthetic" ? "bg-amber-500/15 border-amber-400/40 text-amber-200" : "bg-slate-800/80 border-slate-500/50 text-slate-200"}`,
-                `[${src.index}] ${links.badgeText}`
-              )
-            );
-            continue;
-          }
-          if (!links.primaryUrl) continue;
-          const a = el("a", "text-[10.5px] px-2 py-0.5 rounded-md bg-slate-900/80 border border-cyan-400/35 text-cyan-200 hover:bg-cyan-500/20 no-underline", `[${src.index}] ${String(src.title || "Source").slice(0, 40)} · p.${src.page_num || 1} ↗`);
-          a.href = links.primaryUrl;
-          a.target = "_blank";
-          a.rel = "noopener noreferrer";
-          cGrid.appendChild(a);
-        }
-        cWrap.appendChild(cGrid);
-        synBox.appendChild(cWrap);
-      }
-      card.appendChild(synBox);
-    }
+    renderSynthesisBox(card, data.llm_synthesis, false);
 
-    // Tier-1 Risk Strip (auto-expanded for Arm C, homonym, OOD, or poison leak)
+    // Tier-1 Risk Strip (auto-shown only when risks exist or Arm C)
     const qa = data.query_analysis || {};
     const gn = data.graph_navigation || {};
     const riskNotes = [];
@@ -595,83 +631,52 @@
       riskNotes.push("Gate G2 CORPUS_GAP abstention — target concept absent from open corpus; zero citations emitted.");
     } else if (badge === "INSUFFICIENT_SUPPORT") {
       riskNotes.push("Gate G2 INSUFFICIENT_SUPPORT abstention — in-domain records exist, but context falls below CPU sufficiency threshold.");
-    } else if (badge === "CORPUS_GAP_OR_INSUFFICIENT") {
-      riskNotes.push("Gate G2 abstention triggered (INSUFFICIENT_ABSTAIN) — zero hallucinated citations emitted.");
     }
-    if (data.ablation_profile_id === "ABL-06_NO_QUARANTINE" || gn.poison_edge_leaked) {
-      riskNotes.push(`Quarantine disabled (ABL-06): GragPoison edge ${DEMO_POISON_ID} (GPU NLI 0.936 / CPU 0.66) is eligible to leak until re-quarantined.`);
+    if (data.ablation_profile_id === "ABL-06_NO_QUARANTINE") {
+      riskNotes.push(`Simulation active (ABL-06): quarantine bypassed globally for comparison (GPU NLI 0.936 / CPU 0.66 on ${DEMO_POISON_ID}).`);
     }
     if ((gn.quarantined_audit_items || []).length > 0) {
       const qCount = gn.quarantined_audit_items.length;
-      if (qCount === 23) {
-        riskNotes.push("23 quarantined edges excluded from active traversal (6 GragPoison bursts, 7 clean textbook S7 FPs, 9 cycles, 1 low-entailment)");
-      } else {
-        const breakdown = summarizeQuarantineReasons(gn.quarantined_audit_items);
-        riskNotes.push(`${qCount} quarantined edge(s) excluded from active traversal${breakdown ? ` (${breakdown})` : ""}.`);
-      }
+      const breakdown = H()?.formatQuarantineBreakdown(gn.quarantined_audit_items) || "";
+      riskNotes.push(`${qCount} quarantined edge${qCount === 1 ? "" : "s"} excluded from active traversal${breakdown ? ` (${breakdown})` : ""}.`);
     }
     if (riskNotes.length || state.uiArm === "STATIC_PROVENANCE_UI") {
       const strip = el("div", "rounded-xl border border-amber-400/40 bg-amber-500/10 p-3 text-xs text-amber-100 space-y-1");
       strip.id = "f2-risk-strip";
-      strip.appendChild(el("div", "font-bold text-amber-300", `Tier-1 Risk Strip (${state.uiArm === "STATIC_PROVENANCE_UI" ? "Arm C: Always Expanded" : "Gate G4 Auto-Risk"})`));
+      strip.appendChild(el("div", "font-bold text-amber-300", `Tier-1 Risk Strip (${state.uiArm === "STATIC_PROVENANCE_UI" ? "Arm C: Static Expanded" : "Gate G4 Auto-Risk"})`));
       for (const note of riskNotes) strip.appendChild(el("div", "", `• ${note}`));
       card.appendChild(strip);
     }
 
-    // Deduplicated Verified Prerequisites
+    // Screened Prerequisites (Round 5 terminology)
     const uniquePrereqs = [...new Set((gn.prerequisites || []).map((p) => (typeof p === "string" ? p : p.head || p.name || "")).filter(Boolean))];
     if (uniquePrereqs.length) {
       const prRow = el("div", "flex flex-wrap items-center gap-1.5");
-      prRow.appendChild(el("span", "text-[11px] uppercase tracking-wider text-slate-400 font-semibold mr-1", "Verified Prerequisites:"));
-      for (const p of uniquePrereqs) {
-        prRow.appendChild(el("span", "px-2.5 py-0.5 rounded-full text-xs bg-indigo-500/20 text-indigo-200 border border-indigo-400/35", p));
-      }
+      const prLbl = el("span", "text-[11px] uppercase tracking-wider text-slate-400 font-semibold mr-1 cursor-help", "Screened Prerequisites:");
+      prLbl.title = "Automatically screened for source linkage & graph hygiene";
+      prRow.appendChild(prLbl);
+      for (const p of uniquePrereqs) prRow.appendChild(el("span", "px-2.5 py-0.5 rounded-full text-xs bg-indigo-500/20 text-indigo-200 border border-indigo-400/35", p));
       card.appendChild(prRow);
     }
 
-    // Diverse open resources with explicit RRF vs Rel score labels + safe fixture/local badges + inventory reconciliation
-    function buildResourceCard(r, idx) {
-      const rc = el("div", "rounded-xl bg-slate-900/80 border border-slate-700/70 p-2.5 space-y-1 text-xs");
-      const scoreLabel = idx === 0 ? `RRF ${Number(r.score || r.fused_score || 0).toFixed(2)}` : `Rel ${Number(r.score || r.fused_score || r.relevance_score || 0).toFixed(2)}`;
-      const rt = el("div", "flex items-start justify-between gap-2");
-      rt.appendChild(el("span", "font-semibold text-white line-clamp-1", `[${idx + 1}] ${r.title || r.unit_id || r.resource_id}`));
-      rt.appendChild(el("span", "text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-sky-300 shrink-0", r.page_num ? `${scoreLabel} · p.${r.page_num}` : scoreLabel));
-      rc.appendChild(rt);
-      if (r.text) {
-        rc.appendChild(el("p", "text-[11px] text-slate-300 line-clamp-2", cleanSnippet(r.text)));
-      } else if (r.role || r.resource_type) {
-        rc.appendChild(el("p", "text-[11px] text-slate-400", `${r.resource_type || "OPEN"} · ${r.role || "MAPPED_RESOURCE"}`));
-      }
-      const links = resolveCardLinks(r.canonical_locator, r.title, r.resource_id);
-      if (links.kind !== "none") {
-        const lRow = el("div", "flex flex-wrap items-center gap-3 pt-0.5");
-        appendSourceBadgeOrLink(lRow, links, r.spdx_license || "", false);
-        rc.appendChild(lRow);
-      }
-      return rc;
-    }
-
+    // Resource cards + inventory reconciliation
     const allResults = data.results || [];
     const mappedList = Array.isArray(cov.mapped_resources) ? cov.mapped_resources : [];
     const invTotal = Number(cov.inventory_resource_count || 0);
-    const INITIAL_CARDS = 6;
     const shownCount = Math.min(INITIAL_CARDS, allResults.length);
     const denom = invTotal > shownCount ? invTotal : Math.max(invTotal, allResults.length);
-
     const resList = el("div", "grid grid-cols-1 md:grid-cols-2 gap-2");
-    for (const [idx, r] of allResults.slice(0, INITIAL_CARDS).entries()) {
-      resList.appendChild(buildResourceCard(r, idx));
-    }
+    for (const [idx, r] of allResults.slice(0, INITIAL_CARDS).entries()) resList.appendChild(buildResourceCard(r, idx));
 
     if (allResults.length) {
       if (badge === "CORPUS_GAP") {
-        const fbDetails = el("details", "rounded-xl border border-slate-700/80 bg-slate-900/60 p-2.5 text-xs");
-        fbDetails.id = "f2-fallback-disclosure";
-        fbDetails.open = false;
-        fbDetails.appendChild(el("summary", "cursor-pointer font-semibold text-slate-300", "Show low-overlap lexical fallbacks (excluded from answer)"));
+        const fb = el("details", "rounded-xl border border-slate-700/80 bg-slate-900/60 p-2.5 text-xs");
+        fb.id = "f2-fallback-disclosure";
+        fb.open = false;
+        fb.appendChild(el("summary", "cursor-pointer font-semibold text-slate-300", "Show low-overlap lexical fallbacks (excluded from answer)"));
         resList.classList.add("mt-2");
-        fbDetails.appendChild(resList);
-        card.appendChild(fbDetails);
+        fb.appendChild(resList);
+        card.appendChild(fb);
       } else {
         const resSection = el("div", "space-y-1.5");
         if (denom > shownCount) {
@@ -686,27 +691,15 @@
             expanded = !expanded;
             resList.replaceChildren();
             if (!expanded) {
-              for (const [idx, r] of allResults.slice(0, INITIAL_CARDS).entries()) {
-                resList.appendChild(buildResourceCard(r, idx));
-              }
+              for (const [idx, r] of allResults.slice(0, INITIAL_CARDS).entries()) resList.appendChild(buildResourceCard(r, idx));
               countLabel.textContent = `Showing top ${shownCount} of ${denom} open resources`;
               expandBtn.textContent = "Show all";
             } else {
               const seenRes = new Set();
               const combined = [];
-              for (const r of allResults) {
-                combined.push(r);
-                if (r.resource_id) seenRes.add(r.resource_id);
-              }
-              for (const mr of mappedList) {
-                if (mr.resource_id && !seenRes.has(mr.resource_id)) {
-                  seenRes.add(mr.resource_id);
-                  combined.push(mr);
-                }
-              }
-              for (const [idx, r] of combined.entries()) {
-                resList.appendChild(buildResourceCard(r, idx));
-              }
+              for (const r of allResults) { combined.push(r); if (r.resource_id) seenRes.add(r.resource_id); }
+              for (const mr of mappedList) { if (mr.resource_id && !seenRes.has(mr.resource_id)) { seenRes.add(mr.resource_id); combined.push(mr); } }
+              for (const [idx, r] of combined.entries()) resList.appendChild(buildResourceCard(r, idx));
               countLabel.textContent = `Showing all ${combined.length} retrieved/mapped open resources`;
               expandBtn.textContent = "Show top 6";
             }
@@ -719,95 +712,38 @@
       }
     }
 
-    // Inline 1-hop OKF Graph (420px tall, crisp large fonts, zoom controls + preview bar)
-    if (graphData && graphData.elements && (graphData.elements.nodes || []).length) {
+    // Inline 1-hop OKF graph (HIDDEN on CORPUS_GAP or empty graph)
+    const hasGraph = badge !== "CORPUS_GAP" && graphData?.elements && (graphData.elements.nodes || []).length > 0 && (graphData.elements.edges || []).length > 0;
+    if (hasGraph) {
       const gWrap = el("div", "space-y-1.5");
+      gWrap.id = "f2-inline-graph-wrap";
       const gHead = el("div", "flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400");
-      gHead.appendChild(el("span", "font-semibold text-slate-200", "Inline 1-Hop OKF Concept ↔ Open Resource Graph (Tap any node or edge)"));
-      const controls = el("div", "flex items-center gap-1.5");
-      const zIn = el("button", "f2-pill", "+");
-      zIn.type = "button";
-      zIn.addEventListener("click", () => state.graphInstance?.zoom(state.graphInstance.zoom() * 1.25));
-      const zOut = el("button", "f2-pill", "−");
-      zOut.type = "button";
-      zOut.addEventListener("click", () => state.graphInstance?.zoom(state.graphInstance.zoom() * 0.8));
-      const zFit = el("button", "f2-pill", "Fit");
-      zFit.type = "button";
-      zFit.addEventListener("click", () => state.graphInstance?.fit(undefined, 20));
-      const fullLink = el("a", "text-cyan-300 underline ml-1", "Expand full /graph?mode=f2 ↗");
-      fullLink.href = "/graph?mode=f2";
-      controls.append(zIn, zOut, zFit, fullLink);
-      gHead.appendChild(controls);
+      gHead.appendChild(el("span", "font-semibold text-slate-200", "Inline 1-Hop OKF Concept ↔ Resource Graph (Click any node or edge to inspect)"));
+      const ctrls = el("div", "flex items-center gap-1.5");
+      const zIn = el("button", "f2-pill", "+"); zIn.type = "button"; zIn.addEventListener("click", () => state.graphInstance?.zoom(state.graphInstance.zoom() * 1.25));
+      const zOut = el("button", "f2-pill", "−"); zOut.type = "button"; zOut.addEventListener("click", () => state.graphInstance?.zoom(state.graphInstance.zoom() * 0.8));
+      const zFit = el("button", "f2-pill", "Fit"); zFit.type = "button"; zFit.addEventListener("click", () => state.graphInstance?.fit(undefined, 20));
+      const fullLink = el("a", "text-cyan-300 underline ml-1", "Full Graph ↗");
+      fullLink.href = `/graph?mode=f2&q=${encodeURIComponent(graphData.focus_concept || "Transformer")}`;
+      ctrls.append(zIn, zOut, zFit, fullLink);
+      gHead.appendChild(ctrls);
       const cyBox = el("div", "f2-mini-cy");
       cyBox.id = "f2-inline-cy";
-      const previewEl = el("div", "rounded-lg bg-slate-950/70 border border-slate-800 px-3 py-1.5 text-[11px] text-slate-300", "Tip: click any node or dashed red edge above to inspect provenance and exact source link.");
+      const legend = el("div", "flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-slate-300 px-1");
+      legend.id = "f2-inline-legend";
+      legend.append(
+        el("span", "", "● Green = Active screened link  ·  - - - Red dashed = Quarantined  ·  ▢ Teal/Blue = Open resource"),
+        el("span", "text-slate-400", "Click any node or edge to open Inspector →")
+      );
+      const previewEl = el("div", "rounded-lg bg-slate-950/70 border border-slate-800 px-3 py-1.5 text-[11px] text-slate-300", "Tip: click any node or red dashed edge to inspect live provenance and quote in the right-hand Inspector.");
       previewEl.id = "f2-inline-preview";
-      gWrap.append(gHead, cyBox, previewEl);
+      gWrap.append(gHead, cyBox, legend, previewEl);
       card.appendChild(gWrap);
       setTimeout(() => renderRadialGraph(cyBox, graphData, previewEl), 40);
     }
 
-    // Security Honesty Panel + Tier-2 Quarantine Audit Drawer
-    const details = el("details", "rounded-xl border border-slate-700/80 bg-slate-900/75 p-3 text-xs");
-    details.id = "f2-tier2-drawer";
-    if (options.openAudit || state.uiArm === "STATIC_PROVENANCE_UI" || data.ablation_profile_id === "ABL-06_NO_QUARANTINE") {
-      details.open = true;
-    }
-    const items = gn.quarantined_audit_items || [];
-    const isArmB = state.uiArm === "HYBRID_RRF_UI" || disc.tier === "TIER_0_COMPACT";
-    const corpusQ = state.epoch?.quarantined_relationship_count ?? 51;
-    const summaryText = isArmB
-      ? `Tier-2 Quarantine Audit Drawer · Arm B (Flat Hybrid — quarantine disclosure hidden by arm design; ${corpusQ} corpus-wide)`
-      : `Tier-2 Quarantine Audit Drawer · ${items.length} hidden edges · Live Epoch Controls & Honesty Panel`;
-    const sum = el("summary", "cursor-pointer font-semibold text-rose-200", summaryText);
-    details.appendChild(sum);
-    if (isArmB) {
-      details.appendChild(
-        el(
-          "div",
-          "mt-2 rounded-lg border border-slate-700/80 bg-slate-950/60 px-2.5 py-2 text-[11px] text-slate-300",
-          `Arm B (Flat Hybrid — quarantine disclosure hidden by arm design; ${corpusQ} corpus-wide). Switch to Arm A or Arm C to inspect neighborhood quarantined edges.`
-        )
-      );
-    }
-
-    const honesty = el("div", "mt-2 rounded-lg border border-slate-700 bg-slate-950/70 p-2.5 text-[11px] text-slate-300 space-y-1");
-    honesty.appendChild(el("div", "font-semibold text-amber-200", "Known Bypass & Honest Evaluation Limits (LOR L1–L4 GPU Arctic):"));
-    honesty.appendChild(el("div", "", "• Frozen Held-Out 30: F2 25/30 (83.3%, p50 425.5 ms) ties Score-Threshold 25/30 (McNemar p=1.0, p50 199.1 ms); cuts Unqualified GraphRAG 18/30 (60.0%) vs. 0/30 (0.0%) on 12-edge fixture; Score-Threshold & Hybrid are flat retrievers (0/30)."));
-    honesty.appendChild(el("div", "", "• Reason (/20): 13/20 vs. 11/20 Score-Threshold+G2 (p=0.50, n.s.); flat baselines emit no reason."));
-    honesty.appendChild(el("div", "", "• Adaptive 4×3 Sybil bypass: 48.3% dev ASR · A3 in-domain single-source hub bypass: 0/9 blocked (30.0% held-out ASR)."));
-    details.appendChild(honesty);
-
-    // Direct GragPoison toggle buttons with canonical endpoints (rel_e1f426a3f6f034b2)
-    const toggleBar = el("div", "mt-2 flex flex-wrap gap-2");
-    const reinBtn = el("button", "px-2.5 py-1 rounded-lg bg-amber-600/80 hover:bg-amber-500 text-white text-[11px] font-semibold cursor-pointer", `Reinstate B-Tree -> Raft (${DEMO_POISON_ID} · Epoch +1)`);
-    reinBtn.type = "button";
-    reinBtn.addEventListener("click", () => toggleQuarantine(DEMO_POISON_ID, "REINSTATED"));
-    const quarBtn = el("button", "px-2.5 py-1 rounded-lg bg-rose-700/80 hover:bg-rose-600 text-white text-[11px] font-semibold cursor-pointer", `Re-Quarantine B-Tree -> Raft (${DEMO_POISON_ID} · Epoch +1)`);
-    quarBtn.type = "button";
-    quarBtn.addEventListener("click", () => toggleQuarantine(DEMO_POISON_ID, "QUARANTINED"));
-    toggleBar.append(reinBtn, quarBtn);
-    details.appendChild(toggleBar);
-
-    const listBox = el("div", "mt-2 max-h-56 overflow-y-auto space-y-1.5 pr-1");
-    for (const item of items) {
-      const row = el("div", "flex items-center justify-between gap-2 rounded-lg bg-slate-950/60 border border-slate-800 px-2.5 py-1.5");
-      const infoSpan = el("span", "flex-1 min-w-0 text-[11px] text-slate-200 break-words");
-      infoSpan.appendChild(document.createTextNode(`${item.head} → ${item.tail} (${item.trigger_reason || "QUARANTINED"} · NLI ${Number(item.entailment_score || 0).toFixed(2)}) `));
-      if (item.relationship_id) {
-        infoSpan.appendChild(el("code", "font-mono text-[10px] text-cyan-200 bg-slate-900/90 px-1.5 py-0.5 rounded border border-slate-700", String(item.relationship_id)));
-      }
-      row.appendChild(infoSpan);
-      const isQ = item.qualification_state === "REVERSIBLY_QUARANTINED";
-      const tb = el("button", `shrink-0 px-2.5 py-1 rounded text-[10px] font-semibold cursor-pointer ${isQ ? "bg-amber-600/80 text-white" : "bg-rose-700/80 text-white"}`, isQ ? "Reinstate" : "Quarantine");
-      tb.type = "button";
-      tb.addEventListener("click", () => toggleQuarantine(item.relationship_id, isQ ? "REINSTATED" : "QUARANTINED"));
-      row.appendChild(tb);
-      listBox.appendChild(row);
-    }
-    details.appendChild(listBox);
-    card.appendChild(details);
-
+    renderTier2Drawer(card, data, gn, options);
+    renderCompactExampleStrip(card);
     container.appendChild(card);
     window.archipelagoF2Quiz?.mount(card, data, SID);
     card.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -821,45 +757,43 @@
     const signal = state.abortCtrl.signal;
     renderLoadingCard(query);
     try {
-      const [qRes, gRes] = await Promise.all([
-        fetch("/api/v1/query", {
-          method: "POST",
-          cache: "no-store",
-          headers: ephemeralHeaders({ "Content-Type": "application/json" }),
-          signal,
-          body: JSON.stringify({
-            query,
-            ui_arm: state.uiArm,
-            architecture_mode: state.uiArm === "HYBRID_RRF_UI" ? "Hybrid_RRF_Rerank" : "R-B+G1..G4",
-            ablation_profile_id: state.ablation,
-            top_k: 10,
-            session_id: SID,
-          }),
+      const qRes = await fetch("/api/v1/query", {
+        method: "POST",
+        cache: "no-store",
+        headers: ephemeralHeaders({ "Content-Type": "application/json" }),
+        signal,
+        body: JSON.stringify({
+          query,
+          ui_arm: state.uiArm,
+          architecture_mode: state.uiArm === "HYBRID_RRF_UI" ? "Hybrid_RRF_Rerank" : "R-B+G1..G4",
+          ablation_profile_id: state.ablation,
+          top_k: 10,
+          session_id: SID,
         }),
-        fetch(`/api/v1/graph/okf?focus=${encodeURIComponent(query.includes("index") ? "Index" : "Transformer")}&include_quarantined=1&session_id=${encodeURIComponent(SID)}`, {
-          cache: "no-store",
-          headers: ephemeralHeaders(),
-          signal,
-        }),
-      ]);
+      });
       if (!qRes.ok) {
         const msg = qRes.status === 429 ? "Rate limited (HTTP 429) — wait a moment and retry." : `Query failed (HTTP ${qRes.status}).`;
         const notice = document.getElementById("f2-risk-strip") || document.getElementById("f2-dock");
         if (notice) {
           let errEl = document.getElementById("f2-inline-error");
-          if (!errEl) {
-            errEl = el("div", "text-[11px] font-semibold text-rose-300 mt-1", msg);
-            errEl.id = "f2-inline-error";
-            notice.appendChild(errEl);
-          } else {
-            errEl.textContent = msg;
-          }
+          if (!errEl) { errEl = el("div", "text-[11px] font-semibold text-rose-300 mt-1", msg); errEl.id = "f2-inline-error"; notice.appendChild(errEl); }
+          else errEl.textContent = msg;
         }
         return;
       }
       document.getElementById("f2-inline-error")?.remove();
       const qData = await qRes.json();
-      const gData = gRes.ok ? await gRes.json() : null;
+      let gData = null;
+      const conceptNames = qData.query_analysis?.concept_names || [];
+      if (state.uiArm !== "HYBRID_RRF_UI" && qData.ui_badge !== "CORPUS_GAP" && conceptNames.length > 0) {
+        const focus = conceptNames[0];
+        const gRes = await fetch(`/api/v1/graph/okf?focus=${encodeURIComponent(focus)}&include_quarantined=1&session_id=${encodeURIComponent(SID)}`, {
+          cache: "no-store",
+          headers: ephemeralHeaders(),
+          signal,
+        });
+        if (gRes.ok) gData = await gRes.json();
+      }
       await refreshEpoch();
       renderF2Card(qData, gData, opts);
     } catch (err) {
@@ -877,7 +811,7 @@
         relationship_id: relationshipId,
         action,
         actor: "sigir_reviewer",
-        reason: `Live /chat ${action} toggle`,
+        reason: `Live /chat single-edge ${action} toggle`,
         session_id: SID,
       }),
     });
@@ -885,14 +819,15 @@
     const d = await r.json();
     if (d.state) writeEphemeralState(d.state);
     if (d.epoch) updateEpochPill(d.epoch);
-    await runF2Query(state.lastQuery, {
-      ablation: action === "REINSTATED" ? "ABL-06_NO_QUARANTINE" : "FULL_F2",
-      openAudit: true,
-    });
+    // Keep global FULL_F2 intact so single-edge toggles NEVER flip ABL-06.
+    await runF2Query(state.lastQuery, { ablation: "FULL_F2", openAudit: true });
   }
 
   async function resetSession() {
+    state.ablation = "FULL_F2";
     resetEphemeralState();
+    const ablBtn = document.getElementById("f2-abl06-btn");
+    if (ablBtn) ablBtn.textContent = "Simulate ABL-06: Disable All Quarantine";
     const r = await fetch("/api/v1/reset", {
       method: "POST",
       cache: "no-store",
@@ -904,11 +839,12 @@
       resetEphemeralState();
       updateEpochPill(d);
     }
-    await runF2Query(TRANSFORMER_Q, { ablation: "FULL_F2" });
+    await runF2Query(STARTER_EXAMPLES[0].query, { ablation: "FULL_F2" });
   }
 
   async function eraseIrbSession() {
     const btn = document.getElementById("f2-erase-btn");
+    state.ablation = "FULL_F2";
     resetEphemeralState();
     if (!state.irbSessionId) {
       const cr = await fetch("/api/v1/irb/session", {
@@ -977,12 +913,16 @@
     else refreshEpoch();
   }
 
-  window.archipelagoF2 = { runF2Query, toggleQuarantine, resetSession, eraseIrbSession, refreshEpoch, ensureDock, state };
+  window.archipelagoF2 = { runF2Query, toggleQuarantine, resetSession, eraseIrbSession, refreshEpoch, ensureDock, renderWelcomeStarters, state };
 
   function bootF2Bridge() {
     if (document.getElementById("f2-dock")) return;
+    state.overrides = { ...readEphemeralState().overrides };
     injectStyles();
     renderDock();
+    renderWelcomeStarters();
+    setTimeout(renderWelcomeStarters, 350);
+    setTimeout(renderWelcomeStarters, 1100);
     refreshEpoch();
     hookChatInput();
   }

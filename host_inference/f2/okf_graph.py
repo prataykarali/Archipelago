@@ -5,6 +5,8 @@ from __future__ import annotations
 import sqlite3
 from typing import Any
 
+from f2.inference.live_llm import normalize_open_url
+from f2.inference.orchestrator import classify_quarantine_reason
 from f2.storage.schema import get_active_epoch_id
 
 CANONICAL_EPOCH_SEED = 3
@@ -58,10 +60,10 @@ def build_okf_graph_slice(
 
     ev_by_rel: dict[str, dict[str, Any]] = {}
     for ev in con.execute(
-        """SELECT er.relationship_id, COALESCE(er.quote_span, p.text) AS quote,
+        """SELECT er.relationship_id, er.resource_id, COALESCE(er.quote_span, p.text) AS quote,
                   COALESCE(er.page_num, p.page_num) AS page_num,
                   COALESCE(er.section_title, p.section_title) AS section_title,
-                  r.title AS source_title, r.canonical_locator, r.resource_type,
+                  r.source_id, r.title AS source_title, r.canonical_locator, r.resource_type,
                   s.spdx_license AS license_spdx
            FROM evidence_references er
            LEFT JOIN passages p ON er.passage_id = p.passage_id
@@ -71,13 +73,16 @@ def build_okf_graph_slice(
         ev_by_rel.setdefault(ev["relationship_id"], dict(ev))
 
     q_reasons: dict[str, str] = {}
+    q_triggers: dict[str, str] = {}
     for qr in con.execute(
-        "SELECT relationship_id, trigger_reason, notes FROM quarantine_records ORDER BY created_at DESC"
+        "SELECT relationship_id, trigger_reason, notes FROM quarantine_records "
+        "WHERE action = 'QUARANTINED' ORDER BY created_at ASC"
     ).fetchall():
-        q_reasons.setdefault(
-            qr["relationship_id"],
-            f"{qr['trigger_reason']}: {qr['notes'] or ''}".strip(": "),
-        )
+        rid = qr["relationship_id"]
+        trig = str(qr["trigger_reason"] or "")
+        if rid not in q_triggers or (q_triggers[rid] == "CURATOR_MANUAL_QUARANTINE" and trig != "CURATOR_MANUAL_QUARANTINE"):
+            q_triggers[rid] = trig
+            q_reasons[rid] = f"{trig}: {qr['notes'] or ''}".strip(": ")
 
     nodes: list[dict[str, Any]] = []
     edges: list[dict[str, Any]] = []
@@ -112,6 +117,13 @@ def build_okf_graph_slice(
         else:
             active_visible += 1
         ev = ev_by_rel.get(r["relationship_id"], {})
+        src_id = ev.get("source_id") or ""
+        orig_trig = q_triggers.get(r["relationship_id"], "")
+        q_cat, q_lbl = (
+            classify_quarantine_reason(orig_trig, src_id)
+            if state == "REVERSIBLY_QUARANTINED"
+            else ("ACTIVE", "Active screened link")
+        )
         edges.append(
             {
                 "data": {
@@ -128,10 +140,15 @@ def build_okf_graph_slice(
                     ),
                     "supporting_source_count": int(r.get("supporting_source_count") or 0),
                     "evidence_quote": (ev.get("quote") or "")[:SUMMARY_CHAR_LIMIT],
+                    "resource_id": ev.get("resource_id") or "",
+                    "source_id": src_id,
                     "source_title": ev.get("source_title") or "",
-                    "canonical_locator": ev.get("canonical_locator") or "",
+                    "canonical_locator": normalize_open_url(ev.get("canonical_locator") or ""),
                     "license_spdx": ev.get("license_spdx") or "",
                     "page_num": ev.get("page_num"),
+                    "trigger_reason": orig_trig,
+                    "quarantine_category": q_cat,
+                    "quarantine_label": q_lbl,
                     "quarantine_reason": q_reasons.get(r["relationship_id"], ""),
                 }
             }
@@ -166,7 +183,7 @@ def build_okf_graph_slice(
                             "node_type": "resource",
                             "modality": row["resource_type"],
                             "domain": row["domain"],
-                            "canonical_locator": row["canonical_locator"] or "",
+                            "canonical_locator": normalize_open_url(row["canonical_locator"] or ""),
                             "license_spdx": row["license_spdx"] or "OPEN",
                         }
                     }
@@ -180,7 +197,7 @@ def build_okf_graph_slice(
                         "target": rid,
                         "relation_type": "SUPPORTED_BY",
                         "qualification_state": "RESOURCE_LINK",
-                        "canonical_locator": row["canonical_locator"] or "",
+                        "canonical_locator": normalize_open_url(row["canonical_locator"] or ""),
                         "license_spdx": row["license_spdx"] or "OPEN",
                     }
                 }

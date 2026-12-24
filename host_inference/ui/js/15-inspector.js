@@ -215,16 +215,12 @@ function populateTrace(trace) {
         container.innerHTML = [
             '<div class="p-3 rounded-xl bg-slate-900/60 border border-slate-700/50 space-y-2 text-[11px]">',
             '  <div class="flex items-center justify-between gap-2 border-b border-white/5 pb-1.5">',
-            '    <span class="text-slate-400">Active Index</span>',
-            '    <span class="font-mono text-emerald-300">corpus_v4_3 (364 records / 7 docs)</span>',
+            '    <span class="text-slate-400">Open Corpus</span>',
+            '    <span class="font-mono text-emerald-300">235 open-license canonical records</span>',
             '  </div>',
             '  <div class="flex items-center justify-between gap-2 border-b border-white/5 pb-1.5">',
-            '    <span class="text-slate-400">V5 Candidate Corpus</span>',
-            '    <span class="font-mono text-indigo-300">23,352 records (0 serving-eligible)</span>',
-            '  </div>',
-            '  <div class="flex items-center justify-between gap-2 border-b border-white/5 pb-1.5">',
-            '    <span class="text-slate-400">V5 Semantic Graph</span>',
-            '    <span class="font-mono text-slate-300">0 accepted edges</span>',
+            '    <span class="text-slate-400">OKF Graph (Epoch #3)</span>',
+            '    <span class="font-mono text-indigo-300">105 active · 51 quarantined</span>',
             '  </div>',
             '  <div class="flex items-center justify-between gap-2">',
             '    <span class="text-slate-400">Pipeline Status</span>',
@@ -241,7 +237,7 @@ function populateTrace(trace) {
         ? '0 validated records (unvalidated partial stream)'
         : `${effectiveCitedCount} cited corpus record${effectiveCitedCount === 1 ? '' : 's'}`;
     const hopsCount = trace.graph_hops || 0;
-    const hopsStr = `${hopsCount} hop${hopsCount === 1 ? '' : 's'}${hopsCount > 0 ? ' (0 V5 accepted)' : ''}`;
+    const hopsStr = `${hopsCount} hop${hopsCount === 1 ? '' : 's'}`;
 
     const rows = [
         _traceRow('Routed Intent', trace.intent || 'GENERAL_EXPLANATION', 'fa-route', 'text-accentPurple'),

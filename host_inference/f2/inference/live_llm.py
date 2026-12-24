@@ -67,11 +67,23 @@ SYNTHETIC_FIXTURE_IDS = frozenset(
     }
 )
 SYNTHETIC_FIXTURE_URL_RE = re.compile(r"(/adv-[a-z0-9-]+-fixture|arxiv\.org/abs/2601\.99999)", re.I)
+D2L_RAW_MD_RE = re.compile(
+    r"^https?://raw\.githubusercontent\.com/d2l-ai/d2l-en/(?:master|main)/(.+)\.md$", re.I
+)
+
+
+def normalize_open_url(canonical_locator: str) -> str:
+    """Rewrite open-license d2l-en raw GitHub Markdown links to rendered d2l.ai HTML pages."""
+    loc = str(canonical_locator or "").strip()
+    m = D2L_RAW_MD_RE.match(loc)
+    if m:
+        return f"https://d2l.ai/{m.group(1)}.html"
+    return loc
 
 
 def resolve_source_links(canonical_locator: str, title: str, resource_id: str = "") -> dict[str, str]:
     """Classify canonical URLs, synthetic fixtures, and local-only workspace records."""
-    loc = str(canonical_locator or "").strip()
+    loc = normalize_open_url(canonical_locator)
     rid = str(resource_id or "").strip()
     if rid in SYNTHETIC_FIXTURE_IDS or (loc and SYNTHETIC_FIXTURE_URL_RE.search(loc)):
         return {"url": "", "url_kind": "synthetic_fixture", "scholar_url": ""}
@@ -173,7 +185,7 @@ def _build_evidence_and_sources(result: dict[str, Any]) -> tuple[str, list[dict[
                 "page_num": page,
                 "spdx_license": str(r.get("spdx_license") or "OPEN"),
                 "modality": str(r.get("modality") or r.get("resource_type") or ""),
-                "canonical_locator": str(r.get("canonical_locator") or ""),
+                "canonical_locator": normalize_open_url(str(r.get("canonical_locator") or "")),
                 **links,
             }
         )
@@ -304,9 +316,10 @@ def _call_provider(
 def synthesize_f2_answer(result: dict[str, Any]) -> dict[str, Any]:
     """Synthesize a live, evidence-grounded F2 answer via XKIRO -> NVIDIA NIM."""
     evidence_block, cited_sources = _build_evidence_and_sources(result)
+    is_flat_arm_b = str(result.get("architecture_mode") or "") == "Hybrid_RRF_Rerank"
     badge = str(result.get("ui_badge") or "")
     suf_verdict = str((result.get("sufficiency") or {}).get("verdict") or "")
-    if badge in ABSTENTION_BADGES or suf_verdict == "INSUFFICIENT_ABSTAIN":
+    if (not is_flat_arm_b) and (badge in ABSTENTION_BADGES or suf_verdict == "INSUFFICIENT_ABSTAIN"):
         if badge == "CORPUS_GAP":
             abstain_text = (
                 "Gate G2 abstained (CORPUS_GAP) — target concept is absent from the "

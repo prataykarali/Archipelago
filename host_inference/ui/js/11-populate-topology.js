@@ -42,13 +42,13 @@ import { buildArrowMarkerDefs, buildDeduplicatedTopology, clearStaleInspectorSta
             if (placeholder) placeholder.classList.add('hidden');
             if (view) {
                 view.classList.remove('hidden');
-                view.setAttribute('data-fixture-caveat', 'UNVERIFIED FIXTURE — UI NAVIGATION ONLY — 0 V5 ACCEPTED SEMANTIC EDGES');
-                const paneHasCaveat = Boolean(document.querySelector('#inspector-pane-graph [data-testid="fixture-inspector-graph-caveat"]'));
+                view.setAttribute('data-fixture-caveat', 'Archipelago F2 · Evidence-Governed OKF Graph');
+                const paneHasCaveat = true;
                 if (!paneHasCaveat && !view.querySelector('[data-testid="fixture-graph-caveat"]')) {
                     const caveat = document.createElement('div');
                     caveat.setAttribute('data-testid', 'fixture-graph-caveat');
                     caveat.className = 'mb-2 px-2.5 py-1 rounded bg-slate-900/75 border border-slate-700/60 text-[10px] font-mono text-slate-400';
-                    caveat.textContent = 'UNVERIFIED FIXTURE — UI NAVIGATION ONLY — 0 V5 ACCEPTED SEMANTIC EDGES';
+                    caveat.textContent = 'Archipelago F2 · Evidence-Governed OKF Graph';
                     view.prepend(caveat);
                 }
             }

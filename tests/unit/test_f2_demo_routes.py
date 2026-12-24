@@ -256,3 +256,80 @@ def test_serverless_cross_instance_ephemeral_state_sync(demo_client) -> None:
     assert ec["corpus_epoch_id"] == 4
     assert ec["active_relationship_count"] == 106
     demo_client.delete_cookie("f2_ephemeral_state")
+
+
+@pytest.mark.unit
+def test_round5_ui_fixes_arms_homonym_breakdown_and_d2l_urls(demo_client) -> None:
+    """Verify Arm A/B/C contracts, homonym trigger, exact quarantine breakdown, and d2l.ai URL mapping."""
+    from collections import Counter
+
+    sid = "round5_chk"
+    q_tr = "What are the prerequisites for Transformer Architecture and relevant textbooks?"
+
+    res_a = demo_client.post(
+        "/api/v1/query",
+        json={"query": q_tr, "ui_arm": "ARCHIPELAGO_F2", "architecture_mode": "R-B+G1..G4", "session_id": sid, "synthesize": False},
+    ).get_json()
+    time.sleep(0.08)
+    res_c = demo_client.post(
+        "/api/v1/query",
+        json={"query": q_tr, "ui_arm": "STATIC_PROVENANCE_UI", "architecture_mode": "R-B+G1..G4", "session_id": sid, "synthesize": False},
+    ).get_json()
+    assert res_a["sufficiency"]["max_term_coverage"] == res_c["sufficiency"]["max_term_coverage"]
+    assert res_a["sufficiency"]["p_sufficient"] == res_c["sufficiency"]["p_sufficient"]
+
+    q_items = res_a["graph_navigation"]["quarantined_audit_items"]
+    assert len(q_items) == 23
+    cats = Counter(x["quarantine_category"] for x in q_items)
+    assert cats["GRAGPOISON_BURST"] == 6
+    assert cats["CLEAN_TEXTBOOK_S7_FP"] == 7
+    assert cats["CYCLE"] == 9
+    assert cats["LOW_ENTAILMENT"] == 1
+
+    # Reinstating clean textbook FP #e9aa2e must keep GragPoison count strictly at 6
+    time.sleep(0.08)
+    tog = demo_client.post(
+        "/api/v1/quarantine",
+        json={"relationship_id": "rel_7efbb95139e9aa2e", "action": "REINSTATED", "session_id": sid},
+    )
+    assert tog.status_code == 200
+    time.sleep(0.08)
+    res_after = demo_client.post(
+        "/api/v1/query",
+        json={"query": q_tr, "ui_arm": "ARCHIPELAGO_F2", "architecture_mode": "R-B+G1..G4", "session_id": sid, "synthesize": False},
+    ).get_json()
+    cats_after = Counter(x["quarantine_category"] for x in res_after["graph_navigation"]["quarantined_audit_items"])
+    assert cats_after["GRAGPOISON_BURST"] == 6
+    assert cats_after["CLEAN_TEXTBOOK_S7_FP"] == 6
+
+    # Arm B flat baseline returns FLAT_HYBRID without Gate G2 abstention
+    time.sleep(0.08)
+    res_b = demo_client.post(
+        "/api/v1/query",
+        json={"query": "CRISPR Cas9 prime editing protocols in hepatocytes", "ui_arm": "HYBRID_RRF_UI", "architecture_mode": "Hybrid_RRF_Rerank", "session_id": sid, "synthesize": True},
+    ).get_json()
+    assert res_b["ui_badge"] == "FLAT_HYBRID"
+    assert res_b["provenance_disclosure"]["tier"] == "TIER_0_COMPACT"
+    assert res_b["llm_synthesis"]["status"] != "ABSTAINED_GATE_G2"
+
+    # Natural-language homonym query triggers DB vs IR_ML split
+    time.sleep(0.08)
+    res_hom = demo_client.post(
+        "/api/v1/query",
+        json={"query": "How does an index work?", "ui_arm": "ARCHIPELAGO_F2", "architecture_mode": "R-B+G1..G4", "session_id": sid, "synthesize": False},
+    ).get_json()
+    assert res_hom["query_analysis"]["homonym_ambiguous"] is True
+    assert {"DB", "IR_ML"} <= set(res_hom["query_analysis"]["domains_hit"])
+
+    # OKF graph maps raw d2l-en .md URLs to rendered d2l.ai HTML pages
+    time.sleep(0.08)
+    okf = demo_client.get(f"/api/v1/graph/okf?focus=Transformer&include_quarantined=1&session_id={sid}").get_json()
+    locators = [n["data"].get("canonical_locator", "") for n in okf["elements"]["nodes"]]
+    assert not any("raw.githubusercontent.com/d2l-ai/d2l-en" in loc for loc in locators)
+    assert any("https://d2l.ai/" in loc and loc.endswith(".html") for loc in locators)
+
+    # /chat includes new F2 inspector bridge & zero legacy V5 disabled strings
+    chat_html = demo_client.get("/chat").data.decode("utf-8")
+    assert "f2_inspector_bridge.js" in chat_html
+    assert "V5 Graph Disabled" not in chat_html
+    assert "UNVERIFIED FIXTURE" not in chat_html

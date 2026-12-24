@@ -77,6 +77,9 @@ function startNewChat() {
         window.archipelagoF2.ensureDock();
     }
     loadWelcomeSuggestions();
+    if (window.archipelagoF2 && typeof window.archipelagoF2.renderWelcomeStarters === 'function') {
+        window.archipelagoF2.renderWelcomeStarters();
+    }
 
     // Re-init welcome-only premium components (hero/switchboard stay mounted)
     (function reinitPremiumWelcome() {
@@ -133,7 +136,7 @@ function startNewChat() {
     const sendBtn = document.getElementById('send-btn');
     if (sendBtn) { sendBtn.disabled = false; sendBtn.classList.remove('opacity-50'); }
     const input = document.getElementById('chat-input');
-    if (input) { input.disabled = false; input.classList.remove('opacity-40'); input.placeholder = 'Ask an AI/ML research question or click a BOOTH preset above...'; input.value = ''; input.style.height = 'auto'; input.style.overflowY = 'hidden'; }
+    if (input) { input.disabled = false; input.classList.remove('opacity-40'); input.placeholder = 'Ask a research question or pick an example above...'; input.value = ''; input.style.height = 'auto'; input.style.overflowY = 'hidden'; }
     window._lastChatMetadata = null;
     const citationsPlac = document.getElementById('citations-placeholder');
     const citationsList = document.getElementById('citations-list');
@@ -144,6 +147,8 @@ function startNewChat() {
     if (logsPlac) { logsPlac.classList.remove('hidden'); logsPlac.textContent = 'No logs captured yet.'; }
     if (logsList) { logsList.classList.add('hidden'); logsList.innerHTML = ''; }
     
+    const f2Live = document.getElementById('f2-inspector-live');
+    if (f2Live) { f2Live.classList.add('hidden'); f2Live.replaceChildren(); }
     const topologyView = document.getElementById('topology-view');
     const topologyPlaceholder = document.getElementById('topology-placeholder');
     if (topologyView) topologyView.classList.add('hidden');

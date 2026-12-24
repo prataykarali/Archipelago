@@ -253,11 +253,27 @@ def generate_personalized_quiz(
     }
 
 
+def _clean_target_label(topic: str, target_concept: str | None = None) -> str:
+    """Return a concise concept name for the mastery graph target node."""
+    explicit = (target_concept or "").strip()
+    if explicit:
+        return explicit[:48]
+    raw = str(topic or "Topic").strip()
+    if "transformer" in raw.lower():
+        return "Transformer Architecture"
+    if "b-tree" in raw.lower() or "btree" in raw.lower():
+        return "B-Tree Indexing"
+    if re.search(r"\bindex\b", raw, re.I):
+        return "Index (DB vs. IR)"
+    return raw[:48]
+
+
 def evaluate_personalized_quiz(
     topic: str,
     *,
     questions: list[dict[str, Any]],
     answers: dict[str, str],
+    target_concept: str | None = None,
 ) -> dict[str, Any]:
     """Grade answers and construct gap-first personalized roadmap + mastery graph."""
     graded: list[dict[str, Any]] = []
@@ -331,12 +347,13 @@ def evaluate_personalized_quiz(
             }
         )
         step += 1
+    target_label = _clean_target_label(topic, target_concept)
     roadmap.append(
         {
             "step": step,
-            "concept": topic,
+            "concept": target_label,
             "status": "TARGET_GOAL",
-            "action": f"Ready to synthesize and master {topic} using verified open evidence.",
+            "action": f"Ready to synthesize and master {target_label} using screened open evidence.",
             "source_title": "",
             "source_page": 1,
             "source_url": "",
@@ -347,7 +364,7 @@ def evaluate_personalized_quiz(
 
     # Cytoscape-ready Personalized Mastery Graph
     nodes: list[dict[str, Any]] = [
-        {"data": {"id": "target_goal", "label": topic[:48], "mastery_status": "TARGET"}}
+        {"data": {"id": "target_goal", "label": target_label, "mastery_status": "TARGET"}}
     ]
     edges: list[dict[str, Any]] = []
     for idx, rec in enumerate(graded, start=1):

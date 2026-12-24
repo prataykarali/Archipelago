@@ -139,13 +139,19 @@ def register(app: Flask, _ctx: AppContext) -> None:
     def f2_quiz_evaluate() -> tuple[Response, int]:
         payload = request.get_json(silent=True) or {}
         topic = str(payload.get("topic") or "Topic").strip()[:MAX_QUERY_CHARS]
+        target_concept = str(payload.get("target_concept") or "").strip()[:120] or None
         questions = payload.get("questions")
         answers = payload.get("answers")
         if not isinstance(questions, list) or not questions:
             return jsonify({"error": "invalid_questions", "detail": "Non-empty questions list required."}), 400
         ans_dict = answers if isinstance(answers, dict) else {}
         return jsonify(
-            evaluate_personalized_quiz(_scrub_pii(topic), questions=questions, answers=ans_dict)
+            evaluate_personalized_quiz(
+                _scrub_pii(topic),
+                questions=questions,
+                answers=ans_dict,
+                target_concept=_scrub_pii(target_concept) if target_concept else None,
+            )
         ), 200
 
     @app.post("/api/v1/query")

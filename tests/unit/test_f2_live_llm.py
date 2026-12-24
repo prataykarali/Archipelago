@@ -89,6 +89,12 @@ def test_resolve_source_links_canonical_and_workspace() -> None:
     c = live_llm.resolve_source_links("https://d2l.ai/chapter_attention/transformer.html", "D2L")
     assert c["url_kind"] == "canonical"
     assert c["url"] == "https://d2l.ai/chapter_attention/transformer.html"
+    d2l_raw = live_llm.resolve_source_links(
+        "https://raw.githubusercontent.com/d2l-ai/d2l-en/master/chapter_attention-mechanisms-and-transformers/transformer.md",
+        "Dive into Deep Learning — The Transformer Architecture",
+    )
+    assert d2l_raw["url_kind"] == "canonical"
+    assert d2l_raw["url"] == "https://d2l.ai/chapter_attention-mechanisms-and-transformers/transformer.html"
     w = live_llm.resolve_source_links("workspace://literature/post-graph-rag.pdf", "post-graph-rag")
     assert w["url_kind"] == "local_indexed"
     assert w["url"] == ""

@@ -12,9 +12,12 @@
   }
 
   function safeUrl(raw) {
-    if (!raw) return "";
+    const mapped = window.archipelagoF2Helpers?.mapCanonicalUrl
+      ? window.archipelagoF2Helpers.mapCanonicalUrl(raw)
+      : String(raw || "");
+    if (!mapped) return "";
     try {
-      const u = new URL(String(raw));
+      const u = new URL(mapped);
       return u.protocol === "https:" || u.protocol === "http:" ? u.href : "";
     } catch {
       return "";
@@ -152,7 +155,7 @@
     }, 40);
   }
 
-  function renderQuestions(body, quizData, topic) {
+  function renderQuestions(body, quizData, topic, targetConcept) {
     body.replaceChildren();
     const meta = el("div", "flex flex-wrap items-center justify-between gap-2 text-[11px]");
     const isLive = quizData.status === "LIVE_GENERATED";
@@ -201,7 +204,7 @@
         const r = await fetch("/api/v1/quiz/evaluate", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ topic, questions: quizData.questions, answers }),
+          body: JSON.stringify({ topic, target_concept: targetConcept, questions: quizData.questions, answers }),
         });
         if (!r.ok) {
           submitBtn.disabled = false;
@@ -209,7 +212,7 @@
           return;
         }
         const evalData = await r.json();
-        renderResults(body, evalData, quizData, () => renderQuestions(body, quizData, topic));
+        renderResults(body, evalData, quizData, () => renderQuestions(body, quizData, topic, targetConcept));
       } catch (err) {
         submitBtn.disabled = false;
         submitBtn.textContent = `Network error — retry`;
@@ -220,30 +223,33 @@
   }
 
   function mount(card, data, sid) {
-    if (!card || !data || ["CORPUS_GAP_OR_INSUFFICIENT", "CORPUS_GAP", "INSUFFICIENT_SUPPORT"].includes(data.ui_badge)) return;
+    if (!card || !data || ["CORPUS_GAP_OR_INSUFFICIENT", "CORPUS_GAP", "INSUFFICIENT_SUPPORT", "FLAT_HYBRID"].includes(data.ui_badge)) return;
     if (card.querySelector("#f2-quiz-section")) return;
     const topic = data.query_text || "Transformer Architecture";
+    const targetConcept = (data.query_analysis?.concept_names && data.query_analysis.concept_names[0]) || "Transformer Architecture";
 
-    const section = el("section", "rounded-xl border border-violet-400/35 bg-slate-900/75 p-3 space-y-2.5 text-xs");
+    const section = el("details", "rounded-xl border border-violet-400/30 bg-slate-900/65 p-2.5 text-xs");
     section.id = "f2-quiz-section";
+    section.open = false;
+    section.appendChild(el("summary", "cursor-pointer font-semibold text-violet-200", "Optional: 3-MCQ Diagnostic Quiz & Mastery Roadmap ▾"));
 
+    const inner = el("div", "mt-2.5 space-y-2.5");
     const header = el("div", "flex flex-wrap items-center justify-between gap-2");
-    const titles = el("div", "space-y-0.5");
-    titles.appendChild(el("div", "font-bold text-violet-200", "Personalized Diagnostic Q&A · Adaptive Roadmap & Mastery Graph"));
-    titles.appendChild(el("div", "text-[11px] text-slate-400", "Take a 3-MCQ prerequisite quiz grounded in canonical sources to unlock your gap-first roadmap and mastery graph."));
+    header.appendChild(el("div", "text-[11px] text-slate-400", `3 grounded MCQs on ${targetConcept} to unlock a gap-first roadmap and mastery graph.`));
     const startBtn = el("button", "px-3 py-1.5 rounded-lg bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white text-[11px] font-semibold cursor-pointer shrink-0", "Start Diagnostic Quiz (3 MCQs)");
     startBtn.type = "button";
     startBtn.id = "f2-start-quiz-btn";
-    header.append(titles, startBtn);
+    header.appendChild(startBtn);
 
     const body = el("div", "space-y-2.5");
     body.id = "f2-quiz-body";
-    section.append(header, body);
+    inner.append(header, body);
+    section.appendChild(inner);
 
     startBtn.addEventListener("click", async () => {
       startBtn.disabled = true;
       startBtn.textContent = "Generating MCQs…";
-      body.replaceChildren(el("div", "f2-pulse text-[11.5px] font-mono text-violet-200", "Generating 3 grounded diagnostic MCQs via live XKIRO (cohere/command-a)…"));
+      body.replaceChildren(el("div", "f2-pulse text-[11.5px] font-mono text-violet-200", "Generating 3 grounded diagnostic MCQs from open evidence…"));
       try {
         const slimResult = {
           query_text: topic,
@@ -281,7 +287,7 @@
           startBtn.textContent = "Start Diagnostic Quiz (3 MCQs)";
           return;
         }
-        renderQuestions(body, quizData, topic);
+        renderQuestions(body, quizData, topic, targetConcept);
         startBtn.textContent = "Regenerate Quiz";
         startBtn.disabled = false;
       } catch (err) {

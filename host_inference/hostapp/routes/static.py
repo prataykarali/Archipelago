@@ -35,6 +35,7 @@ _PUBLIC_STATIC_SUFFIXES = (
 
 
 _NO_CACHE_ASSET_SUFFIXES = (
+    "f2_inspector_bridge.js",
     "f2_chat_bridge.js",
     "f2_personalized_quiz.js",
     "f2_graph_mode.js",
@@ -42,6 +43,11 @@ _NO_CACHE_ASSET_SUFFIXES = (
     "01--hide-welcome-with-transitio.js",
     "03-wrap-library-inventory-secti.js",
     "04-start-new-chat.js",
+    "11-populate-topology.js",
+    "13-render-horizontal-graph-card.js",
+    "15-inspector.js",
+    "21-generate-roadmap.js",
+    "22-welcome-suggestions.js",
     "06-header-video-layer-disabled.css",
     "13-d11-b-ux-readability.css",
     "14-d12-ui-3d.css",

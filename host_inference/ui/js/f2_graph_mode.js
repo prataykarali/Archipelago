@@ -107,10 +107,19 @@
     return n;
   }
 
+  const D2L_RAW_MD_RE = /^https?:\/\/raw\.githubusercontent\.com\/d2l-ai\/d2l-en\/(?:master|main)\/(.+)\.md$/i;
+
+  function mapCanonicalUrl(raw) {
+    const trimmed = String(raw || "").trim();
+    const match = trimmed.match(D2L_RAW_MD_RE);
+    return match ? `https://d2l.ai/${match[1]}.html` : trimmed;
+  }
+
   function safeUrl(raw) {
-    if (!raw) return "";
+    const mapped = mapCanonicalUrl(raw);
+    if (!mapped) return "";
     try {
-      const u = new URL(String(raw));
+      const u = new URL(mapped);
       return u.protocol === "https:" || u.protocol === "http:" ? u.href : "";
     } catch {
       return "";
@@ -202,8 +211,9 @@
     if (d.entailment_score !== undefined) {
       edgeBox.appendChild(el("div", "mt-1 text-[11px] font-mono text-violet-200", `Entailment ${d.entailment_score} · Contra ${d.contradiction_score} · Sources ${d.supporting_source_count}`));
     }
-    if (d.quarantine_reason) {
-      edgeBox.appendChild(el("div", "mt-1 text-[11px] text-rose-200", `Trigger: ${d.quarantine_reason}`));
+    if (d.quarantine_label || d.quarantine_reason) {
+      const qLabel = d.quarantine_label ? `${d.quarantine_label}` : "";
+      edgeBox.appendChild(el("div", "mt-1 text-[11px] text-rose-200", `Trigger: ${qLabel}${qLabel && d.quarantine_reason ? " — " : ""}${d.quarantine_reason || ""}`));
     }
     if (d.evidence_quote) {
       edgeBox.appendChild(el("blockquote", "mt-1.5 border-l-2 border-violet-300 pl-2 italic text-slate-200", `"${d.evidence_quote}"`));
@@ -369,6 +379,24 @@
       status.textContent = `Showing ${edgeEls.length} of ${sliceTotal} radial-slice links (${d.counts.active_relationships} active, ${d.counts.quarantined_relationships} quarantined) · Corpus total: ${corpusActive} active, ${corpusQuar} quarantined`;
     }
     if (ver) ver.textContent = `Archipelago F2 Canonical · Corpus Epoch #${epId} · Prataykarali/Archipelago_docs`;
+    const legend = document.querySelector('[aria-label="Relationship colors"]');
+    if (legend) {
+      const contested = epochData?.contested_active_count ?? 1;
+      legend.replaceChildren();
+      const items = [
+        ["#34D399", `Active screened (${corpusActive})`],
+        ["#FBBF24", `Contested (${contested})`],
+        ["#F87171", `Quarantined, all reasons (${corpusQuar})`],
+        ["#94A3B8", "Open resource link"],
+      ];
+      for (const [color, text] of items) {
+        const s = el("span", "text-xs text-[#CBD5E1]");
+        const dot = el("span", "", "◆ ");
+        dot.style.color = color;
+        s.append(dot, document.createTextNode(text));
+        legend.appendChild(s);
+      }
+    }
   }
 
   function injectToggleControl() {
@@ -387,7 +415,7 @@
       showQuarantined = cb.checked;
       loadF2Graph(currentFocus);
     });
-    lbl.append(cb, el("span", "", "Show quarantined F2 edges (red dotted)"));
+    lbl.append(cb, el("span", "", "Show quarantined edges — all reasons (red dashed)"));
 
     const refreshBtn = el("button", "shrink-0 rounded-md border border-violet-300/35 bg-violet-500/15 px-2 py-1 text-[11px] font-semibold text-violet-100 hover:bg-violet-500/30 cursor-pointer", "Refresh");
     refreshBtn.type = "button";
