@@ -350,3 +350,86 @@ def test_workbook_exactly_three_sheets_no_blank_metric_cells_and_formula_safe() 
     assert str(papers_ws.cell(2, 2).value).startswith("'")
     cites_col = len(IDENTITY_COLUMNS["PAPERS"]) + 1
     assert papers_ws.cell(2, cites_col).value == 0
+
+
+@pytest.mark.unit
+def test_interdisciplinary_stemming_openaire_v2_arxiv_and_provider_selection() -> None:
+    from archipelago.scholarly.discovery import extended_sources
+    from archipelago.scholarly.discovery.live_sources import LiveResearchSources
+    from archipelago.scholarly.discovery.provider_selector import select_providers
+    from archipelago.scholarly.intelligence.relevance_engine import (
+        _concept_root,
+        evaluate_relevance,
+        expanded_discovery_query,
+    )
+
+    # 1. OpenAIRE v2 endpoint (v1 returns HTTP 405).
+    assert extended_sources.OPENAIRE_URL == "https://api.openaire.eu/graph/v2/researchProducts"
+
+    # 2. Derivational stemming folds practitioner nouns and disciplines.
+    assert _concept_root("botanist") == _concept_root("botany") == _concept_root("botanical")
+    assert _concept_root("biologist") == _concept_root("biology") == _concept_root("biological")
+    assert expanded_discovery_query("ai for botanist") == "artificial intelligence botany"
+
+    # 3. Interdisciplinary AI + life-science relevance accepts "Artificial Intelligence for Botanical..."
+    ev = evaluate_relevance(
+        "ai for botanist",
+        "Artificial Intelligence for Botanical Plant Identification",
+        "Deep learning and computer vision methods assist botany researchers in herbarium taxonomy.",
+    )
+    assert ev["eligible"] is True
+
+    # 4. arXiv boolean AND query expands short acronyms without leaking OR'd terms.
+    srcs = LiveResearchSources()
+    params = srcs._build_page_params("arxiv", "ai for botanist", 30, 0)
+    assert "AND" in params["search_query"]
+    assert "all:botanist" in params["search_query"]
+    assert "artificial intelligence" in params["search_query"]
+
+    # 5. Provider selection includes Europe PMC + OpenAIRE + arXiv for botany/life sciences.
+    sel = select_providers("ai for botanist")
+    assert "europe_pmc" in sel["selected"]
+    assert "openaire" in sel["selected"]
+    assert "arxiv" in sel["selected"]
+
+
+@pytest.mark.unit
+def test_zero_result_broad_match_fallback_for_niche_topic() -> None:
+    from archipelago.scholarly.contracts.okf_models import (
+        PaperAuthor,
+        PaperIdentifiers,
+        PaperRecord,
+        ProvenancePointer,
+    )
+    from archipelago.scholarly.intelligence.search import discover
+
+    class _FakeOrch:
+        last_selection: dict[str, Any] = {}  # noqa: RUF012
+
+        def discover_with_status(self, _q: str, _lim: int, **_kw: Any) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+            return (
+                [
+                    {
+                        "source": "crossref",
+                        "paper": PaperRecord(
+                            title="Ancient Roman Pozzolana Mortar Durability",
+                            abstract=None,
+                            authors=[PaperAuthor(name="Marcus Vitruvius")],
+                            publication_date="2023-01-01",
+                            identifiers=PaperIdentifiers(doi="10.1000/roman-mortar"),
+                        ),
+                        "provenance": ProvenancePointer(
+                            source_type="crossref",
+                            artifact_sha256="a" * 64,
+                            source_record_id="r1",
+                            source_url="https://doi.org/10.1000/roman-mortar",
+                        ),
+                        "source_metadata": {},
+                    }
+                ],
+                [{"source": "crossref", "status": "live", "record_count": 1}],
+            )
+
+    res = discover({"topic": "ancient roman concrete underwater durability", "top_k": 10}, orchestrator=_FakeOrch())  # type: ignore[arg-type]
+    assert len(res["papers"]) == 1
+    assert res["papers"][0]["relevance_classification"]["label"] == "BROAD_MATCH"

@@ -118,8 +118,20 @@ class LiveResearchSources:
         if source == "crossref":
             return {"query": query, "rows": page_size, "offset": offset}
         if source == "arxiv":
+            raw_terms = [
+                tok
+                for tok in re.findall(r"[A-Za-z0-9]+", query.lower())
+                if tok not in {"for", "of", "in", "the", "to", "with", "and", "a", "an", "on", "by", "from", "using", "via"}
+            ]
+            clauses = []
+            for tok in raw_terms[:6]:
+                if tok == "ai":
+                    clauses.append('(all:ai OR all:"artificial intelligence")')
+                else:
+                    clauses.append(f"all:{tok}")
+            arxiv_query = " AND ".join(clauses) if clauses else f"all:{re.sub(r'[^\\w\\s]', ' ', query)}"
             return {
-                "search_query": f"all:{re.sub(r'[^\w\s]', ' ', query)}",
+                "search_query": arxiv_query,
                 "start": offset,
                 "max_results": page_size,
             }

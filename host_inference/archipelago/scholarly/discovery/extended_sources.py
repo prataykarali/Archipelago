@@ -19,7 +19,7 @@ from archipelago.scholarly.contracts.okf_models import (
 
 TIMEOUT_SECONDS = 15
 DBLP_URL = "https://dblp.org/search/publ/api"
-OPENAIRE_URL = "https://api.openaire.eu/graph/v1/researchProducts"
+OPENAIRE_URL = "https://api.openaire.eu/graph/v2/researchProducts"
 DATACITE_URL = "https://api.datacite.org/dois"
 OPENCITATIONS_COUNT_URL = "https://api.opencitations.net/index/v2/citation-count/doi:"
 OPENCITATIONS_CITING_URL = "https://api.opencitations.net/index/v2/citations/doi:"
@@ -159,7 +159,7 @@ def clean_openaire_author(raw: str) -> str | None:
 
 
 def search_openaire(session: requests.Session, query: str, limit: int) -> dict[str, Any]:
-    """Query OpenAIRE Graph API v1 researchProducts with pagination and validation."""
+    """Query OpenAIRE Graph API v2 researchProducts with pagination and validation."""
     from archipelago.scholarly.discovery.resilient_http import reliability_client
 
     target = max(1, min(limit, 500))
@@ -223,8 +223,20 @@ def search_openaire(session: requests.Session, query: str, limit: int) -> dict[s
             pids = item.get("pids") or []
             doi = next((str(p.get("value")).strip() for p in pids if isinstance(p, dict) and (p.get("scheme") or "").lower() == "doi" and p.get("value")), None)
             oa_id = str(item.get("id") or "").strip() or None
-            raw_authors = [str(a.get("fullName")).strip() for a in (item.get("authors") or []) if isinstance(a, dict) and a.get("fullName")]
-            authors = [PaperAuthor(name=cleaned) for raw_a in raw_authors if (cleaned := clean_openaire_author(raw_a))]
+            authors: list[PaperAuthor] = []
+            for a in item.get("authors") or []:
+                if not isinstance(a, dict) or not a.get("fullName"):
+                    continue
+                cleaned = clean_openaire_author(str(a.get("fullName")).strip())
+                if not cleaned:
+                    continue
+                pid_id = ((a.get("pid") or {}).get("id") or {}) if isinstance(a.get("pid"), dict) else {}
+                orcid = (
+                    str(pid_id.get("value")).strip()
+                    if isinstance(pid_id, dict) and str(pid_id.get("scheme") or "").lower() == "orcid" and pid_id.get("value")
+                    else None
+                )
+                authors.append(PaperAuthor(name=cleaned, orcid=orcid))
             desc = item.get("descriptions") or []
             abstract = clean_openaire_title(str(desc[0])) if desc and isinstance(desc[0], str) else None
             projects = [

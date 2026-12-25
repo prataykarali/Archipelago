@@ -324,6 +324,57 @@ def discover(
         )
     else:
         candidates, sources = engine.discover_with_status(search_query, fetch_limit)
+    # Low-recall fallback: if verbatim query yields < 5 eligible candidates and an expanded
+    # acronym/discipline form exists (e.g. "ai for botanist" -> "artificial intelligence botany"),
+    # run one transparent fallback pass so interdisciplinary topics never return 0 papers.
+    if orchestrator is None and explicit_sources is None:
+        from .relevance_engine import expanded_discovery_query
+
+        pre_eligible = 0
+        for cand in candidates:
+            cp = cand["paper"]
+            cmeta = cand.get("source_metadata") or {}
+            cfields = " ".join(str(v) for v in (cmeta.get("topics") or cmeta.get("keywords") or []))
+            if assess_topic_eligibility(
+                options["topic"],
+                clean_scholarly_text(cp.title),
+                clean_scholarly_text(cp.abstract) if cp.abstract else None,
+                cfields,
+            )[0]:
+                pre_eligible += 1
+        if pre_eligible < min(15, options["top_k"]):
+            fallback_query = expanded_discovery_query(search_query)
+            if fallback_query:
+                extra_candidates, extra_sources = engine.discover_with_status(
+                    fallback_query,
+                    fetch_limit,
+                    resolved_domain=disambig["resolved_domain"],
+                )
+                seen_keys = {
+                    (
+                        str(c["paper"].identifiers.doi or "").casefold(),
+                        re.sub(r"[^a-z0-9]+", "", str(c["paper"].title or "").casefold()),
+                    )
+                    for c in candidates
+                }
+                added_count = 0
+                for ec in extra_candidates:
+                    key = (
+                        str(ec["paper"].identifiers.doi or "").casefold(),
+                        re.sub(r"[^a-z0-9]+", "", str(ec["paper"].title or "").casefold()),
+                    )
+                    if key not in seen_keys:
+                        candidates.append(ec)
+                        seen_keys.add(key)
+                        added_count += 1
+                disambig["expanded_fallback_query"] = fallback_query
+                disambig["expanded_fallback_added"] = added_count
+                by_src = {s["source"]: s for s in sources}
+                for es in extra_sources:
+                    cur = by_src.get(es["source"])
+                    if cur and int(es.get("record_count") or 0) > int(cur.get("record_count") or 0):
+                        cur["status"] = es["status"]
+                        cur["record_count"] = max(int(cur.get("record_count") or 0), int(es.get("record_count") or 0))
     semantic_audit = {"status": "not_run", "reason": "provider_order_without_model_ranking"}
     rows: list[dict[str, Any]] = []
     rel_eligible_by_prov: dict[str, int] = {}
@@ -582,6 +633,131 @@ def discover(
         }
         row_obj["google_research"] = classify_google_research_paper(row_obj)
         rows.append(row_obj)
+    # Transparent zero-result safety net: if strict relevance rejected every live candidate
+    # on a rare/niche topic, admit the best non-mismatched partial matches labeled BROAD_MATCH.
+    if not rows and candidates:
+        from .relevance_engine import (
+            RULE_VERSION as _REL_RULE_VERSION,
+        )
+        from .relevance_engine import (
+            _concept_matches as _cm,
+        )
+        from .relevance_engine import (
+            _concept_root as _cr,
+        )
+        from .relevance_engine import (
+            _tokenize as _tok,
+        )
+        from .relevance_engine import (
+            understand_query as _uq,
+        )
+
+        _intent = _uq(options["topic"])
+        _unique_terms = list(dict.fromkeys(_intent.terms))
+        if _unique_terms:
+            _min_hits = max(1, (len(_unique_terms) + 1) // 2)
+            _broad_scored: list[tuple[float, dict[str, Any], dict[str, Any]]] = []
+            for candidate in candidates:
+                paper = candidate["paper"]
+                clean_title = clean_scholarly_text(paper.title)
+                clean_abstract = clean_scholarly_text(paper.abstract) if paper.abstract else None
+                year = (
+                    int(paper.publication_date[:4])
+                    if paper.publication_date and paper.publication_date[:4].isdigit()
+                    else None
+                )
+                if options["year_from"] and (year is None or year < options["year_from"]):
+                    continue
+                if options["year_to"] and (year is None or year > options["year_to"]):
+                    continue
+                metadata = candidate.get("source_metadata") or {}
+                fields = " ".join(str(v) for v in (metadata.get("topics") or metadata.get("keywords") or []))
+                ev = evaluate_relevance(
+                    options["topic"], clean_title, clean_abstract, fields, metadata.get("research_domain")
+                )
+                ev_reason = str(ev.get("reason") or "")
+                if ev_reason.startswith("field_mismatch_") or ev_reason.startswith("missing_central_concepts:"):
+                    continue
+                c_text = f"{clean_title} {clean_abstract or ''} {fields}"
+                c_clean = " ".join(_tok(c_text))
+                c_roots = {_cr(tok) for tok in _tok(c_text)}
+                hits = sum(1 for t in _unique_terms if _cm(t, c_clean, c_roots))
+                if hits < _min_hits:
+                    continue
+                cov = hits / len(_unique_terms)
+                _broad_scored.append((cov, candidate, {"title": clean_title, "abstract": clean_abstract, "year": year, "metadata": metadata}))
+            _broad_scored.sort(key=lambda item: (-item[0], -(1 if item[2]["abstract"] else 0)))
+            for cov, candidate, pack in _broad_scored[: options["top_k"]]:
+                paper = candidate["paper"]
+                metadata = pack["metadata"]
+                provenance = [candidate.get("provenance")] + [
+                    entry.get("provenance") for entry in (candidate.get("merge_history") or [])
+                ]
+                source_links = [
+                    {**p.model_dump(mode="json"), "contribution_type": "discovery_primary" if idx == 0 else "discovery_merged"}
+                    for idx, p in enumerate(provenance)
+                    if p is not None and hasattr(p, "model_dump")
+                ]
+                doi = paper.identifiers.doi
+                valid_doi = doi if doi and VALID_DOI.fullmatch(doi) else None
+                source_url = next((p.get("source_url") for p in source_links if p.get("source_url")), None)
+                fetched = [p.get("fetched_at") for p in source_links if p.get("fetched_at")]
+                missing_identity = [
+                    label
+                    for cond, label in (
+                        (not pack["title"], "missing_title"),
+                        (not paper.authors, "missing_authors"),
+                        (pack["year"] is None, "missing_year"),
+                        (not (source_url or valid_doi), "missing_url_or_doi"),
+                        (not source_links, "missing_provenance"),
+                    )
+                    if cond
+                ]
+                row_obj = {
+                    "paper_id": paper.paper_id,
+                    "title": pack["title"],
+                    "year": pack["year"],
+                    "publication_date": paper.publication_date,
+                    "first_online_date": metadata.get("first_online_date"),
+                    "doi": valid_doi,
+                    "identifiers": paper.identifiers.model_dump(mode="json"),
+                    "authors": [a.model_dump(mode="json") for a in paper.authors],
+                    "venue": paper.venue,
+                    "publication_type": paper.publication_type,
+                    "published_vs_preprint": "published" if (valid_doi or paper.publication_type) else "unknown",
+                    "language": paper.language,
+                    "abstract": pack["abstract"],
+                    "is_open_access": paper.is_open_access,
+                    "url": source_url,
+                    "citation_count": candidate.get("citation_count"),
+                    "citation_provider": candidate.get("source") if isinstance(candidate.get("citation_count"), int) else None,
+                    "references": metadata.get("referenced_works") or [],
+                    "reference_count": metadata.get("reference_count"),
+                    "source_metadata": metadata,
+                    "topics": metadata.get("topics") or metadata.get("keywords") or [],
+                    "oa_url": paper.oa_url or candidate.get("pdf_url"),
+                    "retrieved_at": max(fetched) if fetched else None,
+                    "provenance": source_links,
+                    "source": candidate.get("source"),
+                    "contributing_providers": list(candidate.get("contributing_providers") or [candidate.get("source")]),
+                    "evidence_status": "ABSTRACT_AVAILABLE" if pack["abstract"] else "METADATA_ONLY",
+                    "eligibility_reason": "low_recall_partial_concept_match",
+                    "relevance_classification": {
+                        "label": "BROAD_MATCH",
+                        "eligible": True,
+                        "confidence": round(0.35 + 0.3 * cov, 3),
+                        "reason": "low_recall_partial_concept_match",
+                        "rule_version": _REL_RULE_VERSION,
+                    },
+                    "identity_review": [],
+                    "discovered_by": list(candidate.get("discovered_by") or [candidate.get("source")]),
+                    "enriched_by": [],
+                    "standard_eligible": len(missing_identity) == 0,
+                    "standard_exclusion_reasons": missing_identity,
+                    "evidence_completeness_score": int(bool(pack["abstract"])) + int(bool(valid_doi)),
+                }
+                row_obj["google_research"] = classify_google_research_paper(row_obj)
+                rows.append(row_obj)
     pre_dedup_count = len(rows)
     versioned: dict[tuple[str, str, str, int | None], int] = {}
     dedup_rows: list[dict[str, Any]] = []

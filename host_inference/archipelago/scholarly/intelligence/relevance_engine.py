@@ -143,9 +143,79 @@ def _singular(token: str) -> str:
     return token
 
 
+TERM_EQUIVALENTS: dict[str, tuple[str, ...]] = {
+    "ai": ("artificial intelligence", "machine learning", "deep learning", "neural network", "computer vision"),
+    "ml": ("machine learning", "deep learning", "neural network"),
+    "nlp": ("natural language processing", "language model"),
+    "llm": ("large language model", "language model"),
+    "cv": ("computer vision", "image recognition"),
+    "rag": ("retrieval augmented generation", "retrieval-augmented generation"),
+    "gnn": ("graph neural network", "graph convolutional"),
+}
+
+_DISCOVERY_EXPANSIONS: dict[str, str] = {
+    "ai": "artificial intelligence",
+    "ml": "machine learning",
+    "dl": "deep learning",
+    "cv": "computer vision",
+    "rl": "reinforcement learning",
+    "nlp": "natural language processing",
+    "llm": "large language model",
+    "llms": "large language models",
+    "slm": "small language model",
+    "rag": "retrieval augmented generation",
+    "gnn": "graph neural network",
+    "iot": "internet of things",
+    "vr": "virtual reality",
+    "botanist": "botany",
+    "botanists": "botany",
+    "biologist": "biology",
+    "biologists": "biology",
+    "ecologist": "ecology",
+    "ecologists": "ecology",
+    "chemist": "chemistry",
+    "chemists": "chemistry",
+    "physicist": "physics",
+    "physicists": "physics",
+    "geologist": "geology",
+    "geologists": "geology",
+    "zoologist": "zoology",
+    "zoologists": "zoology",
+    "microbiologist": "microbiology",
+    "agronomist": "agronomy",
+    "radiologist": "radiology",
+    "farmer": "agriculture",
+    "farmers": "agriculture",
+    "doctor": "medical",
+    "doctors": "medical",
+    "teacher": "education",
+    "teachers": "education",
+    "lawyer": "legal",
+    "lawyers": "legal",
+    "architect": "architecture",
+    "architects": "architecture",
+    "economist": "economics",
+    "economists": "economics",
+    "psychologist": "psychology",
+    "psychologists": "psychology",
+    "historian": "history",
+    "historians": "history",
+    "astronomer": "astronomy",
+    "astronomers": "astronomy",
+    "linguist": "linguistics",
+    "linguists": "linguistics",
+}
+
+
 def _concept_root(token: str) -> str:
-    """Normalize common inflections without broad synonym guessing."""
+    """Normalize common inflectional and academic derivational suffixes."""
     token = _singular(token)
+    for suffix in ("ologists", "ologist", "ological", "ology"):
+        if len(token) > len(suffix) + 2 and token.endswith(suffix):
+            return token[: -len(suffix)] + "olog"
+    for suffix in ("ists", "ist", "ical", "ics"):
+        if len(token) > len(suffix) + 2 and token.endswith(suffix):
+            return token[: -len(suffix)]
     if len(token) > 6 and token.endswith("ness"):
         token = token[:-4]
     if len(token) > 5 and token.endswith("ing"):
@@ -153,10 +223,37 @@ def _concept_root(token: str) -> str:
     if len(token) > 5 and token.endswith("ed"):
         token = token[:-2]
     if len(token) > 4 and token.endswith("y"):
-        token = token[:-1] + "i"
+        token = token[:-1]
     if len(token) > 4 and token.endswith("e"):
         token = token[:-1]
     return token
+
+
+def _concept_matches(term: str, text_clean: str, text_roots: set[str]) -> bool:
+    """Match a query term via derivational root OR short-acronym phrase equivalents."""
+    if _concept_root(term) in text_roots:
+        return True
+    eqs = TERM_EQUIVALENTS.get(term)
+    if eqs:
+        return any(eq in text_clean for eq in eqs)
+    return False
+
+
+def expanded_discovery_query(topic: str) -> str | None:
+    """Expand short acronyms and practitioner nouns (-ist -> discipline) for low-recall fallback."""
+    tokens = _tokenize(topic)
+    if not tokens:
+        return None
+    expanded = [
+        _DISCOVERY_EXPANSIONS.get(tok, tok)
+        for tok in tokens
+        if tok not in STOPWORDS
+    ]
+    candidate = " ".join(expanded).strip()
+    orig_clean = " ".join(t for t in tokens if t not in STOPWORDS).strip()
+    if not candidate or candidate.casefold() == orig_clean.casefold():
+        return None
+    return candidate
 
 
 def concept_anchor_coverage(topic: str, title: str, abstract: str | None) -> float:
@@ -349,7 +446,6 @@ def evaluate_relevance(
     abs_clean = " ".join(_tokenize(abs_text))
     abs_sing = " ".join(_singular(t) for t in _tokenize(abs_text))
     fields_sing = " ".join(_singular(t) for t in _tokenize(fields))
-    combined_sing = f"{title_sing} {abs_sing} {fields_sing}".strip()
 
     # 1. Exact/hyphenated phrase or controlled alias match
     clean_phrase = " ".join(intent.terms)
@@ -370,21 +466,26 @@ def evaluate_relevance(
         or _has_tight_unordered_window(_tokenize(sent), intent.terms, max_extra_gap=0)
         for sent in abs_sentences
     )
-    concept_roots = {_concept_root(term) for term in intent.terms}
     title_roots = {_concept_root(token) for token in title_tokens}
-    concept_in_title = concept_roots.issubset(title_roots)
+    combined_clean = f"{title_clean} {abs_clean} {fields_sing}".strip()
+    combined_roots = {_concept_root(token) for token in _tokenize(f"{title} {abs_text} {fields}")}
+    concept_in_title = all(_concept_matches(t, title_clean, title_roots) for t in intent.terms)
     concept_in_abs_sentence = any(
-        concept_roots.issubset({_concept_root(token) for token in _tokenize(sentence)})
+        all(
+            _concept_matches(t, " ".join(_tokenize(sentence)), {_concept_root(tok) for tok in _tokenize(sentence)})
+            for t in intent.terms
+        )
         for sentence in abs_sentences
     )
+    concept_in_combined = all(_concept_matches(t, combined_clean, combined_roots) for t in intent.terms)
     relation_query = bool(re.search(r"\b(from|through|via|using|by|for|with|in|on)\b", topic, re.I))
-    concept_coherence = (
-        bool(concept_roots) and relation_query and (concept_in_title or concept_in_abs_sentence)
+    concept_coherence = bool(intent.terms) and (
+        concept_in_title or concept_in_abs_sentence or (relation_query and concept_in_combined)
     )
 
     # 3. Term coverage & peak sentence cosine
     term_hits = sum(
-        1 for t in set(intent.terms) if re.search(rf"\b{re.escape(t)}\b", combined_sing)
+        1 for t in set(intent.terms) if _concept_matches(t, combined_clean, combined_roots)
     )
     term_cov = term_hits / len(set(intent.terms))
     sents = [title] + [s for s in SENTENCE_SPLIT_RE.split(abs_text) if s.strip()]
@@ -407,8 +508,10 @@ def evaluate_relevance(
             "supporting_fields": ["title", "abstract"] if abs_text else ["title"],
             "rule_version": RULE_VERSION,
         }
+    is_interdisciplinary = len(classify_domain_candidates(topic)) > 2
     off_domain_non_ai = bool(
         intent.domain == "ai_cs"
+        and not is_interdisciplinary
         and OFF_DOMAIN_NON_AI_RE.search(f"{title} {abs_text} {fields}")
         and not OFF_DOMAIN_NON_AI_RE.search(intent.raw_query)
         and not AI_CS_CONTEXT_RE.search(f"{title} {abs_text} {fields}")

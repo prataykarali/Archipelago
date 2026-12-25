@@ -19,6 +19,7 @@ ALL_MACHINE_SOURCES = (
 
 DOMAIN_PROFILES: dict[str, tuple[str, ...]] = {
     "biomedical": ("openalex", "semantic_scholar", "europe_pmc", "pubmed", "crossref", "openaire"),
+    "life_science": ("openalex", "semantic_scholar", "europe_pmc", "openaire", "crossref", "arxiv"),
     "datasets_software": ("openalex", "datacite", "crossref", "openaire", "arxiv"),
     "ai_cs": ("openalex", "semantic_scholar", "arxiv", "dblp", "crossref", "openaire"),
     "general": ("openalex", "crossref", "semantic_scholar", "arxiv", "openaire", "datacite"),
@@ -27,6 +28,12 @@ DOMAIN_PROFILES: dict[str, tuple[str, ...]] = {
 BIOMED_RE = re.compile(
     r"\b(biomedical|clinical|medical|health|genomic|protein|drug|radiology|pathology|"
     r"cancer|patient|pubmed|ehr|hospital|disease|bioinformatics|therapeutics)\b",
+    re.I,
+)
+LIFE_SCI_RE = re.compile(
+    r"\b(botan(?:y|ist|ists|ical)|plant(?:s|\s+science)?|flora|herbarium|taxonomy|ecolog(?:y|ist|ists|ical)|"
+    r"biolog(?:y|ist|ists|ical)|zoolog(?:y|ist|ists|ical)|microbiolog(?:y|ist|ists|ical)|agricult(?:ure|ural)|"
+    r"agronom(?:y|ist|ical)|crop(?:s)?|forest(?:ry|s)?|species|genetic(?:s|ist)?|fauna|fung(?:i|al)|mycolog(?:y|ist))\b",
     re.I,
 )
 DATASET_RE = re.compile(
@@ -49,6 +56,8 @@ def classify_domain(query: str) -> str:
     """Classify query into a transparent provider-selection domain."""
     if BIOMED_RE.search(query):
         return "biomedical"
+    if LIFE_SCI_RE.search(query):
+        return "life_science"
     if DATASET_RE.search(query):
         return "datasets_software"
     if AICS_RE.search(query):
@@ -61,6 +70,8 @@ def classify_domain_candidates(query: str) -> list[str]:
     matches: list[str] = []
     if BIOMED_RE.search(query):
         matches.append("biomedical")
+    if LIFE_SCI_RE.search(query):
+        matches.append("life_science")
     if DATASET_RE.search(query):
         matches.append("datasets_software")
     if AICS_RE.search(query):
