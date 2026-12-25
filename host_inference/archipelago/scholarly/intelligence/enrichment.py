@@ -22,6 +22,7 @@ ORCID_RE = re.compile(r"(\d{4}-\d{4}-\d{4}-\d{3}[\dX])")
 BATCH_SIZE = 50
 DEFAULT_AUTHOR_BATCHES = 4
 DEFAULT_TIMEOUT_SECONDS = 8
+FAST_ENRICH_WAIT_SECONDS = 12
 MAX_RETRIES = 2
 VENUE_ISSN_WORKERS = 6
 DEFERRED_BACKGROUND_STATUS = "deferred_background"
@@ -946,6 +947,47 @@ def _merge_s2_work_item(
     return True
 
 
+def _index_oa_by_doi(results: Any) -> dict[str, dict[str, Any]]:
+    """Index OpenAlex work objects by primary DOI, location DOIs, and canonical arXiv DOI."""
+    by_doi: dict[str, dict[str, Any]] = {}
+    for item in results or []:
+        if not isinstance(item, dict):
+            continue
+        top_doi = str(item.get("doi") or "").strip().lower().removeprefix("https://doi.org/")
+        if top_doi:
+            by_doi[top_doi] = item
+        arxiv_url = str((item.get("ids") or {}).get("arxiv") or "").strip().lower()
+        if "arxiv.org/abs/" in arxiv_url:
+            base_arxiv = re.sub(r"v\d+$", "", arxiv_url.split("arxiv.org/abs/", 1)[1].strip("/"))
+            if base_arxiv:
+                by_doi.setdefault(f"10.48550/arxiv.{base_arxiv}", item)
+        for loc in item.get("locations") or []:
+            if not isinstance(loc, dict):
+                continue
+            loc_doi = str(loc.get("doi") or "").strip().lower().removeprefix("https://doi.org/")
+            if loc_doi:
+                by_doi.setdefault(loc_doi, item)
+            lp = str(loc.get("landing_page_url") or "").strip().lower()
+            if "arxiv.org/abs/" in lp:
+                base_arxiv = re.sub(r"v\d+$", "", lp.split("arxiv.org/abs/", 1)[1].strip("/"))
+                if base_arxiv:
+                    by_doi.setdefault(f"10.48550/arxiv.{base_arxiv}", item)
+    return by_doi
+
+
+def _oa_lookup_doi(paper: dict[str, Any]) -> str | None:
+    """Return normalized DOI or canonical arXiv DataCite DOI for OpenAlex batch lookups."""
+    raw_doi = str(paper.get("doi") or "").strip().lower().removeprefix("https://doi.org/")
+    if raw_doi:
+        return raw_doi
+    arxiv_raw = str((paper.get("identifiers") or {}).get("arxiv_id") or "").strip().lower()
+    if arxiv_raw:
+        base_arxiv = re.sub(r"v\d+$", "", arxiv_raw)
+        if base_arxiv:
+            return f"10.48550/arxiv.{base_arxiv}"
+    return None
+
+
 def enrich_papers_multi_provider(
     papers: list[dict[str, Any]],
     session: requests.Session | None = None,
@@ -976,7 +1018,7 @@ def enrich_papers_multi_provider(
     # 1. Batched OpenAlex DOI enrichment & 3. Semantic Scholar batch run concurrently
     # when fast_mode=True with a real requests.Session (sequential for mocked sessions).
     if fast_mode:
-        oa_targets = [p for p in papers if p.get("doi") and not _has_prov(p, "openalex")][
+        oa_targets = [p for p in papers if _oa_lookup_doi(p) and not _has_prov(p, "openalex")][
             : max(max_per_provider, BATCH_SIZE)
         ]
         s2_targets = [
@@ -990,7 +1032,11 @@ def enrich_papers_multi_provider(
             s2_headers["x-api-key"] = os.environ["SEMANTIC_SCHOLAR_API_KEY"]
         oa_params_fast: dict[str, Any] = {}
         if oa_targets:
-            dois_filter = "|".join(f"https://doi.org/{p['doi'].strip().lower()}" for p in oa_targets)
+            dois_filter = "|".join(
+                f"https://doi.org/{lookup_doi}"
+                for p in oa_targets
+                if (lookup_doi := _oa_lookup_doi(p))
+            )
             oa_params_fast = {"filter": f"doi:{dois_filter}", "per-page": len(oa_targets)}
             if oa_key := os.getenv("OPENALEX_API_KEY", "").strip():
                 oa_params_fast["api_key"] = oa_key
@@ -1063,7 +1109,7 @@ def enrich_papers_multi_provider(
             fast_pool = ThreadPoolExecutor(max_workers=2)
             f_oa = fast_pool.submit(_fetch_oa_fast)
             f_s2 = fast_pool.submit(_fetch_s2_fast)
-            done_fast, _not_done_fast = futures_wait((f_oa, f_s2), timeout=DEFAULT_TIMEOUT_SECONDS)
+            done_fast, _not_done_fast = futures_wait((f_oa, f_s2), timeout=FAST_ENRICH_WAIT_SECONDS)
             oa_res = f_oa.result() if f_oa in done_fast else (None, "timeout_partial")
             s2_res = f_s2.result() if f_s2 in done_fast else (None, "timeout_partial")
             fast_pool.shutdown(wait=False, cancel_futures=True)
@@ -1078,13 +1124,10 @@ def enrich_papers_multi_provider(
             audit["openalex"]["attempts"] += len(oa_targets)
             now = datetime.now(UTC).isoformat()
             if resp is not None and resp.ok:
-                by_doi = {}
-                for item in _safe_json(resp).get("results") or []:
-                    d = str(item.get("doi") or "").lower().removeprefix("https://doi.org/")
-                    if d:
-                        by_doi[d] = item
+                by_doi = _index_oa_by_doi(_safe_json(resp).get("results"))
                 for p in oa_targets:
-                    item = by_doi.get(p["doi"].strip().lower())
+                    lookup_doi = _oa_lookup_doi(p)
+                    item = by_doi.get(lookup_doi) if lookup_doi else None
                     if item:
                         _merge_openalex_work_item(p, item, now)
                         audit["openalex"]["successes"] += 1
@@ -1131,11 +1174,15 @@ def enrich_papers_multi_provider(
         return {"providers": audit, "secondary_matches": secondary_matches}
 
     # 1. Batched OpenAlex DOI enrichment for papers NOT already from OpenAlex
-    oa_targets = [p for p in papers if p.get("doi") and not _has_prov(p, "openalex")][
+    oa_targets = [p for p in papers if _oa_lookup_doi(p) and not _has_prov(p, "openalex")][
         : max(max_per_provider, BATCH_SIZE)
     ]
     if oa_targets:
-        dois_filter = "|".join(f"https://doi.org/{p['doi'].strip().lower()}" for p in oa_targets)
+        dois_filter = "|".join(
+            f"https://doi.org/{lookup_doi}"
+            for p in oa_targets
+            if (lookup_doi := _oa_lookup_doi(p))
+        )
         audit["openalex"]["attempts"] += len(oa_targets)
         oa_params: dict[str, Any] = {"filter": f"doi:{dois_filter}", "per-page": len(oa_targets)}
         if oa_key := os.getenv("OPENALEX_API_KEY", "").strip():
@@ -1154,13 +1201,9 @@ def enrich_papers_multi_provider(
         )
         now = datetime.now(UTC).isoformat()
         if resp is not None and resp.ok:
-            by_doi = {}
-            for item in _safe_json(resp).get("results") or []:
-                d = str(item.get("doi") or "").lower().removeprefix("https://doi.org/")
-                if d:
-                    by_doi[d] = item
+            by_doi = _index_oa_by_doi(_safe_json(resp).get("results"))
             for p in oa_targets:
-                d = p["doi"].strip().lower()
+                d = _oa_lookup_doi(p) or ""
                 item = by_doi.get(d)
                 if item:
                     oa_id = item.get("id")

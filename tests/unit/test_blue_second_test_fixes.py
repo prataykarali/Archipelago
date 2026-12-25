@@ -301,3 +301,27 @@ def test_resilient_http_oa_429_falls_back_to_mailto() -> None:
     assert len(seen_params) == 2
     assert "api_key" in seen_params[0] and "api_key" not in seen_params[1]
 
+
+@pytest.mark.unit
+def test_oa_lookup_doi_maps_arxiv_and_prefers_explicit_doi() -> None:
+    assert enrichment._oa_lookup_doi({"identifiers": {"arxiv_id": "2401.12345v2"}}) == "10.48550/arxiv.2401.12345"
+    assert enrichment._oa_lookup_doi({"doi": "https://doi.org/10.1000/XYZ", "identifiers": {"arxiv_id": "2401.12345v2"}}) == "10.1000/xyz"
+    assert enrichment._oa_lookup_doi({"identifiers": {}}) is None
+
+
+@pytest.mark.unit
+def test_index_oa_by_doi_matches_arxiv_resolved_to_published_journal() -> None:
+    item = {
+        "id": "https://openalex.org/W4411550731",
+        "doi": "https://doi.org/10.1109/tsp.2025.3582082",
+        "ids": {"arxiv": "https://arxiv.org/abs/2401.12345"},
+        "locations": [
+            {"doi": "https://doi.org/10.48550/arxiv.2401.12345", "landing_page_url": "http://arxiv.org/abs/2401.12345"}
+        ],
+    }
+    by_doi = enrichment._index_oa_by_doi([item])
+    assert by_doi["10.1109/tsp.2025.3582082"]["id"] == "https://openalex.org/W4411550731"
+    assert by_doi["10.48550/arxiv.2401.12345"]["id"] == "https://openalex.org/W4411550731"
+
+
+
