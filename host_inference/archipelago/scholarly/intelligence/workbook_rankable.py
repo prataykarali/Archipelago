@@ -162,11 +162,18 @@ def build_rankable_workbook(run: dict[str, Any]) -> BytesIO:
         book.remove(default)
     sheets = {name: _init_sheet(book, name) for name in ("AUTHORS", "PUBLICATIONS", "PAPERS")}
     papers = distinct_standard_papers(run.get("papers") or [])
-    observations = {
-        str(row.get("id")).rsplit("/", 1)[-1]: row
-        for row in run.get("author_observations") or []
-        if isinstance(row, dict) and row.get("id")
-    }
+    observations: dict[str, dict[str, Any]] = {}
+    for row in run.get("author_observations") or []:
+        if not isinstance(row, dict) or not row.get("id"):
+            continue
+        bare_id = str(row["id"]).rsplit("/", 1)[-1].strip()
+        prov = str(row.get("provider") or "").strip().lower()
+        if prov == "semantic_scholar":
+            observations[f"s2:{bare_id}"] = row
+        elif prov == "orcid":
+            observations[f"orcid:{bare_id}"] = row
+        else:
+            observations[bare_id] = row
     authors = collect_authors(papers, observations)
     venues: dict[str, tuple[str, dict[str, Any], list[dict[str, Any]]]] = {}
 

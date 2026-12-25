@@ -1010,6 +1010,7 @@ def enrich_papers_multi_provider(
                         timeout=DEFAULT_TIMEOUT_SECONDS,
                         ttl_seconds=ttl,
                         max_retries=1,
+                        max_retry_after=1.5,
                     )
             return reliability_client().get(
                 client,
@@ -1020,6 +1021,7 @@ def enrich_papers_multi_provider(
                 timeout=DEFAULT_TIMEOUT_SECONDS,
                 ttl_seconds=ttl,
                 max_retries=1,
+                max_retry_after=1.5,
             )
 
         def _fetch_s2_fast() -> tuple[Any, str | None]:

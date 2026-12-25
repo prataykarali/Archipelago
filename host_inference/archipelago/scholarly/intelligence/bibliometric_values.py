@@ -147,9 +147,9 @@ def _index_metrics(
 
 
 def author_metrics(observation: dict[str, Any] | None, run: dict[str, Any]) -> dict[str, Any]:
-    """Use one OpenAlex author profile; never treat a search cohort as a career."""
+    """Use one OpenAlex or Semantic Scholar author profile; never treat a search cohort as a career."""
     values = dict.fromkeys(AUTHOR_METRICS)
-    if not observation or observation.get("provider") != "openalex":
+    if not observation or observation.get("provider") not in {"openalex", "semantic_scholar"}:
         return values
     if observation.get("enrichment_status") != "AVAILABLE":
         return values

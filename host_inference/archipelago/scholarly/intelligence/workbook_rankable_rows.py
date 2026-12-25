@@ -204,11 +204,18 @@ def collect_authors(
 def build_author_identity(entry: dict[str, Any]) -> tuple[list[Any], dict[str, Any], str | None]:
     """Build the 14 AUTHORS identity cells, context flags, and optional profile URL."""
     obs: dict[str, Any] | None = entry.get("obs")
-    oa_obs = obs if obs and obs.get("provider") == "openalex" and obs.get("enrichment_status") == "AVAILABLE" else None
-    is_resolved = oa_obs is not None
-    orcid = _bare_orcid((oa_obs or obs or {}).get("orcid")) or entry.get("orcid")
-    oa_id = _bare_oa_author((oa_obs or {}).get("id")) or entry.get("oa_id")
-    s2_id = entry.get("s2_id")
+    resolved_obs = (
+        obs
+        if obs
+        and obs.get("provider") in {"openalex", "semantic_scholar"}
+        and obs.get("enrichment_status") == "AVAILABLE"
+        else None
+    )
+    is_resolved = resolved_obs is not None
+    prov = str((resolved_obs or {}).get("provider") or "")
+    orcid = _bare_orcid((resolved_obs or obs or {}).get("orcid")) or entry.get("orcid")
+    oa_id = (_bare_oa_author((resolved_obs or {}).get("id")) if prov == "openalex" else None) or entry.get("oa_id")
+    s2_id = (str((resolved_obs or {}).get("id")) if prov == "semantic_scholar" else None) or entry.get("s2_id")
 
     if not is_resolved:
         identity = [
@@ -231,31 +238,36 @@ def build_author_identity(entry: dict[str, Any]) -> tuple[list[Any], dict[str, A
 
     current_affs = [
         str(a["institution"])
-        for a in (oa_obs.get("current_affiliations") or [])
+        for a in (resolved_obs.get("current_affiliations") or [])
         if isinstance(a, dict) and a.get("institution")
     ]
     all_affs = [
         str(a["institution"])
-        for a in (oa_obs.get("affiliations") or [])
+        for a in (resolved_obs.get("affiliations") or [])
         if isinstance(a, dict) and a.get("institution")
     ]
     countries = [
         str(a["country_code"]).upper()
-        for a in (oa_obs.get("current_affiliations") or oa_obs.get("affiliations") or [])
+        for a in (resolved_obs.get("current_affiliations") or resolved_obs.get("affiliations") or [])
         if isinstance(a, dict) and a.get("country_code")
     ]
     if not current_affs and entry["paper_affs"]:
         current_affs = entry["paper_affs"][:2]
     if not all_affs and current_affs:
         all_affs = list(current_affs)
-    profile_url = _safe_http_url(oa_obs.get("source_url")) or (f"https://openalex.org/{oa_id}" if oa_id else None)
-    obs_topics = [str(t) for t in (oa_obs.get("topics") or []) if t]
+    default_url = (
+        f"https://openalex.org/{oa_id}"
+        if prov == "openalex" and oa_id
+        else (f"https://www.semanticscholar.org/author/{s2_id}" if s2_id else None)
+    )
+    profile_url = _safe_http_url(resolved_obs.get("source_url")) or default_url
+    obs_topics = [str(t) for t in (resolved_obs.get("topics") or []) if t]
     interests = _join_unique(obs_topics or entry["paper_topics"], limit=_MAX_INTERESTS)
-    confidence = "ORCID-linked (provider)" if orcid else "Provider ID linked"
+    confidence = "ORCID-linked (provider)" if orcid else f"Provider ID linked ({'OpenAlex' if prov == 'openalex' else 'Semantic Scholar'})"
 
     identity = [
         entry["key"],
-        str(oa_obs.get("name") or entry["name"]),
+        str(resolved_obs.get("name") or entry["name"]),
         orcid or STATUS_NOT_PUBLICLY_REPORTED,
         oa_id or STATUS_NOT_PUBLICLY_REPORTED,
         s2_id or STATUS_NOT_PUBLICLY_REPORTED,
@@ -266,7 +278,7 @@ def build_author_identity(entry: dict[str, Any]) -> tuple[list[Any], dict[str, A
         interests or STATUS_NOT_PUBLICLY_REPORTED,
         "; ".join(entry["positions"]),
         confidence,
-        "Provider profile (global; completeness unverified)",
+        f"{'OpenAlex' if prov == 'openalex' else 'Semantic Scholar'} profile (global; completeness unverified)",
         "Eligible (global profile)",
     ]
     return identity, {"resolved": True}, profile_url

@@ -250,7 +250,7 @@ function renderRunPaper(dossier, paper, context) {
 }
 
 let enrichmentCancelled = false;
-const DOSSIER_ENRICHMENT_WORKER_URL = "/research_enrichment_worker.js?v=20261225v2";
+const DOSSIER_ENRICHMENT_WORKER_URL = "/research_enrichment_worker.js?v=20261225v3";
 const DOSSIER_ENRICHMENT_MAX_STEPS = 40;
 const DOSSIER_ENRICHMENT_STEPS_PER_BATCH = 4;
 const DOSSIER_ENRICHMENT_REFRESH_EVERY = 2;
@@ -631,7 +631,15 @@ function renderSavedTopicPreview(savedRun, runId) {
   }
 }
 
-window.addEventListener("load", async () => {
+function _onDossierDomReady(fn) {
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", fn, { once: true });
+  } else {
+    void fn();
+  }
+}
+
+_onDossierDomReady(async () => {
   const params = new URLSearchParams(location.search);
   const run = params.get("run");
   const example = params.get("example");
@@ -818,7 +826,7 @@ function enrichInventories(run) {
     if (dossierEnrichmentWorker !== worker) return;
     stopDossierEnrichmentWorker();
     const currentStatus = dossierEl("topic-bibliometrics-status");
-    if (currentStatus) currentStatus.textContent = "Inventory enrichment paused: worker error. Saved progress will resume on your next visit.";
+    void enrichInventoriesFallback(run, currentStatus);
   };
 
   worker.postMessage({

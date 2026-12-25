@@ -1,6 +1,6 @@
 "use strict";
 
-const PAPERS_ENRICHMENT_WORKER_URL = "/research_enrichment_worker.js?v=20261225v2";
+const PAPERS_ENRICHMENT_WORKER_URL = "/research_enrichment_worker.js?v=20261225v3";
 const PAPERS_ENRICHMENT_MAX_STEPS = 40;
 const PAPERS_ENRICHMENT_STEPS_PER_BATCH = 4;
 const PAPERS_ENRICHMENT_REFRESH_EVERY = 4;
@@ -161,7 +161,7 @@ function enrichPapersRun(run, runId) {
     if (papersEnrichmentWorker !== worker) return;
     stopPapersEnrichmentWorker();
     if (activeRunId === runId && !isUnloading) {
-      setPapersEnrichmentStatus("Enrichment paused: worker error. Saved metrics remain available.");
+      void enrichPapersFallback(run, runId);
     }
   };
 

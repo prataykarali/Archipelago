@@ -78,7 +78,7 @@ function renderTopic(data) {
   data.papers.forEach((paper, index) => list.append(paperCard(paper, index)));
 }
 
-window.addEventListener('load', async () => {
+const _initResearchTopic = async () => {
   const params = new URLSearchParams(location.search);
   if (params.has('run') || params.has('example')) return;
   if (!await window.archipelagoResearchReady) return;
@@ -96,4 +96,9 @@ window.addEventListener('load', async () => {
     const status = topicEl('topic-status');
     if (status) status.textContent = error.message;
   }
-});
+};
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', _initResearchTopic, { once: true });
+} else {
+  void _initResearchTopic();
+}

@@ -425,7 +425,7 @@ async function restoreRun(runId) {
   return restoreInFlight;
 }
 
-window.addEventListener('load', async () => {
+const _initResearchIntelligence = async () => {
   const browsing = location.pathname.replace(/\/$/, '') === '/research/papers';
   const linkedRun = new URLSearchParams(location.search).get('run');
   if (browsing && !validRunId(linkedRun)) { location.replace('/research'); return; }
@@ -479,7 +479,12 @@ window.addEventListener('load', async () => {
   void loadRecentRuns();
   if (pendingSearch()) void recoverPendingSearch();
   else if (savedRunId && browsing) void restoreRun(savedRunId);
-});
+};
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', _initResearchIntelligence, { once: true });
+} else {
+  void _initResearchIntelligence();
+}
 
 function resumePapersIfNeeded() {
   isUnloading = false;

@@ -58,6 +58,8 @@ _EGRESS_PII_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\b(?:\+?\d{1,3}[\s.-]?)?(?:\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4})\b"), "[REDACTED_PHONE]"),
 )
 TRANSIENT_HTTP_CODES = frozenset({429, 502, 503, 504})
+PERMANENT_BILLING_HTTP_CODES = frozenset({401, 402, 403})
+BILLING_CIRCUIT_COOLDOWN_SECONDS = 300.0
 
 
 def scrub_egress_text(value: str, *, strip_injection: bool = True) -> str:
@@ -77,6 +79,7 @@ class ProviderCircuitBreaker:
     def __init__(self, failure_threshold: int = 3, recovery_sec: float = 30.0) -> None:
         self.failure_threshold = failure_threshold
         self.recovery_sec = recovery_sec
+        self._active_recovery_sec = recovery_sec
         self._lock = threading.Lock()
         self._state = "CLOSED"
         self._failures = 0
@@ -87,7 +90,7 @@ class ProviderCircuitBreaker:
             if self._state == "CLOSED":
                 return True
             if self._state == "OPEN":
-                if (time.monotonic() - self._opened_at) >= self.recovery_sec:
+                if (time.monotonic() - self._opened_at) >= self._active_recovery_sec:
                     self._state = "HALF_OPEN"
                     return True
                 return False
@@ -98,6 +101,7 @@ class ProviderCircuitBreaker:
             self._state = "CLOSED"
             self._failures = 0
             self._opened_at = 0.0
+            self._active_recovery_sec = self.recovery_sec
 
     def record_failure(self) -> None:
         with self._lock:
@@ -105,6 +109,15 @@ class ProviderCircuitBreaker:
             if self._failures >= self.failure_threshold or self._state == "HALF_OPEN":
                 self._state = "OPEN"
                 self._opened_at = time.monotonic()
+                self._active_recovery_sec = self.recovery_sec
+
+    def trip_open(self, recovery_sec: float | None = None) -> None:
+        """Immediately open the breaker (e.g., on HTTP 401/402/403 billing or auth errors)."""
+        with self._lock:
+            self._state = "OPEN"
+            self._failures = max(self._failures + 1, self.failure_threshold)
+            self._opened_at = time.monotonic()
+            self._active_recovery_sec = recovery_sec if recovery_sec is not None else self.recovery_sec
 
     def snapshot(self) -> dict[str, object]:
         with self._lock:
@@ -438,6 +451,19 @@ def stream_completion(
         else (t_start + STREAM_TOTAL_DEADLINE_SECONDS)
     )
     active_model = config["model"]
+    breaker = _CIRCUITS.setdefault(config["provider"], ProviderCircuitBreaker())
+    if not breaker.allow_request():
+        _record_provider_error(config["provider"], active_model, "circuit_open", latency_ms=0.0)
+        _last_error_local.outcome = {
+            "provider": config["provider"],
+            "model": active_model,
+            "status": "circuit_open",
+            "finish_reason": None,
+            "saw_done": False,
+            "yielded_any": False,
+            "latency_ms": 0.0,
+        }
+        return
     rem_init = min(ft_deadline, tot_deadline) - t_start
     if rem_init <= 0.5:
         _record_provider_error(
@@ -574,6 +600,8 @@ def stream_completion(
                 timeout=retry_timeout,
             )
         if resp.status_code != 200:
+            if resp.status_code in PERMANENT_BILLING_HTTP_CODES:
+                breaker.trip_open(BILLING_CIRCUIT_COOLDOWN_SECONDS)
             latency_ms = (time.perf_counter() - t_start) * 1000
             _record_provider_error(
                 config["provider"],
@@ -674,6 +702,8 @@ def stream_completion(
             except Exception:
                 continue
             if delta:
+                if not yielded_any:
+                    breaker.record_success()
                 yielded_any = True
                 yield delta
 

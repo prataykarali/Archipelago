@@ -127,6 +127,7 @@ class ProviderReliabilityClient:
         timeout: int = 15,
         ttl_seconds: float = 900.0,
         max_retries: int = DEFAULT_MAX_RETRIES,
+        max_retry_after: float = MAX_RETRY_AFTER_SECONDS,
     ) -> tuple[requests.Response | None, str | None]:
         """Execute GET with TTL cache, circuit breaker, rate limit, and Retry-After backoff."""
         key = self._cache_key(provider, url, params)
@@ -163,7 +164,7 @@ class ProviderReliabilityClient:
                 if attempt < max_retries:
                     retry_after = self.parse_retry_after(resp.headers.get("Retry-After"))
                     delay = retry_after if retry_after is not None else (0.5 * (2**attempt) + random.uniform(0.05, 0.25))
-                    time.sleep(min(MAX_RETRY_AFTER_SECONDS, delay))
+                    time.sleep(min(max_retry_after, delay))
                     continue
                 self._record_failure(provider, last_error)
                 return resp, last_error

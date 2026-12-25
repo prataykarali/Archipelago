@@ -478,6 +478,12 @@ def hydrate_run(run: dict[str, Any], session: requests.Session | None = None) ->
     )
 
     prepared = deepcopy(run)
+    try:
+        from .identity_recovery import hydrate_identity_recovery
+
+        hydrate_identity_recovery(prepared, session)
+    except (RuntimeError, requests.RequestException, ValueError):
+        LOGGER.warning("hydrate_run identity_recovery unavailable", exc_info=True)
     sids = _venue_source_ids(prepared)
     dois = _opencitations_dois(prepared)
 

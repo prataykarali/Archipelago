@@ -6,6 +6,7 @@ from collections import Counter
 import random
 import re
 from typing import Any
+from urllib.parse import quote
 
 VERSION_PREFIX = "corpus_v4_3_"
 BLUE_SERVING_VERSION = "blue-serving-v1"
@@ -62,7 +63,14 @@ def active_passages(catalog: Any) -> list[dict[str, Any]] | None:
     info = getattr(catalog, "candidate_passages_info", {}) or {}
     version = str(info.get("corpus_version") or "")
     if version == BLUE_SERVING_VERSION:
-        return list(getattr(catalog, "passages", [])) if info.get("loaded") else None
+        if not info.get("loaded"):
+            return None
+        all_psgs = list(getattr(catalog, "passages", []))
+        blue_psgs = [
+            p for p in all_psgs
+            if isinstance(p, dict) and (p.get("corpus_version") == BLUE_SERVING_VERSION or p.get("domain"))
+        ]
+        return blue_psgs or all_psgs
     if not version.startswith(VERSION_PREFIX):
         return None
     if not info.get("checksum_verified"):
@@ -74,29 +82,34 @@ def catalog_payload(passages: list[dict[str, Any]], version: str, sha256: str) -
     """Build source cards from the actual loaded, checksum-verified passages."""
     documents = []
     seen = set()
-    counts = Counter(p["domain"] for p in passages)
+    counts = Counter(str(p.get("domain") or "General CS") for p in passages if isinstance(p, dict))
     for passage in passages:
-        doc_id = passage["doc_id"]
-        if doc_id in seen:
+        if not isinstance(passage, dict):
+            continue
+        doc_id = str(passage.get("doc_id") or "")
+        if not doc_id or doc_id in seen:
             continue
         seen.add(doc_id)
-        domain = passage["domain"]
+        domain = str(passage.get("domain") or "General CS")
+        page = int(passage.get("page") or 1)
+        default_url = f"/read?doc={quote(doc_id, safe='')}&page={page}"
+        source_url = str(passage.get("source_url") or default_url)
         documents.append(
             {
                 "id": doc_id,
-                "title": passage["source_title"],
-                "authors": passage["authors"],
+                "title": str(passage.get("source_title") or doc_id.rsplit("/", 1)[-1]),
+                "authors": str(passage.get("authors") or "Open Access (HF Library_books)"),
                 "dom": _domain_key(domain),
                 "dom_label": domain,
                 "collection": version,
                 "book_type": "reference",
                 "source_kind": "verified_full_text_passage",
                 "evidence_state": "retrieved_unassessed",
-                "source_url": passage["source_url"],
-                "open_url": passage["source_url"],
-                "license_name": passage["license"],
-                "license_url": passage["license_url"],
-                "attribution_notice": passage["attribution_notice"],
+                "source_url": source_url,
+                "open_url": source_url,
+                "license_name": str(passage.get("license") or "OPEN"),
+                "license_url": str(passage.get("license_url") or ""),
+                "attribution_notice": str(passage.get("attribution_notice") or ""),
                 "clickable": True,
                 "topics": [domain],
             }
@@ -189,8 +202,8 @@ def suggestions_payload(
     count: int = 5,
 ) -> dict:
     """Show only evidenced domains and deterministic-shuffled bounded dev questions."""
-    counts = Counter(p["domain"] for p in passages)
-    doc_count = len({p["doc_id"] for p in passages})
+    counts = Counter(str(p.get("domain") or "General CS") for p in passages if isinstance(p, dict))
+    doc_count = len({str(p.get("doc_id") or "") for p in passages if isinstance(p, dict) and p.get("doc_id")})
     pool = list(QUESTIONS)
     if seed is not None:
         random.Random(seed).shuffle(pool)

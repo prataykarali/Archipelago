@@ -106,7 +106,12 @@ class LiveResearchSources:
     ) -> dict[str, Any]:
         offset = page_idx * page_size
         if source == "openalex":
-            params = {"search": query, "per-page": page_size, "page": page_idx + 1}
+            mailto = (
+                os.getenv("OPENALEX_MAILTO", "").strip()
+                or os.getenv("ARCHIPELAGO_CONTACT_EMAIL", "").strip()
+                or "researcher@archipelago.local"
+            )
+            params = {"search": query, "per-page": page_size, "page": page_idx + 1, "mailto": mailto}
             if api_key := os.getenv("OPENALEX_API_KEY", "").strip():
                 params["api_key"] = api_key
             return params
@@ -164,6 +169,8 @@ class LiveResearchSources:
                     headers=headers,
                     timeout=ARXIV_TIMEOUT_SECONDS if source == "arxiv" else SOURCE_TIMEOUT_SECONDS,
                     ttl_seconds=ttl,
+                    max_retries=1,
+                    max_retry_after=1.5,
                 )
                 if response is None:
                     if page_idx == 0:

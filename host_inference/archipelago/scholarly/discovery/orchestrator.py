@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 
 RESEARCH_SOURCES = ("openalex", "crossref", "arxiv", "semantic_scholar")
 MAX_CONCURRENT_PROVIDERS = 4
-DISCOVERY_WALL_BUDGET_SECONDS = 8.0
+DISCOVERY_WALL_BUDGET_SECONDS = 6.0
 
 
 class DiscoveryOrchestrator:

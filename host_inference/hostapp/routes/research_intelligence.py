@@ -35,7 +35,7 @@ MAX_IMPORT_CONTENT_CHARS = 500_000
 MAX_CELL_CHARS = 32000
 MAX_INVENTORY_STEPS = 24
 INVENTORY_STEP_BUDGET_SECONDS = 10.0
-INVENTORY_STEP_WORKERS = 5
+INVENTORY_STEP_WORKERS = 6
 OPENCITATIONS_STEP_MAX_PAPERS = 2
 EXPORT_INVENTORY_BUDGET_SECONDS = 12.0
 EXPORT_INVENTORY_MAX = 4
@@ -413,6 +413,10 @@ def register(app: Flask, _ctx: AppContext) -> None:
     @app.post("/api/research/intelligence/runs/<uuid:run_id>/inventory-step")  # type: ignore[misc]
     def intelligence_inventory_step(run_id: uuid.UUID) -> ResponseReturnValue:
         """Advance cached venue aggregates, paper extras, and author/venue inventories."""
+        from archipelago.scholarly.intelligence.identity_recovery import (
+            advance_identity_recovery,
+            hydrate_identity_recovery,
+        )
         from archipelago.scholarly.intelligence.inventory_enrichment import (
             advance_inventory_batch,
             advance_opencitations,
@@ -433,6 +437,7 @@ def register(app: Flask, _ctx: AppContext) -> None:
             run = _run(run_id)
             if not run:
                 return jsonify({"error": "not_found"}), 404
+            hydrate_identity_recovery(run)
 
             def _run_author_inventory() -> tuple[dict[str, Any], int]:
                 preloaded = load_states(run)
@@ -455,6 +460,7 @@ def register(app: Flask, _ctx: AppContext) -> None:
 
             executor = ThreadPoolExecutor(max_workers=INVENTORY_STEP_WORKERS)
             futures = {
+                "identity_recovery": executor.submit(advance_identity_recovery, run),
                 "venue_aggregates": executor.submit(advance_venue_aggregates, run),
                 "paper_extras": executor.submit(advance_paper_extras, run),
                 "semantic_scholar": executor.submit(advance_semantic_scholar, run),
@@ -476,12 +482,14 @@ def register(app: Flask, _ctx: AppContext) -> None:
                     LOGGER.exception("Inventory step task %s unavailable", name)
                     return {"status": "unavailable"} if name != "author" else ({"status": "unavailable"}, 0)
 
+            id_recovery = _resolve("identity_recovery", {"status": "deferred"})
             venue_agg = _resolve("venue_aggregates", {"status": "deferred"})
             paper_extras = _resolve("paper_extras", {"status": "deferred"})
             s2_res = _resolve("semantic_scholar", {"status": "deferred"})
             oc_res = _resolve("opencitations", {"status": "deferred"})
             result, processed = _resolve("author", ({"status": "deferred"}, 0))
             sub_statuses = [
+                str(id_recovery.get("status") or ""),
                 str(result.get("status") or ""),
                 str(venue_agg.get("status") or ""),
                 str(paper_extras.get("status") or ""),
@@ -507,6 +515,7 @@ def register(app: Flask, _ctx: AppContext) -> None:
                 **result,
                 "status": overall_status,
                 "inventories_advanced": processed,
+                "identity_recovery": id_recovery,
                 "venue_aggregates": venue_agg,
                 "paper_extras": paper_extras,
                 "semantic_scholar": s2_res,

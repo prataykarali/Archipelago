@@ -331,3 +331,68 @@ def test_build_run_dossier_includes_identity_counts() -> None:
     assert len(dossier["metric_coverage"]["AUTHORS"]["metrics"]) == 28
     assert len(dossier["metric_coverage"]["PUBLICATIONS"]["metrics"]) == 30
     assert len(dossier["metric_coverage"]["PAPERS"]["metrics"]) == 25
+
+
+@pytest.mark.unit
+def test_semantic_scholar_author_fallback_populates_rankable_workbook() -> None:
+    run = _sample_run()
+    # Strip OpenAlex author IDs & observations so only S2 author profile is available.
+    for p in run["papers"]:
+        p.setdefault("source_metadata", {})["author_openalex_ids"] = []
+        p["source_metadata"]["author_s2_ids"] = ["987654321", None]
+    run["author_observations"] = [
+        {
+            "id": "987654321",
+            "name": "Ben Garlick",
+            "provider": "semantic_scholar",
+            "identity_status": "provider_linked",
+            "identity_confidence": "high_provider_id",
+            "enrichment_status": "AVAILABLE",
+            "source_url": "https://www.semanticscholar.org/author/987654321",
+            "affiliations": [{"institution": "York St John University", "country_code": None, "years": []}],
+            "current_affiliations": [{"institution": "York St John University", "country_code": None, "years": []}],
+            "metrics": {"h_index": 9, "citation_count": 310, "publication_count": 18},
+            "topics": [],
+        }
+    ]
+    buf = build_rankable_workbook(run)
+    wb = openpyxl.load_workbook(BytesIO(buf.getvalue()))
+    aws = wb["AUTHORS"]
+    assert aws.cell(2, 5).value == "987654321"
+    assert aws.cell(2, 6).value == "York St John University"
+    assert aws.cell(2, 9).hyperlink.target == "https://www.semanticscholar.org/author/987654321"
+    assert aws.cell(2, 12).value == "ORCID-linked (provider)"
+    assert aws.cell(2, 13).value == "Semantic Scholar profile (global; completeness unverified)"
+    assert aws.cell(2, 14).value == "Eligible (global profile)"
+    cols = {aws.cell(1, c).value: c for c in range(1, aws.max_column + 1)}
+    assert aws.cell(2, cols["h-index"]).value == 9
+    assert aws.cell(2, cols["Total citations"]).value == 310
+    assert aws.cell(2, cols["Total publications"]).value == 18
+
+
+@pytest.mark.unit
+def test_resilient_http_respects_max_retry_after(monkeypatch: pytest.MonkeyPatch) -> None:
+    from archipelago.scholarly.discovery.resilient_http import ProviderReliabilityClient
+
+    sleeps: list[float] = []
+    monkeypatch.setattr("archipelago.scholarly.discovery.resilient_http.time.sleep", sleeps.append)
+
+    class _FakeResp:
+        def __init__(self, code: int, headers: dict[str, str] | None = None) -> None:
+            self.status_code = code
+            self.headers = headers or {}
+            self.content = b"{}"
+            self.ok = 200 <= code < 300
+
+    class _FakeSess:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def get(self, *_args: Any, **_kwargs: Any) -> _FakeResp:
+            self.calls += 1
+            return _FakeResp(429, {"Retry-After": "11"}) if self.calls == 1 else _FakeResp(200)
+
+    client = ProviderReliabilityClient()
+    resp, err = client.get(_FakeSess(), "openalex", "https://api.openalex.org/works", ttl_seconds=0.0, max_retries=1, max_retry_after=1.5)
+    assert resp is not None and resp.status_code == 200 and err is None
+    assert sleeps and max(sleeps) <= 1.5

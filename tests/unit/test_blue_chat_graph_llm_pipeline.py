@@ -188,3 +188,75 @@ def test_stopword_filtering_and_bigrams_for_foundational_queries() -> None:
     os_cites = select_catalog_passages(MiniCatalog(), "what is operating system", max_citations=2)
     assert db_cites and "WATT-ENG-DBDESIGN-2014.pdf" in db_cites[0]["doc_id"]
     assert os_cites and "01_Introduction.pdf" in os_cites[0]["doc_id"]
+
+
+def test_candidate_corpus_handles_passages_without_domain() -> None:
+    from hostapp.routes.candidate_corpus import (
+        active_passages,
+        catalog_payload,
+        suggestions_payload,
+    )
+
+    class DummyCatalog:
+        candidate_passages_info = {"loaded": True, "corpus_version": "blue-serving-v1"}  # noqa: RUF012
+        passages = [  # noqa: RUF012
+            {"doc_id": "graph_node_only.pdf", "page": 1, "text": "no domain key"},
+            {
+                "doc_id": "sigir2027_verified_v5/documents/books/ostep/01_Intro.pdf",
+                "page": 2,
+                "domain": "Operating Systems",
+                "corpus_version": "blue-serving-v1",
+                "source_title": "OSTEP Intro",
+                "text": "Operating systems virtualize CPU and memory.",
+            },
+        ]
+
+    class DummyGraph:
+        graph_artifact_version = "blue-unified-v2"
+        graph_sha256 = "abc"
+        nodes = {"operating_system": {}}  # noqa: RUF012
+
+    psgs = active_passages(DummyCatalog())
+    assert psgs is not None and len(psgs) == 1
+    cat = catalog_payload(DummyCatalog.passages, "blue-serving-v1", "abc")
+    assert cat["total"] == 2
+    assert cat["documents"][0]["open_url"].startswith("/read?doc=")
+    sugg = suggestions_payload(DummyCatalog.passages, "blue-serving-v1", "abc", DummyGraph())
+    assert sugg["total_open_docs"] == 2
+    assert sugg["knowledge_areas"]
+
+
+def test_llm_circuit_breaker_trips_immediately_on_402(monkeypatch: pytest.MonkeyPatch) -> None:
+    from engine import llm
+
+    llm.reset_circuit_breakers()
+    calls = 0
+
+    class _Resp402:
+        status_code = 402
+
+        def close(self) -> None:
+            return None
+
+    def _fake_post(*_args, **_kwargs) -> _Resp402:
+        nonlocal calls
+        calls += 1
+        return _Resp402()
+
+    monkeypatch.setattr(llm.requests, "post", _fake_post)
+    monkeypatch.setattr(llm, "_pace_provider_call", lambda deadline=None: None)
+    cfg: llm.ProviderConfig = {
+        "provider": "huggingface",
+        "base_url": "https://router.huggingface.co/v1",
+        "key": "test-key",
+        "model": "test-model",
+    }
+    assert list(llm.stream_completion(cfg, "evidence", "query")) == []
+    assert calls == 1
+    assert llm.get_circuit_states()["huggingface"]["state"] == "OPEN"
+    # Second call short-circuits without hitting the upstream API again.
+    assert list(llm.stream_completion(cfg, "evidence", "query")) == []
+    assert calls == 1
+    err = llm.last_provider_error()
+    assert err is not None and err["error_type"] == "circuit_open"
+    llm.reset_circuit_breakers()

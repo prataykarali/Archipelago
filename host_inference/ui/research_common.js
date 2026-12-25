@@ -1,8 +1,13 @@
 window.archipelagoResearchReady = new Promise(resolve => {
-  window.addEventListener('load', async () => {
+  const runAuthCheck = async () => {
     await window.archipelagoAuthReady;
     resolve(await window.archipelagoAuthorizePage(['student', 'faculty', 'librarian', 'administrator']));
-  });
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', runAuthCheck, { once: true });
+  } else {
+    void runAuthCheck();
+  }
 });
 
 window.archipelagoResearchCounts = async ({ background = false, signal } = {}) => {
