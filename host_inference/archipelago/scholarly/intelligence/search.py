@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+from concurrent.futures import Future, ThreadPoolExecutor, wait
+import copy
 from datetime import UTC, datetime
 import html
+import logging
 import os
 import re
 from typing import Any
+
+import requests
 
 from archipelago.scholarly.discovery.canonicalizer import normalize_title
 from archipelago.scholarly.discovery.google_research import (
@@ -20,9 +25,7 @@ from .enrichment import (
     detect_author_collisions,
     enrich_authors,
     enrich_icite_papers,
-    enrich_orcid_authors,
     enrich_papers_multi_provider,
-    enrich_s2_authors,
     enrich_venues,
     orcid_author_observations,
     venue_observation,
@@ -31,11 +34,19 @@ from .extraction import extract_evidence
 from .relevance_engine import disambiguate_query, evaluate_relevance
 from .standard_validation import valid_standard_paper
 
+logger = logging.getLogger(__name__)
+
 DEFAULT_TOP_K = 30
 MAX_TOP_K = 500
 DISPLAY_PAPER_CAP = 30
 SOURCE_MULTIPLIER = 1.5
 MAX_CANDIDATE_FETCH = 500
+STAGE2_WALL_BUDGET_SECONDS = 6.0
+STAGE2_MAX_WORKERS = 4
+DEFAULT_ENRICHMENT_PAPER_CAP = 30
+MAX_ENRICHMENT_PAPER_CAP = 500
+DEFERRED_BACKGROUND_STATUS = "deferred_background"
+TIMEOUT_PARTIAL_STATUS = "timeout_partial"
 SSM_QUERY_RE = re.compile(r"\b(?:state[- ]space|space state) models?\b", re.IGNORECASE)
 SSM_EVIDENCE_RE = re.compile(
     r"\b(?:state[- ]space (?:models?|modelling|modeling|networks?)|"
@@ -687,32 +698,128 @@ def discover(
     retrieved_at = datetime.now(UTC).isoformat()
     enrichment_audit: dict[str, Any] = {"providers": {}, "secondary_matches": {}}
     if orchestrator is None:
-        from archipelago.scholarly.discovery.extended_sources import fetch_opencitations_for_dois
+        base_session = engine.sources.session
+        use_fresh_session = base_session is None or (
+            type(base_session) is requests.Session
+            and "get" not in getattr(base_session, "__dict__", {})
+        )
+        raw_paper_cap = os.getenv("RESEARCH_ENRICHMENT_PAPER_CAP", "").strip()
+        parsed_paper_cap = int(raw_paper_cap) if raw_paper_cap.isdigit() else DEFAULT_ENRICHMENT_PAPER_CAP
+        max_per_provider = min(
+            len(selected),
+            max(1, min(MAX_ENRICHMENT_PAPER_CAP, parsed_paper_cap)),
+        )
+        mp_papers = copy.deepcopy(selected)
+        icite_papers = copy.deepcopy(selected)
+        venue_papers = copy.deepcopy(selected)
+        author_papers = copy.deepcopy(selected)
 
+        def _run_with_session(fn: Any) -> Any:
+            if use_fresh_session:
+                with requests.Session() as worker_session:
+                    return fn(worker_session)
+            return fn(base_session)
+
+        stage2_executor = ThreadPoolExecutor(max_workers=STAGE2_MAX_WORKERS)
+        stage2_futures: dict[str, Future[Any]] = {
+            "multi_provider": stage2_executor.submit(
+                _run_with_session,
+                lambda sess: enrich_papers_multi_provider(
+                    mp_papers,
+                    session=sess,
+                    max_per_provider=max_per_provider,
+                    fast_mode=True,
+                ),
+            ),
+            "nih_icite": stage2_executor.submit(
+                _run_with_session,
+                lambda sess: enrich_icite_papers(icite_papers, session=sess),
+            ),
+            "venues": stage2_executor.submit(
+                _run_with_session,
+                lambda sess: enrich_venues(venue_papers, session=sess),
+            ),
+            "authors": stage2_executor.submit(
+                _run_with_session,
+                lambda sess: enrich_authors(author_papers, session=sess),
+            ),
+        }
+        oa_authors: list[dict[str, Any]] = []
+        enriched_venues: dict[str, dict[str, Any]] = {}
         try:
-            enrichment_audit = enrich_papers_multi_provider(
-                selected, session=engine.sources.session,
-                max_per_provider=min(len(selected), max(1, min(500, int(os.getenv("RESEARCH_ENRICHMENT_PAPER_CAP", "30"))))),
-            )
-        except Exception:
-            enrichment_audit = {"providers": {}, "secondary_matches": {}}
-        try:
-            enrichment_audit["nih_icite"] = enrich_icite_papers(
-                selected, session=engine.sources.session
-            )
-        except Exception:
-            enrichment_audit["nih_icite"] = {"status": "provider_unavailable"}
-        try:
-            enriched_venues = enrich_venues(selected, session=engine.sources.session)
-        except Exception:
-            enriched_venues = {}
-        oc_map = {}
-        try:
-            oc_dois = [str(r["doi"]) for r in selected if r.get("doi")][:8]
-            if oc_dois:
-                oc_map = fetch_opencitations_for_dois(engine.sources.session, oc_dois, max_dois=2)
-        except Exception:
-            oc_map = {}
+            done, not_done = wait(stage2_futures.values(), timeout=STAGE2_WALL_BUDGET_SECONDS)
+            mp_future = stage2_futures["multi_provider"]
+            if mp_future in done:
+                try:
+                    enrichment_audit = mp_future.result()
+                    for orig, updated in zip(selected, mp_papers, strict=True):
+                        orig.clear()
+                        orig.update(updated)
+                except Exception:
+                    logger.exception("Stage-2 multi-provider enrichment failed")
+                    enrichment_audit = {"providers": {}, "secondary_matches": {}}
+            elif mp_future in not_done:
+                mp_future.cancel()
+                enrichment_audit = {
+                    "providers": {},
+                    "secondary_matches": {},
+                    "status": TIMEOUT_PARTIAL_STATUS,
+                }
+
+            icite_future = stage2_futures["nih_icite"]
+            if icite_future in done:
+                try:
+                    enrichment_audit["nih_icite"] = icite_future.result()
+                    for orig, updated in zip(selected, icite_papers, strict=True):
+                        if "icite_metrics" in updated:
+                            orig["icite_metrics"] = updated["icite_metrics"]
+                except Exception:
+                    logger.exception("Stage-2 NIH iCite enrichment failed")
+                    enrichment_audit["nih_icite"] = {"status": "provider_unavailable"}
+            elif icite_future in not_done:
+                icite_future.cancel()
+                enrichment_audit["nih_icite"] = {"status": TIMEOUT_PARTIAL_STATUS}
+
+            venues_future = stage2_futures["venues"]
+            if venues_future in done:
+                try:
+                    enriched_venues = venues_future.result()
+                    for orig, updated in zip(selected, venue_papers, strict=True):
+                        upd_meta = updated.get("source_metadata") or {}
+                        if upd_meta.get("venue_resolution_status") == "verified_issn":
+                            orig_meta = orig.setdefault("source_metadata", {})
+                            orig_meta["venue_id"] = upd_meta["venue_id"]
+                            orig_meta["venue_resolution_status"] = "verified_issn"
+                except Exception:
+                    logger.exception("Stage-2 venue enrichment failed")
+                    enriched_venues = {}
+            elif venues_future in not_done:
+                venues_future.cancel()
+                enriched_venues = {}
+                enrichment_audit["venues"] = {"status": TIMEOUT_PARTIAL_STATUS}
+
+            authors_future = stage2_futures["authors"]
+            if authors_future in done:
+                try:
+                    oa_authors = authors_future.result()
+                except Exception:
+                    logger.exception("Stage-2 OpenAlex author enrichment failed")
+                    oa_authors = []
+            elif authors_future in not_done:
+                authors_future.cancel()
+                oa_authors = []
+                enrichment_audit["authors"] = {"status": TIMEOUT_PARTIAL_STATUS}
+        finally:
+            stage2_executor.shutdown(wait=False, cancel_futures=True)
+
+        # Defer slower per-entity enrichment to background papers/authors/citations jobs.
+        oc_map: dict[str, Any] = {}
+        s2_authors: list[dict[str, Any]] = []
+        orcid_map: dict[str, Any] = {}
+        enrichment_audit["opencitations"] = {"status": DEFERRED_BACKGROUND_STATUS}
+        enrichment_audit["semantic_scholar_authors"] = {"status": DEFERRED_BACKGROUND_STATUS}
+        enrichment_audit["orcid_authors"] = {"status": DEFERRED_BACKGROUND_STATUS}
+
         # Google Research is a navigation source, not a metadata provider.
         # The online access probe can stall each synchronous Vercel search.
         gr_status = {
@@ -723,21 +830,6 @@ def discover(
             "records": [],
         }
         sources_out = [*sources, gr_status]
-        oa_authors: list[dict[str, Any]] = []
-        s2_authors: list[dict[str, Any]] = []
-        orcid_map: dict[str, Any] = {}
-        try:
-            oa_authors = enrich_authors(selected, session=engine.sources.session)
-        except Exception:
-            pass
-        try:
-            s2_authors = enrich_s2_authors(selected, session=engine.sources.session, max_authors=2)
-        except Exception:
-            pass
-        try:
-            orcid_map = enrich_orcid_authors(selected, session=engine.sources.session, max_authors=2)
-        except Exception:
-            pass
         orcid_obs = orcid_author_observations(orcid_map)
         author_obs = oa_authors + s2_authors + orcid_obs
         for obs in author_obs:

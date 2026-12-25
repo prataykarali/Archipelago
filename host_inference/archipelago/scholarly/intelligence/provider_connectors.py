@@ -6,6 +6,7 @@ never written to logs, caches, responses, or exported workbooks.
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 import os
 import re
@@ -15,11 +16,14 @@ import requests
 
 from .budget_guard import reserve_budget
 from .enrichment import _get_json_with_retry
+from .http_pool import pooled_session
 
 SOURCE_ID_RE = re.compile(r"^S\d+$")
 DOI_CLEAN_PREFIX = "https://doi.org/"
 EPMC_BATCH_SIZE = 15
 DEFAULT_TIMEOUT = 10
+VENUE_AGG_COST = 3
+VENUE_AGG_WORKERS = 3
 MENDELEY_TOKEN_URL = "https://api.mendeley.com/oauth/token"
 MENDELEY_CATALOG_URL = "https://api.mendeley.com/catalog"
 ALTMETRIC_DOI_URL = "https://api.altmetric.com/v1/doi"
@@ -39,24 +43,31 @@ def fetch_openalex_venue_aggregates(
     sid = str(source_id or "").rsplit("/", 1)[-1]
     if not SOURCE_ID_RE.fullmatch(sid):
         return {"status": "INVALID_ID", "source_id": sid}
-    allowed, budget = reserve_budget("openalex", cost=3, session=session)
+    client = session or pooled_session()
+    allowed, budget = reserve_budget("openalex", cost=VENUE_AGG_COST, session=client)
     if not allowed:
         return {"status": "BUDGET_EXHAUSTED", "source_id": sid, "budget": budget}
 
-    client = session or requests.Session()
-    counts: dict[str, int] = {}
     queries = (
         ("total_works", f"primary_location.source.id:{sid}"),
         ("uncited_works", f"primary_location.source.id:{sid},cited_by_count:0"),
         ("i100_count", f"primary_location.source.id:{sid},cited_by_count:>99"),
     )
-    for field, filt in queries:
-        data, err = _get_json_with_retry(
+
+    def _fetch_count(filt: str) -> tuple[dict[str, Any] | None, str | None]:
+        return _get_json_with_retry(
             client,
             OPENALEX_WORKS_URL,
             params={"filter": filt, "per_page": 1, "select": "id"},
             timeout=DEFAULT_TIMEOUT,
         )
+
+    counts: dict[str, int] = {}
+    with ThreadPoolExecutor(max_workers=VENUE_AGG_WORKERS) as executor:
+        futures = [(field, executor.submit(_fetch_count, filt)) for field, filt in queries]
+        results = [(field, fut.result()) for field, fut in futures]
+
+    for field, (data, err) in results:
         if not data or not isinstance(data.get("meta"), dict):
             return {"status": err or "PROVIDER_UNAVAILABLE", "source_id": sid}
         val = data["meta"].get("count")
@@ -95,7 +106,7 @@ def resolve_pmids_for_dois(
     if not by_doi:
         return {"status": "complete", "resolved": 0, "requested": 0}
 
-    client = session or requests.Session()
+    client = session or pooled_session()
     resolved = 0
     dois = list(by_doi)
     for start in range(0, len(dois), EPMC_BATCH_SIZE):
@@ -108,7 +119,9 @@ def resolve_pmids_for_dois(
                 "requested": len(dois),
                 "budget": budget,
             }
-        query = " OR ".join(f'DOI:"{doi}"' for doi in chunk)
+        query = " OR ".join(
+            f'DOI:"{doi.replace(chr(92), "").replace(chr(34), "")}"' for doi in chunk
+        )
         try:
             resp = client.get(
                 EPMC_SEARCH_URL,
@@ -161,7 +174,7 @@ def fetch_mendeley_reader_counts(
     """Fetch authorized Mendeley catalog reader counts via server-side OAuth."""
     if not (os.getenv("MENDELEY_CLIENT_ID", "").strip() and os.getenv("MENDELEY_CLIENT_SECRET", "").strip()):
         return {"status": "CREDENTIALS_REQUIRED", "counts": {}}
-    client = session or requests.Session()
+    client = session or pooled_session()
     token = _mendeley_access_token(client)
     if not token:
         return {"status": "AUTH_FAILED", "counts": {}}
@@ -204,7 +217,7 @@ def fetch_altmetric_scores(
     api_key = os.getenv("ALTMETRIC_API_KEY", "").strip()
     if not api_key:
         return {"status": "LICENSE_REQUIRED", "scores": {}}
-    client = session or requests.Session()
+    client = session or pooled_session()
     scores: dict[str, float] = {}
     for raw_doi in dois:
         doi = _norm_doi(raw_doi)
@@ -214,8 +227,12 @@ def fetch_altmetric_scores(
         if not allowed:
             return {"status": "BUDGET_EXHAUSTED", "scores": scores}
         try:
+            from urllib.parse import quote
+
+            if not doi.startswith("10.") or any(ch in doi for ch in ("..", "?", "#")):
+                continue
             resp = client.get(
-                f"{ALTMETRIC_DOI_URL}/{doi}",
+                f"{ALTMETRIC_DOI_URL}/{quote(doi, safe='')}",
                 params={"key": api_key},
                 timeout=DEFAULT_TIMEOUT,
             )

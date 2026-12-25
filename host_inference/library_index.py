@@ -402,7 +402,32 @@ class Catalog:
                     resolved_path, source=resolved_src, corpus_version=resolved_ver
                 )
             elif resolved_src == "remote":
-                self._load_remote_candidate_passages()
+                has_explicit_remote = bool(
+                    os.environ.get("ARCHIPELAGO_CANDIDATE_PASSAGES_URL", "").strip()
+                    or os.environ.get("ARCHIPELAGO_CANDIDATE_PASSAGES_STORAGE", "").strip()
+                )
+                if has_explicit_remote:
+                    self._load_remote_candidate_passages()
+                elif not isolated_v4:
+                    self._load_blue_hf_bundle()
+
+    def _load_blue_hf_bundle(self) -> None:
+        """Load unified Library_books + Archipelago_docs passages when cached or HF_TOKEN is set."""
+        try:
+            from hostapp.corpus_bootstrap import provision_blue_bundle, runtime_passages_path
+
+            bundle_path = runtime_passages_path()
+            if bundle_path is None and os.environ.get("HF_TOKEN", "").strip():
+                provision_blue_bundle()
+                bundle_path = runtime_passages_path()
+            if bundle_path is not None:
+                self._load_candidate_passages(
+                    bundle_path,
+                    source="hf_archipelago_docs",
+                    corpus_version="blue-serving-v1",
+                )
+        except (ImportError, OSError, ValueError):
+            self.candidate_passages_info.setdefault("blue_bundle_error", "unavailable")
 
     def get_retriever(self) -> object | None:
         """Return a lazily cached HybridPassageRetriever over ``self.passages``."""

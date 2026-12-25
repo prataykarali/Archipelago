@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import logging
 import os
 from pathlib import Path
 import re
@@ -14,6 +15,8 @@ from .graph_semantics import (
     GRAPH_V1_ID,
     GRAPH_V2_FILENAME,
 )
+
+logger = logging.getLogger(__name__)
 
 PASSAGE_CHAR_LIMIT = 700
 PHRASE_FORCE_SCORE = 0.93
@@ -121,6 +124,17 @@ def resolve_runtime_graph_path(default_dir: Path | None = None) -> Path:
     env_version = os.environ.get(ENV_GRAPH_VERSION, "").strip().lower()
     if env_version in _V1_ROLLBACK_VERSIONS:
         return v1_path
+    try:
+        from hostapp.corpus_bootstrap import provision_blue_bundle, runtime_graph_path
+
+        cached = runtime_graph_path()
+        if cached is None and os.environ.get("HF_TOKEN", "").strip():
+            provision_blue_bundle()
+            cached = runtime_graph_path()
+        if cached is not None:
+            return cached
+    except (ImportError, OSError, ValueError) as exc:
+        logger.debug("Skipping blue_serving graph lookup: %s", exc)
     if v2_path.is_file():
         return v2_path
     return v1_path

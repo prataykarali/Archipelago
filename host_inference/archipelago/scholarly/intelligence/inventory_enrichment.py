@@ -7,6 +7,7 @@ Search discovery limits are independent of these publication histories.
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta
 import hashlib
@@ -18,12 +19,18 @@ import requests
 
 from .budget_guard import reserve_budget
 from .enrichment import _get_json_with_retry
+from .http_pool import pooled_session
 
 ENTITY_RE = re.compile(r"^[AS]\d+$")
 MAX_WORKS_PER_INVENTORY = 10_000
 PAGE_SIZE = 100
 CACHE_DAYS = 30
 CACHE_TABLE = "bibliometric_inventory_cache"
+CACHE_MODEL_VERSION = "bibliometric-inventory-v1"
+CACHE_READ_LIMIT = 200
+CACHE_TIMEOUT_SECONDS = 10
+CACHE_WRITE_TIMEOUT_SECONDS = 12
+HYDRATE_WORKERS = 7
 
 
 def _identity(kind: str, entity_id: str) -> str:
@@ -74,11 +81,11 @@ def load_states(run: dict[str, Any], session: requests.Session | None = None) ->
         return {}
     url, key = creds
     keys = [_cache_key(kind, eid) for kind, eid, _ in targets]
-    response = (session or requests.Session()).get(
+    response = (session or pooled_session()).get(
         f"{url}/rest/v1/{CACHE_TABLE}",
         headers=_cache_headers(key),
-        params={"cache_key": f"in.({','.join(keys)})", "select": "cache_key,response,expires_at", "limit": 200},
-        timeout=10,
+        params={"cache_key": f"in.({','.join(keys)})", "select": "cache_key,response,expires_at", "limit": CACHE_READ_LIMIT},
+        timeout=CACHE_TIMEOUT_SECONDS,
     )
     response.raise_for_status()
     now = datetime.now(UTC)
@@ -95,24 +102,29 @@ def load_states(run: dict[str, Any], session: requests.Session | None = None) ->
             for kind, eid, _ in targets if _cache_key(kind, eid) in by_key}
 
 
+def build_cache_row(kind: str, entity_id: str, state: dict[str, Any]) -> dict[str, Any]:
+    """Build a cache row payload matching the shared inventory table schema."""
+    identity = _identity(kind, entity_id)
+    return {
+        "cache_key": _cache_key(kind, entity_id),
+        "normalized_query": identity,
+        "query_hash": hashlib.sha256(identity.encode()).hexdigest(),
+        "response": state,
+        "model_version": CACHE_MODEL_VERSION,
+        "expires_at": (datetime.now(UTC) + timedelta(days=CACHE_DAYS)).isoformat(),
+    }
+
+
 def _save_state(kind: str, entity_id: str, state: dict[str, Any], session: requests.Session) -> None:
     creds = _credentials()
     if not creds:
         raise RuntimeError("metric_cache_not_configured")
     url, key = creds
-    identity = _identity(kind, entity_id)
-    row = {
-        "cache_key": _cache_key(kind, entity_id),
-        "normalized_query": identity,
-        "query_hash": hashlib.sha256(identity.encode()).hexdigest(),
-        "response": state,
-        "model_version": "bibliometric-inventory-v1",
-        "expires_at": (datetime.now(UTC) + timedelta(days=CACHE_DAYS)).isoformat(),
-    }
+    row = build_cache_row(kind, entity_id, state)
     response = session.post(
         f"{url}/rest/v1/{CACHE_TABLE}",
         headers={**_cache_headers(key), "Prefer": "resolution=merge-duplicates,return=minimal"},
-        params={"on_conflict": "cache_key"}, json=row, timeout=12,
+        params={"on_conflict": "cache_key"}, json=row, timeout=CACHE_WRITE_TIMEOUT_SECONDS,
     )
     response.raise_for_status()
 
@@ -142,14 +154,15 @@ def advance_inventory(
     session: requests.Session | None = None,
     max_pages: int = 2,
     kinds: set[str] | None = None,
+    preloaded_states: dict[tuple[str, str], dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Advance one inventory, preserving the cursor and all deduplicated works.
 
     ``kinds`` lets the durable queue run author and venue inventories as
     separate jobs without either job claiming the other's work.
     """
-    client = session or requests.Session()
-    states = load_states(run, client)
+    client = session or pooled_session()
+    states = preloaded_states if preloaded_states is not None else load_states(run, client)
     targets = [item for item in _targets(run) if kinds is None or item[0] in kinds]
     pending = [(kind, eid, count) for kind, eid, count in targets
                if (states.get((kind, eid)) or {}).get("status") not in {"COMPLETE", "BULK_REQUIRED", "PARTIAL"}]
@@ -253,11 +266,53 @@ def advance_inventory(
 
 def hydrate_run(run: dict[str, Any], session: requests.Session | None = None) -> dict[str, Any]:
     """Attach only complete cached inventories to a copy of a saved run."""
+    from .supplementary_enrichment import _read_cached_kind, _venue_source_ids
+    from .venue_metric_registry import (
+        load_openalex_venue_metrics,
+        load_registry_venue_metrics,
+        normalize_issn,
+    )
+
     prepared = deepcopy(run)
-    try:
-        states = load_states(prepared, session)
-    except (RuntimeError, requests.RequestException, ValueError):
+    client = session or pooled_session()
+    sids = _venue_source_ids(prepared)
+    dois = _opencitations_dois(prepared)
+
+    def _safe_load_states() -> dict[tuple[str, str], dict[str, Any]] | None:
+        try:
+            return load_states(prepared, client)
+        except (RuntimeError, requests.RequestException, ValueError):
+            return None
+
+    def _safe_read(fn: Any) -> Any:
+        try:
+            return fn()
+        except (RuntimeError, requests.RequestException, ValueError):
+            return {}
+
+    with ThreadPoolExecutor(max_workers=HYDRATE_WORKERS) as executor:
+        f_states = executor.submit(_safe_load_states)
+        f_venue = executor.submit(_safe_read, lambda: load_openalex_venue_metrics(prepared, client))
+        f_registry = executor.submit(_safe_read, lambda: load_registry_venue_metrics(prepared, client))
+        f_oc = executor.submit(_safe_read, lambda: load_opencitations_states(prepared, client))
+        f_s2 = executor.submit(_safe_read, lambda: load_semantic_scholar_states(prepared, client))
+        f_venue_agg = executor.submit(
+            _safe_read, lambda: _read_cached_kind("venue_agg", sids, client) if sids else {}
+        )
+        f_extras = executor.submit(
+            _safe_read, lambda: _read_cached_kind("paper_extras", dois, client) if dois else {}
+        )
+        states = f_states.result()
+        venue_metrics = f_venue.result()
+        registry_metrics = f_registry.result()
+        oc_states = f_oc.result()
+        s2_states = f_s2.result()
+        agg_states = f_venue_agg.result()
+        extra_states = f_extras.result()
+
+    if states is None:
         return prepared
+
     for obs in prepared.get("author_observations") or []:
         aid = str(obs.get("id") or "").rsplit("/", 1)[-1]
         state = states.get(("author", aid))
@@ -278,18 +333,8 @@ def hydrate_run(run: dict[str, Any], session: requests.Session | None = None) ->
             venue["works_inventory"] = state["works"]
             venue["inventory_provider"] = "openalex"
             venue["inventory_retrieved_at"] = state.get("retrieved_at")
-    try:
-        from .venue_metric_registry import load_openalex_venue_metrics
-        venue_metrics = load_openalex_venue_metrics(prepared, session)
-    except (RuntimeError, requests.RequestException, ValueError):
-        venue_metrics = {}
-    try:
-        from .venue_metric_registry import load_registry_venue_metrics, normalize_issn
-        registry_metrics = load_registry_venue_metrics(prepared, session)
-    except (RuntimeError, requests.RequestException, ValueError):
-        registry_metrics = {}
-        normalize_issn = None  # type: ignore[assignment]
-    if registry_metrics and normalize_issn is not None:
+
+    if registry_metrics:
         for paper in prepared.get("papers") or []:
             venue = paper.get("venue_details") or {}
             for key in ("issn_l", "issn"):
@@ -312,41 +357,37 @@ def hydrate_run(run: dict[str, Any], session: requests.Session | None = None) ->
             venue["metric_registry_source"] = "supabase.venue_metric_registry"
             venue["metric_registry_version"] = metric.get("dataset_version")
             venue["metric_registry_hash"] = metric.get("dataset_hash")
-    try:
-        oc_states = load_opencitations_states(prepared, session)
-    except (RuntimeError, requests.RequestException, ValueError):
-        oc_states = {}
-    for paper in prepared.get("papers") or []:
-        doi = str(paper.get("doi") or "").strip().lower().removeprefix("https://doi.org/")
-        state = oc_states.get(doi)
-        if state and state.get("status") == "COMPLETE":
-            paper["opencitations_metrics"] = state
-    try:
-        s2_states = load_semantic_scholar_states(prepared, session)
-    except (RuntimeError, requests.RequestException, ValueError):
-        s2_states = {}
-    for paper in prepared.get("papers") or []:
-        doi = str(paper.get("doi") or "").strip().lower().removeprefix("https://doi.org/")
-        state = s2_states.get(doi)
-        if not state or state.get("status") != "COMPLETE":
-            continue
-        if paper.get("influential_citations") is None:
-            paper["influential_citations"] = state.get("influential_citations")
-        if paper.get("reference_count") is None:
-            paper["reference_count"] = state.get("reference_count")
-        ids = paper.setdefault("identifiers", {})
-        if state.get("paper_id"):
-            ids["semantic_scholar_id"] = ids.get("semantic_scholar_id") or state["paper_id"]
-        if state.get("citation_count") is not None:
-            observations = paper.setdefault("citation_observations", [])
-            if not any(o.get("provider") == "semantic_scholar" for o in observations):
-                observations.append({"provider": "semantic_scholar", "count": state["citation_count"]})
-    try:
-        from .supplementary_enrichment import hydrate_supplementary
+        agg = agg_states.get(sid)
+        if agg and agg.get("status") == "COMPLETE" and venue.get("provider") == "openalex":
+            venue["openalex_aggregates"] = agg
 
-        hydrate_supplementary(prepared, session)
-    except (RuntimeError, requests.RequestException, ValueError):
-        pass
+        doi = str(paper.get("doi") or "").strip().lower().removeprefix("https://doi.org/")
+        oc_state = oc_states.get(doi)
+        if oc_state and oc_state.get("status") == "COMPLETE":
+            paper["opencitations_metrics"] = oc_state
+        s2_state = s2_states.get(doi)
+        if s2_state and s2_state.get("status") == "COMPLETE":
+            if paper.get("influential_citations") is None:
+                paper["influential_citations"] = s2_state.get("influential_citations")
+            if paper.get("reference_count") is None:
+                paper["reference_count"] = s2_state.get("reference_count")
+            ids = paper.setdefault("identifiers", {})
+            if s2_state.get("paper_id"):
+                ids["semantic_scholar_id"] = ids.get("semantic_scholar_id") or s2_state["paper_id"]
+            if s2_state.get("citation_count") is not None:
+                observations = paper.setdefault("citation_observations", [])
+                if not any(o.get("provider") == "semantic_scholar" for o in observations):
+                    observations.append({"provider": "semantic_scholar", "count": s2_state["citation_count"]})
+        extra = extra_states.get(doi)
+        if extra and extra.get("status") == "COMPLETE":
+            if extra.get("pubmed_id"):
+                paper.setdefault("identifiers", {}).setdefault("pubmed_id", extra["pubmed_id"])
+            if extra.get("icite_metrics") and not paper.get("icite_metrics"):
+                paper["icite_metrics"] = extra["icite_metrics"]
+            if extra.get("mendeley_metrics") and not paper.get("mendeley_metrics"):
+                paper["mendeley_metrics"] = extra["mendeley_metrics"]
+            if extra.get("altmetric_metrics") and not paper.get("altmetric_metrics"):
+                paper["altmetric_metrics"] = extra["altmetric_metrics"]
     return prepared
 
 

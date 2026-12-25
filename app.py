@@ -9,7 +9,6 @@ Dockerized, production-grade backend powered by two local Ollama models:
 from __future__ import annotations
 
 import os
-
 from pathlib import Path
 import sys
 
@@ -21,6 +20,8 @@ if os.environ.get("VERCEL"):
     try:
         from vercel_wsgi import create_vercel_app
         app = create_vercel_app()
+    except RuntimeError:
+        raise
     except Exception as _exc:
         import logging
         logging.exception("Failed to build vercel app from host_inference: %s", _exc)

@@ -49,6 +49,7 @@ import requests
 
 from ..config import LIBRARIAN_ROLES, MAX_CONTENT_LENGTH_BYTES
 from ..context import AppContext
+from ..corpus_bootstrap import provision_blue_bundle, runtime_catalog_manifest_path
 from ..koha_bridge import load_koha_snapshot, public_holdings
 from ..research_intake_store import get_record
 from ..research_library_evidence import RECORD_KEY_PATTERN, library_paper_evidence
@@ -325,6 +326,76 @@ def _catalog_document_domain(title_or_path: str, domain_hint: str = "") -> str:
     return "unknown"
 
 
+def _load_blue_catalog_manifest() -> dict[str, Any] | None:
+    """Load unified Archipelago Blue HF catalog manifest from writable cache."""
+    try:
+        path = runtime_catalog_manifest_path()
+        if path is None and current_app.config.get("ENV") != "testing":
+            import os
+
+            if os.environ.get("HF_TOKEN", "").strip():
+                provision_blue_bundle()
+                path = runtime_catalog_manifest_path()
+        if path is not None and path.is_file():
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(data, dict) and isinstance(data.get("items"), list) and data["items"]:
+                return data
+    except (OSError, ValueError, RuntimeError):
+        return None
+    return None
+
+
+def _blue_shelf_items(blue_manifest: dict[str, Any]) -> list[dict[str, Any]]:
+    """Convert unified blue catalog_manifest items into /api/library/data shelf cards."""
+    shelf: list[dict[str, Any]] = []
+    for entry in blue_manifest.get("items") or []:
+        if not isinstance(entry, dict):
+            continue
+        hf_path = str(entry.get("hf_path") or "")
+        is_hf_pdf = entry.get("origin") == "library_books_v5" and hf_path.endswith(".pdf")
+        open_url = paper_url(hf_path, 1) if is_hf_pdf else str(entry.get("open_url") or "")
+        shelf.append(
+            {
+                "id": hf_path if is_hf_pdf else str(entry.get("id") or ""),
+                "title": str(entry.get("title") or hf_path),
+                "author": str(entry.get("author") or CATALOG_AUTHOR),
+                "year": "",
+                "isbn": "",
+                "isPearson": False,
+                "isPaper": entry.get("source_type") == "paper",
+                "page_count": entry.get("page_count") or 1,
+                "passage_count": int(entry.get("passage_count") or 0),
+                "extraction_status": str(entry.get("extraction_status") or ""),
+                "dom": str(entry.get("domain_key") or "ai"),
+                "dom_label": str(entry.get("domain") or "AI & Machine Learning"),
+                "domain": str(entry.get("domain") or "AI & Machine Learning"),
+                "license": str(entry.get("license") or "OPEN"),
+                "open_url": open_url,
+                "reader_base_url": open_url if is_hf_pdf else "",
+                "hf_url": str(entry.get("hf_url") or ""),
+                "hf_repo": str(entry.get("hf_repo") or LIBRARY_REPO),
+                "primaryColor": "#2563eb" if is_hf_pdf else "#0f766e",
+                "accentColor": "#93c5fd" if is_hf_pdf else "#99f6e4",
+                "evidence_state": (
+                    EVIDENCE_STATE_AVAILABLE_FULL_TEXT
+                    if (int(entry.get("passage_count") or 0) > 0 or not is_hf_pdf)
+                    else EVIDENCE_STATE_METADATA_ONLY
+                ),
+                "evidence_state_label": EVIDENCE_STATE_LABELS[
+                    EVIDENCE_STATE_AVAILABLE_FULL_TEXT
+                    if (int(entry.get("passage_count") or 0) > 0 or not is_hf_pdf)
+                    else EVIDENCE_STATE_METADATA_ONLY
+                ],
+                "desc": (
+                    f"{entry.get('passage_count', 0)} indexed passages · {entry.get('license', 'OPEN')}"
+                    if is_hf_pdf
+                    else f"Archipelago_docs open resource · {entry.get('license', 'OPEN')}"
+                ),
+            }
+        )
+    return shelf
+
+
 def _build_domain_coverage(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Summarize counts across all 12 canonical domains plus explicit unassigned buckets."""
     counts: dict[str, int] = {key: 0 for key, _ in CANONICAL_DOMAINS}
@@ -535,6 +606,43 @@ def register(app: Flask, ctx: AppContext) -> None:
             else "unavailable"
         )
         open_only = is_open_access_profile()
+        blue_manifest = _load_blue_catalog_manifest()
+        if blue_manifest is not None:
+            blue_shelf = _blue_shelf_items(blue_manifest)
+            hf_pdfs = [
+                str(i.get("hf_path") or "")
+                for i in (blue_manifest.get("items") or [])
+                if isinstance(i, dict) and i.get("origin") == "library_books_v5"
+            ]
+            cov = _build_domain_coverage(blue_shelf)
+            return jsonify(
+                {
+                    "access_profile": active_access_profile(),
+                    "open_access_only": open_only,
+                    "ebook_shelf": blue_shelf,
+                    "open_access_catalog": blue_shelf,
+                    "open_access_domains": cov,
+                    "hf_paths": hf_pdfs,
+                    "hf_library_repo": LIBRARY_REPO,
+                    "hf_library_revision": LIBRARY_REVISION,
+                    "hf_docs_repo": DOCS_REPO,
+                    "hf_library_url": f"https://huggingface.co/datasets/{LIBRARY_REPO}/tree/{LIBRARY_REVISION}",
+                    "ebook_stats": (
+                        f"{blue_manifest.get('library_books_with_passages', len(hf_pdfs))}/{len(hf_pdfs)} HF PDFs indexed · "
+                        f"{blue_manifest.get('f2_open_resources', 0)} Archipelago_docs open resources"
+                    ),
+                    "holdings": [] if open_only else rows,
+                    "holdings_stats": inventory_stats([] if open_only else rows),
+                    "holdings_status": "open_access_excluded" if open_only else holdings_status,
+                    "blue_bundle": {
+                        "total_items": blue_manifest.get("total_items", len(blue_shelf)),
+                        "library_books_total": blue_manifest.get("library_books_total", len(hf_pdfs)),
+                        "library_books_with_passages": blue_manifest.get("library_books_with_passages", 0),
+                        "f2_open_resources": blue_manifest.get("f2_open_resources", 0),
+                        "ocr_needed_pdfs": blue_manifest.get("ocr_needed_pdfs", []),
+                    },
+                }
+            )
         if manifest.get("ebook_shelf"):
             placeholder_titles = {
                 "Chapter 1: Foundations & Architecture",

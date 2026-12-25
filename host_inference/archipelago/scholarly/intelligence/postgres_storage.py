@@ -4,13 +4,17 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 import json
+import logging
 import os
 from typing import TYPE_CHECKING, Any
 import uuid
 
 import requests
 
+from .http_pool import pooled_session
 from .storage import DEFAULT_CADENCE_HOURS, validate_cadence
+
+LOGGER = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
     import psycopg
@@ -61,7 +65,7 @@ class PostgresResearchStore:
             raise RuntimeError("research_storage_not_configured")
         url, key = creds
         headers = {"apikey": key, "Authorization": f"Bearer {key}"}
-        response = requests.post(
+        response = pooled_session().post(
             f"{url}/rest/v1/rpc/s5_research_rpc",
             json={"p_op": op, "p_args": args or {}},
             headers=headers,
@@ -186,6 +190,45 @@ class PostgresResearchStore:
             {"run_id": str(r["id"]), "created_at": r["created_at"].isoformat(), "topic": r["topic"]}
             for r in rows
         ]
+
+    def find_run_id_by_client_request_id(
+        self, owner_id: str | None, request_id: str
+    ) -> str | None:
+        """Locate a saved run ID by client_request_id without loading full payloads."""
+        if not request_id:
+            return None
+        if self._use_rpc():
+            args: dict[str, Any] = {"client_request_id": request_id}
+            if owner_id:
+                args["owner_id"] = owner_id
+            try:
+                res = self._rpc("find_run_by_client_request_id", args)
+                run_id = res.get("run_id")
+                return str(run_id) if res.get("found") and run_id else None
+            except (requests.RequestException, RuntimeError, ValueError):
+                LOGGER.warning("RPC find_run_by_client_request_id unavailable")
+                return None
+        try:
+            with self._connect() as db, db.cursor() as cursor:
+                if owner_id:
+                    cursor.execute(
+                        "SELECT id FROM research_intelligence.s5_runs "
+                        "WHERE owner_id::text = %s AND payload->>'client_request_id' = %s "
+                        "ORDER BY created_at DESC LIMIT 1",
+                        (owner_id, request_id),
+                    )
+                else:
+                    cursor.execute(
+                        "SELECT id FROM research_intelligence.s5_runs "
+                        "WHERE payload->>'client_request_id' = %s "
+                        "ORDER BY created_at DESC LIMIT 1",
+                        (request_id,),
+                    )
+                row = cursor.fetchone()
+            return str(row["id"]) if row else None
+        except Exception:
+            LOGGER.exception("find_run_id_by_client_request_id query failed")
+            return None
 
     def save_monitor(
         self, owner: str, options: dict[str, Any], cadence_hours: int = DEFAULT_CADENCE_HOURS

@@ -28,6 +28,7 @@ ARXIV_TIMEOUT_SECONDS = 12
 MAX_SOURCE_RESULTS = 500
 MAX_PAGE_SIZE = 100
 MAX_ARXIV_PAGE_SIZE = 50
+DEFAULT_SYNC_MAX_PAGES = 1
 MAX_PAGES_PER_PROVIDER = 12
 PAPER_TYPES = frozenset(
     {
@@ -119,10 +120,17 @@ class LiveResearchSources:
             }
         return {"query": query, "limit": page_size, "offset": offset, "fields": S2_FIELDS}
 
-    def search(self, source: str, query: str, limit: int) -> SourceResponse:
+    def search(
+        self, source: str, query: str, limit: int, max_pages: int | None = None
+    ) -> SourceResponse:
         """Fetch and parse one source with pagination; never disguise an error as zero results."""
         requested_at = datetime.now(UTC).isoformat()
         count = min(max(limit, 1), MAX_SOURCE_RESULTS)
+        effective_max_pages = (
+            DEFAULT_SYNC_MAX_PAGES
+            if max_pages is None
+            else max(1, min(max_pages, MAX_PAGES_PER_PROVIDER))
+        )
         if source in {"dblp", "openaire", "datacite", "europe_pmc", "pubmed"}:
             return self._search_extended(source, query, count, requested_at)
         if source not in SOURCE_URLS:
@@ -140,7 +148,7 @@ class LiveResearchSources:
 
         ttl = 900.0 if isinstance(self.session, requests.Session) else 0.0
         try:
-            for page_idx in range(MAX_PAGES_PER_PROVIDER):
+            for page_idx in range(effective_max_pages):
                 remaining = count - len(result.records)
                 if remaining <= 0:
                     break

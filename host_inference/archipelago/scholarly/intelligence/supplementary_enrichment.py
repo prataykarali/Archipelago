@@ -14,6 +14,7 @@ from typing import Any
 import requests
 
 from .enrichment import enrich_icite_papers
+from .http_pool import bulk_upsert_cache, pooled_session
 from .inventory_enrichment import (
     CACHE_TABLE,
     ENTITY_RE,
@@ -21,7 +22,7 @@ from .inventory_enrichment import (
     _cache_key,
     _credentials,
     _opencitations_dois,
-    _save_state,
+    build_cache_row,
 )
 from .provider_connectors import (
     fetch_altmetric_scores,
@@ -53,6 +54,16 @@ def _venue_source_ids(run: dict[str, Any]) -> list[str]:
     return ids
 
 
+def _flush_cache_rows(rows: list[dict[str, Any]], client: requests.Session) -> None:
+    if not rows:
+        return
+    creds = _credentials()
+    if not creds:
+        raise RuntimeError("metric_cache_not_configured")
+    url, key = creds
+    bulk_upsert_cache(url, _cache_headers(key), CACHE_TABLE, rows, session=client)
+
+
 def _read_cached_kind(
     kind: str,
     ids: list[str],
@@ -63,7 +74,7 @@ def _read_cached_kind(
         return {}
     url, key = creds
     keys = [_cache_key(kind, eid) for eid in ids]
-    resp = (session or requests.Session()).get(
+    resp = (session or pooled_session()).get(
         f"{url}/rest/v1/{CACHE_TABLE}",
         headers=_cache_headers(key),
         params={
@@ -97,7 +108,7 @@ def advance_venue_aggregates(
     max_venues: int = MAX_VENUE_AGG_PER_STEP,
 ) -> dict[str, Any]:
     """Fetch O(1) OpenAlex aggregate counts for venues without full history downloads."""
-    client = session or requests.Session()
+    client = session or pooled_session()
     sids = _venue_source_ids(run)
     if not sids:
         return {"status": "complete", "completed": 0, "total": 0}
@@ -107,20 +118,24 @@ def advance_venue_aggregates(
         return {"status": "complete", "completed": len(sids), "total": len(sids)}
 
     processed = 0
-    for sid in pending[: max(1, min(max_venues, MAX_VENUE_AGG_PER_STEP))]:
-        result = fetch_openalex_venue_aggregates(sid, session=client)
-        status = result.get("status")
-        if status in {"BUDGET_EXHAUSTED", "PROVIDER_RATE_LIMITED", "PROVIDER_UNAVAILABLE"}:
-            return {
-                "status": str(status).lower(),
-                "completed": sum(s.get("status") == "COMPLETE" for s in states.values()),
-                "total": len(sids),
-                "processed": processed,
-            }
-        if status == "COMPLETE":
-            _save_state("venue_agg", sid, result, client)
-            states[sid] = result
-            processed += 1
+    rows_to_save: list[dict[str, Any]] = []
+    try:
+        for sid in pending[: max(1, min(max_venues, MAX_VENUE_AGG_PER_STEP))]:
+            result = fetch_openalex_venue_aggregates(sid, session=client)
+            status = result.get("status")
+            if status in {"BUDGET_EXHAUSTED", "PROVIDER_RATE_LIMITED", "PROVIDER_UNAVAILABLE"}:
+                return {
+                    "status": str(status).lower(),
+                    "completed": sum(s.get("status") == "COMPLETE" for s in states.values()),
+                    "total": len(sids),
+                    "processed": processed,
+                }
+            if status == "COMPLETE":
+                rows_to_save.append(build_cache_row("venue_agg", sid, result))
+                states[sid] = result
+                processed += 1
+    finally:
+        _flush_cache_rows(rows_to_save, client)
     completed = sum(s.get("status") == "COMPLETE" for s in states.values())
     return {
         "status": "complete" if completed == len(sids) else "pending",
@@ -135,7 +150,7 @@ def advance_paper_extras(
     session: requests.Session | None = None,
 ) -> dict[str, Any]:
     """Enrich DOIs with PMID->iCite RCR, Mendeley readers, and Altmetric scores."""
-    client = session or requests.Session()
+    client = session or pooled_session()
     dois = _opencitations_dois(run)
     if not dois:
         return {"status": "complete", "completed": 0, "total": 0}
@@ -159,7 +174,29 @@ def advance_paper_extras(
     mendeley = fetch_mendeley_reader_counts(pending_dois, session=client)
     altmetric = fetch_altmetric_scores(pending_dois, session=client)
 
+    def _failed(res: dict[str, Any] | None, ok_states: set[str]) -> bool:
+        st = str((res or {}).get("status") or "").lower()
+        return bool(st) and st not in ok_states
+
+    transient_fail = (
+        _failed(epmc, {"complete", "empty", "skipped"})
+        or _failed(icite, {"complete", "empty", "skipped", "available"})
+        or _failed(mendeley, {"complete", "credentials_required"})
+        or _failed(altmetric, {"complete", "license_required"})
+    )
+    if transient_fail:
+        return {
+            "status": "provider_unavailable",
+            "completed": sum((states.get(d) or {}).get("status") == "COMPLETE" for d in dois),
+            "total": len(dois),
+            "epmc": epmc,
+            "icite": icite,
+            "mendeley": mendeley.get("status"),
+            "altmetric": altmetric.get("status"),
+        }
+
     now = datetime.now(UTC).isoformat()
+    rows_to_save: list[dict[str, Any]] = []
     for doi in pending_dois:
         p_stub = papers_by_doi.get(doi) or {}
         state: dict[str, Any] = {
@@ -183,8 +220,9 @@ def advance_paper_extras(
                 "score": altmetric["scores"][doi],
                 "retrieved_at": now,
             }
-        _save_state("paper_extras", doi, state, client)
+        rows_to_save.append(build_cache_row("paper_extras", doi, state))
         states[doi] = state
+    _flush_cache_rows(rows_to_save, client)
 
     return {
         "status": "complete",

@@ -31,6 +31,8 @@ import os
 from pathlib import Path
 import shutil
 import tempfile
+import threading
+import time
 
 from hf_revision import dataset_revision
 
@@ -48,6 +50,17 @@ CORPUS_ARTIFACTS: dict[str, str] = {
     "catalogs/pearson_bookshelf.json": "data/catalogs/pearson_bookshelf.json",
 }
 
+#: Unified serving bundle published under ``Prataykarali/Archipelago_docs``.
+BLUE_SERVING_ARTIFACTS: dict[str, str] = {
+    "blue_serving/okf_graph.json": "okf_graph.json",
+    "blue_serving/blue_passages_index.jsonl.gz": "blue_passages_index.jsonl.gz",
+    "blue_serving/catalog_manifest.json": "catalog_manifest.json",
+}
+VERCEL_CACHE_DIR = Path("/tmp/archipelago_cache")
+LOCAL_BLUE_CACHE_DIR = Path("data") / "blue_serving_cache"
+MIN_PASSAGES_BYTES = 1024
+MIN_CATALOG_BYTES = 512
+
 #: Where the tracked fallback slice lives, relative to the repository root.
 FIXTURE_DIR = Path("host_inference") / "fixtures"
 
@@ -63,9 +76,13 @@ HF_REPO_ENV = "HF_DATASET_REPO"
 HF_TOKEN_ENV = "HF_TOKEN"
 HF_ENDPOINT_DEFAULT = "https://huggingface.co"
 
-#: Fetch budget. A cold container must not hang on the network: the fixture path
-#: has to stay reachable even when Hugging Face is slow.
-FETCH_TIMEOUT_SECONDS = 120
+#: Fetch budget per artifact and shared total wall budget for cold-start bundle fetch.
+FETCH_TIMEOUT_SECONDS = 20
+BUNDLE_WALL_BUDGET_SECONDS = 45.0
+FAILURE_COOLDOWN_SECONDS = 60.0
+_BLUE_BUNDLE_LOCK = threading.Lock()
+_LAST_BLUE_FAILURE_AT = 0.0
+_IS_STUB_CACHE: dict[tuple[str, int, int], bool] = {}
 
 
 def is_stub(graph_json: Path) -> bool:
@@ -73,13 +90,23 @@ def is_stub(graph_json: Path) -> bool:
     if not graph_json.is_file():
         return True
     try:
+        st = graph_json.stat()
+    except OSError:
+        return True
+    cache_key = (str(graph_json), st.st_mtime_ns, st.st_size)
+    cached = _IS_STUB_CACHE.get(cache_key)
+    if cached is not None:
+        return cached
+    try:
         import json
 
         payload = json.loads(graph_json.read_text(encoding="utf-8"))
+        nodes = payload.get("nodes") or payload.get("concepts") or {}
+        result = len(nodes) < MIN_USEFUL_CONCEPTS
     except (OSError, ValueError):
-        return True
-    nodes = payload.get("nodes") or payload.get("concepts") or {}
-    return len(nodes) < MIN_USEFUL_CONCEPTS
+        result = True
+    _IS_STUB_CACHE[cache_key] = result
+    return result
 
 
 def _hf_download(repo_id: str, filename: str, destination: Path, token: str) -> bool:
@@ -91,7 +118,7 @@ def _hf_download(repo_id: str, filename: str, destination: Path, token: str) -> 
     endpoint = os.environ.get(HF_ENDPOINT_ENV, HF_ENDPOINT_DEFAULT).rstrip("/")
     url = f"{endpoint}/datasets/{repo_id}/resolve/{dataset_revision(repo_id)}/{filename}"
     destination.parent.mkdir(parents=True, exist_ok=True)
-
+    staged: Path | None = None
     try:
         import requests
 
@@ -101,21 +128,23 @@ def _hf_download(repo_id: str, filename: str, destination: Path, token: str) -> 
         ) as response:
             response.raise_for_status()
             with tempfile.NamedTemporaryFile(delete=False, dir=destination.parent) as tmp:
+                staged = Path(tmp.name)
                 written = 0
                 for chunk in response.iter_content(chunk_size=1 << 20):
                     written += len(chunk)
                     if written > MAX_ARTIFACT_BYTES:
-                        tmp.close()
-                        Path(tmp.name).unlink(missing_ok=True)
                         logger.warning("%s exceeds the %d byte cap", filename, MAX_ARTIFACT_BYTES)
                         return False
                     tmp.write(chunk)
-                staged = Path(tmp.name)
         shutil.move(str(staged), str(destination))
+        staged = None
         return True
     except Exception as exc:
         logger.warning("Could not download %s from %s: %s", filename, repo_id, exc)
         return False
+    finally:
+        if staged is not None:
+            staged.unlink(missing_ok=True)
 
 
 def _restore_fixture(root: Path, graph_json: Path) -> bool:
@@ -202,10 +231,111 @@ def provision(root: Path | None = None) -> dict[str, object]:
     return report
 
 
+def blue_cache_dir(root: Path | None = None) -> Path:
+    """Return a writable directory for runtime HF bundle artifacts."""
+    if os.environ.get("VERCEL"):
+        return VERCEL_CACHE_DIR
+    repo_root = Path(root) if root else Path(__file__).resolve().parents[2]
+    return repo_root / LOCAL_BLUE_CACHE_DIR
+
+
+def runtime_graph_path(root: Path | None = None) -> Path | None:
+    """Return the cached unified OKF graph path if present and non-stub."""
+    candidate = blue_cache_dir(root) / "okf_graph.json"
+    if candidate.is_file() and not is_stub(candidate):
+        return candidate
+    return None
+
+
+def runtime_passages_path(root: Path | None = None) -> Path | None:
+    """Return the cached gzipped unified passages index path if present."""
+    candidate = blue_cache_dir(root) / "blue_passages_index.jsonl.gz"
+    if candidate.is_file() and candidate.stat().st_size >= MIN_PASSAGES_BYTES:
+        return candidate
+    return None
+
+
+def runtime_catalog_manifest_path(root: Path | None = None) -> Path | None:
+    """Return the cached unified HF catalog manifest path if present."""
+    candidate = blue_cache_dir(root) / "catalog_manifest.json"
+    if candidate.is_file() and candidate.stat().st_size >= MIN_CATALOG_BYTES:
+        return candidate
+    return None
+
+
+def provision_blue_bundle(root: Path | None = None) -> dict[str, object]:
+    """Download Archipelago Blue's unified serving bundle into writable cache.
+
+    Serialized with an in-process lock, bounded by a shared wall budget, and
+    guarded by a failure cooldown so concurrent cold-start requests cannot
+    double-download or hammer Hugging Face. Never writes to Vercel's app root.
+    """
+    global _LAST_BLUE_FAILURE_AT
+    target_dir = blue_cache_dir(root)
+    graph_repo = os.environ.get("ARCHIPELAGO_SCHOLARLY_HF_REPO", "Prataykarali/Archipelago_docs")
+    token = os.environ.get(HF_TOKEN_ENV, "").strip()
+    downloaded: list[str] = []
+    present: list[str] = []
+    report: dict[str, object] = {"cache_dir": str(target_dir), "downloaded": downloaded, "present": present}
+    if not _BLUE_BUNDLE_LOCK.acquire(timeout=BUNDLE_WALL_BUDGET_SECONDS):
+        report["ok"] = (target_dir / "okf_graph.json").is_file()
+        report["skipped"] = "lock_timeout"
+        return report
+    try:
+        in_cooldown = _LAST_BLUE_FAILURE_AT > 0 and (
+            time.monotonic() - _LAST_BLUE_FAILURE_AT < FAILURE_COOLDOWN_SECONDS
+        )
+        deadline = time.monotonic() + BUNDLE_WALL_BUDGET_SECONDS
+        any_failed = False
+        for remote_path, local_name in BLUE_SERVING_ARTIFACTS.items():
+            dest = target_dir / local_name
+            min_bytes = MIN_PASSAGES_BYTES if local_name.endswith(".gz") else MIN_CATALOG_BYTES
+            if dest.is_file() and dest.stat().st_size >= min_bytes:
+                present.append(local_name)
+                continue
+            if not token or in_cooldown or time.monotonic() >= deadline:
+                continue
+            try:
+                dest.parent.mkdir(parents=True, exist_ok=True)
+            except OSError as exc:
+                logger.warning("Cannot create HF cache directory %s: %s", dest.parent, exc)
+                any_failed = True
+                break
+            if _hf_download(graph_repo, remote_path, dest, token):
+                downloaded.append(local_name)
+            elif local_name == "okf_graph.json":
+                fetched_alt = False
+                for alt in ("graph/okf_graph.json", "canonical_f2/okf_graph.json"):
+                    if time.monotonic() >= deadline:
+                        break
+                    if _hf_download(graph_repo, alt, dest, token):
+                        downloaded.append(local_name)
+                        fetched_alt = True
+                        break
+                if not fetched_alt:
+                    any_failed = True
+            else:
+                any_failed = True
+        if any_failed and not downloaded:
+            _LAST_BLUE_FAILURE_AT = time.monotonic()
+        elif downloaded:
+            _LAST_BLUE_FAILURE_AT = 0.0
+    finally:
+        _BLUE_BUNDLE_LOCK.release()
+    report["ok"] = (target_dir / "okf_graph.json").is_file() or bool(present or downloaded)
+    return report
+
+
 __all__ = [
+    "BLUE_SERVING_ARTIFACTS",
     "CORPUS_ARTIFACTS",
     "FIXTURE_DIR",
     "MIN_USEFUL_CONCEPTS",
+    "blue_cache_dir",
     "is_stub",
     "provision",
+    "provision_blue_bundle",
+    "runtime_catalog_manifest_path",
+    "runtime_graph_path",
+    "runtime_passages_path",
 ]

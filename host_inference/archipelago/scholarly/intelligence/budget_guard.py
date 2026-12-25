@@ -14,6 +14,8 @@ from typing import Any
 
 import requests
 
+from .http_pool import pooled_session
+
 DEFAULT_PROVIDER_LIMITS: dict[str, int] = {
     "openalex": 2000,
     "semantic_scholar": 500,
@@ -77,7 +79,7 @@ def reserve_budget(
             "Content-Type": "application/json",
         }
         try:
-            resp = (session or requests.Session()).post(
+            resp = (session or pooled_session()).post(
                 f"{url}/rest/v1/rpc/{BUDGET_RPC}",
                 headers=headers,
                 json={"p_provider": norm, "p_cost": step, "p_limit": limit},
@@ -140,7 +142,7 @@ def budget_snapshot(session: requests.Session | None = None) -> dict[str, dict[s
     if creds and os.getenv("RESEARCH_BUDGET_LOCAL_ONLY") != "1":
         url, key = creds
         try:
-            resp = (session or requests.Session()).get(
+            resp = (session or pooled_session()).get(
                 f"{url}/rest/v1/{BUDGET_TABLE}",
                 headers={"apikey": key, "Authorization": f"Bearer {key}"},
                 params={"budget_date": f"eq.{today}", "select": "provider,requests_used,daily_limit"},

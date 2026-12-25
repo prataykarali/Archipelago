@@ -242,6 +242,33 @@ function renderRunPaper(dossier, paper, context) {
 }
 
 let enrichmentCancelled = false;
+const DOSSIER_ENRICHMENT_WORKER_URL = "/research_enrichment_worker.js?v=20261225v1";
+const DOSSIER_ENRICHMENT_MAX_STEPS = 40;
+const DOSSIER_ENRICHMENT_STEPS_PER_BATCH = 4;
+const DOSSIER_ENRICHMENT_REFRESH_EVERY = 2;
+let dossierEnrichmentWorker = null;
+
+function stopDossierEnrichmentWorker() {
+  enrichmentCancelled = true;
+  if (!dossierEnrichmentWorker) return;
+  const worker = dossierEnrichmentWorker;
+  dossierEnrichmentWorker = null;
+  try {
+    worker.postMessage({ type: "stop" });
+  } catch (_) {
+    // Worker may already be closing.
+  }
+  try {
+    worker.terminate();
+  } catch (_) {
+    // Ignore terminate errors.
+  }
+}
+
+window.addEventListener("beforeunload", stopDossierEnrichmentWorker);
+window.addEventListener("pagehide", event => {
+  if (!event?.persisted) stopDossierEnrichmentWorker();
+});
 
 function buildNumericSorter(dossier, name, group) {
   const wrap = document.createElement("div");
@@ -353,13 +380,20 @@ function renderRunTopic(dossier, context) {
       cancelBtn.type = "button";
       cancelBtn.id = "topic-cancel-enrichment";
       cancelBtn.className = "topic-action secondary";
-      cancelBtn.textContent = "Pause enrichment";
+      cancelBtn.textContent = enrichmentCancelled ? "Enrichment paused" : "Pause enrichment";
+      cancelBtn.disabled = enrichmentCancelled;
       cancelBtn.addEventListener("click", async () => {
-        enrichmentCancelled = true;
+        stopDossierEnrichmentWorker();
         cancelBtn.disabled = true;
         cancelBtn.textContent = "Enrichment paused";
+        const bibStatus = dossierEl("topic-bibliometrics-status");
+        if (bibStatus) bibStatus.textContent = "Enrichment paused by user. Saved progress is preserved in the database.";
         try {
-          await fetch(`/api/research/intelligence/runs/${encodeURIComponent(context.run)}/cancel-enrichment`, { method: "POST" });
+          await fetch(`/api/research/intelligence/runs/${encodeURIComponent(context.run)}/cancel-enrichment`, {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "X-Requested-With": "fetch" },
+          });
         } catch (_) { /* Local pause remains active. */ }
       });
       actions.append(cancelBtn);
@@ -369,8 +403,8 @@ function renderRunTopic(dossier, context) {
   const papersLink = dossierEl("topic-papers-link");
   if (papersLink) papersLink.href = papersUrl;
 
-  if (context.run && typeof prepareResearchExcelLink === "function") {
-    void prepareResearchExcelLink(excelLink, xlsx, `archipelago-research-${context.run.slice(0, 8)}-bibliometrics.xlsx`, statusEl);
+  if (context.run && typeof bindResearchExcelButton === "function") {
+    bindResearchExcelButton(excelLink, xlsx, `archipelago-research-${context.run.slice(0, 8)}-bibliometrics.xlsx`, statusEl);
   }
   
   const stats = dossierEl("topic-stats");
@@ -638,40 +672,144 @@ window.addEventListener("load", async () => {
   }
 });
 
-async function enrichInventories(run) {
-  enrichmentCancelled = false;
-  const status = dossierEl("topic-bibliometrics-status");
-  const endpoint = `/api/research/intelligence/runs/${encodeURIComponent(run)}/inventory-step?steps=4`;
-  for (let step = 0; step < 40; step++) {
+async function refreshTopicDossier(run) {
+  try {
+    const refreshed = await fetch(`/api/research/intelligence/runs/${encodeURIComponent(run)}/dossier`, { cache: "no-store" });
+    if (refreshed.ok) renderRunTopic(await refreshed.json(), { run });
+  } catch (_) {
+    // Keep existing dossier rendered if background refresh transiently fails.
+  }
+}
+
+function updateDossierEnrichmentProgress(status, progress) {
+  if (!status || !progress) return;
+  status.textContent = `Enriching ${progress.kind || "bibliometrics"}: ${progress.works_fetched ?? 0}/${progress.expected_count ?? "?"} works for ${progress.entity_id || "run"}; ${progress.completed ?? 0}/${progress.total ?? 0} inventories complete. Unavailable values stay labelled.`;
+}
+
+function updateDossierEnrichmentDone(status, progress) {
+  if (!status) return;
+  status.textContent = `Bibliometric enrichment finished: ${progress?.completed ?? 0}/${progress?.total ?? 0} complete${progress?.bulk_required ? `; ${progress.bulk_required} requires bulk data` : ""}${progress?.partial ? `; ${progress.partial} partial` : ""}. Refreshing metrics…`;
+}
+
+function updateDossierEnrichmentPaused(status, reason) {
+  if (!status) return;
+  if (reason === "budget_exhausted" || reason === "BUDGET_EXHAUSTED") {
+    status.textContent = "Daily provider budget reached. Enrichment paused safely without extra cost; saved progress will resume tomorrow.";
+  } else if (reason === "cancelled") {
+    status.textContent = "Enrichment paused by user. Saved progress is preserved in the database.";
+  } else if (reason === "PROVIDER_UNAVAILABLE") {
+    status.textContent = "Provider temporarily unavailable. Saved progress will resume on your next visit.";
+  } else {
+    status.textContent = "Inventory enrichment paused after this batch. Progress is saved and will resume when the topic is opened again.";
+  }
+}
+
+async function enrichInventoriesFallback(run, status) {
+  const endpoint = `/api/research/intelligence/runs/${encodeURIComponent(run)}/inventory-step?steps=${DOSSIER_ENRICHMENT_STEPS_PER_BATCH}`;
+  for (let step = 0; step < DOSSIER_ENRICHMENT_MAX_STEPS; step++) {
     if (enrichmentCancelled) {
-      if (status) status.textContent = "Enrichment paused by user. Saved progress is preserved in the database.";
+      updateDossierEnrichmentPaused(status, "cancelled");
       return;
     }
     try {
-      const response = await fetch(endpoint, { method: "POST", cache: "no-store" });
+      const response = await fetch(endpoint, {
+        method: "POST",
+        cache: "no-store",
+        credentials: "same-origin",
+        headers: { "X-Requested-With": "fetch" },
+      });
       if (!response.ok) throw new Error(`Inventory service returned ${response.status}`);
       const progress = await response.json();
       if (progress.status === "budget_exhausted" || progress.status === "BUDGET_EXHAUSTED") {
-        if (status) status.textContent = "Daily provider budget reached. Enrichment paused safely without extra cost; saved progress will resume tomorrow.";
+        updateDossierEnrichmentPaused(status, progress.status);
         return;
       }
       if (progress.status === "complete") {
-        if (status) status.textContent = `Bibliometric enrichment finished: ${progress.completed}/${progress.total} complete${progress.bulk_required ? `; ${progress.bulk_required} requires bulk data` : ""}${progress.partial ? `; ${progress.partial} partial` : ""}. Refreshing metrics…`;
-        const refreshed = await fetch(`/api/research/intelligence/runs/${encodeURIComponent(run)}/dossier`, { cache: "no-store" });
-        if (refreshed.ok) renderRunTopic(await refreshed.json(), { run });
+        updateDossierEnrichmentDone(status, progress);
+        await refreshTopicDossier(run);
         return;
       }
-      if (status) status.textContent = `Enriching ${progress.kind || "bibliometrics"}: ${progress.works_fetched ?? 0}/${progress.expected_count ?? "?"} works for ${progress.entity_id || "run"}; ${progress.completed ?? 0}/${progress.total ?? 0} inventories complete. Unavailable values stay labelled.`;
-      if (step % 2 === 1) {
-        const refreshed = await fetch(`/api/research/intelligence/runs/${encodeURIComponent(run)}/dossier`, { cache: "no-store" });
-        if (refreshed.ok) renderRunTopic(await refreshed.json(), { run });
+      updateDossierEnrichmentProgress(status, progress);
+      if ((step + 1) % DOSSIER_ENRICHMENT_REFRESH_EVERY === 0) {
+        await refreshTopicDossier(run);
       }
-      if (progress.status === "PROVIDER_UNAVAILABLE") return;
+      if (progress.status === "PROVIDER_UNAVAILABLE") {
+        updateDossierEnrichmentPaused(status, progress.status);
+        return;
+      }
       if (progress.status === "BULK_REQUIRED" || progress.status === "PARTIAL") continue;
     } catch (error) {
       if (status) status.textContent = `Inventory enrichment paused: ${error.message}. Saved progress will resume on your next visit.`;
       return;
     }
   }
-  if (status) status.textContent = "Inventory enrichment paused after this batch. Progress is saved and will resume when the topic is opened again.";
+  updateDossierEnrichmentPaused(status, "batch_limit");
+}
+
+function enrichInventories(run) {
+  stopDossierEnrichmentWorker();
+  enrichmentCancelled = false;
+  const status = dossierEl("topic-bibliometrics-status");
+  if (!run) return;
+
+  if (typeof Worker === "undefined") {
+    void enrichInventoriesFallback(run, status);
+    return;
+  }
+
+  let worker;
+  try {
+    worker = new Worker(DOSSIER_ENRICHMENT_WORKER_URL);
+  } catch (_) {
+    void enrichInventoriesFallback(run, status);
+    return;
+  }
+
+  dossierEnrichmentWorker = worker;
+
+  worker.onmessage = async event => {
+    const data = event?.data;
+    if (!data || data.runId !== run) return;
+    const currentStatus = dossierEl("topic-bibliometrics-status");
+
+    if (data.type === "progress") {
+      if (!enrichmentCancelled) updateDossierEnrichmentProgress(currentStatus, data.progress);
+      return;
+    }
+    if (data.type === "refresh") {
+      if (!enrichmentCancelled) await refreshTopicDossier(run);
+      return;
+    }
+    if (data.type === "done") {
+      stopDossierEnrichmentWorker();
+      enrichmentCancelled = false;
+      updateDossierEnrichmentDone(currentStatus, data.progress);
+      await refreshTopicDossier(run);
+      return;
+    }
+    if (data.type === "paused") {
+      stopDossierEnrichmentWorker();
+      updateDossierEnrichmentPaused(currentStatus, data.reason);
+      return;
+    }
+    if (data.type === "error") {
+      stopDossierEnrichmentWorker();
+      if (currentStatus) currentStatus.textContent = `Inventory enrichment paused: ${data.message}. Saved progress will resume on your next visit.`;
+    }
+  };
+
+  worker.onerror = () => {
+    if (dossierEnrichmentWorker !== worker) return;
+    stopDossierEnrichmentWorker();
+    const currentStatus = dossierEl("topic-bibliometrics-status");
+    if (currentStatus) currentStatus.textContent = "Inventory enrichment paused: worker error. Saved progress will resume on your next visit.";
+  };
+
+  worker.postMessage({
+    type: "start",
+    runId: run,
+    maxSteps: DOSSIER_ENRICHMENT_MAX_STEPS,
+    stepsPerBatch: DOSSIER_ENRICHMENT_STEPS_PER_BATCH,
+    refreshEvery: DOSSIER_ENRICHMENT_REFRESH_EVERY,
+  });
 }

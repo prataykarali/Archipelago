@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from copy import deepcopy
+from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import date
 from http import HTTPStatus
 import importlib.util
@@ -34,9 +34,20 @@ XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 MAX_IMPORT_CONTENT_CHARS = 500_000
 MAX_CELL_CHARS = 32000
 MAX_INVENTORY_STEPS = 24
-INVENTORY_STEP_BUDGET_SECONDS = 24.0
+INVENTORY_STEP_BUDGET_SECONDS = 10.0
+INVENTORY_STEP_WORKERS = 5
+OPENCITATIONS_STEP_MAX_PAPERS = 2
 EXPORT_INVENTORY_BUDGET_SECONDS = 12.0
 EXPORT_INVENTORY_MAX = 4
+_TERMINAL_STEP_STATUSES = frozenset(
+    {
+        "complete",
+        "BULK_REQUIRED",
+        "PROVIDER_UNAVAILABLE",
+        "BUDGET_EXHAUSTED",
+        "budget_exhausted",
+    }
+)
 _FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9_.\-]")
 
@@ -115,8 +126,7 @@ def _advance_before_export(run: dict[str, Any]) -> int:
 
 def _prepare_run_for_workbook(run: dict[str, Any]) -> dict[str, Any]:
     """Sanitize strings while preserving every paper in the saved run."""
-    prepared = deepcopy(run)
-    return cast(dict[str, Any], _sanitize_export_value(prepared))
+    return cast(dict[str, Any], _sanitize_export_value(run))
 
 
 def _resolve_principal(ctx: AppContext | None = None) -> dict[str, str] | None:
@@ -284,10 +294,9 @@ def register(app: Flask, _ctx: AppContext) -> None:
         store = hosted_store()
         principal = _resolve_principal(_ctx)
         owner = str(principal["id"]) if principal and principal.get("id") else None
-        for summary in store.list_runs(owner):
-            run = store.get_run(str(summary["run_id"]), owner)
-            if run and run.get("client_request_id") == str(request_id):
-                return jsonify({"status": "completed", "run_id": summary["run_id"]})
+        run_id = store.find_run_id_by_client_request_id(owner, str(request_id))
+        if run_id:
+            return jsonify({"status": "completed", "run_id": run_id})
         return jsonify({"status": "pending"})
 
     @app.get("/api/research/intelligence/runs/<uuid:run_id>")  # type: ignore[misc]
@@ -336,8 +345,9 @@ def register(app: Flask, _ctx: AppContext) -> None:
         slug = re.sub(r"[^a-z0-9]+", "-", topic.casefold()).strip("-")[:48] or "research"
         date_str = _SAFE_FILENAME_RE.sub("_", str(run.get("retrieved_at") or "")[:10] or "export")
         safe_name = _SAFE_FILENAME_RE.sub("_", f"archipelago-{slug}-{date_str}-{mode}.xlsx")
-        advanced = _advance_before_export(run)
-        stream = workbook.build_workbook(_prepare_run_for_workbook(hydrate_run(run)), mode=mode)
+        advanced = _advance_before_export(run) if request.args.get("warm") == "1" else 0
+        hydrated = hydrate_run(run)
+        stream = workbook.build_workbook(_prepare_run_for_workbook(hydrated), mode=mode)
         response = send_file(
             stream,
             mimetype=XLSX_MIME,
@@ -407,6 +417,7 @@ def register(app: Flask, _ctx: AppContext) -> None:
             advance_inventory,
             advance_opencitations,
             advance_semantic_scholar,
+            load_states,
         )
         from archipelago.scholarly.intelligence.supplementary_enrichment import (
             advance_paper_extras,
@@ -422,23 +433,52 @@ def register(app: Flask, _ctx: AppContext) -> None:
             run = _run(run_id)
             if not run:
                 return jsonify({"error": "not_found"}), 404
-            venue_agg = advance_venue_aggregates(run)
-            paper_extras = advance_paper_extras(run)
-            s2_res = advance_semantic_scholar(run) if time.monotonic() < deadline else {"status": "deferred"}
-            oc_res = advance_opencitations(run, max_papers=2) if time.monotonic() < deadline else {"status": "deferred"}
-            for _ in range(steps):
-                if time.monotonic() >= deadline:
-                    break
-                result = advance_inventory(run, kinds={"author"})
-                processed += 1
-                if result.get("status") in {
-                    "complete",
-                    "BULK_REQUIRED",
-                    "PROVIDER_UNAVAILABLE",
-                    "BUDGET_EXHAUSTED",
-                    "budget_exhausted",
-                }:
-                    break
+
+            def _run_author_inventory() -> tuple[dict[str, Any], int]:
+                preloaded = load_states(run)
+                step_result: dict[str, Any] = {"status": "idle"}
+                count = 0
+                for _ in range(steps):
+                    if time.monotonic() >= deadline:
+                        break
+                    step_result = advance_inventory(
+                        run,
+                        kinds={"author"},
+                        preloaded_states=preloaded,
+                    )
+                    count += 1
+                    if step_result.get("status") in _TERMINAL_STEP_STATUSES:
+                        break
+                return step_result, count
+
+            executor = ThreadPoolExecutor(max_workers=INVENTORY_STEP_WORKERS)
+            futures = {
+                "venue_aggregates": executor.submit(advance_venue_aggregates, run),
+                "paper_extras": executor.submit(advance_paper_extras, run),
+                "semantic_scholar": executor.submit(advance_semantic_scholar, run),
+                "opencitations": executor.submit(
+                    advance_opencitations, run, max_papers=OPENCITATIONS_STEP_MAX_PAPERS
+                ),
+                "author": executor.submit(_run_author_inventory),
+            }
+            done, _not_done = wait(futures.values(), timeout=max(0.0, deadline - time.monotonic()))
+            executor.shutdown(wait=False, cancel_futures=True)
+
+            def _resolve(name: str, default: Any) -> Any:
+                fut = futures[name]
+                if fut not in done:
+                    return default
+                try:
+                    return fut.result()
+                except (OSError, RuntimeError, ValueError):
+                    LOGGER.exception("Inventory step task %s unavailable", name)
+                    return {"status": "unavailable"} if name != "author" else ({"status": "unavailable"}, 0)
+
+            venue_agg = _resolve("venue_aggregates", {"status": "deferred"})
+            paper_extras = _resolve("paper_extras", {"status": "deferred"})
+            s2_res = _resolve("semantic_scholar", {"status": "deferred"})
+            oc_res = _resolve("opencitations", {"status": "deferred"})
+            result, processed = _resolve("author", ({"status": "deferred"}, 0))
         except (OSError, RuntimeError):
             LOGGER.exception("Research inventory cache unavailable")
             return jsonify({"error": "inventory_cache_unavailable"}), 503
@@ -461,12 +501,9 @@ def register(app: Flask, _ctx: AppContext) -> None:
         """Return aligned topic and paper details for the run."""
         from archipelago.scholarly.intelligence.inventory_enrichment import hydrate_run
         from archipelago.scholarly.intelligence.run_dossier import build_run_dossier
-        from archipelago.scholarly.intelligence.storage import hosted_store
 
         try:
             run = _run(run_id)
-            if not run:
-                run = hosted_store().get_run(str(run_id), manager=True)
         except (OSError, RuntimeError):
             LOGGER.exception("Research dossier read unavailable")
             return jsonify({"error": "research_storage_unavailable"}), 503

@@ -2,16 +2,21 @@
 
 from __future__ import annotations
 
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor, wait
+from datetime import UTC, datetime
+import logging
 from typing import Any
 
 from archipelago.scholarly.discovery.canonicalizer import Canonicalizer
-from archipelago.scholarly.discovery.live_sources import LiveResearchSources
+from archipelago.scholarly.discovery.live_sources import LiveResearchSources, SourceResponse
 from archipelago.scholarly.discovery.provider_selector import select_providers
 from archipelago.scholarly.pipeline.relevance import relevance_score
 
+logger = logging.getLogger(__name__)
+
 RESEARCH_SOURCES = ("openalex", "crossref", "arxiv", "semantic_scholar")
 MAX_CONCURRENT_PROVIDERS = 4
+DISCOVERY_WALL_BUDGET_SECONDS = 8.0
 
 
 class DiscoveryOrchestrator:
@@ -34,12 +39,43 @@ class DiscoveryOrchestrator:
             query, explicit_sources=explicit_sources, resolved_domain=resolved_domain
         )
         active = plan["selected"] or list(RESEARCH_SOURCES)
-        with ThreadPoolExecutor(max_workers=min(len(active), MAX_CONCURRENT_PROVIDERS)) as executor:
-            futures = [
-                executor.submit(self.sources.search, source, query, limit_per_source)
-                for source in active
-            ]
-            responses = [future.result() for future in futures]
+        requested_at = datetime.now(UTC).isoformat()
+        executor = ThreadPoolExecutor(max_workers=min(len(active), MAX_CONCURRENT_PROVIDERS))
+        future_to_source: dict[Future[SourceResponse], str] = {
+            executor.submit(self.sources.search, source, query, limit_per_source): source
+            for source in active
+        }
+        try:
+            done, not_done = wait(future_to_source, timeout=DISCOVERY_WALL_BUDGET_SECONDS)
+            responses: list[SourceResponse] = []
+            for future, source in future_to_source.items():
+                if future in done:
+                    try:
+                        responses.append(future.result())
+                    except Exception as exc:
+                        logger.exception("Discovery provider %s failed unexpectedly", source)
+                        responses.append(
+                            SourceResponse(
+                                source=source,
+                                requested_at=requested_at,
+                                status="request_failed",
+                                error=type(exc).__name__,
+                                rate_limited=False,
+                            )
+                        )
+                elif future in not_done:
+                    future.cancel()
+                    responses.append(
+                        SourceResponse(
+                            source=source,
+                            requested_at=requested_at,
+                            status="timeout_partial",
+                            error="discovery_wall_budget_exceeded",
+                            rate_limited=False,
+                        )
+                    )
+        finally:
+            executor.shutdown(wait=False, cancel_futures=True)
         raw = [item for response in responses for item in response.records]
         candidates = self.canonicalizer.canonicalize_candidates(raw)
         candidates.sort(key=lambda item: -relevance_score(item, query)[0])

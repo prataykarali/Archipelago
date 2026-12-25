@@ -5,6 +5,7 @@ let activeRunId = null;
 const S5_STATE_KEY = 'archipelago_research_state_v2';
 const S5_PENDING_KEY = 'archipelago_research_pending_v2';
 const SEARCH_RECOVERY_INTERVAL_MS = 3000;
+const SEARCH_RECOVERY_MAX_BACKOFF_MS = 30000;
 const SEARCH_RECOVERY_WINDOW_MS = 360000;
 const SEARCH_PROGRESS_TICK_MS = 1000;
 const SEARCH_SLOW_NOTICE_MS = 25000;
@@ -32,6 +33,7 @@ function validRunId(value) {
 
 let progressTimer = null;
 let recoveryTimer = null;
+let recoveryBackoffMs = SEARCH_RECOVERY_INTERVAL_MS;
 let isUnloading = false;
 let recentRunsInFlight = null;
 let lastRecentRunsAt = 0;
@@ -87,16 +89,13 @@ function startSearchProgress() {
 
 async function recoverPendingSearch() {
   if (isUnloading) return;
-  if (typeof document !== 'undefined' && document.hidden) {
-    recoveryTimer = setTimeout(recoverPendingSearch, SEARCH_RECOVERY_INTERVAL_MS);
-    return;
-  }
   const pending = pendingSearch();
   if (!pending?.request_id) return;
   const status = s5('intelligence-status');
   const submit = s5('intelligence-form')?.querySelector('button[type="submit"]');
   if (Date.now() - pending.started_at > SEARCH_RECOVERY_WINDOW_MS) {
     clearPendingSearch();
+    recoveryBackoffMs = SEARCH_RECOVERY_INTERVAL_MS;
     if (status) status.textContent = 'The search did not finish. Please retry.';
     return;
   }
@@ -107,6 +106,7 @@ async function recoverPendingSearch() {
     const job = await s5Json(`/api/research/intelligence/search-status/${pending.request_id}`, {
       headers: { 'X-Background-Poll': '1' },
     });
+    recoveryBackoffMs = SEARCH_RECOVERY_INTERVAL_MS;
     if (job.status === 'completed') {
       if (!validRunId(job.run_id)) {
         clearPendingSearch();
@@ -114,7 +114,6 @@ async function recoverPendingSearch() {
         if (submit) submit.disabled = false;
         return;
       }
-      await s5Json(`/api/research/intelligence/runs/${job.run_id}`);
       activeRunId = job.run_id;
       saveResearchState();
       clearPendingSearch();
@@ -127,10 +126,11 @@ async function recoverPendingSearch() {
       if (submit) submit.disabled = false;
       return;
     }
+    recoveryBackoffMs = Math.min(recoveryBackoffMs * 2, SEARCH_RECOVERY_MAX_BACKOFF_MS);
     if (status) status.textContent = `Checking search progress: ${error.message}`;
   }
   if (!isUnloading) {
-    recoveryTimer = setTimeout(recoverPendingSearch, SEARCH_RECOVERY_INTERVAL_MS);
+    recoveryTimer = setTimeout(recoverPendingSearch, recoveryBackoffMs);
   }
 }
 
@@ -241,12 +241,14 @@ function renderRun(run, dossier = null, dossierError = null, prepareExport = fal
   s5('retrieved-at').textContent = `Retrieved ${run.retrieved_at} · ${paperRows.length} source-linked papers · Provider retrieval order is preserved.`;
   s5('provider-status').textContent = (run.sources || []).map(source => `${source.source}: ${source.status} (${source.record_count})`).join(' · ') + (dossierError ? ' · Detailed bibliometrics are temporarily unavailable; saved paper records are shown.' : '');
   const excelLink = s5('excel-link');
-  if (prepareExport) void prepareResearchExcelLink(
-    excelLink,
-    `/api/research/intelligence/runs/${encodeURIComponent(activeRunId)}/xlsx?mode=standard`,
-    `archipelago-research-${activeRunId.slice(0, 8)}-bibliometrics.xlsx`,
-    s5('provider-status')
-  );
+  if (excelLink && effectiveRunId && typeof bindResearchExcelButton === 'function') {
+    bindResearchExcelButton(
+      excelLink,
+      `/api/research/intelligence/runs/${encodeURIComponent(effectiveRunId)}/xlsx?mode=standard`,
+      `archipelago-research-${effectiveRunId.slice(0, 8)}-bibliometrics.xlsx`,
+      s5('provider-status')
+    );
+  }
   const list = s5('paper-results');
   list.replaceChildren();
   const authorsById = new Map((run.author_observations || []).map(author => [author.id, author]));
@@ -348,7 +350,7 @@ function renderRun(run, dossier = null, dossierError = null, prepareExport = fal
 
 function showRun(run) {
   const runId = activeRunId;
-  renderRun(run, null, null, true);
+  renderRun(run, null, null, false);
   void s5Json(`/api/research/intelligence/runs/${encodeURIComponent(runId)}/dossier`)
     .then(dossier => {
       if (activeRunId !== runId) return;

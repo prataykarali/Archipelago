@@ -10,14 +10,16 @@ from typing import Any
 import requests
 
 from .budget_guard import reserve_budget
+from .http_pool import bulk_upsert_cache, pooled_session
 
 MAX_OPENCITATIONS_BYTES = 5_000_000
 S2_BATCH_SIZE = 100
 OC_MAX_PER_STEP = 5
 HTTP_TIMEOUT_S2 = 20
 HTTP_TIMEOUT_OC = 15
-CACHE_READ_LIMIT = 100
+CACHE_READ_LIMIT = 200
 CACHE_TIMEOUT = 10
+S2_TERMINAL_STATUSES = frozenset({"COMPLETE", "NOT_FOUND", "IDENTITY_MISMATCH"})
 
 
 def _opencitations_dois(run: dict[str, Any]) -> list[str]:
@@ -45,7 +47,7 @@ def _load_doi_cache(
         return {}
     url, key = creds
     keys = [_cache_key(kind, doi) for doi in dois]
-    response = (session or requests.Session()).get(
+    response = (session or pooled_session()).get(
         f"{url}/rest/v1/{CACHE_TABLE}",
         headers=_cache_headers(key),
         params={
@@ -91,16 +93,15 @@ def advance_semantic_scholar(
     run: dict[str, Any], session: requests.Session | None = None
 ) -> dict[str, Any]:
     """Retry unresolved DOI IDs through the official 500-ID batch API."""
-    from .inventory_enrichment import _save_state
+    from .inventory_enrichment import CACHE_TABLE, _cache_headers, _credentials, build_cache_row
 
-    client = session or requests.Session()
+    client = session or pooled_session()
     target_dois = _opencitations_dois(run)
     states = load_semantic_scholar_states(run, client)
     pending = [
         doi
         for doi in target_dois
-        if (states.get(doi) or {}).get("status")
-        not in {"COMPLETE", "NOT_FOUND", "IDENTITY_MISMATCH"}
+        if (states.get(doi) or {}).get("status") not in S2_TERMINAL_STATUSES
     ]
     if not pending:
         return {
@@ -145,6 +146,7 @@ def advance_semantic_scholar(
             "completed": len(states),
             "total": len(target_dois),
         }
+    rows_to_save: list[dict[str, Any]] = []
     for doi, item in zip(pending[:S2_BATCH_SIZE], items, strict=True):
         state: dict[str, Any] = {
             "provider": "semantic_scholar",
@@ -173,14 +175,20 @@ def advance_semantic_scholar(
                 )
         else:
             state["status"] = "NOT_FOUND"
-        _save_state("paper_s2", doi, state, client)
+        rows_to_save.append(build_cache_row("paper_s2", doi, state))
         states[doi] = state
+    if rows_to_save:
+        creds = _credentials()
+        if not creds:
+            raise RuntimeError("metric_cache_not_configured")
+        bulk_upsert_cache(creds[0], _cache_headers(creds[1]), CACHE_TABLE, rows_to_save, session=client)
+    completed = sum(
+        (states.get(doi) or {}).get("status") in S2_TERMINAL_STATUSES
+        for doi in target_dois
+    )
     return {
-        "status": "pending",
-        "completed": sum(
-            state.get("status") in {"COMPLETE", "NOT_FOUND", "IDENTITY_MISMATCH"}
-            for state in states.values()
-        ),
+        "status": "complete" if completed == len(target_dois) else "pending",
+        "completed": completed,
         "total": len(target_dois),
     }
 
@@ -191,9 +199,9 @@ def advance_opencitations(
     max_papers: int = 3,
 ) -> dict[str, Any]:
     """Fetch bounded incoming edges; do not mix OpenCitations counts with OpenAlex."""
-    from .inventory_enrichment import _save_state
+    from .inventory_enrichment import CACHE_TABLE, _cache_headers, _credentials, build_cache_row
 
-    client = session or requests.Session()
+    client = session or pooled_session()
     dois = _opencitations_dois(run)
     states = load_opencitations_states(run, client)
     pending = [
@@ -208,79 +216,104 @@ def advance_opencitations(
             "total": len(dois),
         }
     processed = 0
-    for doi in pending[: max(1, min(max_papers, OC_MAX_PER_STEP))]:
-        allowed, _budget = reserve_budget("opencitations", cost=1, session=client)
-        if not allowed:
-            return {
-                "status": "budget_exhausted",
-                "completed": len(states),
-                "total": len(dois),
-                "processed": processed,
-            }
-        state: dict[str, Any] = {
-            "provider": "opencitations",
-            "doi": doi,
-            "retrieved_at": datetime.now(UTC).isoformat(),
-        }
-        try:
-            response = client.get(
-                f"https://api.opencitations.net/index/v2/citations/doi:{doi}",
-                headers={"Accept": "application/json"},
-                timeout=HTTP_TIMEOUT_OC,
-            )
-            state["http_status"] = response.status_code
-            if len(response.content) > MAX_OPENCITATIONS_BYTES:
-                state["status"] = "BULK_REQUIRED"
-                state["reason"] = "opencitations_payload_exceeds_serverless_limit"
-                _save_state("paper_oc", doi, state, client)
-                states[doi] = state
-                processed += 1
-                continue
-            state["response_sha256"] = hashlib.sha256(response.content).hexdigest()
-            if response.status_code == 429:
+    rows_to_save: list[dict[str, Any]] = []
+    try:
+        for doi in pending[: max(1, min(max_papers, OC_MAX_PER_STEP))]:
+            allowed, _budget = reserve_budget("opencitations", cost=1, session=client)
+            if not allowed:
                 return {
-                    "status": "rate_limited",
+                    "status": "budget_exhausted",
                     "completed": len(states),
                     "total": len(dois),
                     "processed": processed,
                 }
-            if response.status_code == 404:
-                state["status"] = "NOT_FOUND"
-            else:
-                response.raise_for_status()
-                edges = response.json()
-                if not isinstance(edges, list):
-                    raise ValueError("invalid_opencitations_response")
-                classes = [
-                    str(edge.get("author_sc") or "").lower()
-                    for edge in edges
-                    if isinstance(edge, dict)
-                ]
-                state.update(
-                    {
-                        "status": "COMPLETE",
-                        "incoming_citation_count": len(edges),
-                        "author_self_count": classes.count("yes"),
-                        "author_nonself_count": classes.count("no"),
-                        "classification_complete": len(classes) == len(edges)
-                        and all(value in {"yes", "no"} for value in classes),
-                        "scope": "OpenCitations indexed incoming edges only",
-                    }
-                )
-        except (requests.RequestException, ValueError) as exc:
-            return {
-                "status": "provider_unavailable",
-                "error": type(exc).__name__,
-                "completed": len(states),
-                "total": len(dois),
-                "processed": processed,
+            state: dict[str, Any] = {
+                "provider": "opencitations",
+                "doi": doi,
+                "retrieved_at": datetime.now(UTC).isoformat(),
             }
-        _save_state("paper_oc", doi, state, client)
-        states[doi] = state
-        processed += 1
+            try:
+                from urllib.parse import quote
+
+                if not doi.startswith("10.") or any(ch in doi for ch in ("..", "?", "#")):
+                    state["status"] = "NOT_FOUND"
+                    rows_to_save.append(build_cache_row("paper_oc", doi, state))
+                    states[doi] = state
+                    processed += 1
+                    continue
+                response = client.get(
+                    f"https://api.opencitations.net/index/v2/citations/doi:{quote(doi, safe='')}",
+                    headers={"Accept": "application/json"},
+                    timeout=HTTP_TIMEOUT_OC,
+                )
+                state["http_status"] = response.status_code
+                if len(response.content) > MAX_OPENCITATIONS_BYTES:
+                    state["status"] = "BULK_REQUIRED"
+                    state["reason"] = "opencitations_payload_exceeds_serverless_limit"
+                    rows_to_save.append(build_cache_row("paper_oc", doi, state))
+                    states[doi] = state
+                    processed += 1
+                    continue
+                state["response_sha256"] = hashlib.sha256(response.content).hexdigest()
+                if response.status_code == 429:
+                    return {
+                        "status": "rate_limited",
+                        "completed": len(states),
+                        "total": len(dois),
+                        "processed": processed,
+                    }
+                if response.status_code == 404:
+                    state["status"] = "NOT_FOUND"
+                else:
+                    response.raise_for_status()
+                    edges = response.json()
+                    if not isinstance(edges, list):
+                        raise ValueError("invalid_opencitations_response")
+                    classes = [
+                        str(edge.get("author_sc") or "").lower()
+                        for edge in edges
+                        if isinstance(edge, dict)
+                    ]
+                    state.update(
+                        {
+                            "status": "COMPLETE",
+                            "incoming_citation_count": len(edges),
+                            "author_self_count": classes.count("yes"),
+                            "author_nonself_count": classes.count("no"),
+                            "classification_complete": len(classes) == len(edges)
+                            and all(value in {"yes", "no"} for value in classes),
+                            "scope": "OpenCitations indexed incoming edges only",
+                        }
+                    )
+            except (requests.RequestException, ValueError) as exc:
+                return {
+                    "status": "provider_unavailable",
+                    "error": type(exc).__name__,
+                    "completed": len(states),
+                    "total": len(dois),
+                    "processed": processed,
+                }
+            rows_to_save.append(build_cache_row("paper_oc", doi, state))
+            states[doi] = state
+            processed += 1
+    finally:
+        if rows_to_save:
+            try:
+                creds = _credentials()
+                if creds:
+                    bulk_upsert_cache(
+                        creds[0],
+                        _cache_headers(creds[1]),
+                        CACHE_TABLE,
+                        rows_to_save,
+                        session=client,
+                    )
+            except (RuntimeError, requests.RequestException, ValueError):
+                pass
+    terminal_oc = {"COMPLETE", "NOT_FOUND", "BULK_REQUIRED"}
     return {
         "status": "pending",
-        "completed": sum(state.get("status") == "COMPLETE" for state in states.values()),
+        "completed": sum(state.get("status") in terminal_oc for state in states.values()),
         "total": len(dois),
         "processed": processed,
     }

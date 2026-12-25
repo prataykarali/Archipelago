@@ -1,20 +1,37 @@
 "use strict";
 
-const preparedResearchExports = new WeakMap();
-const activeResearchControllers = new WeakMap();
+const boundResearchExcelLinks = new WeakSet();
+const boundResearchExcelConfigs = new WeakMap();
 const trackedExportControllers = new Set();
 const trackedExportUrls = new Set();
 const RESEARCH_EXPORT_SCHEMA = "bibliometric83.v2";
+const EXPORT_REVOKE_DELAY_MS = 10000;
+let activeExcelDownloadController = null;
 
 function revokeResearchExportUrl(url) {
   if (!url) return;
   trackedExportUrls.delete(url);
-  try { URL.revokeObjectURL(url); } catch (_) {}
+  try {
+    URL.revokeObjectURL(url);
+  } catch (_) {}
+}
+
+function abortActiveResearchExport() {
+  if (!activeExcelDownloadController) return;
+  const controller = activeExcelDownloadController;
+  activeExcelDownloadController = null;
+  trackedExportControllers.delete(controller);
+  try {
+    controller.abort();
+  } catch (_) {}
 }
 
 function cleanupResearchExports() {
+  abortActiveResearchExport();
   for (const controller of Array.from(trackedExportControllers)) {
-    try { controller.abort(); } catch (_) {}
+    try {
+      controller.abort();
+    } catch (_) {}
   }
   trackedExportControllers.clear();
   for (const url of Array.from(trackedExportUrls)) {
@@ -25,32 +42,35 @@ function cleanupResearchExports() {
 window.addEventListener("pagehide", cleanupResearchExports);
 window.addEventListener("beforeunload", cleanupResearchExports);
 
-async function prepareResearchExcelLink(link, endpoint, filename, status) {
-  if (!link || !endpoint) return;
-  const prevController = activeResearchControllers.get(link);
-  if (prevController) {
-    try { prevController.abort(); } catch (_) {}
-    trackedExportControllers.delete(prevController);
-  }
-  const previous = preparedResearchExports.get(link);
-  if (previous) revokeResearchExportUrl(previous);
-  preparedResearchExports.delete(link);
+function triggerBlobDownload(url, filename) {
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename || "archipelago-research-bibliometrics.xlsx";
+  anchor.style.display = "none";
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+}
+
+async function downloadResearchExcel(link) {
+  const config = boundResearchExcelConfigs.get(link);
+  if (!link || !config?.endpoint) return;
+
+  abortActiveResearchExport();
+  const controller = new AbortController();
+  activeExcelDownloadController = controller;
+  trackedExportControllers.add(controller);
 
   const generation = String(Number(link.dataset.exportGeneration || 0) + 1);
   link.dataset.exportGeneration = generation;
-  link.href = "#";
-  link.removeAttribute("download");
+  const defaultLabel = link.dataset.defaultLabel || link.textContent || "Download paper data (Excel)";
+  link.dataset.defaultLabel = defaultLabel;
   link.setAttribute("aria-disabled", "true");
   link.setAttribute("aria-busy", "true");
   link.textContent = "Preparing Excel…";
-  link.onclick = event => event.preventDefault();
-
-  const controller = new AbortController();
-  activeResearchControllers.set(link, controller);
-  trackedExportControllers.add(controller);
 
   try {
-    const response = await fetch(endpoint, {
+    const response = await fetch(config.endpoint, {
       cache: "no-store",
       credentials: "same-origin",
       signal: controller.signal,
@@ -67,32 +87,49 @@ async function prepareResearchExcelLink(link, endpoint, filename, status) {
     if (signature[0] !== 0x50 || signature[1] !== 0x4b) {
       throw new Error("The export response was not an Excel workbook.");
     }
+    if (link.dataset.exportGeneration !== generation) return;
+
     const url = URL.createObjectURL(workbook);
-    if (link.dataset.exportGeneration !== generation) {
-      revokeResearchExportUrl(url);
+    trackedExportUrls.add(url);
+    triggerBlobDownload(url, config.filename);
+    setTimeout(() => revokeResearchExportUrl(url), EXPORT_REVOKE_DELAY_MS);
+    link.textContent = defaultLabel;
+  } catch (error) {
+    if (error?.name === "AbortError" || link.dataset.exportGeneration !== generation) {
+      if (link.dataset.exportGeneration === generation) link.textContent = defaultLabel;
       return;
     }
-    trackedExportUrls.add(url);
-    preparedResearchExports.set(link, url);
-    link.href = url;
-    link.download = filename;
-    link.removeAttribute("aria-disabled");
-    link.removeAttribute("aria-busy");
-    link.textContent = "Download paper data (Excel)";
-    link.onclick = null;
-  } catch (error) {
-    if (error?.name === "AbortError" || link.dataset.exportGeneration !== generation) return;
-    link.removeAttribute("aria-busy");
-    link.textContent = "Retry preparing Excel";
-    link.onclick = event => {
-      event.preventDefault();
-      void prepareResearchExcelLink(link, endpoint, filename, status);
-    };
-    if (status) status.textContent = error.message || "Could not prepare the Excel workbook.";
+    link.textContent = "Retry Excel download";
+    if (config.statusEl) {
+      config.statusEl.textContent = error.message || "Could not prepare the Excel workbook.";
+    }
   } finally {
     trackedExportControllers.delete(controller);
-    if (activeResearchControllers.get(link) === controller) {
-      activeResearchControllers.delete(link);
+    if (activeExcelDownloadController === controller) {
+      activeExcelDownloadController = null;
+    }
+    if (link.dataset.exportGeneration === generation) {
+      link.removeAttribute("aria-disabled");
+      link.removeAttribute("aria-busy");
     }
   }
+}
+
+function bindResearchExcelButton(link, url, filename, statusEl) {
+  if (!link || !url) return;
+  if (!link.dataset.defaultLabel) {
+    link.dataset.defaultLabel = link.textContent || "Download paper data (Excel)";
+  }
+  link.href = url;
+  boundResearchExcelConfigs.set(link, { endpoint: url, filename, statusEl });
+  if (boundResearchExcelLinks.has(link)) return;
+  boundResearchExcelLinks.add(link);
+  link.addEventListener("click", event => {
+    event.preventDefault();
+    void downloadResearchExcel(link);
+  });
+}
+
+function prepareResearchExcelLink(link, endpoint, filename, status) {
+  bindResearchExcelButton(link, endpoint, filename, status);
 }

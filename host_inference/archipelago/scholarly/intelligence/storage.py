@@ -4,11 +4,14 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 import json
+import logging
 import os
 from pathlib import Path
 import sqlite3
 from typing import TYPE_CHECKING, Any
 import uuid
+
+LOGGER = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
     from .postgres_storage import PostgresResearchStore
@@ -115,6 +118,53 @@ class ResearchStore:
             }
             for row in rows
         ]
+
+    def find_run_id_by_client_request_id(
+        self, owner_id: str | None, request_id: str
+    ) -> str | None:
+        """Locate a run ID matching client_request_id without parsing all run blobs."""
+        if not request_id:
+            return None
+        try:
+            with self._connect() as db:
+                if owner_id:
+                    row = db.execute(
+                        "SELECT id FROM runs "
+                        "WHERE owner = ? AND json_extract(payload, '$.client_request_id') = ? "
+                        "ORDER BY created_at DESC LIMIT 1",
+                        (owner_id, request_id),
+                    ).fetchone()
+                else:
+                    row = db.execute(
+                        "SELECT id FROM runs "
+                        "WHERE json_extract(payload, '$.client_request_id') = ? "
+                        "ORDER BY created_at DESC LIMIT 1",
+                        (request_id,),
+                    ).fetchone()
+            return str(row["id"]) if row else None
+        except sqlite3.Error:
+            LOGGER.warning("SQLite json_extract lookup unavailable; falling back to scan")
+            return self._scan_client_request_id(owner_id, request_id)
+
+    def _scan_client_request_id(self, owner_id: str | None, request_id: str) -> str | None:
+        with self._connect() as db:
+            if owner_id:
+                rows = db.execute(
+                    "SELECT id, payload FROM runs WHERE owner = ? ORDER BY created_at DESC LIMIT ?",
+                    (owner_id, MAX_LIST_ROWS),
+                ).fetchall()
+            else:
+                rows = db.execute(
+                    "SELECT id, payload FROM runs ORDER BY created_at DESC LIMIT ?",
+                    (MAX_LIST_ROWS,),
+                ).fetchall()
+        for row in rows:
+            try:
+                if json.loads(row["payload"]).get("client_request_id") == request_id:
+                    return str(row["id"])
+            except ValueError:
+                continue
+        return None
 
     def save_monitor(
         self, owner: str, options: dict[str, Any], cadence_hours: int = DEFAULT_CADENCE_HOURS

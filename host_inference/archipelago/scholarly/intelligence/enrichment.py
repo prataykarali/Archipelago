@@ -6,6 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 import os
 import re
+import threading
 import time
 from typing import Any
 
@@ -22,12 +23,15 @@ BATCH_SIZE = 50
 DEFAULT_AUTHOR_BATCHES = 4
 DEFAULT_TIMEOUT_SECONDS = 8
 MAX_RETRIES = 2
+VENUE_ISSN_WORKERS = 6
+DEFERRED_BACKGROUND_STATUS = "deferred_background"
 
 _AUTHOR_CACHE: dict[str, dict[str, Any]] = {}
 _S2_AUTHOR_CACHE: dict[str, dict[str, Any]] = {}
 _ORCID_CACHE: dict[str, dict[str, Any]] = {}
 _VENUE_CACHE: dict[str, dict[str, Any]] = {}
 _ISSN_SOURCE_CACHE: dict[str, str | None] = {}
+_ISSN_CACHE_LOCK = threading.Lock()
 
 
 def _get_json_with_retry(
@@ -254,6 +258,9 @@ def enrich_venues(
     client = session or requests.Session()
     by_id: dict[str, dict[str, Any]] = {}
     to_fetch: list[str] = []
+    paper_candidates: list[tuple[dict[str, Any], dict[str, Any], list[str]]] = []
+    missing_issns: list[str] = []
+    seen_missing: set[str] = set()
     for paper in papers:
         metadata = paper.get("source_metadata") or {}
         if metadata.get("venue_id"):
@@ -261,19 +268,58 @@ def enrich_venues(
         other_issns = metadata.get("venue_issn") or []
         if isinstance(other_issns, str):
             other_issns = [other_issns]
-        candidates = [metadata.get("venue_issn_l"), *other_issns]
-        for raw_issn in candidates:
+        valid_issns: list[str] = []
+        for raw_issn in [metadata.get("venue_issn_l"), *other_issns]:
             issn = str(raw_issn or "").strip().upper()
             if not ISSN_ID.fullmatch(issn):
                 continue
-            if issn not in _ISSN_SOURCE_CACHE:
+            valid_issns.append(issn)
+            with _ISSN_CACHE_LOCK:
+                is_cached = issn in _ISSN_SOURCE_CACHE
+            if not is_cached and issn not in seen_missing:
+                seen_missing.add(issn)
+                missing_issns.append(issn)
+        if valid_issns:
+            paper_candidates.append((paper, metadata, valid_issns))
+
+    if missing_issns:
+        use_worker_session = session is None or (
+            type(session) is requests.Session and "get" not in getattr(session, "__dict__", {})
+        )
+
+        def _lookup_issn(issn: str) -> tuple[str, str | None]:
+            if use_worker_session:
+                with requests.Session() as worker:
+                    result, _error = _get_json_with_retry(
+                        worker, f"https://api.openalex.org/sources/issn:{issn}"
+                    )
+            else:
                 result, _error = _get_json_with_retry(
                     client, f"https://api.openalex.org/sources/issn:{issn}"
                 )
-                returned_issns = [str(item).upper() for item in (result or {}).get("issn") or []]
-                matches = issn == str((result or {}).get("issn_l") or "").upper() or issn in returned_issns
-                _ISSN_SOURCE_CACHE[issn] = str(result.get("id")) if result and matches and SOURCE_ID.fullmatch(str(result.get("id") or "")) else None
-            resolved = _ISSN_SOURCE_CACHE[issn]
+            returned_issns = [str(item).upper() for item in (result or {}).get("issn") or []]
+            matches = (
+                issn == str((result or {}).get("issn_l") or "").upper()
+                or issn in returned_issns
+            )
+            resolved_id = (
+                str(result.get("id"))
+                if result and matches and SOURCE_ID.fullmatch(str(result.get("id") or ""))
+                else None
+            )
+            return issn, resolved_id
+
+        with ThreadPoolExecutor(
+            max_workers=min(VENUE_ISSN_WORKERS, len(missing_issns))
+        ) as issn_pool:
+            for issn, resolved_id in issn_pool.map(_lookup_issn, missing_issns):
+                with _ISSN_CACHE_LOCK:
+                    _ISSN_SOURCE_CACHE[issn] = resolved_id
+
+    for paper, metadata, valid_issns in paper_candidates:
+        for issn in valid_issns:
+            with _ISSN_CACHE_LOCK:
+                resolved = _ISSN_SOURCE_CACHE.get(issn)
             if resolved:
                 metadata["venue_id"] = resolved
                 metadata["venue_resolution_status"] = "verified_issn"
@@ -778,11 +824,14 @@ def enrich_papers_multi_provider(
     papers: list[dict[str, Any]],
     session: requests.Session | None = None,
     max_per_provider: int = 12,
+    fast_mode: bool = False,
 ) -> dict[str, Any]:
     """Perform bounded Stage-2 cross-provider enrichment for selected papers.
 
     Enriches DOIs / arXiv IDs across Crossref, OpenAlex (for non-OpenAlex papers),
     Semantic Scholar, OpenAIRE, arXiv, and DataCite without fabricating metrics.
+    When fast_mode is True, runs only batched OpenAlex and Semantic Scholar calls
+    and marks slower per-paper providers as deferred_background.
     """
     client = session or requests.Session()
     ttl = 900.0 if isinstance(client, requests.Session) else 0.0
@@ -908,81 +957,85 @@ def enrich_papers_multi_provider(
             )
 
     # 2. Crossref DOI enrichment for papers not yet from Crossref
-    cr_targets = [p for p in papers if p.get("doi") and not _has_prov(p, "crossref")][
-        :max_per_provider
-    ]
-    def _crossref_response(paper: dict[str, Any]) -> tuple[Any, str | None]:
-        # A Session must not be shared across worker threads. The reliability
-        # limiter is process-safe and still enforces the Crossref budget.
-        with requests.Session() as worker:
-            return reliability_client().get(
-                worker,
-                "crossref",
-                f"https://api.crossref.org/works/{paper['doi'].strip()}",
-                headers=headers,
-                timeout=DEFAULT_TIMEOUT_SECONDS,
-                ttl_seconds=ttl,
-                max_retries=1,
-            )
+    if fast_mode:
+        audit["crossref"]["status"] = DEFERRED_BACKGROUND_STATUS
+    else:
+        cr_targets = [p for p in papers if p.get("doi") and not _has_prov(p, "crossref")][
+            :max_per_provider
+        ]
 
-    with ThreadPoolExecutor(max_workers=min(4, max(1, len(cr_targets)))) as pool:
-        cr_responses = list(pool.map(_crossref_response, cr_targets))
-    for p, (resp, err) in zip(cr_targets, cr_responses, strict=True):
-        doi = p["doi"].strip()
-        audit["crossref"]["attempts"] += 1
-        now = datetime.now(UTC).isoformat()
-        if resp is not None and resp.ok:
-            msg = _safe_json(resp).get("message") or {}
-            meta = p.setdefault("source_metadata", {})
-            if not meta.get("publisher") and msg.get("publisher"):
-                meta["publisher"] = msg.get("publisher")
-                p["publisher"] = p.get("publisher") or msg.get("publisher")
-            if not meta.get("venue_issn") and msg.get("ISSN"):
-                meta["venue_issn"] = msg.get("ISSN")
-            if not meta.get("venue_provider"):
-                meta["venue_provider"] = "crossref"
-            if not p.get("venue") and msg.get("container-title"):
-                p["venue"] = msg["container-title"][0]
-            if not p.get("license") and msg.get("license"):
-                p["license"] = (msg["license"][0] or {}).get("URL")
-            if msg.get("funder"):
-                grants = list(p.get("grants") or [])
-                for f in msg["funder"]:
-                    if isinstance(f, dict) and f.get("name"):
-                        grants.append(
-                            {
-                                "funder_name": f.get("name"),
-                                "funder_id": f.get("DOI"),
-                                "award_id": "; ".join(f.get("award") or []) or None,
-                                "provider": "crossref",
-                            }
-                        )
-                p["grants"] = grants
-            if msg.get("reference") and not p.get("references"):
-                refs = [
-                    r.get("DOI") for r in msg["reference"] if isinstance(r, dict) and r.get("DOI")
-                ]
-                if refs:
-                    p["references"] = refs[:50]
-            if p.get("reference_count") is None and isinstance(msg.get("reference-count"), int):
-                p["reference_count"] = msg["reference-count"]
-            # Merge author ORCIDs from Crossref
-            cr_authors = msg.get("author") or []
-            for idx, ba in enumerate(p.get("authors") or []):
-                if idx < len(cr_authors) and not ba.get("orcid") and cr_authors[idx].get("ORCID"):
-                    ba["orcid"] = cr_authors[idx]["ORCID"]
-            _record_citation_obs(p, "crossref", msg.get("is-referenced-by-count"))
-            _attach_provenance(p, "crossref", doi, f"https://doi.org/{doi}", now)
-            audit["crossref"]["successes"] += 1
-            secondary_matches["crossref"] += 1
-        elif resp is None or resp.status_code != 404:
-            audit["crossref"]["failures"].append(
-                {
-                    "entity_id": p["paper_id"],
-                    "error": err
-                    or (f"HTTP {resp.status_code}" if resp is not None else "unavailable"),
-                }
-            )
+        def _crossref_response(paper: dict[str, Any]) -> tuple[Any, str | None]:
+            # A Session must not be shared across worker threads. The reliability
+            # limiter is process-safe and still enforces the Crossref budget.
+            with requests.Session() as worker:
+                return reliability_client().get(
+                    worker,
+                    "crossref",
+                    f"https://api.crossref.org/works/{paper['doi'].strip()}",
+                    headers=headers,
+                    timeout=DEFAULT_TIMEOUT_SECONDS,
+                    ttl_seconds=ttl,
+                    max_retries=1,
+                )
+
+        with ThreadPoolExecutor(max_workers=min(4, max(1, len(cr_targets)))) as pool:
+            cr_responses = list(pool.map(_crossref_response, cr_targets))
+        for p, (resp, err) in zip(cr_targets, cr_responses, strict=True):
+            doi = p["doi"].strip()
+            audit["crossref"]["attempts"] += 1
+            now = datetime.now(UTC).isoformat()
+            if resp is not None and resp.ok:
+                msg = _safe_json(resp).get("message") or {}
+                meta = p.setdefault("source_metadata", {})
+                if not meta.get("publisher") and msg.get("publisher"):
+                    meta["publisher"] = msg.get("publisher")
+                    p["publisher"] = p.get("publisher") or msg.get("publisher")
+                if not meta.get("venue_issn") and msg.get("ISSN"):
+                    meta["venue_issn"] = msg.get("ISSN")
+                if not meta.get("venue_provider"):
+                    meta["venue_provider"] = "crossref"
+                if not p.get("venue") and msg.get("container-title"):
+                    p["venue"] = msg["container-title"][0]
+                if not p.get("license") and msg.get("license"):
+                    p["license"] = (msg["license"][0] or {}).get("URL")
+                if msg.get("funder"):
+                    grants = list(p.get("grants") or [])
+                    for f in msg["funder"]:
+                        if isinstance(f, dict) and f.get("name"):
+                            grants.append(
+                                {
+                                    "funder_name": f.get("name"),
+                                    "funder_id": f.get("DOI"),
+                                    "award_id": "; ".join(f.get("award") or []) or None,
+                                    "provider": "crossref",
+                                }
+                            )
+                    p["grants"] = grants
+                if msg.get("reference") and not p.get("references"):
+                    refs = [
+                        r.get("DOI") for r in msg["reference"] if isinstance(r, dict) and r.get("DOI")
+                    ]
+                    if refs:
+                        p["references"] = refs[:50]
+                if p.get("reference_count") is None and isinstance(msg.get("reference-count"), int):
+                    p["reference_count"] = msg["reference-count"]
+                # Merge author ORCIDs from Crossref
+                cr_authors = msg.get("author") or []
+                for idx, ba in enumerate(p.get("authors") or []):
+                    if idx < len(cr_authors) and not ba.get("orcid") and cr_authors[idx].get("ORCID"):
+                        ba["orcid"] = cr_authors[idx]["ORCID"]
+                _record_citation_obs(p, "crossref", msg.get("is-referenced-by-count"))
+                _attach_provenance(p, "crossref", doi, f"https://doi.org/{doi}", now)
+                audit["crossref"]["successes"] += 1
+                secondary_matches["crossref"] += 1
+            elif resp is None or resp.status_code != 404:
+                audit["crossref"]["failures"].append(
+                    {
+                        "entity_id": p["paper_id"],
+                        "error": err
+                        or (f"HTTP {resp.status_code}" if resp is not None else "unavailable"),
+                    }
+                )
 
     # 3. Resolve all eligible identifiers in one Semantic Scholar batch.  A
     # response position is never treated as proof of identity: verify its DOI
@@ -1061,6 +1114,11 @@ def enrich_papers_multi_provider(
     audit["openaire"]["status"] = "detail_endpoint_unsupported_http_405"
 
     # 5. arXiv enrichment for papers with arxiv_id not yet carrying arXiv provenance
+    if fast_mode:
+        audit["arxiv"]["status"] = DEFERRED_BACKGROUND_STATUS
+        audit["datacite"]["status"] = DEFERRED_BACKGROUND_STATUS
+        return {"providers": audit, "secondary_matches": secondary_matches}
+
     arx_targets = [
         p
         for p in papers

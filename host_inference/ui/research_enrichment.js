@@ -1,36 +1,172 @@
 "use strict";
 
-// Continue bounded, saved enrichment as soon as the papers result page opens.
-async function enrichPapersRun(run, runId) {
-  const endpoint = `/api/research/intelligence/runs/${encodeURIComponent(runId)}/inventory-step?steps=4`;
-  for (let step = 0; step < 40 && activeRunId === runId && !isUnloading; step++) {
+const PAPERS_ENRICHMENT_WORKER_URL = "/research_enrichment_worker.js?v=20261225v1";
+const PAPERS_ENRICHMENT_MAX_STEPS = 40;
+const PAPERS_ENRICHMENT_STEPS_PER_BATCH = 4;
+const PAPERS_ENRICHMENT_REFRESH_EVERY = 4;
+const PAPERS_TERMINAL_STATUSES = new Set([
+  "complete",
+  "BULK_REQUIRED",
+  "PROVIDER_UNAVAILABLE",
+  "provider_unavailable",
+  "unavailable",
+  "rate_limited",
+  "BUDGET_EXHAUSTED",
+  "budget_exhausted",
+]);
+
+let papersEnrichmentWorker = null;
+let papersEnrichmentRunId = null;
+
+function stopPapersEnrichmentWorker() {
+  if (!papersEnrichmentWorker) {
+    papersEnrichmentRunId = null;
+    return;
+  }
+  const worker = papersEnrichmentWorker;
+  papersEnrichmentWorker = null;
+  papersEnrichmentRunId = null;
+  try {
+    worker.postMessage({ type: "stop" });
+  } catch (_) {
+    // Worker may already be closing.
+  }
+  try {
+    worker.terminate();
+  } catch (_) {
+    // Ignore terminate errors.
+  }
+}
+
+window.addEventListener("beforeunload", stopPapersEnrichmentWorker);
+window.addEventListener("pagehide", event => {
+  if (!event?.persisted) stopPapersEnrichmentWorker();
+});
+
+async function refreshPapersDossier(run, runId) {
+  const refreshed = await s5Json(`/api/research/intelligence/runs/${encodeURIComponent(runId)}/dossier`);
+  if (activeRunId !== runId || isUnloading) return;
+  renderRun(run, refreshed);
+}
+
+function setPapersEnrichmentStatus(message) {
+  const statusEl = s5("intelligence-status");
+  if (statusEl) statusEl.textContent = message;
+}
+
+async function enrichPapersFallback(run, runId) {
+  const endpoint = `/api/research/intelligence/runs/${encodeURIComponent(runId)}/inventory-step?steps=${PAPERS_ENRICHMENT_STEPS_PER_BATCH}`;
+  for (let step = 0; step < PAPERS_ENRICHMENT_MAX_STEPS && activeRunId === runId && !isUnloading; step += 1) {
     try {
-      const response = await fetch(endpoint, { method: 'POST', cache: 'no-store' });
+      const response = await fetch(endpoint, {
+        method: "POST",
+        cache: "no-store",
+        credentials: "same-origin",
+        headers: { "X-Requested-With": "fetch" },
+      });
       if (!response.ok) throw new Error(`Enrichment service returned ${response.status}`);
       const progress = await response.json();
       if (activeRunId !== runId || isUnloading) return;
-      const stopped = ['complete', 'PROVIDER_UNAVAILABLE', 'BUDGET_EXHAUSTED', 'budget_exhausted'].includes(progress.status);
-      if (step % 4 === 3 || stopped) {
-        const refreshed = await s5Json(`/api/research/intelligence/runs/${encodeURIComponent(runId)}/dossier`);
-        if (activeRunId !== runId || isUnloading) return;
-        renderRun(run, refreshed);
-        void prepareResearchExcelLink(
-          s5('excel-link'),
-          `/api/research/intelligence/runs/${encodeURIComponent(runId)}/xlsx?mode=standard`,
-          `archipelago-research-${runId.slice(0, 8)}-bibliometrics.xlsx`,
-          s5('provider-status')
-        );
+      const stopped = PAPERS_TERMINAL_STATUSES.has(progress.status);
+      if ((step + 1) % PAPERS_ENRICHMENT_REFRESH_EVERY === 0 || stopped) {
+        await refreshPapersDossier(run, runId);
       }
       if (stopped) {
-        s5('intelligence-status').textContent = progress.status === 'complete'
-          ? 'Bibliometric enrichment finished. Paper pages and Excel are updated.'
-          : 'Enrichment paused; saved metrics remain available and will resume when this topic is opened again.';
+        setPapersEnrichmentStatus(
+          progress.status === "complete"
+            ? "Bibliometric enrichment finished. Paper pages and Excel are updated."
+            : "Enrichment paused; saved metrics remain available and will resume when this topic is opened again."
+        );
         return;
       }
-      s5('intelligence-status').textContent = `Enriching saved paper metrics (${step + 1} batches); the Excel download updates as values arrive.`;
+      setPapersEnrichmentStatus(`Enriching saved paper metrics (${step + 1} batches); click Download Excel when ready.`);
     } catch (error) {
-      if (activeRunId === runId && !isUnloading) s5('intelligence-status').textContent = `Enrichment paused: ${error.message}. Saved metrics remain available.`;
+      if (activeRunId === runId && !isUnloading) {
+        setPapersEnrichmentStatus(`Enrichment paused: ${error.message}. Saved metrics remain available.`);
+      }
       return;
     }
   }
+}
+
+// Continue bounded, saved enrichment in a dedicated worker so tab switching never freezes it.
+function enrichPapersRun(run, runId) {
+  if (!runId || activeRunId !== runId || isUnloading) return;
+  if (papersEnrichmentWorker && papersEnrichmentRunId === runId) return;
+  stopPapersEnrichmentWorker();
+
+  if (typeof Worker === "undefined") {
+    void enrichPapersFallback(run, runId);
+    return;
+  }
+
+  let worker;
+  try {
+    worker = new Worker(PAPERS_ENRICHMENT_WORKER_URL);
+  } catch (_) {
+    void enrichPapersFallback(run, runId);
+    return;
+  }
+
+  papersEnrichmentWorker = worker;
+  papersEnrichmentRunId = runId;
+
+  worker.onmessage = async event => {
+    const data = event?.data;
+    if (!data || data.runId !== runId || activeRunId !== runId || isUnloading) return;
+
+    if (data.type === "progress") {
+      setPapersEnrichmentStatus(
+        `Enriching saved paper metrics (${(data.step ?? 0) + 1} batches); click Download Excel when ready.`
+      );
+      return;
+    }
+    if (data.type === "refresh") {
+      try {
+        await refreshPapersDossier(run, runId);
+      } catch (_) {
+        // Keep enrichment running; next refresh or manual reload will update the view.
+      }
+      return;
+    }
+    if (data.type === "done") {
+      stopPapersEnrichmentWorker();
+      try {
+        await refreshPapersDossier(run, runId);
+      } catch (_) {
+        // Saved metrics remain available on the server.
+      }
+      setPapersEnrichmentStatus("Bibliometric enrichment finished. Paper pages and Excel are updated.");
+      return;
+    }
+    if (data.type === "paused") {
+      stopPapersEnrichmentWorker();
+      setPapersEnrichmentStatus(
+        data.reason === "cancelled"
+          ? "Enrichment paused. Saved metrics remain available."
+          : "Enrichment paused; saved metrics remain available and will resume when this topic is opened again."
+      );
+      return;
+    }
+    if (data.type === "error") {
+      stopPapersEnrichmentWorker();
+      setPapersEnrichmentStatus(`Enrichment paused: ${data.message}. Saved metrics remain available.`);
+    }
+  };
+
+  worker.onerror = () => {
+    if (papersEnrichmentWorker !== worker) return;
+    stopPapersEnrichmentWorker();
+    if (activeRunId === runId && !isUnloading) {
+      setPapersEnrichmentStatus("Enrichment paused: worker error. Saved metrics remain available.");
+    }
+  };
+
+  worker.postMessage({
+    type: "start",
+    runId,
+    maxSteps: PAPERS_ENRICHMENT_MAX_STEPS,
+    stepsPerBatch: PAPERS_ENRICHMENT_STEPS_PER_BATCH,
+    refreshEvery: PAPERS_ENRICHMENT_REFRESH_EVERY,
+  });
 }
