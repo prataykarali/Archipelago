@@ -118,6 +118,8 @@ class ProviderCircuitBreaker:
 _CIRCUITS: dict[str, ProviderCircuitBreaker] = {
     "xkiro": ProviderCircuitBreaker(),
     "nvidia": ProviderCircuitBreaker(),
+    "openrouter": ProviderCircuitBreaker(),
+    "huggingface": ProviderCircuitBreaker(),
 }
 
 
@@ -229,13 +231,43 @@ NVIDIA_DEFAULT_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b"
 # on chat/completions, so a listing check is NOT sufficient proof that a model can serve.
 NVIDIA_ACTIVE_FALLBACK_MODEL = "mistralai/mistral-large-4-1t-a52b"
 
-# Fallback chain: xkiro (primary, user constraint) -> nvidia
-PROVIDER_ORDER = ("xkiro", "nvidia")
-PROVIDER_KEY_ENV = {"xkiro": "XKIRO_API_KEY", "nvidia": "NVIDIA_API_KEY"}
-PROVIDER_BASE_URL_ENV = {"xkiro": "XKIRO_BASE_URL", "nvidia": "NVIDIA_BASE_URL"}
-PROVIDER_MODEL_ENV = {"xkiro": "XKIRO_MODEL", "nvidia": "NVIDIA_MODEL"}
-PROVIDER_BASE_URL = {"xkiro": XKIRO_DEFAULT_BASE_URL, "nvidia": NVIDIA_BASE_URL}
-PROVIDER_MODEL = {"xkiro": XKIRO_DEFAULT_MODEL, "nvidia": NVIDIA_DEFAULT_MODEL}
+OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+OPENROUTER_DEFAULT_MODEL = "qwen/qwen-2.5-72b-instruct"
+HF_INFERENCE_BASE_URL = "https://router.huggingface.co/v1"
+HF_INFERENCE_DEFAULT_MODEL = "Qwen/Qwen2.5-72B-Instruct"
+
+# Fallback chain: xkiro (primary) -> nvidia -> openrouter -> huggingface router (HF_TOKEN)
+PROVIDER_ORDER = ("xkiro", "nvidia", "openrouter", "huggingface")
+PROVIDER_KEY_ENV = {
+    "xkiro": "XKIRO_API_KEY",
+    "nvidia": "NVIDIA_API_KEY",
+    "openrouter": "OPENROUTER_API_KEY",
+    "huggingface": "HF_TOKEN",
+}
+PROVIDER_BASE_URL_ENV = {
+    "xkiro": "XKIRO_BASE_URL",
+    "nvidia": "NVIDIA_BASE_URL",
+    "openrouter": "OPENROUTER_BASE_URL",
+    "huggingface": "HF_INFERENCE_BASE_URL",
+}
+PROVIDER_MODEL_ENV = {
+    "xkiro": "XKIRO_MODEL",
+    "nvidia": "NVIDIA_MODEL",
+    "openrouter": "OPENROUTER_MODEL",
+    "huggingface": "HF_INFERENCE_MODEL",
+}
+PROVIDER_BASE_URL = {
+    "xkiro": XKIRO_DEFAULT_BASE_URL,
+    "nvidia": NVIDIA_BASE_URL,
+    "openrouter": OPENROUTER_BASE_URL,
+    "huggingface": HF_INFERENCE_BASE_URL,
+}
+PROVIDER_MODEL = {
+    "xkiro": XKIRO_DEFAULT_MODEL,
+    "nvidia": NVIDIA_DEFAULT_MODEL,
+    "openrouter": OPENROUTER_DEFAULT_MODEL,
+    "huggingface": HF_INFERENCE_DEFAULT_MODEL,
+}
 
 # Retired model ids answer 404/410; that is the only case where the fallback retry is correct.
 PROVIDER_MODEL_RETIRED_STATUS_CODES = frozenset({404, 410})
@@ -756,20 +788,27 @@ def stream_completion(
 
 
 def fallback_config(current: ProviderConfig) -> ProviderConfig | None:
-    """At most one automatic failover, and never when a provider is pinned."""
+    """Walk ``PROVIDER_ORDER`` after ``current`` for the next configured provider."""
     if os.environ.get("ARCHIPELAGO_LLM_PROVIDER", "").strip():
         return None
-    if current["provider"] == "xkiro":
-        return _build_config("nvidia")
+    cur_name = current.get("provider", "")
+    try:
+        start_idx = PROVIDER_ORDER.index(cur_name) + 1
+    except ValueError:
+        return None
+    for name in PROVIDER_ORDER[start_idx:]:
+        cfg = _build_config(name)
+        if cfg is not None:
+            return cfg
     return None
 
 
 def maybe_polish(
     text: str, route: str, link_lines: list[str] | None = None
 ) -> tuple[str, dict[str, str] | None]:
-    """Ask the provider to phrase the grounded draft.
+    """Ask the provider to phrase the grounded draft, with one failover attempt.
 
-    Keeps the draft if the model is unavailable or drops the page citation.
+    Keeps the draft if providers are unavailable or drop the page citation.
     """
     if route not in POLISH_ROUTES:
         return text, None
@@ -780,12 +819,22 @@ def maybe_polish(
         from .constants import CITATION_LINE_PREFIXES
 
         link_lines = [line for line in text.splitlines() if line.startswith(CITATION_LINE_PREFIXES)]
+    used_config = config
+    polished = ""
     try:
         polished = complete(config, text)
-    except Exception:
-        return text, None
+    except Exception as exc:
+        logger.warning("[LLM_PROVIDER] primary polish failed (%s); trying fallback", type(exc).__name__)
+    if not polished:
+        fb = fallback_config(config)
+        if fb is not None:
+            try:
+                polished = complete(fb, text)
+                used_config = fb
+            except Exception as exc:
+                logger.warning("[LLM_PROVIDER] fallback polish failed (%s)", type(exc).__name__)
     if not polished:
         return text, None
     if link_lines:
         polished = polished.rstrip() + "\n\n" + "\n".join(link_lines)
-    return polished, {"provider": config["provider"], "model": config["model"]}
+    return polished, {"provider": used_config["provider"], "model": used_config["model"]}

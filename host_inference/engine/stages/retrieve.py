@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import quote
 
 from ..corpus_titles import clean_bibliographic_title
 from ..envelope import QueryPlan, RetrievalOutcome
@@ -53,9 +54,19 @@ def normalize_candidate_provenance(
         )
     if not out.get("external_url") and out.get("hf_dataset_url"):
         out["external_url"] = out["hf_dataset_url"]
+    if (
+        hf_path.lower().endswith(".pdf")
+        and not out.get("reader_url")
+        and isinstance(page_num, int)
+        and not isinstance(page_num, bool)
+        and page_num > 0
+    ):
+        out["reader_url"] = f"/read?doc={quote(hf_path, safe='')}&page={page_num}"
     if not out.get("corpus_tier"):
         cv = str(out.get("corpus_version") or "")
-        if cv.startswith("corpus_v5_") or cv == mf.corpus_release_id:
+        if cv == "blue-serving-v1":
+            out["corpus_tier"] = "BLUE_UNIFIED_HF"
+        elif cv.startswith("corpus_v5_") or cv == mf.corpus_release_id:
             out["corpus_tier"] = "V5_DEV_STAGED_ONLY"
         else:
             out["corpus_tier"] = "LEGACY_ACTIVE_V4"

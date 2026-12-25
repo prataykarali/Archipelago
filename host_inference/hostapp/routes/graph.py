@@ -134,15 +134,19 @@ def _edge_payload(graph: Any, source: str, target: str, relation: str) -> dict[s
     evidence = str(record.get("evidence") or "").strip()
     doc_id = str(record.get("doc_id") or "").strip()
     page_number = record.get("page_number")
+    review_status = str(record.get("review_status") or "").strip()
+    is_verified = review_status == "VERIFIED_ACTIVE"
     data: dict[str, Any] = {
         "id": f"{source}:{relation}:{target}",
         "source": source,
         "target": target,
         "rel_label": relation,
         "source_ref": source_ref,
-        "validation_state": "candidate_unreviewed",
+        "validation_state": "VERIFIED_ACTIVE" if is_verified else "candidate_unreviewed",
         "human_verified": False,
     }
+    if is_verified and record.get("entailment_score") is not None:
+        data["entailment_score"] = record.get("entailment_score")
     if evidence:
         data["evidence"] = evidence
     if doc_id:
@@ -177,6 +181,9 @@ def _full_graph_payload(graph: Any) -> dict[str, Any]:
                 continue
             seen.add(key)
             edges.append(_edge_payload(graph, source, target, relation))
+    accepted_edges = sum(
+        1 for edge in edges if edge["data"].get("validation_state") == "VERIFIED_ACTIVE"
+    )
     result = {
         "nodes": nodes,
         "edges": edges,
@@ -188,8 +195,8 @@ def _full_graph_payload(graph: Any) -> dict[str, Any]:
         },
         "corpus_source": getattr(graph, "corpus_source", "unknown"),
         "graph_version": getattr(graph, "graph_version", "unknown"),
-        "graph_qualified": False,
-        "accepted_semantic_edges": 0,
+        "graph_qualified": accepted_edges > 0,
+        "accepted_semantic_edges": accepted_edges,
         "last_sync": getattr(graph, "last_sync", None),
     }
     with _GRAPH_CACHE_LOCK:
@@ -234,7 +241,15 @@ def register(app: Flask, ctx: AppContext) -> None:
             if item["data"]["source"] in ids and item["data"]["target"] in ids
         ]
         edges = sorted(candidates, key=lambda row: row["data"]["id"])[:GRAPH_HUB_EDGE_LIMIT]
-        return jsonify({"nodes": nodes, "edges": edges, "counts": payload["counts"], "graph_qualified": False, "accepted_semantic_edges": 0})
+        return jsonify(
+            {
+                "nodes": nodes,
+                "edges": edges,
+                "counts": payload["counts"],
+                "graph_qualified": bool(payload.get("graph_qualified")),
+                "accepted_semantic_edges": int(payload.get("accepted_semantic_edges") or 0),
+            }
+        )
 
     @app.get("/api/research/graph/full")  # type: ignore[misc]
     def graph_full() -> ResponseReturnValue:

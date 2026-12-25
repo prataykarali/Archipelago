@@ -8,12 +8,20 @@ import re
 from typing import Any
 
 VERSION_PREFIX = "corpus_v4_3_"
+BLUE_SERVING_VERSION = "blue-serving-v1"
 DOMAIN_KEYS = {
-    "AI & Machine Learning": "ai",
-    "Database Systems": "dbms",
-    "Information Security": "sec",
     "Operating Systems": "os",
+    "Database Systems": "dbms",
+    "Data Structures & Algorithms": "dsa",
+    "Computer Networks": "net",
+    "Compilers & Languages": "cmp",
+    "Automata & Computation": "aut",
+    "Mathematics for Computing": "math",
+    "Probability & Statistics": "prob",
+    "Information Security": "sec",
+    "AI & Machine Learning": "ai",
     "Software Engineering": "se",
+    "Computer Architecture": "coa",
 }
 def _domain_key(domain: str) -> str:
     """Map a dataset domain label to a stable key.
@@ -41,13 +49,21 @@ QUESTIONS = (
     "How does CPU scheduling balance turnaround time and response time?",
     "What cryptographic properties distinguish symmetric ciphers from asymmetric signatures?",
     "How do modular interfaces reduce coupling in software architecture?",
+    "How does operating system paging inspire PagedAttention in vLLM?",
+    "How do B-Tree indexing and LSM-Tree storage trade off read vs write workloads?",
+    "How do LoRA and QLoRA reduce memory during large language model fine-tuning?",
+    "How does GraphRAG combine knowledge graphs with retrieval-augmented generation?",
+    "How does backpropagation compute gradients across layers of a neural network?",
 )
 
 
 def active_passages(catalog: Any) -> list[dict[str, Any]] | None:
-    """Return checked V4.3 records, or None for a different runtime corpus."""
+    """Return active unified blue bundle or checked V4.3 records, else None."""
     info = getattr(catalog, "candidate_passages_info", {}) or {}
-    if not str(info.get("corpus_version") or "").startswith(VERSION_PREFIX):
+    version = str(info.get("corpus_version") or "")
+    if version == BLUE_SERVING_VERSION:
+        return list(getattr(catalog, "passages", [])) if info.get("loaded") else None
+    if not version.startswith(VERSION_PREFIX):
         return None
     if not info.get("checksum_verified"):
         return []
@@ -106,6 +122,29 @@ def catalog_payload(passages: list[dict[str, Any]], version: str, sha256: str) -
 def corpus_transparency_summary(graph: Any = None, legacy_version: str = "", legacy_docs: int = 0, legacy_passages: int = 0) -> dict[str, Any]:
     """Return explicit multi-tier corpus & graph eligibility counts without conflating populations."""
     graph_nodes = len(getattr(graph, "nodes", {}) or {})
+    if legacy_version == BLUE_SERVING_VERSION:
+        verified_edges = sum(
+            1
+            for rec in (getattr(graph, "edge_records", {}) or {}).values()
+            if isinstance(rec, dict) and rec.get("review_status") == "VERIFIED_ACTIVE"
+        )
+        return {
+            "status": "BLUE_UNIFIED_HF_SERVING",
+            "corpus_version": BLUE_SERVING_VERSION,
+            "active_documents": legacy_docs,
+            "active_passages": legacy_passages,
+            "accepted_semantic_edges": verified_edges,
+            "unified_graph": {
+                "version": getattr(graph, "graph_artifact_version", "blue-unified-v1"),
+                "concepts": graph_nodes,
+                "accepted_semantic_edges": verified_edges,
+            },
+            "notice": (
+                f"Active serving uses {legacy_passages} unified passages across {legacy_docs} "
+                f"Library_books & Archipelago_docs sources with {verified_edges} VERIFIED_ACTIVE "
+                "canonical_f2 graph edges."
+            ),
+        }
     return {
         "legacy_candidate_corpus": {
             "version": legacy_version or "corpus_v4_3_minimum_retest_candidate",

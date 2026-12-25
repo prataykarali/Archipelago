@@ -24,6 +24,7 @@ import json
 from pathlib import Path
 import re
 import sqlite3
+import subprocess
 from typing import Any
 
 import fitz
@@ -47,6 +48,9 @@ MIN_PAGE_TEXT_CHARS = 40
 MAX_PASSAGE_CHARS = 2400
 MAX_SOURCES_PER_CONCEPT = 16
 MAX_PASSAGES_PER_PDF_CAP = 350
+MAX_OCR_PAGES = 25
+OCR_DPI = 200
+OCR_TIMEOUT_SECONDS = 30
 
 DOMAIN_LABELS: dict[str, str] = {
     "os": "Operating Systems",
@@ -144,6 +148,24 @@ def _chunk_page_text(text: str) -> list[tuple[int, str]]:
     return chunks
 
 
+def _ocr_page_text(page: Any) -> str:
+    """Run bounded Tesseract OCR on a scanned PDF page without using a shell."""
+    try:
+        pix = page.get_pixmap(dpi=OCR_DPI)
+        proc = subprocess.run(
+            ["tesseract", "stdin", "stdout", "--psm", "6"],
+            input=pix.tobytes("png"),
+            capture_output=True,
+            timeout=OCR_TIMEOUT_SECONDS,
+            check=False,
+        )
+        if proc.returncode == 0:
+            return proc.stdout.decode("utf-8", errors="replace")
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return ""
+
+
 def _extract_pdf_passages(
     pdf_path: Path,
     hf_path: str,
@@ -153,67 +175,90 @@ def _extract_pdf_passages(
     domain_key: str,
     license_label: str,
 ) -> tuple[list[dict[str, Any]], int, str]:
-    """Extract page-anchored passages from one PDF via PyMuPDF."""
+    """Extract page-anchored passages from one PDF via PyMuPDF with OCR fallback."""
     passages: list[dict[str, Any]] = []
     try:
         doc = fitz.open(str(pdf_path))
     except Exception as exc:
         return [], 0, f"open_failed:{type(exc).__name__}"
-    page_count = len(doc)
-    step = 1
-    if page_count > MAX_PASSAGES_PER_PDF_CAP:
-        step = max(1, page_count // MAX_PASSAGES_PER_PDF_CAP)
-    for page_idx in range(0, page_count, step):
-        page_num = page_idx + 1
-        try:
-            raw_text = doc[page_idx].get_text("text") or ""
-        except Exception:
-            continue
-        for off, snippet in _chunk_page_text(raw_text):
-            passages.append(
-                {
-                    "id": f"{source_id}::p{page_num}::off{off}",
-                    "passage_id": f"{source_id}::p{page_num}::off{off}",
-                    "doc_id": hf_path,
-                    "source_id": source_id,
-                    "hf_repo": LIBRARY_REPO,
-                    "hf_path": hf_path,
-                    "hf_revision": LIBRARY_REVISION,
-                    "title": title,
-                    "source_title": title,
-                    "author": author,
-                    "authors": author,
-                    "domain": DOMAIN_LABELS[domain_key],
-                    "domain_key": domain_key,
-                    "page": page_num,
-                    "page_number": page_num,
-                    "section": "",
-                    "section_title": "",
-                    "license": license_label,
-                    "origin": "library_books_pymupdf",
-                    "text": snippet,
-                }
-            )
+    used_ocr = False
+    try:
+        page_count = len(doc)
+        step = 1
+        if page_count > MAX_PASSAGES_PER_PDF_CAP:
+            step = max(1, page_count // MAX_PASSAGES_PER_PDF_CAP)
+
+        def _append_chunks(page_num: int, raw_text: str, origin: str) -> None:
+            for off, snippet in _chunk_page_text(raw_text):
+                passages.append(
+                    {
+                        "id": f"{source_id}::p{page_num}::off{off}",
+                        "passage_id": f"{source_id}::p{page_num}::off{off}",
+                        "doc_id": hf_path,
+                        "source_id": source_id,
+                        "hf_repo": LIBRARY_REPO,
+                        "hf_path": hf_path,
+                        "hf_revision": LIBRARY_REVISION,
+                        "title": title,
+                        "source_title": title,
+                        "author": author,
+                        "authors": author,
+                        "domain": DOMAIN_LABELS[domain_key],
+                        "domain_key": domain_key,
+                        "page": page_num,
+                        "page_number": page_num,
+                        "section": "",
+                        "section_title": "",
+                        "license": license_label,
+                        "origin": origin,
+                        "text": snippet,
+                    }
+                )
+                if len(passages) >= MAX_PASSAGES_PER_PDF_CAP:
+                    break
+
+        for page_idx in range(0, page_count, step):
+            page_num = page_idx + 1
+            try:
+                raw_text = doc[page_idx].get_text("text") or ""
+            except Exception:
+                continue
+            _append_chunks(page_num, raw_text, "library_books_pymupdf")
             if len(passages) >= MAX_PASSAGES_PER_PDF_CAP:
                 break
-        if len(passages) >= MAX_PASSAGES_PER_PDF_CAP:
-            break
-    doc.close()
-    status = "ok" if passages else "needs_ocr_no_text"
+
+        if not passages and page_count > 0:
+            used_ocr = True
+            for page_idx in range(min(page_count, MAX_OCR_PAGES)):
+                ocr_text = _ocr_page_text(doc[page_idx])
+                if ocr_text:
+                    _append_chunks(page_idx + 1, ocr_text, "library_books_ocr")
+                if len(passages) >= MAX_PASSAGES_PER_PDF_CAP:
+                    break
+    finally:
+        doc.close()
+    status = ("ok_ocr" if used_ocr else "ok") if passages else "needs_ocr_no_text"
     return passages, page_count, status
 
 
 def _load_f2_bundle(sqlite_path: Path) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
     """Extract open-license passages, catalog resources, and verified edges from F2 SQLite."""
     con = sqlite3.connect(str(sqlite_path))
-    con.row_factory = sqlite3.Row
-    sources = {r["source_id"]: dict(r) for r in con.execute("SELECT * FROM sources")}
-    resources = [dict(r) for r in con.execute("SELECT * FROM resources")]
-    concepts = {r["concept_id"]: dict(r) for r in con.execute("SELECT * FROM concepts")}
-    res_by_id = {r["resource_id"]: r for r in resources}
+    try:
+        con.row_factory = sqlite3.Row
+        sources = {r["source_id"]: dict(r) for r in con.execute("SELECT * FROM sources")}
+        resources = [dict(r) for r in con.execute("SELECT * FROM resources")]
+        concepts = {r["concept_id"]: dict(r) for r in con.execute("SELECT * FROM concepts")}
+        res_by_id = {r["resource_id"]: r for r in resources}
+        passage_rows = list(con.execute("SELECT * FROM passages WHERE prompt_injection_flagged = 0"))
+        verified_rows = list(
+            con.execute("SELECT * FROM relationships WHERE qualification_state = 'VERIFIED_ACTIVE'")
+        )
+    finally:
+        con.close()
 
     f2_passages: list[dict[str, Any]] = []
-    for row in con.execute("SELECT * FROM passages WHERE prompt_injection_flagged = 0"):
+    for row in passage_rows:
         res = res_by_id.get(row["resource_id"]) or {}
         src = sources.get(res.get("source_id") or "") or {}
         dkey = _norm_domain(row["domain"], res.get("canonical_locator") or "")
@@ -246,7 +291,7 @@ def _load_f2_bundle(sqlite_path: Path) -> tuple[list[dict[str, Any]], list[dict[
         )
 
     verified_edges: list[dict[str, Any]] = []
-    for rel in con.execute("SELECT * FROM relationships WHERE qualification_state = 'VERIFIED_ACTIVE'"):
+    for rel in verified_rows:
         head = concepts.get(rel["head_concept_id"])
         tail = concepts.get(rel["tail_concept_id"])
         if not head or not tail:
@@ -289,7 +334,6 @@ def _load_f2_bundle(sqlite_path: Path) -> tuple[list[dict[str, Any]], list[dict[
             }
         )
 
-    con.close()
     return f2_passages, f2_catalog, {"concepts": list(concepts.values()), "verified_edges": verified_edges}
 
 
@@ -338,7 +382,7 @@ def _merge_graph(
 
     seen_doc_per_node: dict[str, set[str]] = {nid: set() for nid in nodes_by_id}
     for psg in all_passages:
-        if psg.get("origin") not in {"library_books_existing", "library_books_pymupdf"}:
+        if psg.get("origin") not in {"library_books_existing", "library_books_pymupdf", "library_books_ocr"}:
             continue
         haystack = f"{psg.get('title', '')} {psg.get('text', '')}".lower()
         for nid, terms in label_terms.items():
@@ -390,6 +434,6 @@ def _merge_graph(
             "total_passages": len(all_passages),
         },
         "nodes": merged_nodes,
-        "concepts": {n["id"]: n for n in merged_nodes},
+        "concepts": {},
         "edges": edges,
     }
