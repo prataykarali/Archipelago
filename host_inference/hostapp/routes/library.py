@@ -73,6 +73,7 @@ DATASET_BOOK = {
 
 CATALOG_AUTHOR = "Open Access (HF Library_books)"
 CATALOG_YEAR = 2024
+LIBRARY_PDF_ORIGINS = frozenset({"library_books_v5", "library_books_archive"})
 CATALOG_FALLBACK_AUTHORS = "Pearson Education"
 CATALOG_FALLBACK_YEAR = 2024
 
@@ -352,7 +353,7 @@ def _blue_shelf_items(blue_manifest: dict[str, Any]) -> list[dict[str, Any]]:
         if not isinstance(entry, dict):
             continue
         hf_path = str(entry.get("hf_path") or "")
-        is_hf_pdf = entry.get("origin") == "library_books_v5" and hf_path.endswith(".pdf")
+        is_hf_pdf = entry.get("origin") in LIBRARY_PDF_ORIGINS and hf_path.endswith(".pdf")
         open_url = paper_url(hf_path, 1) if is_hf_pdf else str(entry.get("open_url") or "")
         shelf.append(
             {
@@ -612,7 +613,7 @@ def register(app: Flask, ctx: AppContext) -> None:
             hf_pdfs = [
                 str(i.get("hf_path") or "")
                 for i in (blue_manifest.get("items") or [])
-                if isinstance(i, dict) and i.get("origin") == "library_books_v5"
+                if isinstance(i, dict) and i.get("origin") in LIBRARY_PDF_ORIGINS
             ]
             cov = _build_domain_coverage(blue_shelf)
             return jsonify(

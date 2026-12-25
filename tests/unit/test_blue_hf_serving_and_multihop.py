@@ -193,3 +193,69 @@ def test_library_api_serves_blue_bundle_manifest(
     assert len(shelf) == 1
     assert shelf[0]["dom"] == "os"
     assert shelf[0]["open_url"].startswith("/read?doc=")
+
+
+def test_archive_prefixes_and_metadata_inference() -> None:
+    from hostapp.routes import library as library_route
+    from hostapp.routes import reader as reader_route
+
+    for expected in (
+        "archive/ingestion/",
+        "archive/legacy/pre_v5/artifacts_papers/",
+        "archive/legacy/pre_v5/artifacts_papers_legacy/",
+        "archive/legacy/pre_v5/releases/",
+    ):
+        assert expected in reader_route.DATASET_PREFIXES
+    assert not any("librarian_uploads" in p for p in reader_route.DATASET_PREFIXES)
+
+    shelf = library_route._blue_shelf_items(
+        {
+            "items": [
+                {
+                    "id": "hf:archive/legacy/pre_v5/releases/d10-s3-20261124/documents/CNP3.pdf",
+                    "title": "Computer Networking: Principles, Protocols and Practice",
+                    "author": "Olivier Bonaventure",
+                    "domain_key": "net",
+                    "domain": "Computer Networks",
+                    "source_type": "book",
+                    "license": "OPEN",
+                    "passage_count": 42,
+                    "hf_repo": "Prataykarali/Library_books",
+                    "hf_path": "archive/legacy/pre_v5/releases/d10-s3-20261124/documents/CNP3.pdf",
+                    "origin": "library_books_archive",
+                }
+            ]
+        }
+    )
+    assert len(shelf) == 1
+    assert shelf[0]["open_url"].startswith("/read?doc=archive%2F")
+    assert shelf[0]["passage_count"] == 42
+
+    ops_dir = str(Path(__file__).resolve().parents[2] / "scripts" / "ops")
+    if ops_dir not in sys.path:
+        sys.path.insert(0, ops_dir)
+    import blue_hf_bundle_helpers as helpers
+
+    class FakePage:
+        def get_text(self, _mode: str) -> str:
+            return "arXiv:2501.01234v1\nAttention Residuals for Long-Context Reasoning\nJane Doe\n"
+
+    class FakeDoc:
+        def __init__(self) -> None:
+            self.metadata = {
+                "title": "2d40c61f28abf928898a1016176f224f5a712e934197dad4bc41857420879b2c",
+                "author": "Jane Doe",
+            }
+
+        def __len__(self) -> int:
+            return 1
+
+        def __getitem__(self, _idx: int) -> FakePage:
+            return FakePage()
+
+    title, author = helpers._infer_pdf_metadata(
+        FakeDoc(),
+        "archive/legacy/pre_v5/artifacts_papers/abc/pdf/2d40c61f28abf928898a1016176f224f5a712e934197dad4bc41857420879b2c.pdf",
+    )
+    assert title == "Attention Residuals for Long-Context Reasoning"
+    assert author == "Jane Doe"

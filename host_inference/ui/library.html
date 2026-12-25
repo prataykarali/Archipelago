@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Library Details — Archipelago Open-Access Research Repository</title>
-  <meta name="description" content="Browse the 105 declared V5 open-access PDFs, Hugging Face Library_books dataset, and live corpus eligibility counts.">
+  <meta name="description" content="Browse the 127 unified open-access PDFs from Hugging Face Library_books and Archipelago_docs, with live corpus eligibility counts.">
   <link rel="canonical" href="https://archipelago-sigir.vercel.app/library">
   <meta property="og:title" content="Library Details — Archipelago Open-Access Repository">
   <meta property="og:description" content="Searchable V5 open-access catalog with exact HF links, reader provenance, and serving-eligibility status.">
@@ -175,8 +175,8 @@
 
         <div id="oa-overview-stats" class="grid grid-cols-2 md:grid-cols-5 gap-3">
           <div class="p-4 rounded-xl bg-black/40 border border-white/10">
-            <div class="text-2xl md:text-3xl font-black text-white" id="stat-v5-pdfs">105</div>
-            <div class="text-[10px] font-mono text-white/50 uppercase tracking-wider mt-1">V5 HF PDFs (33 Books / 72 Papers)</div>
+            <div class="text-2xl md:text-3xl font-black text-white" id="stat-v5-pdfs">127</div>
+            <div class="text-[10px] font-mono text-white/50 uppercase tracking-wider mt-1" id="stat-v5-pdfs-label">HF Library_books PDFs (V5 + Archive)</div>
           </div>
           <div class="p-4 rounded-xl bg-black/40 border border-white/10">
             <div class="text-2xl md:text-3xl font-black text-cyan-300" id="stat-legacy-bounded">364</div>
@@ -371,7 +371,7 @@
               <i data-lucide="external-link" class="w-4 h-4 text-white/40 group-hover:text-white transition-colors"></i>
             </div>
             <h4 class="text-base font-bold text-white">Library_books</h4>
-            <span class="text-xs font-mono text-white/50 block mt-1">Pinned rev 0bd19a9b · 105 V5 PDFs</span>
+            <span class="text-xs font-mono text-white/50 block mt-1" id="portal-hf-library-sub">Pinned rev 0bd19a9b · 127 Unified PDFs</span>
           </a>
           <a href="https://arxiv.org/" target="_blank" rel="noopener noreferrer" class="p-5 rounded-xl bg-black/40 border border-white/10 hover:border-emerald-500/50 hover:bg-black/60 transition-all group text-decoration-none">
             <div class="flex items-center justify-between mb-3">
@@ -913,12 +913,22 @@
           const pl = document.getElementById('portal-hf-library');
           if (pl) pl.href = d.hf_library_url;
         }
+        if (d.blue_bundle) {
+          const bb = d.blue_bundle;
+          const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.innerText = String(val); };
+          const totalPdfs = bb.library_books_total ?? 127;
+          const indexedPdfs = bb.library_books_with_passages ?? totalPdfs;
+          setTxt('stat-v5-pdfs', `${indexedPdfs}/${totalPdfs}`);
+          setTxt('stat-v5-pdfs-label', `HF Library_books PDFs Indexed · ${bb.f2_open_resources ?? 0} Open Resources`);
+          const sub = document.getElementById('portal-hf-library-sub');
+          if (sub) sub.innerText = `Pinned rev ${(d.hf_library_revision || '').slice(0, 8)} · ${totalPdfs} Unified PDFs`;
+        }
         if (d.corpus_transparency) {
           const ct = d.corpus_transparency;
           const leg = ct.legacy_candidate_corpus || {};
           const v5 = ct.v5_candidate_corpus || {};
           const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.innerText = String(val); };
-          setTxt('stat-v5-pdfs', v5.declared_pdfs ?? 105);
+          if (!d.blue_bundle) setTxt('stat-v5-pdfs', v5.declared_pdfs ?? 127);
           setTxt('stat-legacy-bounded', leg.passages ?? 364);
           setTxt('stat-v5-passages', (v5.candidate_passages ?? 23352).toLocaleString());
           setTxt('stat-serving-eligible', ct.serving_eligible_passages ?? 0);

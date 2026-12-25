@@ -21,6 +21,8 @@ if _SCRIPT_DIR not in sys.path:
 
 from blue_hf_bundle_helpers import (  # noqa: E402
     _SPACE_RE,
+    ARCHIVE_ALLOWED_PREFIXES,
+    ARCHIVE_EXCLUDED_SUBSTRINGS,
     CUMULATIVE_PASSAGES_PATH,
     DOCS_REPO,
     DOMAIN_LABELS,
@@ -32,6 +34,7 @@ from blue_hf_bundle_helpers import (  # noqa: E402
     MIN_PAGE_TEXT_CHARS,
     V5_FILES_FILE,
     V5_SUMMARY_FILE,
+    _archive_source_type,
     _extract_pdf_passages,
     _load_f2_bundle,
     _merge_graph,
@@ -136,7 +139,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  [{idx}/{len(missing_pdfs)}] {hf_path}")
         try:
             local_pdf = Path(hf_hub_download(LIBRARY_REPO, hf_path, repo_type="dataset", revision=LIBRARY_REVISION, token=token))
-            new_psgs, pcount, status = _extract_pdf_passages(local_pdf, hf_path, sid, title, author, dkey, lic)
+            new_psgs, pcount, status, _t, _a, _d = _extract_pdf_passages(local_pdf, hf_path, sid, title, author, dkey, lic)
             page_counts[hf_path] = pcount
             extract_status[hf_path] = status
             if new_psgs:
@@ -146,6 +149,68 @@ def main(argv: list[str] | None = None) -> int:
                 ocr_needed.append(hf_path)
         except Exception as exc:
             extract_status[hf_path] = f"download_failed:{type(exc).__name__}"
+            ocr_needed.append(hf_path)
+
+    # Discover net-new real PDFs in Library_books archive/ (excluding duplicates & test uploads).
+    api = HfApi(token=token)
+    repo_info = api.repo_info(LIBRARY_REPO, repo_type="dataset", revision=LIBRARY_REVISION, files_metadata=True)
+    v5_shas: set[str] = set()
+    v5_names: set[str] = set()
+    for sib in repo_info.siblings:
+        rname = str(sib.rfilename)
+        if not rname.lower().endswith(".pdf"):
+            continue
+        if rname.startswith("sigir2027_verified_v5/"):
+            v5_names.add(rname.rsplit("/", 1)[-1].lower())
+            lfs = getattr(sib, "lfs", None)
+            if lfs and getattr(lfs, "sha256", None):
+                v5_shas.add(str(lfs.sha256))
+
+    archive_pdfs: list[str] = []
+    seen_archive_shas: set[str] = set()
+    for sib in sorted(repo_info.siblings, key=lambda s: str(s.rfilename)):
+        rname = str(sib.rfilename)
+        if not rname.lower().endswith(".pdf"):
+            continue
+        if not rname.startswith(ARCHIVE_ALLOWED_PREFIXES):
+            continue
+        if any(bad in rname.lower() for bad in ARCHIVE_EXCLUDED_SUBSTRINGS):
+            continue
+        lfs = getattr(sib, "lfs", None)
+        sha = str(lfs.sha256) if lfs and getattr(lfs, "sha256", None) else ""
+        if sha and (sha in v5_shas or sha in seen_archive_shas):
+            continue
+        if not sha and rname.rsplit("/", 1)[-1].lower() in v5_names:
+            continue
+        if sha:
+            seen_archive_shas.add(sha)
+        archive_pdfs.append(rname)
+
+    print(f"Discovered net-new archive PDFs to extract: {len(archive_pdfs)}")
+    archive_meta: dict[str, dict[str, Any]] = {}
+    for idx, hf_path in enumerate(archive_pdfs, 1):
+        stem = hf_path.rsplit("/", 1)[-1].removesuffix(".pdf")
+        sid = f"arch_{stem[:24]}"
+        if stem.lower() == "original":
+            sid = f"arch_{hf_path.split('/')[-2][:24]}"
+        init_domain = _norm_domain("", hf_path)
+        print(f"  [archive {idx}/{len(archive_pdfs)}] {hf_path}")
+        try:
+            local_pdf = Path(hf_hub_download(LIBRARY_REPO, hf_path, repo_type="dataset", revision=LIBRARY_REVISION, token=token))
+            new_psgs, pcount, status, inf_title, inf_author, inf_domain = _extract_pdf_passages(
+                local_pdf, hf_path, sid, "", "", init_domain, "OPEN", infer_meta=True
+            )
+            page_counts[hf_path] = pcount
+            extract_status[hf_path] = status
+            archive_meta[hf_path] = {"sid": sid, "title": inf_title, "author": inf_author, "domain_key": inf_domain}
+            if new_psgs:
+                all_passages.extend(new_psgs)
+                passages_by_hf[hf_path] += len(new_psgs)
+            else:
+                ocr_needed.append(hf_path)
+        except Exception as exc:
+            extract_status[hf_path] = f"download_failed:{type(exc).__name__}"
+            archive_meta[hf_path] = {"sid": sid, "title": _pretty_title(hf_path), "author": "Open Access (HF Library_books)", "domain_key": init_domain}
             ocr_needed.append(hf_path)
 
     f2_passages, f2_catalog, f2_graph_info = _load_f2_bundle(f2_sqlite)
@@ -188,20 +253,47 @@ def main(argv: list[str] | None = None) -> int:
                 "origin": "library_books_v5",
             }
         )
+    all_library_pdfs = list(declared_pdfs) + list(archive_pdfs)
+    for hf_path in archive_pdfs:
+        am = archive_meta.get(hf_path) or {}
+        dkey = str(am.get("domain_key") or _norm_domain("", hf_path))
+        catalog_items.append(
+            {
+                "id": f"hf:{hf_path}",
+                "source_id": am.get("sid") or hf_path.rsplit("/", 1)[-1].removesuffix(".pdf"),
+                "title": str(am.get("title") or _pretty_title(hf_path)),
+                "author": str(am.get("author") or "Open Access (HF Library_books)"),
+                "domain_key": dkey,
+                "domain": DOMAIN_LABELS[dkey],
+                "source_type": _archive_source_type(hf_path),
+                "license": "OPEN",
+                "page_count": page_counts.get(hf_path),
+                "passage_count": int(passages_by_hf[hf_path]),
+                "extraction_status": extract_status.get(hf_path, "missing"),
+                "hf_repo": LIBRARY_REPO,
+                "hf_path": hf_path,
+                "hf_revision": LIBRARY_REVISION,
+                "open_url": f"/read?doc={hf_path}&page=1",
+                "hf_url": f"https://huggingface.co/datasets/{LIBRARY_REPO}/blob/{LIBRARY_REVISION}/{hf_path}",
+                "origin": "library_books_archive",
+            }
+        )
     catalog_items.extend(f2_catalog)
 
     catalog_out = args.out_dir / "catalog_manifest.json"
     catalog_out.write_text(
         json.dumps(
             {
-                "schema_version": "blue_catalog_manifest_v1",
+                "schema_version": "blue_catalog_manifest_v2",
                 "generated_at_utc": datetime.now(UTC).isoformat(),
                 "library_repo": LIBRARY_REPO,
                 "library_revision": LIBRARY_REVISION,
                 "docs_repo": DOCS_REPO,
                 "total_items": len(catalog_items),
-                "library_books_total": len(declared_pdfs),
-                "library_books_with_passages": sum(1 for p in declared_pdfs if passages_by_hf[p] > 0),
+                "library_books_total": len(all_library_pdfs),
+                "library_books_v5_total": len(declared_pdfs),
+                "library_books_archive_total": len(archive_pdfs),
+                "library_books_with_passages": sum(1 for p in all_library_pdfs if passages_by_hf[p] > 0),
                 "f2_open_resources": len(f2_catalog),
                 "ocr_needed_pdfs": ocr_needed,
                 "items": catalog_items,
@@ -213,14 +305,16 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     bundle_manifest = {
-        "schema_version": "blue_serving_bundle_v1",
+        "schema_version": "blue_serving_bundle_v2",
         "generated_at_utc": datetime.now(UTC).isoformat(),
         "library_repo": LIBRARY_REPO,
         "library_revision": LIBRARY_REVISION,
         "docs_repo": DOCS_REPO,
         "total_passages": len(all_passages),
-        "library_books_total": len(declared_pdfs),
-        "library_books_with_passages": sum(1 for p in declared_pdfs if passages_by_hf[p] > 0),
+        "library_books_total": len(all_library_pdfs),
+        "library_books_v5_total": len(declared_pdfs),
+        "library_books_archive_total": len(archive_pdfs),
+        "library_books_with_passages": sum(1 for p in all_library_pdfs if passages_by_hf[p] > 0),
         "ocr_needed_pdfs": ocr_needed,
         "graph_stats": unified_graph["stats"],
         "files": {
@@ -233,14 +327,13 @@ def main(argv: list[str] | None = None) -> int:
     print(json.dumps(bundle_manifest, indent=2))
 
     if args.upload:
-        api = HfApi(token=token)
         print(f"Uploading blue_serving/ to {DOCS_REPO}...")
         api.upload_folder(
             folder_path=str(args.out_dir),
             path_in_repo="blue_serving",
             repo_id=DOCS_REPO,
             repo_type="dataset",
-            commit_message="feat(blue): publish unified blue_serving bundle (105 Library_books + canonical_f2)",
+            commit_message=f"feat(blue): publish unified blue_serving bundle ({len(all_library_pdfs)} Library_books + canonical_f2)",
         )
         print(f"Uploading graph/okf_graph.json to {DOCS_REPO}...")
         api.upload_file(

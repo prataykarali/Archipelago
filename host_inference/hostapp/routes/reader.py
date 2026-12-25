@@ -64,6 +64,10 @@ SAFE_FILENAME_PATTERN = re.compile(r"[^a-zA-Z0-9_.\-]")
 DATASET_PREFIXES = (
     "sigir2027_verified_v5/documents/papers/",
     "sigir2027_verified_v5/documents/books/",
+    "archive/ingestion/",
+    "archive/legacy/pre_v5/artifacts_papers/",
+    "archive/legacy/pre_v5/artifacts_papers_legacy/",
+    "archive/legacy/pre_v5/releases/",
     "papers/",
     "textbooks/",
     "archipelago-books-cs/",
