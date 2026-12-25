@@ -1,4 +1,4 @@
-"""Create the three-sheet research workbook with 83 stable metric columns."""
+"""Create the gold-standard 3-sheet research workbook (AUTHORS, PUBLICATIONS, PAPERS)."""
 
 from __future__ import annotations
 
@@ -13,275 +13,200 @@ from openpyxl.utils import get_column_letter
 from .bibliometric_schema import SHEET_METRICS
 from .bibliometric_values import author_metrics, paper_metrics, publication_metrics
 from .graph import author_key, venue_key
-from .metric_registry import METRIC_SPECS, REGISTRY
+from .metric_registry import METRIC_SPECS
 from .standard_validation import distinct_standard_papers
+from .workbook_rankable_rows import (
+    IDENTITY_COLUMNS,
+    PRIMARY_HIGHLIGHT_METRICS,
+    STATUS_TOKENS,
+    build_author_identity,
+    build_paper_identity,
+    build_publication_identity,
+    collect_authors,
+    resolve_metric_cell,
+)
 from .workbook_standard import _valid_author_name
 
-IDENTITY_COLUMNS = {
-    "AUTHORS": ("Author ID", "Author Name"),
-    "PUBLICATIONS": ("Venue ID", "Venue Name"),
-    "PAPERS": (
-        "Paper ID", "Paper Title", "Authors", "Author IDs", "Venue", "Venue ID",
-        "Year", "DOI", "Paper Link",
-    ),
-}
+__all__ = ["IDENTITY_COLUMNS", "build_rankable_workbook"]
+
+FONT_FAMILY = "Helvetica Neue"
 HEADER_FILL = PatternFill("solid", fgColor="233B50")
-HEADER_FONT = Font(name="Helvetica Neue", size=10, bold=True, color="FFFFFF")
-BODY_FONT = Font(name="Helvetica Neue", size=10, color="1A1A1A")
+HEADER_HIGHLIGHT_FILL = PatternFill("solid", fgColor="0E5E5E")
+HEADER_FONT = Font(name=FONT_FAMILY, size=10, bold=True, color="FFFFFF")
+BODY_FONT = Font(name=FONT_FAMILY, size=10, color="1A1A1A")
+HIGHLIGHT_VALUE_FONT = Font(name=FONT_FAMILY, size=10, bold=True, color="0A3D3D")
+STATUS_FONT = Font(name=FONT_FAMILY, size=9, color="7A4E1D")
 ALT_FILL = PatternFill("solid", fgColor="F3F7F8")
-ACCENT_FILL = PatternFill("solid", fgColor="DCEFEA")
+HIGHLIGHT_FILL_EVEN = PatternFill("solid", fgColor="D9F1EC")
+HIGHLIGHT_FILL_ODD = PatternFill("solid", fgColor="E5F6F3")
 RULE = Side(style="hair", color="DCE5E8")
+ROW_BORDER = Border(bottom=RULE)
+HEADER_ROW_HEIGHT = 42
+DATA_ROW_HEIGHT = 21
+COL_WIDTH_ID = 22
+COL_WIDTH_NAME = 28
+COL_WIDTH_METRIC = 20
 MAX_TEXT = 32000
+HEADER_COMMENT_AUTHOR = "Archipelago 83-metric schema"
+PROVENANCE_COMMENT_AUTHOR = "Archipelago provenance"
 
 
-def _safe_text(value: Any) -> str:
+def _safe_text(value: Any) -> Any:
     """Keep untrusted provider names from becoming spreadsheet formulas."""
-    text = str(value or "")[:MAX_TEXT]
+    if value is None or isinstance(value, (int, float, bool)):
+        return value
+    text = str(value)[:MAX_TEXT]
     return "'" + text if text.lstrip().startswith(("=", "+", "-", "@")) else text
-
-
-def _observation(
-    observations: dict[str, dict[str, Any]], paper: dict[str, Any], index: int
-) -> dict[str, Any] | None:
-    metadata = paper.get("source_metadata") or {}
-    ids = metadata.get("author_openalex_ids") or []
-    author_id = ids[index] if index < len(ids) else None
-    if author_id:
-        return observations.get(str(author_id).rsplit("/", 1)[-1])
-    return None
-
-
-def _metric_row(metrics: dict[str, Any], sheet_name: str) -> list[int | float | str]:
-    return [metrics[name] if metrics.get(name) is not None else REGISTRY[sheet_name][name][2]
-            for name in SHEET_METRICS[sheet_name]]
 
 
 def _init_sheet(book: Workbook, name: str) -> Any:
     sheet = book.create_sheet(name)
-    headers = (*IDENTITY_COLUMNS[name], *SHEET_METRICS[name])
+    id_cols = IDENTITY_COLUMNS[name]
+    metric_cols = SHEET_METRICS[name]
+    headers = (*id_cols, *metric_cols)
+    highlights = PRIMARY_HIGHLIGHT_METRICS[name]
     sheet.append(headers)
-    sheet.freeze_panes = f"{get_column_letter(len(IDENTITY_COLUMNS[name]) + 1)}2"
+    sheet.freeze_panes = "C2"
     sheet.sheet_view.showGridLines = False
-    sheet.sheet_properties.tabColor = {"AUTHORS": "598989", "PUBLICATIONS": "598989", "PAPERS": "166B65"}[name]
-    sheet.row_dimensions[1].height = 46
+    sheet.row_dimensions[1].height = HEADER_ROW_HEIGHT
     sheet.auto_filter.ref = f"A1:{get_column_letter(len(headers))}1"
-    sheet.sheet_properties.pageSetUpPr.fitToPage = True
-    sheet.page_setup.fitToWidth = 1
-    sheet.page_setup.fitToHeight = 0
-    sheet.print_options.horizontalCentered = True
-    sheet.print_title_rows = "1:1"
     for index, cell in enumerate(sheet[1], 1):
-        cell.fill = HEADER_FILL
+        is_metric = index > len(id_cols)
+        header_name = str(cell.value or "")
+        cell.fill = HEADER_HIGHLIGHT_FILL if is_metric and header_name in highlights else HEADER_FILL
         cell.font = HEADER_FONT
         cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
-        paper_widths = {2: 52, 3: 40, 5: 34, 8: 28, 9: 52}
-        sheet.column_dimensions[get_column_letter(index)].width = (
-            paper_widths.get(index, 24)
-            if name == "PAPERS" and index <= len(IDENTITY_COLUMNS[name])
-            else 24 if index <= len(IDENTITY_COLUMNS[name]) else 27
-        )
-    return sheet
-
-
-def _append(sheet: Any, identity: list[str | None], metrics: dict[str, Any]) -> None:
-    name = sheet.title
-    sheet.append(
-        [
-            *(_safe_text(value) if value is not None else None for value in identity),
-            *_metric_row(metrics, name),
-        ]
-    )
-    row = sheet.max_row
-    sheet.row_dimensions[row].height = 20
-    for cell in sheet[row]:
-        cell.font = BODY_FONT
-        if row % 2 == 0:
-            cell.fill = ALT_FILL
-        cell.border = Border(bottom=RULE)
-        cell.alignment = Alignment(
-            horizontal="left" if cell.column <= len(IDENTITY_COLUMNS[name]) else "right",
-            vertical="center",
-        )
-        if cell.column > len(IDENTITY_COLUMNS[name]):
-            metric = SHEET_METRICS[name][cell.column - len(IDENTITY_COLUMNS[name]) - 1]
-            spec = METRIC_SPECS[name][metric]
-            status_label = (
-                "NUMERIC OBSERVATION/DERIVATION"
-                if isinstance(cell.value, (int, float))
-                else str(cell.value)
-            )
+        if index == 2:
+            width = COL_WIDTH_NAME
+        elif is_metric:
+            width = COL_WIDTH_METRIC
+        else:
+            width = COL_WIDTH_ID
+        sheet.column_dimensions[get_column_letter(index)].width = width
+        if is_metric:
+            spec = METRIC_SPECS[name][header_name]
             cell.comment = Comment(
                 f"Provider: {spec.primary_source}\n"
                 f"Formula: {spec.formula}\n"
                 f"Unit: {spec.unit}\n"
-                f"Completeness: {spec.required_inventory_completeness}\n"
-                f"Licensing: {spec.licensing_restrictions}\n"
-                f"Status: {status_label}",
-                "Archipelago provenance",
+                f"Applicability: {spec.applicability}",
+                HEADER_COMMENT_AUTHOR,
             )
-            if isinstance(cell.value, (int, float)):
-                cell.number_format = "#,##0.00" if isinstance(cell.value, float) else "#,##0"
-            else:
-                sheet.row_dimensions[row].height = 31
-                cell.font = Font(name="Helvetica Neue", size=9, color="657786")
-                cell.alignment = Alignment(horizontal="left", vertical="center", wrap_text=True)
+    return sheet
 
 
-def _overview(book: Workbook, run: dict[str, Any], counts: dict[str, int]) -> None:
-    sheet = book.create_sheet("OVERVIEW", 0)
-    sheet.sheet_properties.tabColor = "166B65"
-    sheet.sheet_view.showGridLines = False
-    sheet.column_dimensions["A"].width = 4
-    sheet.column_dimensions["B"].width = 28
-    sheet.column_dimensions["C"].width = 24
-    sheet.column_dimensions["D"].width = 20
-    sheet.column_dimensions["E"].width = 23
-    sheet.column_dimensions["F"].width = 4
-    sheet.merge_cells("B2:E3")
-    title = sheet["B2"]
-    title.value = "RESEARCH / BIBLIOMETRICS"
-    title.fill = HEADER_FILL
-    title.font = Font(name="Helvetica Neue", size=19, bold=True, color="FFFFFF")
-    title.alignment = Alignment(vertical="center", indent=1)
-    sheet.row_dimensions[2].height = 25
-    sheet.row_dimensions[3].height = 22
-    sheet.merge_cells("B5:E5")
-    sheet["B5"] = _safe_text((run.get("options") or {}).get("topic") or "Research export")
-    sheet["B5"].font = Font(name="Helvetica Neue", size=17, bold=True, color="166B65")
-    sheet.row_dimensions[5].height = 30
-    labels = [
-        (7, "Retrieved (UTC)", run.get("retrieved_at") or "Unknown"),
-        (8, "Papers", counts["PAPERS"]),
-        (9, "Authors", counts["AUTHORS"]),
-        (10, "Publication venues", counts["PUBLICATIONS"]),
-        (11, "Metric columns", sum(map(len, SHEET_METRICS.values()))),
-        (12, "Export schema", run.get("export_format_version") or "bibliometric83.v1"),
+def _append_row(
+    sheet: Any,
+    identity: list[Any],
+    metrics: dict[str, Any],
+    context: dict[str, Any],
+    links: dict[int, str],
+) -> None:
+    name = sheet.title
+    id_len = len(IDENTITY_COLUMNS[name])
+    metric_names = SHEET_METRICS[name]
+    highlights = PRIMARY_HIGHLIGHT_METRICS[name]
+    resolved_metrics = [
+        resolve_metric_cell(name, metric_name, metrics.get(metric_name), context)
+        for metric_name in metric_names
     ]
-    for row, label, value in labels:
-        sheet.cell(row, 2, label)
-        sheet.cell(row, 3, _safe_text(value) if isinstance(value, str) else value)
-        for cell in sheet[row][1:5]:
-            cell.fill = ALT_FILL if row % 2 == 0 else PatternFill("solid", fgColor="FFFFFF")
-            cell.border = Border(bottom=RULE)
-            cell.font = Font(name="Helvetica Neue", size=10, bold=cell.column == 2, color="233B50")
-        sheet.row_dimensions[row].height = 25
-    sheet.merge_cells("B15:E15")
-    sheet["B15"] = "HOW TO READ THIS FILE"
-    sheet["B15"].fill = ACCENT_FILL
-    sheet["B15"].font = Font(name="Helvetica Neue", size=11, bold=True, color="166B65")
-    notes = [
-        "PAPERS, AUTHORS and PUBLICATIONS have one row per distinct identity.",
-        "Each metric is a separate observed field; empty cells mean unavailable data.",
-        "Zero is an observed value. It is not interchangeable with an empty cell.",
-        "SOURCES records provider status at the time this search was run.",
-        "Use the filters in the data sheets to explore individual records.",
-    ]
-    for row, note in enumerate(notes, 17):
-        sheet.merge_cells(start_row=row, start_column=2, end_row=row, end_column=5)
-        cell = sheet.cell(row, 2, note)
-        cell.font = BODY_FONT
-        cell.alignment = Alignment(wrap_text=True, vertical="center")
-        sheet.row_dimensions[row].height = 25
-    sheet.freeze_panes = "B7"
-    sheet.print_area = "B2:E22"
-    sheet.sheet_properties.pageSetUpPr.fitToPage = True
-    sheet.page_setup.fitToWidth = 1
-    sheet.page_setup.fitToHeight = 1
+    sheet.append(
+        [
+            *(_safe_text(value) for value in identity),
+            *(val for val, _reason in resolved_metrics),
+        ]
+    )
+    row_idx = sheet.max_row
+    is_even = row_idx % 2 == 0
+    sheet.row_dimensions[row_idx].height = DATA_ROW_HEIGHT
 
-
-def _sources(book: Workbook, run: dict[str, Any]) -> None:
-    sheet = book.create_sheet("SOURCES")
-    sheet.sheet_properties.tabColor = "7B8F9B"
-    sheet.sheet_view.showGridLines = False
-    headers = ("Provider", "Status", "Records found", "Pages fetched", "Requested (UTC)", "HTTP", "Note")
-    sheet.append(headers)
-    sheet.row_dimensions[1].height = 32
-    for index, cell in enumerate(sheet[1], 1):
-        cell.fill = HEADER_FILL
-        cell.font = HEADER_FONT
-        cell.alignment = Alignment(vertical="center", wrap_text=True)
-        sheet.column_dimensions[get_column_letter(index)].width = (24, 22, 18, 18, 32, 12, 48)[index - 1]
-    for source in run.get("sources") or []:
-        if not isinstance(source, dict):
-            continue
-        sheet.append([
-            _safe_text(source.get("source")),
-            _safe_text(source.get("status")),
-            source.get("record_count"),
-            source.get("pages_fetched"),
-            _safe_text(source.get("requested_at")),
-            source.get("http_status"),
-            _safe_text(source.get("error")),
-        ])
-        row = sheet.max_row
-        sheet.row_dimensions[row].height = 22
-        for cell in sheet[row]:
+    for col_idx in range(1, id_len + len(metric_names) + 1):
+        cell = sheet.cell(row_idx, col_idx)
+        cell.border = ROW_BORDER
+        if col_idx <= id_len:
             cell.font = BODY_FONT
-            cell.border = Border(bottom=RULE)
-            if row % 2 == 0:
+            if is_even:
                 cell.fill = ALT_FILL
-    sheet.freeze_panes = "B2"
-    sheet.auto_filter.ref = f"A1:G{sheet.max_row}"
-    sheet.print_title_rows = "1:1"
+            cell.alignment = Alignment(horizontal="left", vertical="center")
+            if col_idx in links:
+                cell.hyperlink = links[col_idx]
+            continue
+
+        metric_offset = col_idx - id_len - 1
+        metric_name = metric_names[metric_offset]
+        val, reason = resolved_metrics[metric_offset]
+        if isinstance(val, (int, float)) and not isinstance(val, bool):
+            cell.number_format = "#,##0.00" if isinstance(val, float) else "#,##0"
+            cell.alignment = Alignment(horizontal="right", vertical="center")
+            if metric_name in highlights:
+                cell.font = HIGHLIGHT_VALUE_FONT
+                cell.fill = HIGHLIGHT_FILL_EVEN if is_even else HIGHLIGHT_FILL_ODD
+            else:
+                cell.font = BODY_FONT
+                if is_even:
+                    cell.fill = ALT_FILL
+        else:
+            cell.font = STATUS_FONT if isinstance(val, str) and val in STATUS_TOKENS else BODY_FONT
+            if is_even:
+                cell.fill = ALT_FILL
+            cell.alignment = Alignment(horizontal="center", vertical="center")
+            if reason:
+                cell.comment = Comment(reason, PROVENANCE_COMMENT_AUTHOR)
 
 
 def build_rankable_workbook(run: dict[str, Any]) -> BytesIO:
-    """Export one row per verified identity, venue and canonical work."""
+    """Export one row per verified author, venue, and canonical paper in gold 3-sheet format."""
     book = Workbook()
     default = book.active
     if default is not None:
         book.remove(default)
-    sheets = {name: _init_sheet(book, name) for name in SHEET_METRICS}
+    sheets = {name: _init_sheet(book, name) for name in ("AUTHORS", "PUBLICATIONS", "PAPERS")}
     papers = distinct_standard_papers(run.get("papers") or [])
     observations = {
-        str(row.get("id")): row
+        str(row.get("id")).rsplit("/", 1)[-1]: row
         for row in run.get("author_observations") or []
         if isinstance(row, dict) and row.get("id")
     }
-    authors: dict[str, tuple[str, dict[str, Any] | None]] = {}
-    venues: dict[str, tuple[str, dict[str, Any]]] = {}
+    authors = collect_authors(papers, observations)
+    venues: dict[str, tuple[str, dict[str, Any], list[dict[str, Any]]]] = {}
+
     for paper in papers:
-        author_ids: list[str] = []
-        for index, author in enumerate(paper.get("authors") or []):
-            if not isinstance(author, dict) or not _valid_author_name(author):
-                continue
-            key = author_key(paper, index)
-            author_ids.append(key)
-            observation = _observation(observations, paper, index)
-            previous = authors.get(key)
-            if previous is None or (previous[1] is None and observation is not None):
-                authors[key] = (str(author.get("name") or ""), observation)
         venue_id = venue_key(paper)
         if venue_id:
             details = paper.get("venue_details") or {}
             prior = venues.get(venue_id)
-            if prior is None or sum(
-                value is not None for value in publication_metrics(details).values()
-            ) > sum(value is not None for value in publication_metrics(prior[1]).values()):
-                venues[venue_id] = (str(paper.get("venue") or ""), details)
-        _append(
-            sheets["PAPERS"],
-            [
-                str(paper.get("paper_id") or ""),
-                str(paper.get("title") or ""),
-                "; ".join(
-                    author.get("name") or ""
-                    for author in paper.get("authors") or []
-                    if isinstance(author, dict) and _valid_author_name(author)
-                ),
-                "; ".join(dict.fromkeys(author_ids)),
-                str(paper.get("venue") or ""),
-                venue_id,
-                str(paper.get("year") or ""),
-                str(paper.get("doi") or ""),
-                str(paper.get("url") or paper.get("oa_url") or ""),
-            ],
-            paper_metrics(paper, run),
-        )
-    for key, (name, observation) in authors.items():
-        _append(sheets["AUTHORS"], [key, name], author_metrics(observation, run))
-    for key, (name, details) in venues.items():
-        _append(sheets["PUBLICATIONS"], [key, name], publication_metrics(details))
+            if prior is None:
+                venues[venue_id] = (str(paper.get("venue") or ""), details, [paper])
+            else:
+                prior[2].append(paper)
+                if sum(v is not None for v in publication_metrics(details).values()) > sum(
+                    v is not None for v in publication_metrics(prior[1]).values()
+                ):
+                    venues[venue_id] = (str(paper.get("venue") or ""), details, prior[2])
+
+    for entry in authors.values():
+        identity, ctx, profile_url = build_author_identity(entry)
+        obs = entry.get("obs") if ctx.get("resolved") else None
+        links = {9: profile_url} if profile_url else {}
+        _append_row(sheets["AUTHORS"], identity, author_metrics(obs, run), ctx, links)
+
+    for venue_id, (name, details, venue_papers) in venues.items():
+        identity, ctx, website = build_publication_identity(venue_id, name, details, venue_papers)
+        links = {7: website} if website else {}
+        _append_row(sheets["PUBLICATIONS"], identity, publication_metrics(details), ctx, links)
+
+    for paper in papers:
+        valid_pairs = [
+            (author_key(paper, idx), str(author.get("name") or ""))
+            for idx, author in enumerate(paper.get("authors") or [])
+            if isinstance(author, dict) and _valid_author_name(author)
+        ]
+        author_names = "; ".join(name for _key, name in valid_pairs)
+        author_ids = "; ".join(dict.fromkeys(key for key, _name in valid_pairs))
+        venue_id = venue_key(paper)
+        identity, ctx, links = build_paper_identity(paper, author_names, author_ids, venue_id, run)
+        _append_row(sheets["PAPERS"], identity, paper_metrics(paper, run), ctx, links)
+
     for sheet in sheets.values():
         sheet.auto_filter.ref = f"A1:{get_column_letter(sheet.max_column)}{sheet.max_row}"
     book.active = 0

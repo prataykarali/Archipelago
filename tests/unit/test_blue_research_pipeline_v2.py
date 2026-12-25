@@ -228,7 +228,7 @@ def test_paper_percentiles_self_citations_fcr_and_usage() -> None:
     }
     res = paper_metrics(paper, run)
     assert res["Field-normalized citation percentile"] == 92.0
-    assert res["Publication-year citation percentile"] == 95.5
+    assert res["Publication-year citation percentile"] is None  # Disabled coarse band
     assert res["RCR"] == 1.9
     assert res["FCR"] is None  # NIH Field Citation Rate must NEVER populate FCR
     assert res["Reader count"] == 77
@@ -241,11 +241,11 @@ def test_paper_percentiles_self_citations_fcr_and_usage() -> None:
     assert res["Institution count"] == 3
     assert res["Collaborating country count"] == 2
 
-    # Wide percentile band (>1) must not fabricate midpoint
+    # Wide percentile band (>1) stays disabled
     paper_wide = {**paper, "cited_by_percentile_year": {"min": 80, "max": 90}}
     assert paper_metrics(paper_wide, run)["Publication-year citation percentile"] is None
 
-    # Zero incoming citations -> Self-citation rate is NOT APPLICABLE (not 0 or ZeroDivisionError)
+    # Zero incoming citations -> Self-citation rate is NOT_APPLICABLE (not 0 or ZeroDivisionError)
     paper_zero_in = {
         **paper,
         "opencitations_metrics": {
@@ -260,7 +260,7 @@ def test_paper_percentiles_self_citations_fcr_and_usage() -> None:
     zero_res = paper_metrics(paper_zero_in, run)
     assert zero_res["Self-citation count"] == 0
     assert zero_res["Non-self citation count"] == 0
-    assert zero_res["Self-citation rate (%)"] == "N/A — NOT APPLICABLE"
+    assert zero_res["Self-citation rate (%)"] == "NOT_APPLICABLE"
 
 
 @pytest.mark.unit
@@ -336,11 +336,15 @@ def test_workbook_exactly_three_sheets_no_blank_metric_cells_and_formula_safe() 
         actual_headers = tuple(ws.cell(1, c).value for c in range(1, ws.max_column + 1))
         assert actual_headers == expected_headers
         id_len = len(IDENTITY_COLUMNS[sname])
+        for col in range(id_len + 1, ws.max_column + 1):
+            hdr_cell = ws.cell(1, col)
+            assert hdr_cell.comment is not None and "Provider:" in hdr_cell.comment.text
         for row in range(2, ws.max_row + 1):
             for col in range(id_len + 1, ws.max_column + 1):
                 cell = ws.cell(row, col)
                 assert cell.value is not None and str(cell.value).strip() != ""
-                assert cell.comment is not None and "Provider:" in cell.comment.text
+                if isinstance(cell.value, str):
+                    assert cell.comment is not None and cell.comment.author == "Archipelago provenance"
     # Observed zero citation stays numeric 0; formula-leading title is neutralized
     papers_ws = wb["PAPERS"]
     assert str(papers_ws.cell(2, 2).value).startswith("'")

@@ -5,12 +5,11 @@ from __future__ import annotations
 from collections import Counter
 from typing import Any
 
+from .graph import author_key, venue_key
 from .ranking_preview import preview_run
-from .graph import venue_key
-from .graph import author_key
 from .standard_validation import distinct_standard_papers
-from .workbook_standard import _valid_author_name
 from .workbook_rankable import IDENTITY_COLUMNS
+from .workbook_standard import _valid_author_name
 
 EXTRACTION_FIELDS = ("methods", "datasets", "evaluation_metrics", "claims")
 
@@ -83,7 +82,15 @@ def _paper_detail(paper: dict[str, Any], index: int, values: list[Any]) -> dict[
             for author_index, author in enumerate(paper.get("authors") or [])
             if isinstance(author, dict) and _valid_author_name(author)
         ],
-        "year": paper.get("year") or int(str(paper.get("publication_date"))[:4]),
+        "year": (
+            paper.get("year")
+            if paper.get("year") is not None
+            else (
+                int(str(paper.get("publication_date"))[:4])
+                if str(paper.get("publication_date") or "")[:4].isdigit()
+                else None
+            )
+        ),
         "venue": str(paper.get("venue") or ""),
         "venue_key": venue_key(paper),
         "publication_type": str(paper.get("publication_type") or ""),
@@ -168,6 +175,7 @@ def build_run_dossier(run: dict[str, Any]) -> dict[str, Any]:
         "paper_count": len(papers),
         "author_count": len(preview["sheets"]["AUTHORS"]["rows"]),
         "publication_count": len(preview["sheets"]["PUBLICATIONS"]["rows"]),
+        "identity_counts": {k: len(v) for k, v in IDENTITY_COLUMNS.items()},
         "metric_coverage": metric_coverage,
         "author_headers": preview["sheets"]["AUTHORS"]["headers"],
         "publication_headers": preview["sheets"]["PUBLICATIONS"]["headers"],

@@ -13,6 +13,9 @@ FULL_YEAR_OFFSET = 1
 THREE_YEARS = 3
 FIVE_YEARS = 5
 PERCENT = 100
+DAYS_PER_YEAR = 365.25
+MIN_EXPOSURE_DAYS = 1
+ISO_DATE_LEN = 10
 
 
 def observed(value: Any) -> int | float | None:
@@ -250,10 +253,21 @@ def publication_metrics(details: dict[str, Any]) -> dict[str, Any]:
     return values
 
 
+def _parse_iso_date(raw: Any) -> date | None:
+    text = str(raw or "").strip()[:ISO_DATE_LEN]
+    if len(text) != ISO_DATE_LEN:
+        return None
+    try:
+        return date.fromisoformat(text)
+    except ValueError:
+        return None
+
+
 def paper_metrics(paper: dict[str, Any], run: dict[str, Any]) -> dict[str, Any]:
     """Use observed work metrics and only calculations with verified inputs."""
     values = dict.fromkeys(PAPER_METRICS)
     metadata = paper.get("source_metadata") or {}
+    venue_details = paper.get("venue_details") or {}
     icite = paper.get("icite_metrics") or {}
     dimensions = paper.get("dimensions_metrics") or {}
     incites = paper.get("incites_metrics") or {}
@@ -261,12 +275,16 @@ def paper_metrics(paper: dict[str, Any], run: dict[str, Any]) -> dict[str, Any]:
     mendeley = paper.get("mendeley_metrics") or {}
     usage = paper.get("usage_metrics") or {}
     opencitations = paper.get("opencitations_metrics") or {}
+    is_preprint = (
+        str(paper.get("published_vs_preprint") or "").casefold() == "preprint"
+        or str(venue_details.get("venue_category") or "").casefold() == "preprint_repository"
+    )
     values.update(
         {
             "Total citation count": observed(paper.get("citation_count")),
             "Influential citation count": observed(paper.get("influential_citations")),
             "Reference count": observed(paper.get("reference_count")),
-            "FWCI": observed(paper.get("fwci")),
+            "FWCI": None if is_preprint else observed(paper.get("fwci")),
             "RCR": observed(icite.get("rcr")),
             "CNCI": observed(incites.get("cnci"))
             if incites.get("provider") == "clarivate_incites" else None,
@@ -296,12 +314,12 @@ def paper_metrics(paper: dict[str, Any], run: dict[str, Any]) -> dict[str, Any]:
             values["Self-citation count"] = self_count
             values["Non-self citation count"] = nonself_count
             if incoming:
-                values["Self-citation rate (%)"] = 100 * self_count / incoming
+                values["Self-citation rate (%)"] = PERCENT * self_count / incoming
             else:
-                values["Self-citation rate (%)"] = "N/A — NOT APPLICABLE"
+                values["Self-citation rate (%)"] = "NOT_APPLICABLE"
     elif opencitations.get("status") == "COMPLETE":
         for field in ("Self-citation count", "Non-self citation count", "Self-citation rate (%)"):
-            values[field] = "PENDING — CLASSIFICATION INCOMPLETE"
+            values[field] = "INSUFFICIENT_SOURCE_DATA"
     if (
         values["Reference count"] is None
         and isinstance(paper.get("references"), list)
@@ -310,25 +328,22 @@ def paper_metrics(paper: dict[str, Any], run: dict[str, Any]) -> dict[str, Any]:
         values["Reference count"] = len(paper["references"])
     published_year = paper.get("year")
     citations = values["Total citation count"]
-    if isinstance(published_year, int) and citations is not None and _year(run) >= published_year:
-        values["Citations per year"] = citations / (_year(run) - published_year + 1)
+    if citations is not None:
+        pub_date = _parse_iso_date(paper.get("first_online_date") or paper.get("publication_date"))
+        snap_date = _parse_iso_date(paper.get("retrieved_at") or run.get("retrieved_at"))
+        if pub_date is not None and snap_date is not None and (snap_date - pub_date).days >= MIN_EXPOSURE_DAYS:
+            values["Citations per year"] = citations / ((snap_date - pub_date).days / DAYS_PER_YEAR)
+        elif isinstance(published_year, int) and _year(run) >= published_year:
+            values["Citations per year"] = citations / (_year(run) - published_year + 1)
     values.update(_recent_metrics(metadata.get("counts_by_year"), _year(run)))
-    percentile = paper.get("citation_normalized_percentile")
-    if isinstance(percentile, dict):
-        number = observed(percentile.get("value"))
-        if number is not None and number <= 1:
-            values["Field-normalized citation percentile"] = number * PERCENT
-    year_percentile = paper.get("cited_by_percentile_year") or metadata.get(
-        "cited_by_percentile_year"
-    )
-    if isinstance(year_percentile, dict):
-        low = observed(year_percentile.get("min"))
-        high = observed(year_percentile.get("max"))
-        if low is not None and high is not None and low <= high <= PERCENT:
-            if low == high:
-                values["Publication-year citation percentile"] = low
-            elif high - low == 1:
-                values["Publication-year citation percentile"] = (low + high) / 2.0
-    elif (point := observed(year_percentile)) is not None and point <= PERCENT:
-        values["Publication-year citation percentile"] = point
+    if not is_preprint:
+        percentile = paper.get("citation_normalized_percentile")
+        if isinstance(percentile, dict):
+            number = observed(percentile.get("value"))
+            if number is not None and number <= 1:
+                values["Field-normalized citation percentile"] = number * PERCENT
+    # Publication-year citation percentile is intentionally disabled in the
+    # standard export because OpenAlex's coarse all-field integer band lacks
+    # precision and discrimination.
+    values["Publication-year citation percentile"] = None
     return values

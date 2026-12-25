@@ -227,6 +227,11 @@ class OpenAlexAdapter:
                 "author_openalex_ids": [
                     (entry.get("author") or {}).get("id") for entry in authorships
                 ],
+                "corresponding_author_indices": [
+                    idx
+                    for idx, entry in enumerate(authorships)
+                    if entry.get("is_corresponding")
+                ],
                 "corresponding_authors": [
                     (entry.get("author") or {}).get("display_name")
                     for entry in authorships

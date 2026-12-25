@@ -308,7 +308,8 @@ function renderRun(run, dossier = null, dossierError = null, prepareExport = fal
       if (rankedAuthor) {
         const heading = document.createElement('h4');
         heading.textContent = author.name;
-        authorDetails.append(heading, metricGrid(dossier.author_headers.slice(2).map((label, offset) => [label, rankedAuthor.values[offset + 2]])));
+        const authorStart = dossier.identity_counts?.AUTHORS ?? 14;
+        authorDetails.append(heading, metricGrid(dossier.author_headers.slice(authorStart).map((label, offset) => [label, rankedAuthor.values[offset + authorStart]])));
         if (observation?.source_url?.startsWith('https://')) {
           const source = document.createElement('a');
           source.href = observation.source_url;

@@ -5,7 +5,6 @@ const DEFAULT_STEPS_PER_BATCH = 4;
 const DEFAULT_REFRESH_EVERY = 4;
 const TERMINAL_STATUSES = new Set([
   "complete",
-  "BULK_REQUIRED",
   "PROVIDER_UNAVAILABLE",
   "provider_unavailable",
   "unavailable",
@@ -80,7 +79,7 @@ async function runEnrichmentLoop(config, token) {
       const status = String(progress?.status || "");
       const isTerminal = TERMINAL_STATUSES.has(status);
       self.postMessage({ type: "progress", runId, step, progress });
-      if (isTerminal || (step + 1) % refreshEvery === 0) {
+      if (!isTerminal && (step + 1) % refreshEvery === 0) {
         self.postMessage({ type: "refresh", runId, step, progress });
       }
       if (status === "complete") {

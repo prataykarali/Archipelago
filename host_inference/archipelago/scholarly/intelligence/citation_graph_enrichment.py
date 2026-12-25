@@ -121,9 +121,9 @@ def advance_semantic_scholar(
     try:
         response = client.post(
             "https://api.semanticscholar.org/graph/v1/paper/batch",
-            params={
-                "fields": "paperId,externalIds,citationCount,influentialCitationCount,referenceCount,url"
-            },
+        params={
+            "fields": "paperId,externalIds,citationCount,influentialCitationCount,referenceCount,url,openAccessPdf,authors.authorId"
+        },
             headers=headers,
             json={"ids": [f"DOI:{doi}" for doi in pending[:S2_BATCH_SIZE]]},
             timeout=HTTP_TIMEOUT_S2,
@@ -163,6 +163,7 @@ def advance_semantic_scholar(
             if returned != doi:
                 state.update({"status": "IDENTITY_MISMATCH", "returned_doi": returned})
             else:
+                pdf = item.get("openAccessPdf") or {}
                 state.update(
                     {
                         "status": "COMPLETE",
@@ -171,6 +172,12 @@ def advance_semantic_scholar(
                         "influential_citations": item.get("influentialCitationCount"),
                         "reference_count": item.get("referenceCount"),
                         "source_url": item.get("url"),
+                        "oa_url": pdf.get("url") if isinstance(pdf, dict) else None,
+                        "author_s2_ids": [
+                            a.get("authorId")
+                            for a in (item.get("authors") or [])
+                            if isinstance(a, dict)
+                        ],
                     }
                 )
         else:

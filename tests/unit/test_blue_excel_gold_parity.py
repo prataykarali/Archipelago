@@ -1,0 +1,333 @@
+"""Parity tests verifying gold-standard 3-sheet Excel export against test.xlsx spec."""
+
+from __future__ import annotations
+
+from io import BytesIO
+import math
+from pathlib import Path
+import sys
+from typing import Any
+
+import openpyxl
+import pytest
+
+HOST_INFERENCE_ROOT = str(Path(__file__).resolve().parents[2] / "host_inference")
+if HOST_INFERENCE_ROOT not in sys.path:
+    sys.path.insert(0, HOST_INFERENCE_ROOT)
+
+from archipelago.scholarly.intelligence import budget_guard, inventory_enrichment  # noqa: E402
+from archipelago.scholarly.intelligence.bibliometric_values import paper_metrics  # noqa: E402
+from archipelago.scholarly.intelligence.run_dossier import build_run_dossier  # noqa: E402
+from archipelago.scholarly.intelligence.workbook_rankable import (  # noqa: E402
+    IDENTITY_COLUMNS,
+    build_rankable_workbook,
+)
+
+EXPECTED_AUTHORS_HEADERS = (
+    "Author ID", "Author Name", "ORCID", "OpenAlex Author ID", "Semantic Scholar Author ID",
+    "Current Affiliation", "Country", "Historical Affiliations", "Profile URL",
+    "Research Interests", "Cohort Paper IDs & Positions", "Identity Confidence",
+    "Profile Completeness", "Ranking Eligibility", "h-index", "i10-index", "i20-index",
+    "i50-index", "i100-index", "g-index", "e-index", "m-quotient", "h5-index",
+    "Total citations", "Total publications", "Citations (1 year)", "Citations (3 years)",
+    "Citations (5 years)", "Mean citations", "Median citations", "Maximum citations",
+    "Citation velocity", "Citation acceleration", "FWCI", "Self-citation rate",
+    "Non-self citations", "Career duration", "Publications per year", "Co-author count",
+    "First-author paper count", "Corresponding-author paper count", "Uncited paper percentage",
+)
+EXPECTED_PUBLICATIONS_HEADERS = (
+    "Venue ID", "Venue Name", "Venue Category", "Print / Electronic ISSN", "ISSN-L",
+    "Publisher", "Official Website", "Subject Categories", "DOAJ Indexed", "Scopus Indexed",
+    "Web of Science Indexed", "Ranking Year / Category", "Metric Scope",
+    "Journal Impact Factor (JIF)", "Five-year Impact Factor", "CiteScore",
+    "CiteScore Percentile", "SJR", "SNIP", "Eigenfactor Score",
+    "Normalized Eigenfactor Score", "Article Influence Score", "Immediacy Index",
+    "h-index", "h5-index", "h5-median", "i10-index", "i100-index", "g-index",
+    "Journal Quartile (1–4)", "Citation Percentile", "Total citations",  # noqa: RUF001
+    "Total publications", "Mean citations per paper", "Median citations per paper",
+    "Two-year mean citedness", "Acceptance rate (%)", "Self-citation rate (%)", "FWCI",
+    "Cited publication percentage", "Uncited publication percentage",
+    "Cited half-life", "Citing half-life",
+)
+EXPECTED_PAPERS_HEADERS = (
+    "Paper ID", "Paper Title", "Authors", "Author IDs", "Venue", "Venue Category",
+    "Venue ID", "Year", "First Public Date", "Citation Snapshot Date",
+    "Affiliation Metadata", "DOI", "Provider URL", "Repository / OA URL", "Date Precision",
+    "Total citation count", "Influential citation count", "Non-self citation count",
+    "Self-citation count", "Self-citation rate (%)", "Reference count",
+    "Citations (1 year)", "Citations (3 years)", "Citations (5 years)",
+    "Citations per year", "Citation velocity", "Citation acceleration", "FWCI", "RCR",
+    "CNCI", "FCR", "Field-normalized citation percentile",
+    "Publication-year citation percentile", "Altmetric Attention Score", "Download count",
+    "View count", "Reader count", "Author count", "Institution count",
+    "Collaborating country count",
+)
+
+
+def _sample_run() -> dict[str, Any]:
+    return {
+        "retrieved_at": "2026-12-03T00:00:00Z",
+        "options": {"topic": "geographies of extinction"},
+        "papers": [
+            {
+                "paper_id": "452e4001-5289-509e-9dbe-b04d6f1dd8dc",
+                "title": "Geographies of Extinction",
+                "year": 2020,
+                "publication_date": "2020-05-01",
+                "retrieved_at": "2026-12-03T00:00:00Z",
+                "doi": "10.1215/22011919-8142374",
+                "url": "https://openalex.org/W3033460807",
+                "oa_url": "https://read.dukeupress.edu/environmental-humanities/article-pdf/12/1/296.pdf",
+                "venue": "Environmental Humanities",
+                "published_vs_preprint": "published",
+                "citation_count": 32,
+                "influential_citations": 0,
+                "reference_count": 45,
+                "fwci": 2.4,
+                "citation_normalized_percentile": {"value": 0.91},
+                "cited_by_percentile_year": {"min": 95, "max": 95},
+                "institutions_distinct_count": 2,
+                "countries_distinct_count": 1,
+                "identifiers": {"openalex_id": "https://openalex.org/W3033460807"},
+                "authors": [
+                    {"name": "Ben Garlick", "orcid": "https://orcid.org/0000-0001-7257-0430", "institutions": ["York St John University"]},
+                    {"name": "Lorna Collins", "institutions": []},
+                ],
+                "provenance": [{"source_type": "openalex", "source_url": "https://openalex.org/W3033460807"}],
+                "source_metadata": {
+                    "venue_id": "https://openalex.org/S2764702281",
+                    "author_openalex_ids": ["https://openalex.org/A5009164313", None],
+                    "author_s2_ids": ["108574472", "2057633913"],
+                    "corresponding_author_indices": [0],
+                    "counts_by_year": [
+                        {"year": 2025, "cited_by_count": 8},
+                        {"year": 2024, "cited_by_count": 6},
+                        {"year": 2023, "cited_by_count": 4},
+                        {"year": 2022, "cited_by_count": 2},
+                        {"year": 2021, "cited_by_count": 1},
+                    ],
+                },
+                "venue_details": {
+                    "provider": "openalex",
+                    "id": "https://openalex.org/S2764702281",
+                    "venue_category": "peer_reviewed_journal",
+                    "issn": ["2201-1919"],
+                    "issn_l": "2201-1919",
+                    "publisher": "Duke University Press",
+                    "url": "https://read.dukeupress.edu/environmental-humanities",
+                    "is_in_doaj": True,
+                    "topics": ["Ecocriticism"],
+                    "h_index": 58,
+                    "i10_index": 120,
+                    "cited_by_count": 5000,
+                    "works_count": 400,
+                    "openalex_2yr_mean_citedness": 1.75,
+                    "openalex_aggregates": {
+                        "status": "COMPLETE",
+                        "total_works": 400,
+                        "cited_works": 320,
+                        "uncited_works": 80,
+                        "i100_count": 12,
+                    },
+                },
+            },
+            {
+                "paper_id": "preprint-1",
+                "title": "=HYPERLINK(\"http://evil\",\"Preprint Study\")",
+                "year": 2024,
+                "publication_date": "2024-06-01",
+                "doi": "10.48550/arXiv.2406.00001",
+                "url": "https://arxiv.org/abs/2406.00001",
+                "venue": "arXiv",
+                "published_vs_preprint": "preprint",
+                "citation_count": 5,
+                "authors": [{"name": "Jane Preprint", "institutions": []}],
+                "provenance": [{"source_type": "arxiv", "source_url": "https://arxiv.org/abs/2406.00001"}],
+                "source_metadata": {"venue_id": "https://openalex.org/S4306400194"},
+                "venue_details": {
+                    "provider": "openalex",
+                    "id": "https://openalex.org/S4306400194",
+                    "venue_category": "preprint_repository",
+                    "url": "https://arxiv.org",
+                    "is_in_doaj": False,
+                },
+            },
+        ],
+        "author_observations": [
+            {
+                "id": "A5009164313",
+                "provider": "openalex",
+                "enrichment_status": "AVAILABLE",
+                "name": "Ben Garlick",
+                "orcid": "https://orcid.org/0000-0001-7257-0430",
+                "source_url": "https://openalex.org/A5009164313",
+                "current_affiliations": [{"institution": "York St John University", "country_code": "GB", "years": [2024]}],
+                "affiliations": [
+                    {"institution": "York St John University", "country_code": "GB", "years": [2024]},
+                    {"institution": "University of York", "country_code": "GB", "years": [2019]},
+                ],
+                "topics": ["Ecocriticism", "Historical Geography"],
+                "metrics": {
+                    "h_index": 6,
+                    "i10_index": 3,
+                    "citation_count": 200,
+                    "publication_count": 20,
+                    "counts_by_year": [
+                        {"year": 2025, "cited_by_count": 30},
+                        {"year": 2024, "cited_by_count": 20},
+                        {"year": 2023, "cited_by_count": 10},
+                        {"year": 2022, "cited_by_count": 5},
+                        {"year": 2021, "cited_by_count": 5},
+                    ],
+                },
+            }
+        ],
+    }
+
+
+@pytest.mark.unit
+def test_gold_workbook_headers_styles_hyperlinks_and_statuses() -> None:
+    run = _sample_run()
+    buf = build_rankable_workbook(run)
+    wb = openpyxl.load_workbook(BytesIO(buf.getvalue()))
+    assert wb.sheetnames == ["AUTHORS", "PUBLICATIONS", "PAPERS"]
+    expected = {
+        "AUTHORS": EXPECTED_AUTHORS_HEADERS,
+        "PUBLICATIONS": EXPECTED_PUBLICATIONS_HEADERS,
+        "PAPERS": EXPECTED_PAPERS_HEADERS,
+    }
+    for name, exp_hdr in expected.items():
+        ws = wb[name]
+        actual_hdr = tuple(ws.cell(1, c).value for c in range(1, ws.max_column + 1))
+        assert actual_hdr == exp_hdr
+        assert ws.freeze_panes == "C2"
+        assert ws.sheet_view.showGridLines is False
+        assert ws.auto_filter.ref == f"A1:{openpyxl.utils.get_column_letter(len(exp_hdr))}{ws.max_row}"
+        assert ws.row_dimensions[1].height == 42
+        assert ws.row_dimensions[2].height == 21
+        assert ws.cell(1, 1).fill.start_color.rgb == "00233B50"
+        id_len = len(IDENTITY_COLUMNS[name])
+        for c in range(id_len + 1, ws.max_column + 1):
+            hdr_cell = ws.cell(1, c)
+            assert hdr_cell.comment is not None
+            assert hdr_cell.comment.author == "Archipelago 83-metric schema"
+            assert "Provider:" in hdr_cell.comment.text
+
+    # AUTHORS checks
+    aws = wb["AUTHORS"]
+    assert aws.cell(1, 15).fill.start_color.rgb == "000E5E5E"  # h-index highlight
+    assert aws.cell(2, 3).value == "0000-0001-7257-0430"
+    assert aws.cell(2, 5).value == "108574472"
+    assert aws.cell(2, 7).value == "GB"
+    assert aws.cell(2, 9).hyperlink is not None
+    assert aws.cell(2, 9).hyperlink.target == "https://openalex.org/A5009164313"
+    assert "(#1, corresponding)" in aws.cell(2, 11).value
+    assert aws.cell(2, 12).value == "ORCID-linked (provider)"
+    assert aws.cell(2, 15).value == 6
+    assert aws.cell(2, 15).number_format == "#,##0"
+    assert aws.cell(2, 15).fill.start_color.rgb == "00D9F1EC"
+    assert aws.cell(2, 15).font.color.rgb == "000A3D3D"
+    # Unresolved author row (row 3)
+    assert aws.cell(3, 12).value == "Unresolved"
+    assert aws.cell(3, 14).value == "Excluded — identity unresolved"
+    assert aws.cell(3, 15).value == "IDENTITY_UNRESOLVED"
+    assert aws.cell(3, 15).font.color.rgb == "007A4E1D"
+    assert aws.cell(3, 15).comment.author == "Archipelago provenance"
+
+    # PUBLICATIONS checks
+    vws = wb["PUBLICATIONS"]
+    assert vws.cell(2, 3).value == "Journal"
+    assert vws.cell(2, 7).hyperlink.target == "https://read.dukeupress.edu/environmental-humanities"
+    assert vws.cell(2, 9).value == "Yes (DOAJ verified — directory listing, not a ranking)"
+    assert vws.cell(2, 14).value == "LICENSE_RESTRICTED"
+    assert vws.cell(2, 24).value == 58
+    assert vws.cell(2, 28).value == 12  # i100-index
+    # Preprint venue (row 3)
+    assert vws.cell(3, 3).value == "Preprint repository"
+    assert vws.cell(3, 4).value == "NOT_APPLICABLE"
+    assert vws.cell(3, 14).value == "LICENSE_RESTRICTED"
+    assert vws.cell(3, 24).value == "NOT_APPLICABLE"
+
+    # PAPERS checks
+    pws = wb["PAPERS"]
+    assert pws.cell(2, 8).value == 2020
+    assert pws.cell(2, 12).hyperlink.target == "https://doi.org/10.1215/22011919-8142374"
+    assert pws.cell(2, 13).hyperlink.target == "https://openalex.org/W3033460807"
+    assert pws.cell(2, 14).hyperlink.target.endswith("296.pdf")
+    assert pws.cell(2, 15).value == "day"
+    assert pws.cell(2, 16).value == 32
+    assert pws.cell(2, 16).fill.start_color.rgb == "00D9F1EC"
+    assert pws.cell(2, 17).value == 0  # observed zero stays numeric
+    assert pws.cell(2, 29).value == "NOT_APPLICABLE"  # RCR no PMID
+    assert pws.cell(2, 33).value == "INSUFFICIENT_SOURCE_DATA"  # pub-year pct disabled
+    assert "Disabled:" in pws.cell(2, 33).comment.text
+    # Row 3 formula-injection protection
+    assert str(pws.cell(3, 2).value).startswith("'")
+
+
+@pytest.mark.unit
+def test_exact_date_exposure_citations_per_year() -> None:
+    run = {"retrieved_at": "2026-12-03T00:00:00Z"}
+    paper = {
+        "publication_date": "2020-05-01",
+        "retrieved_at": "2026-12-03T00:00:00Z",
+        "year": 2020,
+        "citation_count": 32,
+        "cited_by_percentile_year": {"min": 95, "max": 95},
+    }
+    res = paper_metrics(paper, run)
+    assert math.isclose(res["Citations per year"], 4.855837141670128, rel_tol=1e-9)
+    assert res["Publication-year citation percentile"] is None
+
+
+@pytest.mark.unit
+def test_advance_inventory_batch_skips_bulk_and_finishes_small_authors(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("RESEARCH_BUDGET_LOCAL_ONLY", "1")
+    budget_guard.reset_local_budgets()
+    monkeypatch.setattr(inventory_enrichment, "_credentials", lambda: ("https://example.supabase.co", "svc-key"))
+    monkeypatch.setattr(
+        inventory_enrichment,
+        "_targets",
+        lambda _run: [
+            ("author", "A1", 15_000),  # BULK_REQUIRED
+            ("author", "A2", 2),
+            ("author", "A3", 1),
+        ],
+    )
+    saved_batches: list[list[dict[str, Any]]] = []
+    monkeypatch.setattr(
+        inventory_enrichment,
+        "bulk_upsert_cache",
+        lambda _url, _hdrs, _tbl, rows, session=None: saved_batches.append(rows),
+    )
+
+    def _fake_fetch(kind: str, eid: str, cursor: str, page: int, session: Any, page_size: int = 100):
+        count = 2 if eid == "A2" else 1
+        results = [
+            {"id": f"W{eid}-{i}", "cited_by_count": i + 1, "publication_year": 2022, "authorships": []}
+            for i in range(count)
+        ]
+        return {"meta": {"count": count}, "results": results}, None
+
+    monkeypatch.setattr(inventory_enrichment, "_fetch_page", _fake_fetch)
+    res = inventory_enrichment.advance_inventory_batch({}, max_entities=4, max_pages=1, kinds={"author"}, preloaded_states={})
+    assert res["status"] == "complete"
+    assert res["completed"] == 2
+    assert res["bulk_required"] == 1
+    assert res["total"] == 3
+    assert len(saved_batches) == 1
+    assert len(saved_batches[0]) == 3
+
+
+@pytest.mark.unit
+def test_build_run_dossier_includes_identity_counts() -> None:
+    dossier = build_run_dossier(_sample_run())
+    assert dossier["identity_counts"] == {"AUTHORS": 14, "PUBLICATIONS": 13, "PAPERS": 15}
+    assert len(dossier["author_headers"]) == 42
+    assert len(dossier["publication_headers"]) == 43
+    assert len(dossier["paper_headers"]) == 40
+    assert len(dossier["metric_coverage"]["AUTHORS"]["metrics"]) == 28
+    assert len(dossier["metric_coverage"]["PUBLICATIONS"]["metrics"]) == 30
+    assert len(dossier["metric_coverage"]["PAPERS"]["metrics"]) == 25

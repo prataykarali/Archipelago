@@ -42,7 +42,6 @@ EXPORT_INVENTORY_MAX = 4
 _TERMINAL_STEP_STATUSES = frozenset(
     {
         "complete",
-        "BULK_REQUIRED",
         "PROVIDER_UNAVAILABLE",
         "BUDGET_EXHAUSTED",
         "budget_exhausted",
@@ -83,7 +82,7 @@ def _install_workbook_cell_guard() -> None:
 
         workbook.safe_cell = _safe_workbook_cell
     except Exception:
-        pass
+        LOGGER.warning("Could not install workbook.safe_cell guard", exc_info=True)
 
 
 _install_workbook_cell_guard()
@@ -110,6 +109,7 @@ def _advance_before_export(run: dict[str, Any]) -> int:
     try:
         from archipelago.scholarly.intelligence.inventory_enrichment import advance_inventory
     except Exception:
+        LOGGER.warning("Inventory enrichment module unavailable before export", exc_info=True)
         return 0
     deadline = time.monotonic() + EXPORT_INVENTORY_BUDGET_SECONDS
     advanced = 0
@@ -414,7 +414,7 @@ def register(app: Flask, _ctx: AppContext) -> None:
     def intelligence_inventory_step(run_id: uuid.UUID) -> ResponseReturnValue:
         """Advance cached venue aggregates, paper extras, and author/venue inventories."""
         from archipelago.scholarly.intelligence.inventory_enrichment import (
-            advance_inventory,
+            advance_inventory_batch,
             advance_opencitations,
             advance_semantic_scholar,
             load_states,
@@ -441,12 +441,14 @@ def register(app: Flask, _ctx: AppContext) -> None:
                 for _ in range(steps):
                     if time.monotonic() >= deadline:
                         break
-                    step_result = advance_inventory(
+                    step_result = advance_inventory_batch(
                         run,
+                        max_entities=4,
+                        max_pages=2,
                         kinds={"author"},
                         preloaded_states=preloaded,
                     )
-                    count += 1
+                    count += int(step_result.get("processed") or 0)
                     if step_result.get("status") in _TERMINAL_STEP_STATUSES:
                         break
                 return step_result, count
@@ -479,6 +481,21 @@ def register(app: Flask, _ctx: AppContext) -> None:
             s2_res = _resolve("semantic_scholar", {"status": "deferred"})
             oc_res = _resolve("opencitations", {"status": "deferred"})
             result, processed = _resolve("author", ({"status": "deferred"}, 0))
+            sub_statuses = [
+                str(result.get("status") or ""),
+                str(venue_agg.get("status") or ""),
+                str(paper_extras.get("status") or ""),
+                str(s2_res.get("status") or ""),
+                str(oc_res.get("status") or ""),
+            ]
+            if all(st == "complete" for st in sub_statuses):
+                overall_status = "complete"
+            elif any(st in {"budget_exhausted", "BUDGET_EXHAUSTED"} for st in sub_statuses):
+                overall_status = "budget_exhausted"
+            elif any(st in {"pending", "deferred", "IN_PROGRESS"} for st in sub_statuses):
+                overall_status = "pending"
+            else:
+                overall_status = str(result.get("status") or "complete")
         except (OSError, RuntimeError):
             LOGGER.exception("Research inventory cache unavailable")
             return jsonify({"error": "inventory_cache_unavailable"}), 503
@@ -488,6 +505,7 @@ def register(app: Flask, _ctx: AppContext) -> None:
         return jsonify(
             {
                 **result,
+                "status": overall_status,
                 "inventories_advanced": processed,
                 "venue_aggregates": venue_agg,
                 "paper_extras": paper_extras,

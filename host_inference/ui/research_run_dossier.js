@@ -5,7 +5,13 @@ const DOSSIER_SECTIONS = [
   ["methods", "Methods"], ["datasets", "Datasets and benchmarks"],
   ["evaluation_metrics", "Evaluation metrics"], ["claims", "Extracted claims"]
 ];
-const RANKING_IDENTITY_HEADERS = new Set(["Paper ID", "Paper", "Paper Title", "Title", "Author IDs", "Venue ID", "Authors", "Publication Year", "Year", "Venue Name", "Venue", "Paper Link", "DOI", "Verified Sources"]);
+const RANKING_IDENTITY_HEADERS = new Set([
+  "Paper ID", "Paper", "Paper Title", "Title", "Author IDs", "Venue ID", "Authors",
+  "Publication Year", "Year", "Venue Name", "Venue", "Venue Category",
+  "First Public Date", "Citation Snapshot Date", "Affiliation Metadata",
+  "Paper Link", "DOI", "Provider URL", "Repository / OA URL", "Date Precision",
+  "Verified Sources"
+]);
 
 function reportedRankingValue(value) {
   return value !== null && value !== undefined && value !== "" &&
@@ -195,12 +201,13 @@ function renderRunPaper(dossier, paper, context) {
       const note = document.createElement("p");
       note.textContent = "Provider profile values cover indexed career works. Distribution indices are shown only when a complete inventory is verified.";
       authors.append(note);
+      const authorStart = dossier.identity_counts?.AUTHORS ?? 14;
       paper.author_keys.forEach((key, index) => {
         const author = dossier.authors.find(item => item.key === key);
         if (!author) return;
         const heading = document.createElement("h3");
         heading.textContent = (Array.isArray(paper.authors) ? paper.authors[index] : null) || author.values[1];
-        authors.append(heading, rankingGrid((dossier.author_headers || []).slice(2).map((lbl, off) => [lbl, author.values[off + 2]])));
+        authors.append(heading, rankingGrid((dossier.author_headers || []).slice(authorStart).map((lbl, off) => [lbl, author.values[off + authorStart]])));
       });
       dashboard.append(authors);
       tabs.append(dossierLink("Authors", "#run-author-rankings"));
@@ -208,10 +215,11 @@ function renderRunPaper(dossier, paper, context) {
 
     const venue = dossier.publications?.find(item => item.key === paper.venue_key);
     if (venue) {
+      const pubStart = dossier.identity_counts?.PUBLICATIONS ?? 13;
       const card = dossierCard("Publication venue · 30 metrics", "run-venue-metrics", true);
       const note = document.createElement("p");
       note.textContent = "Licensed journal indicators remain unavailable unless a verified ISSN-linked provider supplies them. OpenAlex two-year mean citedness is a separate measure, not JIF.";
-      card.append(note, rankingGrid((dossier.publication_headers || []).slice(2).map((label, offset) => [label, venue.values[offset + 2]])));
+      card.append(note, rankingGrid((dossier.publication_headers || []).slice(pubStart).map((label, offset) => [label, venue.values[offset + pubStart]])));
       dashboard.append(card);
       tabs.append(dossierLink("Venue", "#run-venue-metrics"));
     }
@@ -242,7 +250,7 @@ function renderRunPaper(dossier, paper, context) {
 }
 
 let enrichmentCancelled = false;
-const DOSSIER_ENRICHMENT_WORKER_URL = "/research_enrichment_worker.js?v=20261225v1";
+const DOSSIER_ENRICHMENT_WORKER_URL = "/research_enrichment_worker.js?v=20261225v2";
 const DOSSIER_ENRICHMENT_MAX_STEPS = 40;
 const DOSSIER_ENRICHMENT_STEPS_PER_BATCH = 4;
 const DOSSIER_ENRICHMENT_REFRESH_EVERY = 2;
@@ -683,7 +691,10 @@ async function refreshTopicDossier(run) {
 
 function updateDossierEnrichmentProgress(status, progress) {
   if (!status || !progress) return;
-  status.textContent = `Enriching ${progress.kind || "bibliometrics"}: ${progress.works_fetched ?? 0}/${progress.expected_count ?? "?"} works for ${progress.entity_id || "run"}; ${progress.completed ?? 0}/${progress.total ?? 0} inventories complete. Unavailable values stay labelled.`;
+  const completed = progress.completed ?? 0;
+  const total = progress.total ?? 0;
+  const bulkNote = progress.bulk_required ? ` (${progress.bulk_required} bulk skipped)` : "";
+  status.textContent = `Enriching ${progress.kind || "bibliometrics"}: ${completed}/${total} author inventories complete${bulkNote}. Download Excel anytime.`;
 }
 
 function updateDossierEnrichmentDone(status, progress) {
@@ -733,7 +744,12 @@ async function enrichInventoriesFallback(run, status) {
       if ((step + 1) % DOSSIER_ENRICHMENT_REFRESH_EVERY === 0) {
         await refreshTopicDossier(run);
       }
-      if (progress.status === "PROVIDER_UNAVAILABLE") {
+      if (
+        progress.status === "PROVIDER_UNAVAILABLE"
+        || progress.status === "provider_unavailable"
+        || progress.status === "unavailable"
+        || progress.status === "rate_limited"
+      ) {
         updateDossierEnrichmentPaused(status, progress.status);
         return;
       }

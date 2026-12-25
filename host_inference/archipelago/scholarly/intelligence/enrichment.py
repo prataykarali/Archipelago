@@ -31,6 +31,7 @@ _S2_AUTHOR_CACHE: dict[str, dict[str, Any]] = {}
 _ORCID_CACHE: dict[str, dict[str, Any]] = {}
 _VENUE_CACHE: dict[str, dict[str, Any]] = {}
 _ISSN_SOURCE_CACHE: dict[str, str | None] = {}
+_CACHE_LOCK = threading.Lock()
 _ISSN_CACHE_LOCK = threading.Lock()
 
 
@@ -171,11 +172,12 @@ def enrich_authors(
                 targets[match.group(1)] = (author.get("name") or "Unknown", author.get("orcid"))
 
     pending_ids: list[str] = []
-    for aid in targets:
-        if aid in _AUTHOR_CACHE:
-            observations.append(_AUTHOR_CACHE[aid])
-        else:
-            pending_ids.append(aid)
+    with _CACHE_LOCK:
+        for aid in targets:
+            if aid in _AUTHOR_CACHE:
+                observations.append(_AUTHOR_CACHE[aid])
+            else:
+                pending_ids.append(aid)
 
     batches_used = 0
     for start in range(0, len(pending_ids), BATCH_SIZE):
@@ -245,7 +247,8 @@ def enrich_authors(
                 )
                 continue
             obs = _author_observation_from_oa(aid, name, orcid, item, observed_at)
-            _AUTHOR_CACHE[aid] = obs
+            with _CACHE_LOCK:
+                _AUTHOR_CACHE[aid] = obs
             observations.append(obs)
     return observations
 
@@ -331,8 +334,10 @@ def enrich_venues(
         if not match:
             continue
         sid = match.group(1)
-        if sid in _VENUE_CACHE:
-            by_id[sid] = _VENUE_CACHE[sid]
+        with _CACHE_LOCK:
+            cached_venue = _VENUE_CACHE.get(sid)
+        if cached_venue is not None:
+            by_id[sid] = cached_venue
         elif sid not in to_fetch:
             to_fetch.append(sid)
 
@@ -384,7 +389,8 @@ def enrich_venues(
                 "core_rank": None,
                 "licensed_metrics_status": "LICENSE_RESTRICTED",
             }
-            _VENUE_CACHE[sid] = record
+            with _CACHE_LOCK:
+                _VENUE_CACHE[sid] = record
             by_id[sid] = record
     return by_id
 
@@ -820,6 +826,115 @@ def enrich_icite_papers(
     return {"status": "available", "requested": len(by_pmid), "matched": matched}
 
 
+def _merge_openalex_work_item(p: dict[str, Any], item: dict[str, Any], now: str) -> None:
+    """Merge a matched OpenAlex work object onto a paper record without inventing metrics."""
+    oa_id = item.get("id")
+    ids = p.setdefault("identifiers", {})
+    ids["openalex_id"] = ids.get("openalex_id") or oa_id
+    pmid_raw = str((item.get("ids") or {}).get("pmid") or "").rsplit("/", 1)[-1]
+    if pmid_raw.isdigit() and not ids.get("pubmed_id"):
+        ids["pubmed_id"] = pmid_raw
+    meta = p.setdefault("source_metadata", {})
+    if item.get("fwci") is not None and p.get("fwci") is None:
+        p["fwci"] = item.get("fwci")
+    if (
+        item.get("citation_normalized_percentile") is not None
+        and p.get("citation_normalized_percentile") is None
+    ):
+        p["citation_normalized_percentile"] = item["citation_normalized_percentile"]
+    if item.get("counts_by_year") is not None and not meta.get("counts_by_year"):
+        meta["counts_by_year"] = item["counts_by_year"]
+    if item.get("cited_by_percentile_year") is not None:
+        meta["cited_by_percentile_year"] = item["cited_by_percentile_year"]
+        p["cited_by_percentile_year"] = item["cited_by_percentile_year"]
+    if isinstance(item.get("institutions_distinct_count"), int) and p.get("institutions_distinct_count") is None:
+        p["institutions_distinct_count"] = item["institutions_distinct_count"]
+    if isinstance(item.get("countries_distinct_count"), int) and p.get("countries_distinct_count") is None:
+        p["countries_distinct_count"] = item["countries_distinct_count"]
+    authorships = item.get("authorships") or []
+    if authorships and not meta.get("corresponding_author_indices"):
+        meta["corresponding_author_indices"] = [
+            idx for idx, a in enumerate(authorships) if isinstance(a, dict) and a.get("is_corresponding")
+        ]
+    if p.get("institutions_distinct_count") is None and authorships:
+        inst_ids = {
+            str(inst.get("id"))
+            for a in authorships
+            if isinstance(a, dict)
+            for inst in (a.get("institutions") or [])
+            if isinstance(inst, dict) and inst.get("id")
+        }
+        if inst_ids:
+            p["institutions_distinct_count"] = len(inst_ids)
+    if p.get("countries_distinct_count") is None and authorships:
+        c_codes = {
+            str(code).upper()
+            for a in authorships
+            if isinstance(a, dict)
+            for code in (a.get("countries") or [])
+            if code
+        }
+        if c_codes:
+            p["countries_distinct_count"] = len(c_codes)
+    if isinstance(item.get("referenced_works"), list):
+        p["reference_count"] = len(item["referenced_works"])
+        if not p.get("references"):
+            p["references"] = item["referenced_works"]
+    prim_loc = item.get("primary_location") or {}
+    src_obj = prim_loc.get("source") or {}
+    if not meta.get("venue_id") and src_obj.get("id"):
+        meta["venue_id"] = src_obj.get("id")
+    if not meta.get("author_openalex_ids"):
+        meta["author_openalex_ids"] = [(a.get("author") or {}).get("id") for a in authorships]
+    if not p.get("topics"):
+        p["topics"] = [
+            t.get("display_name") for t in (item.get("topics") or [])[:5] if t.get("display_name")
+        ]
+    oa_info = item.get("open_access") or {}
+    if not p.get("oa_url") and oa_info.get("oa_url"):
+        p["oa_url"] = oa_info["oa_url"]
+    _record_citation_obs(p, "openalex", item.get("cited_by_count"))
+    _attach_provenance(p, "openalex", oa_id, oa_id, now)
+
+
+def _merge_s2_work_item(
+    p: dict[str, Any],
+    item: Any,
+    now: str,
+    failures: list[dict[str, Any]],
+) -> bool:
+    """Verify DOI/arXiv identity and merge a Semantic Scholar batch item onto a paper."""
+    if not isinstance(item, dict) or not item.get("paperId"):
+        return False
+    external = item.get("externalIds") or {}
+    expected_doi = str(p.get("doi") or "").lower().removeprefix("https://doi.org/")
+    returned_doi = str(external.get("DOI") or "").lower().removeprefix("https://doi.org/")
+    expected_arxiv = str((p.get("identifiers") or {}).get("arxiv_id") or "").lower()
+    returned_arxiv = str(external.get("ArXiv") or "").lower()
+    if not (
+        (expected_doi and expected_doi == returned_doi)
+        or (not expected_doi and expected_arxiv and expected_arxiv == returned_arxiv)
+    ):
+        failures.append({"entity_id": p.get("paper_id"), "error": "identifier_mismatch"})
+        return False
+    ids = p.setdefault("identifiers", {})
+    s2_pid = item["paperId"]
+    ids["semantic_scholar_id"] = ids.get("semantic_scholar_id") or s2_pid
+    meta = p.setdefault("source_metadata", {})
+    if not meta.get("author_s2_ids"):
+        meta["author_s2_ids"] = [a.get("authorId") for a in (item.get("authors") or [])]
+    if item.get("influentialCitationCount") is not None:
+        p["influential_citations"] = item["influentialCitationCount"]
+    if p.get("reference_count") is None and isinstance(item.get("referenceCount"), int):
+        p["reference_count"] = item["referenceCount"]
+    pdf = item.get("openAccessPdf") or {}
+    if not p.get("oa_url") and pdf.get("url"):
+        p["oa_url"] = pdf["url"]
+    _record_citation_obs(p, "semantic_scholar", item.get("citationCount"))
+    _attach_provenance(p, "semantic_scholar", s2_pid, item.get("url"), now)
+    return True
+
+
 def enrich_papers_multi_provider(
     papers: list[dict[str, Any]],
     session: requests.Session | None = None,
@@ -846,6 +961,161 @@ def enrich_papers_multi_provider(
 
     def _has_prov(paper: dict[str, Any], prov: str) -> bool:
         return any(p.get("source_type") == prov for p in (paper.get("provenance") or []))
+
+    # 1. Batched OpenAlex DOI enrichment & 3. Semantic Scholar batch run concurrently
+    # when fast_mode=True with a real requests.Session (sequential for mocked sessions).
+    if fast_mode:
+        oa_targets = [p for p in papers if p.get("doi") and not _has_prov(p, "openalex")][
+            : max(max_per_provider, BATCH_SIZE)
+        ]
+        s2_targets = [
+            p
+            for p in papers
+            if not _has_prov(p, "semantic_scholar")
+            and (p.get("doi") or (p.get("identifiers") or {}).get("arxiv_id"))
+        ][:max_per_provider]
+        s2_headers = {"User-Agent": "Archipelago-Research/2.0"}
+        if os.getenv("SEMANTIC_SCHOLAR_API_KEY"):
+            s2_headers["x-api-key"] = os.environ["SEMANTIC_SCHOLAR_API_KEY"]
+        oa_params_fast: dict[str, Any] = {}
+        if oa_targets:
+            dois_filter = "|".join(f"https://doi.org/{p['doi'].strip().lower()}" for p in oa_targets)
+            oa_params_fast = {"filter": f"doi:{dois_filter}", "per-page": len(oa_targets)}
+            if oa_key := os.getenv("OPENALEX_API_KEY", "").strip():
+                oa_params_fast["api_key"] = oa_key
+            if oa_mailto := (os.getenv("OPENALEX_MAILTO", "").strip() or email):
+                oa_params_fast["mailto"] = oa_mailto
+        lookup_ids_fast = [
+            f"DOI:{p['doi']}" if p.get("doi")
+            else f"ARXIV:{(p.get('identifiers') or {})['arxiv_id']}"
+            for p in s2_targets
+        ]
+        use_parallel_fast = (
+            bool(oa_targets)
+            and bool(s2_targets)
+            and type(client) is requests.Session
+            and "get" not in getattr(client, "__dict__", {})
+            and "post" not in getattr(client, "__dict__", {})
+        )
+
+        def _fetch_oa_fast() -> tuple[Any, str | None]:
+            if use_parallel_fast:
+                with requests.Session() as worker:
+                    return reliability_client().get(
+                        worker,
+                        "openalex",
+                        "https://api.openalex.org/works",
+                        params=oa_params_fast,
+                        headers=headers,
+                        timeout=DEFAULT_TIMEOUT_SECONDS,
+                        ttl_seconds=ttl,
+                        max_retries=1,
+                    )
+            return reliability_client().get(
+                client,
+                "openalex",
+                "https://api.openalex.org/works",
+                params=oa_params_fast,
+                headers=headers,
+                timeout=DEFAULT_TIMEOUT_SECONDS,
+                ttl_seconds=ttl,
+                max_retries=1,
+            )
+
+        def _fetch_s2_fast() -> tuple[Any, str | None]:
+            try:
+                s2_sess = requests.Session() if use_parallel_fast else client
+                try:
+                    r = s2_sess.post(
+                        "https://api.semanticscholar.org/graph/v1/paper/batch",
+                        params={
+                            "fields": "paperId,externalIds,citationCount,influentialCitationCount,referenceCount,fieldsOfStudy,isOpenAccess,openAccessPdf,authors.authorId,authors.name,url,year"
+                        },
+                        headers=s2_headers,
+                        json={"ids": lookup_ids_fast},
+                        timeout=12,
+                    )
+                    return r, None
+                finally:
+                    if use_parallel_fast:
+                        s2_sess.close()
+            except (requests.RequestException, ValueError) as exc:
+                return None, type(exc).__name__
+
+        oa_res: tuple[Any, str | None] = (None, None)
+        s2_res: tuple[Any, str | None] = (None, None)
+        if use_parallel_fast:
+            from concurrent.futures import wait as futures_wait
+
+            fast_pool = ThreadPoolExecutor(max_workers=2)
+            f_oa = fast_pool.submit(_fetch_oa_fast)
+            f_s2 = fast_pool.submit(_fetch_s2_fast)
+            done_fast, _not_done_fast = futures_wait((f_oa, f_s2), timeout=DEFAULT_TIMEOUT_SECONDS)
+            oa_res = f_oa.result() if f_oa in done_fast else (None, "timeout_partial")
+            s2_res = f_s2.result() if f_s2 in done_fast else (None, "timeout_partial")
+            fast_pool.shutdown(wait=False, cancel_futures=True)
+        else:
+            if oa_targets:
+                oa_res = _fetch_oa_fast()
+            if s2_targets:
+                s2_res = _fetch_s2_fast()
+
+        if oa_targets:
+            resp, err = oa_res
+            audit["openalex"]["attempts"] += len(oa_targets)
+            now = datetime.now(UTC).isoformat()
+            if resp is not None and resp.ok:
+                by_doi = {}
+                for item in _safe_json(resp).get("results") or []:
+                    d = str(item.get("doi") or "").lower().removeprefix("https://doi.org/")
+                    if d:
+                        by_doi[d] = item
+                for p in oa_targets:
+                    item = by_doi.get(p["doi"].strip().lower())
+                    if item:
+                        _merge_openalex_work_item(p, item, now)
+                        audit["openalex"]["successes"] += 1
+                        secondary_matches["openalex"] += 1
+            else:
+                audit["openalex"]["failures"].append(
+                    {
+                        "entity_id": "batch_doi",
+                        "error": err or (f"HTTP {resp.status_code}" if resp is not None else "unavailable"),
+                    }
+                )
+
+        if s2_targets:
+            resp, err = s2_res
+            audit["semantic_scholar"]["attempts"] = len(s2_targets)
+            batch: Any = None
+            if resp is not None and resp.status_code == 200:
+                try:
+                    batch = resp.json()
+                except (requests.RequestException, ValueError) as exc:
+                    err = type(exc).__name__
+            if isinstance(batch, list):
+                if len(batch) == len(s2_targets):
+                    now = datetime.now(UTC).isoformat()
+                    for p, item in zip(s2_targets, batch, strict=True):
+                        if _merge_s2_work_item(p, item, now, audit["semantic_scholar"]["failures"]):
+                            audit["semantic_scholar"]["successes"] += 1
+                            secondary_matches["semantic_scholar"] += 1
+                else:
+                    audit["semantic_scholar"]["failures"].append(
+                        {"entity_id": "batch", "error": "semantic_scholar_batch_length_mismatch"}
+                    )
+            else:
+                audit["semantic_scholar"]["failures"].append(
+                    {
+                        "entity_id": "batch",
+                        "error": err or (f"HTTP {resp.status_code}" if resp is not None else "unavailable"),
+                    }
+                )
+        audit["crossref"]["status"] = DEFERRED_BACKGROUND_STATUS
+        audit["openaire"]["status"] = "detail_endpoint_unsupported_http_405"
+        audit["arxiv"]["status"] = DEFERRED_BACKGROUND_STATUS
+        audit["datacite"]["status"] = DEFERRED_BACKGROUND_STATUS
+        return {"providers": audit, "secondary_matches": secondary_matches}
 
     # 1. Batched OpenAlex DOI enrichment for papers NOT already from OpenAlex
     oa_targets = [p for p in papers if p.get("doi") and not _has_prov(p, "openalex")][

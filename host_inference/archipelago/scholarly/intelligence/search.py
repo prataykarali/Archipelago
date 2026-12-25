@@ -9,6 +9,7 @@ import html
 import logging
 import os
 import re
+import time
 from typing import Any
 
 import requests
@@ -41,8 +42,9 @@ MAX_TOP_K = 500
 DISPLAY_PAPER_CAP = 30
 SOURCE_MULTIPLIER = 1.5
 MAX_CANDIDATE_FETCH = 500
-STAGE2_WALL_BUDGET_SECONDS = 6.0
+STAGE2_WALL_BUDGET_SECONDS = 8.0
 STAGE2_MAX_WORKERS = 4
+STAGE2_BACKFILL_BUDGET_SECONDS = 2.5
 DEFAULT_ENRICHMENT_PAPER_CAP = 30
 MAX_ENRICHMENT_PAPER_CAP = 500
 DEFERRED_BACKGROUND_STATUS = "deferred_background"
@@ -549,7 +551,7 @@ def discover(
             "author_ids": metadata.get("author_openalex_ids") or [],
             "publisher": metadata.get("publisher"),
             "license": paper.license,
-            "oa_url": paper.oa_url,
+            "oa_url": paper.oa_url or candidate.get("pdf_url"),
             "retrieved_at": max(fetched) if fetched else None,
             "retraction_status": metadata.get("retraction_status"),
             "provenance": source_links,
@@ -744,6 +746,7 @@ def discover(
                 lambda sess: enrich_authors(author_papers, session=sess),
             ),
         }
+        stage2_deadline = time.monotonic() + STAGE2_WALL_BUDGET_SECONDS
         oa_authors: list[dict[str, Any]] = []
         enriched_venues: dict[str, dict[str, Any]] = {}
         try:
@@ -811,6 +814,52 @@ def discover(
                 enrichment_audit["authors"] = {"status": TIMEOUT_PARTIAL_STATUS}
         finally:
             stage2_executor.shutdown(wait=False, cancel_futures=True)
+
+        # Backfill OpenAlex author/venue profiles newly discovered by multi_provider DOI batch
+        remaining_backfill = min(STAGE2_BACKFILL_BUDGET_SECONDS, stage2_deadline - time.monotonic())
+        if remaining_backfill > 0.4:
+            seen_oa_aids = {str(obs.get("id") or "") for obs in oa_authors if obs.get("provider") == "openalex"}
+            need_authors = any(
+                (aid and str(aid).rsplit("/", 1)[-1] not in seen_oa_aids)
+                for p in selected
+                for aid in ((p.get("source_metadata") or {}).get("author_openalex_ids") or [])
+            )
+            need_venues = any(
+                (vid and str(vid).rsplit("/", 1)[-1] not in enriched_venues)
+                for p in selected
+                if (vid := (p.get("source_metadata") or {}).get("venue_id"))
+            )
+            if need_authors or need_venues:
+                bf_exec = ThreadPoolExecutor(max_workers=2)
+                bf_futures: dict[str, Future[Any]] = {}
+                if need_authors:
+                    bf_author_papers = copy.deepcopy(selected)
+                    bf_futures["authors"] = bf_exec.submit(
+                        _run_with_session,
+                        lambda sess: enrich_authors(bf_author_papers, session=sess, max_batches=2),
+                    )
+                if need_venues:
+                    bf_venue_papers = copy.deepcopy(selected)
+                    bf_futures["venues"] = bf_exec.submit(
+                        _run_with_session,
+                        lambda sess: enrich_venues(bf_venue_papers, session=sess),
+                    )
+                bf_done, _bf_not_done = wait(bf_futures.values(), timeout=remaining_backfill)
+                if "authors" in bf_futures and bf_futures["authors"] in bf_done:
+                    try:
+                        for obs in bf_futures["authors"].result():
+                            oid = str(obs.get("id") or "")
+                            if oid and oid not in seen_oa_aids:
+                                seen_oa_aids.add(oid)
+                                oa_authors.append(obs)
+                    except Exception:
+                        logger.exception("Stage-2 author backfill failed")
+                if "venues" in bf_futures and bf_futures["venues"] in bf_done:
+                    try:
+                        enriched_venues.update(bf_futures["venues"].result())
+                    except Exception:
+                        logger.exception("Stage-2 venue backfill failed")
+                bf_exec.shutdown(wait=False, cancel_futures=True)
 
         # Defer slower per-entity enrichment to background papers/authors/citations jobs.
         oc_map: dict[str, Any] = {}

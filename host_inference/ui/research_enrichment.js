@@ -1,12 +1,11 @@
 "use strict";
 
-const PAPERS_ENRICHMENT_WORKER_URL = "/research_enrichment_worker.js?v=20261225v1";
+const PAPERS_ENRICHMENT_WORKER_URL = "/research_enrichment_worker.js?v=20261225v2";
 const PAPERS_ENRICHMENT_MAX_STEPS = 40;
 const PAPERS_ENRICHMENT_STEPS_PER_BATCH = 4;
 const PAPERS_ENRICHMENT_REFRESH_EVERY = 4;
 const PAPERS_TERMINAL_STATUSES = new Set([
   "complete",
-  "BULK_REQUIRED",
   "PROVIDER_UNAVAILABLE",
   "provider_unavailable",
   "unavailable",
@@ -116,8 +115,12 @@ function enrichPapersRun(run, runId) {
     if (!data || data.runId !== runId || activeRunId !== runId || isUnloading) return;
 
     if (data.type === "progress") {
+      const done = data.progress?.completed ?? 0;
+      const total = data.progress?.total ?? 0;
       setPapersEnrichmentStatus(
-        `Enriching saved paper metrics (${(data.step ?? 0) + 1} batches); click Download Excel when ready.`
+        total > 0
+          ? `Enriching bibliometrics (authors ${done}/${total})… Click Download Excel anytime.`
+          : `Enriching saved paper metrics (${(data.step ?? 0) + 1} batches); click Download Excel when ready.`
       );
       return;
     }
