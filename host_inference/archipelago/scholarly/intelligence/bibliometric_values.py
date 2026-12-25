@@ -16,6 +16,8 @@ PERCENT = 100
 DAYS_PER_YEAR = 365.25
 MIN_EXPOSURE_DAYS = 1
 ISO_DATE_LEN = 10
+ISO_MONTH_LEN = 7
+UNCALIBRATED_WORK_TYPES = frozenset({"editorial", "book-review"})
 
 
 def observed(value: Any) -> int | float | None:
@@ -187,13 +189,17 @@ def publication_metrics(details: dict[str, Any]) -> dict[str, Any]:
         return values
     if details.get("venue_category") not in {"peer_reviewed_journal", "peer_reviewed_conference"}:
         return values
+    is_conference = details.get("venue_category") == "peer_reviewed_conference"
+    two_yr = observed(details.get("openalex_2yr_mean_citedness"))
+    if is_conference and two_yr == 0:
+        two_yr = None
     values.update(
         {
             "h-index": observed(details.get("h_index")),
             "i10-index": observed(details.get("i10_index")),
             "Total citations": observed(details.get("cited_by_count")),
             "Total publications": observed(details.get("works_count")),
-            "Two-year mean citedness": observed(details.get("openalex_2yr_mean_citedness")),
+            "Two-year mean citedness": two_yr,
         }
     )
     citations = values["Total citations"]
@@ -254,7 +260,13 @@ def publication_metrics(details: dict[str, Any]) -> dict[str, Any]:
 
 
 def _parse_iso_date(raw: Any) -> date | None:
-    text = str(raw or "").strip()[:ISO_DATE_LEN]
+    text = str(raw or "").strip()
+    if len(text) == ISO_MONTH_LEN and text[4] == "-":
+        try:
+            return date.fromisoformat(f"{text}-01")
+        except ValueError:
+            return None
+    text = text[:ISO_DATE_LEN]
     if len(text) != ISO_DATE_LEN:
         return None
     try:
@@ -279,12 +291,13 @@ def paper_metrics(paper: dict[str, Any], run: dict[str, Any]) -> dict[str, Any]:
         str(paper.get("published_vs_preprint") or "").casefold() == "preprint"
         or str(venue_details.get("venue_category") or "").casefold() == "preprint_repository"
     )
+    is_uncalibrated = str(paper.get("publication_type") or "").casefold() in UNCALIBRATED_WORK_TYPES
     values.update(
         {
             "Total citation count": observed(paper.get("citation_count")),
             "Influential citation count": observed(paper.get("influential_citations")),
             "Reference count": observed(paper.get("reference_count")),
-            "FWCI": None if is_preprint else observed(paper.get("fwci")),
+            "FWCI": None if (is_preprint or is_uncalibrated) else observed(paper.get("fwci")),
             "RCR": observed(icite.get("rcr")),
             "CNCI": observed(incites.get("cnci"))
             if incites.get("provider") == "clarivate_incites" else None,
@@ -304,19 +317,29 @@ def paper_metrics(paper: dict[str, Any], run: dict[str, Any]) -> dict[str, Any]:
     )
     if isinstance(paper.get("authors"), list) and paper["authors"]:
         values["Author count"] = len(paper["authors"])
+    total_citations_obs = values["Total citation count"]
     if (opencitations.get("provider") == "opencitations"
             and opencitations.get("status") == "COMPLETE"
             and opencitations.get("classification_complete")):
         self_count = observed(opencitations.get("author_self_count"))
         nonself_count = observed(opencitations.get("author_nonself_count"))
         incoming = observed(opencitations.get("incoming_citation_count"))
-        if self_count is not None and nonself_count is not None and incoming == self_count + nonself_count:
+        same_universe = total_citations_obs is None or incoming == total_citations_obs
+        if (
+            self_count is not None
+            and nonself_count is not None
+            and incoming == self_count + nonself_count
+            and same_universe
+        ):
             values["Self-citation count"] = self_count
             values["Non-self citation count"] = nonself_count
             if incoming:
                 values["Self-citation rate (%)"] = PERCENT * self_count / incoming
             else:
                 values["Self-citation rate (%)"] = "NOT_APPLICABLE"
+        else:
+            for field in ("Self-citation count", "Non-self citation count", "Self-citation rate (%)"):
+                values[field] = "INSUFFICIENT_SOURCE_DATA"
     elif opencitations.get("status") == "COMPLETE":
         for field in ("Self-citation count", "Non-self citation count", "Self-citation rate (%)"):
             values[field] = "INSUFFICIENT_SOURCE_DATA"
@@ -336,7 +359,7 @@ def paper_metrics(paper: dict[str, Any], run: dict[str, Any]) -> dict[str, Any]:
         elif isinstance(published_year, int) and _year(run) >= published_year:
             values["Citations per year"] = citations / (_year(run) - published_year + 1)
     values.update(_recent_metrics(metadata.get("counts_by_year"), _year(run)))
-    if not is_preprint:
+    if not is_preprint and not is_uncalibrated:
         percentile = paper.get("citation_normalized_percentile")
         if isinstance(percentile, dict):
             number = observed(percentile.get("value"))

@@ -146,8 +146,9 @@ def _fetch_page(kind: str, entity_id: str, cursor: str, page: int, session: requ
         if kind == "author"
         else "id,cited_by_count,publication_year,fwci"
     )
-    paging = ({"cursor": cursor} if os.getenv("OPENALEX_API_KEY", "").strip()
-              else {"page": page})
+    # Always use page= pagination: works reliably with or without api_key (up to 10,000 works)
+    # and never stalls on cursor page 2 after an api_key -> mailto fallback.
+    paging = {"page": page}
     return _get_json_with_retry(
         session, "https://api.openalex.org/works",
         params={"filter": f"{field}:{entity_id}", "per_page": page_size,
@@ -215,13 +216,12 @@ def _merge_works_page(
         state["reason"] = "inventory_exceeds_on_demand_limit"
         return True
     more = (
-        bool(state["cursor"])
-        if os.getenv("OPENALEX_API_KEY", "").strip()
-        else len(data["results"]) == page_size and page * page_size < int(state.get("expected_count") or 0)
+        len(data["results"]) == page_size
+        and page * page_size < int(state.get("expected_count") or 0)
     )
     if not more:
         expected_count = state.get("expected_count")
-        tolerance = max(2, int(0.01 * expected_count)) if isinstance(expected_count, int) else 0
+        tolerance = max(3, int(0.05 * expected_count)) if isinstance(expected_count, int) else 0
         count_ok = (
             isinstance(expected_count, int) and abs(expected_count - len(works)) <= tolerance
         )
@@ -458,12 +458,19 @@ def advance_inventory(
                 state["status"] = "BULK_REQUIRED"
                 state["reason"] = "inventory_exceeds_on_demand_limit"
                 break
-            more = (bool(state["cursor"]) if os.getenv("OPENALEX_API_KEY", "").strip()
-                    else len(data["results"]) == page_size
-                    and page * page_size < int(state.get("expected_count") or 0))
+            more = (
+                len(data["results"]) == page_size
+                and page * page_size < int(state.get("expected_count") or 0)
+            )
             if not more:
                 expected_count = state.get("expected_count")
-                state["status"] = "COMPLETE" if expected_count == len(works) and not state.get("invalid_work_count") else "PARTIAL"
+                tolerance = max(3, int(0.05 * expected_count)) if isinstance(expected_count, int) else 0
+                count_ok = (
+                    isinstance(expected_count, int) and abs(expected_count - len(works)) <= tolerance
+                )
+                state["status"] = (
+                    "COMPLETE" if count_ok and not state.get("invalid_work_count") else "PARTIAL"
+                )
                 break
         state["retrieved_at"] = datetime.now(UTC).isoformat()
         _save_state(kind, entity_id, state, client)

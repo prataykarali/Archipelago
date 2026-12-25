@@ -24,9 +24,39 @@ from archipelago.scholarly.contracts.okf_models import (
 logger = logging.getLogger("archipelago.scholarly.crossref")
 
 
+MAX_UNESCAPE_PASSES = 3
+MIN_DATE_YEAR_LEN = 4
+
+
+def _unescape_text(raw: str | None) -> str:
+    """Decode single- or multi-encoded HTML entities until stable."""
+    text = str(raw or "")
+    for _ in range(MAX_UNESCAPE_PASSES):
+        decoded = html.unescape(text)
+        if decoded == text:
+            break
+        text = decoded
+    return " ".join(text.split()).strip()
+
+
+def _format_date_parts(parts: Any) -> str | None:
+    """Format Crossref date-parts preserving exact YYYY / YYYY-MM / YYYY-MM-DD precision."""
+    if not isinstance(parts, list) or not parts:
+        return None
+    row = parts[0]
+    if not isinstance(row, list) or not row or not isinstance(row[0], int):
+        return None
+    year = row[0]
+    if len(row) >= 3 and isinstance(row[1], int) and isinstance(row[2], int):
+        return f"{year:04d}-{row[1]:02d}-{row[2]:02d}"
+    if len(row) >= 2 and isinstance(row[1], int):
+        return f"{year:04d}-{row[1]:02d}"
+    return f"{year:04d}"
+
+
 def _clean_author_name(raw: str) -> str:
     """Normalize whitespace, HTML entities, and stray comma-glued tokens in author names."""
-    unescaped = html.unescape(raw or "")
+    unescaped = _unescape_text(raw)
     spaced = re.sub(r",(?=[A-Za-z])", ", ", unescaped)
     return " ".join(spaced.split()).strip(" ,;") or "Unknown"
 
@@ -83,7 +113,7 @@ class CrossrefAdapter:
     def _transform_item(self, item: dict[str, Any], raw_sha256: str) -> dict[str, Any]:
         doi = item.get("DOI")
         title_list = item.get("title", [])
-        title = title_list[0] if title_list else "Untitled"
+        title = _unescape_text(title_list[0]) if title_list else "Untitled"
 
         authors = []
         for a in item.get("author", []):
@@ -96,18 +126,15 @@ class CrossrefAdapter:
                     name=full_name,
                     orcid=a.get("ORCID"),
                     institutions=[
-                        aff.get("name") for aff in a.get("affiliation", []) if aff.get("name")
+                        _unescape_text(aff.get("name")) for aff in a.get("affiliation", []) if aff.get("name")
                     ],
                 )
             )
 
-        issued = item.get("issued", {}).get("date-parts", [[None]])[0]
-        pub_date = None
-        if issued and issued[0]:
-            year = issued[0]
-            month = issued[1] if len(issued) > 1 and issued[1] else 1
-            day = issued[2] if len(issued) > 2 and issued[2] else 1
-            pub_date = f"{year:04d}-{month:02d}-{day:02d}"
+        print_date = _format_date_parts((item.get("published-print") or {}).get("date-parts"))
+        issued_date = _format_date_parts((item.get("issued") or {}).get("date-parts"))
+        online_date = _format_date_parts((item.get("published-online") or {}).get("date-parts"))
+        pub_date = print_date or issued_date or online_date
 
         # PDF or content link
         links = item.get("link", [])
@@ -125,25 +152,34 @@ class CrossrefAdapter:
             source_url=f"https://doi.org/{doi}" if doi else None,
         )
 
+        raw_venue = (
+            item.get("container-title", [None])[0]
+            if item.get("container-title")
+            else item.get("publisher")
+        )
+        venue_clean = _unescape_text(raw_venue) if raw_venue else None
+
         paper = PaperRecord(
             title=title,
             abstract=item.get("abstract"),
             identifiers=PaperIdentifiers(doi=doi),
             authors=authors,
-            venue=item.get("container-title", [None])[0]
-            if item.get("container-title")
-            else item.get("publisher"),
+            venue=venue_clean,
             publication_date=pub_date,
             publication_type=item.get("type"),
             license=item.get("license", [{}])[0].get("URL") if item.get("license") else None,
         )
 
-        online_parts = (item.get("published-online") or {}).get("date-parts", [[None]])[0]
-        first_online_date = None
-        if online_parts and online_parts[0]:
-            om = online_parts[1] if len(online_parts) > 1 and online_parts[1] else 1
-            od = online_parts[2] if len(online_parts) > 2 and online_parts[2] else 1
-            first_online_date = f"{online_parts[0]:04d}-{om:02d}-{od:02d}"
+        first_online_date = online_date
+        if (
+            online_date
+            and pub_date
+            and online_date[:MIN_DATE_YEAR_LEN].isdigit()
+            and pub_date[:MIN_DATE_YEAR_LEN].isdigit()
+            and int(online_date[:MIN_DATE_YEAR_LEN]) > int(pub_date[:MIN_DATE_YEAR_LEN])
+        ):
+            # Ignore late archive-migration deposit dates (e.g., 2012-06-18 on a 2007 conference paper).
+            first_online_date = None
         updates = item.get("update-to") or []
         is_retracted = any(
             isinstance(u, dict) and str(u.get("type") or "").lower() == "retraction"
@@ -157,7 +193,7 @@ class CrossrefAdapter:
             "citation_count": item.get("is-referenced-by-count"),
             "pdf_url": pdf_url,
             "source_metadata": {
-                "publisher": item.get("publisher"),
+                "publisher": _unescape_text(item.get("publisher")) if item.get("publisher") else None,
                 "subtitle": (item.get("subtitle") or [None])[0],
                 "venue_issn": item.get("ISSN"),
                 "venue_isbn": item.get("ISBN"),

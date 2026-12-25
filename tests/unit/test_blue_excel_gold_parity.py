@@ -363,7 +363,7 @@ def test_semantic_scholar_author_fallback_populates_rankable_workbook() -> None:
     assert aws.cell(2, 9).hyperlink.target == "https://www.semanticscholar.org/author/987654321"
     assert aws.cell(2, 12).value == "ORCID-linked (provider)"
     assert aws.cell(2, 13).value == "Semantic Scholar profile (global; completeness unverified)"
-    assert aws.cell(2, 14).value == "Eligible (global profile)"
+    assert aws.cell(2, 14).value == "Eligible (global profile only; not auto-qualified for topic ranking)"
     cols = {aws.cell(1, c).value: c for c in range(1, aws.max_column + 1)}
     assert aws.cell(2, cols["h-index"]).value == 9
     assert aws.cell(2, cols["Total citations"]).value == 310

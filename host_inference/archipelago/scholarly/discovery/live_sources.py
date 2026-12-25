@@ -184,6 +184,26 @@ class LiveResearchSources:
                     max_retries=1,
                     max_retry_after=1.5,
                 )
+                if (
+                    source == "openalex"
+                    and "api_key" in params
+                    and (
+                        (response is None and bool(err and "429" in err))
+                        or (response is not None and response.status_code in {401, 403, 429})
+                    )
+                ):
+                    polite_params = {k: v for k, v in params.items() if k != "api_key"}
+                    response, err = reliability_client().get(
+                        self.session,
+                        source,
+                        SOURCE_URLS[source],
+                        params=polite_params,
+                        headers=headers,
+                        timeout=SOURCE_TIMEOUT_SECONDS,
+                        ttl_seconds=ttl,
+                        max_retries=1,
+                        max_retry_after=1.5,
+                    )
                 if response is None:
                     if page_idx == 0:
                         is_rl = bool(err and "429" in err)

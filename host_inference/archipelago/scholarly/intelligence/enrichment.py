@@ -54,9 +54,20 @@ def _get_json_with_retry(
             extra["mailto"] = mailto
         if extra:
             params = {**extra, **(params or {})}
+    oa_key_fallback_tried = False
     for attempt in range(MAX_RETRIES + 1):
         try:
             resp = client.get(url, params=params, timeout=timeout)
+            if (
+                url.startswith("https://api.openalex.org/")
+                and not oa_key_fallback_tried
+                and params
+                and "api_key" in params
+                and resp.status_code in {401, 403, 429}
+            ):
+                oa_key_fallback_tried = True
+                params = {k: v for k, v in params.items() if k != "api_key"}
+                resp = client.get(url, params=params, timeout=timeout)
             if resp.status_code == 429 or resp.status_code >= 500:
                 if attempt < MAX_RETRIES:
                     retry_after = resp.headers.get("Retry-After", "").strip()

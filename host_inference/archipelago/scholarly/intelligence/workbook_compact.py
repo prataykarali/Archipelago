@@ -20,11 +20,15 @@ from .graph import author_key, venue_key
 from .metric_registry import METRIC_SPECS
 from .standard_validation import distinct_standard_papers
 from .workbook_rankable_rows import (
+    ELIGIBLE_GLOBAL_LABEL,
     STATUS_TOKENS,
+    UNCALIBRATED_WORK_TYPES,
     _bare_oa_author,
     _bare_orcid,
     _date_precision,
     _safe_http_url,
+    _select_first_pub,
+    _unescape_display,
     collect_authors,
     format_venue_category,
     is_preprint_venue,
@@ -281,18 +285,18 @@ def _compact_author_row(entry: dict[str, Any]) -> tuple[list[Any], dict[str, Any
     label = "OpenAlex" if prov == "openalex" else "Semantic Scholar"
     confidence = "ORCID-linked (provider)" if orcid else f"Provider ID linked ({label})"
     completeness = (
-        "Provider profile (global; completeness unverified)"
+        f"{label} profile (global; completeness unverified)"
         if oa_id or prov == "semantic_scholar"
         else "Unavailable"
     )
     return (
         [
             entry["key"],
-            str(resolved_obs.get("name") or entry["name"]),
+            _unescape_display(resolved_obs.get("name") or entry["name"]),
             orcid,
             confidence,
             completeness,
-            "Eligible (global profile)",
+            ELIGIBLE_GLOBAL_LABEL,
         ],
         {"resolved": True},
         {},
@@ -319,8 +323,9 @@ def _compact_paper_row(
         year_val = int(str(raw_year)[:MIN_YEAR_DIGITS])
     else:
         year_val = None
-    first_pub_raw = str(paper.get("first_online_date") or paper.get("publication_date") or "").strip()
+    first_pub_raw = _select_first_pub(paper, year_val if year_val is not None else "")
     first_pub = first_pub_raw[:ISO_DATE_LEN] if first_pub_raw else (str(year_val) if year_val is not None else None)
+    uncalibrated_type = str(paper.get("publication_type") or "").casefold() in UNCALIBRATED_WORK_TYPES
     snap_raw = str(paper.get("retrieved_at") or run.get("retrieved_at") or "").strip()
     snapshot_date = snap_raw[:ISO_DATE_LEN] if snap_raw else None
     has_affs = any(
@@ -339,11 +344,11 @@ def _compact_paper_row(
         links[13] = provider_url
     if oa_url:
         links[14] = oa_url
-    venue_name = str(paper.get("venue") or "").strip() or None
+    venue_name = _unescape_display(paper.get("venue")) or None
     identity = [
         str(paper.get("paper_id") or ""),
-        str(paper.get("title") or ""),
-        author_names,
+        _unescape_display(paper.get("title")),
+        _unescape_display(author_names),
         author_ids,
         venue_name,
         cat_label,
@@ -357,7 +362,7 @@ def _compact_paper_row(
         oa_url,
         _date_precision(first_pub_raw or (str(year_val) if year_val is not None else "")),
     ]
-    return identity, {"preprint": preprint, "has_pmid": bool(pmid)}, links
+    return identity, {"preprint": preprint, "has_pmid": bool(pmid), "uncalibrated_work_type": uncalibrated_type}, links
 
 
 def build_compact_workbook(run: dict[str, Any]) -> BytesIO:
@@ -415,16 +420,18 @@ def build_compact_workbook(run: dict[str, Any]) -> BytesIO:
             and str(venue_papers[0].get("published_vs_preprint") or "").casefold() == "preprint"
         )
         cat_label = format_venue_category(details, venue_papers[0] if venue_papers else None)
-        scope = (
-            "Not applicable (preprint repository)"
-            if preprint
-            else "Whole-source OpenAlex indicator (not topic-specific)"
-        )
+        is_conference = cat_label == "Conference"
+        if preprint:
+            scope = "Not applicable (preprint repository)"
+        elif is_conference:
+            scope = "Conference-series OpenAlex indicator (global series; not edition- or topic-specific)"
+        else:
+            scope = "Whole-source OpenAlex indicator (not topic-specific)"
         _append_row(
             sheets["PUBLICATIONS"],
-            [vid, name, cat_label, scope],
+            [vid, _unescape_display(name), cat_label, scope],
             publication_metrics(details),
-            {"preprint": preprint},
+            {"preprint": preprint, "conference": is_conference},
             {},
         )
 

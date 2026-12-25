@@ -6,25 +6,45 @@ import re
 from typing import Any
 
 from .graph import author_key
-from .metric_registry import METRIC_SPECS
-
-STATUS_IDENTITY_UNRESOLVED = "IDENTITY_UNRESOLVED"
-STATUS_INSUFFICIENT_DATA = "INSUFFICIENT_SOURCE_DATA"
-STATUS_LICENSE_RESTRICTED = "LICENSE_RESTRICTED"
-STATUS_NOT_APPLICABLE = "NOT_APPLICABLE"
-STATUS_NOT_PUBLICLY_REPORTED = "NOT_PUBLICLY_REPORTED"
-STATUS_SOURCE_NOT_ACCESSIBLE = "SOURCE_NOT_ACCESSIBLE"
-
-STATUS_TOKENS = frozenset(
-    {
-        STATUS_IDENTITY_UNRESOLVED,
-        STATUS_INSUFFICIENT_DATA,
-        STATUS_LICENSE_RESTRICTED,
-        STATUS_NOT_APPLICABLE,
-        STATUS_NOT_PUBLICLY_REPORTED,
-        STATUS_SOURCE_NOT_ACCESSIBLE,
-    }
+from .workbook_cell_rules import (
+    ELIGIBLE_GLOBAL_LABEL,
+    JOURNAL_ONLY_VENUE_METRICS,
+    STATUS_IDENTITY_UNRESOLVED,
+    STATUS_INSUFFICIENT_DATA,
+    STATUS_LICENSE_RESTRICTED,
+    STATUS_NOT_APPLICABLE,
+    STATUS_NOT_PUBLICLY_REPORTED,
+    STATUS_SOURCE_NOT_ACCESSIBLE,
+    STATUS_TOKENS,
+    UNCALIBRATED_WORK_TYPES,
+    _select_first_pub,
+    _unescape_display,
+    resolve_metric_cell,
 )
+
+__all__ = [
+    "ELIGIBLE_GLOBAL_LABEL",
+    "IDENTITY_COLUMNS",
+    "JOURNAL_ONLY_VENUE_METRICS",
+    "PRIMARY_HIGHLIGHT_METRICS",
+    "STATUS_IDENTITY_UNRESOLVED",
+    "STATUS_INSUFFICIENT_DATA",
+    "STATUS_LICENSE_RESTRICTED",
+    "STATUS_NOT_APPLICABLE",
+    "STATUS_NOT_PUBLICLY_REPORTED",
+    "STATUS_SOURCE_NOT_ACCESSIBLE",
+    "STATUS_TOKENS",
+    "UNCALIBRATED_WORK_TYPES",
+    "_select_first_pub",
+    "_unescape_display",
+    "build_author_identity",
+    "build_paper_identity",
+    "build_publication_identity",
+    "collect_authors",
+    "format_venue_category",
+    "is_preprint_venue",
+    "resolve_metric_cell",
+]
 
 IDENTITY_COLUMNS: dict[str, tuple[str, ...]] = {
     "AUTHORS": (
@@ -60,15 +80,6 @@ PRIMARY_HIGHLIGHT_METRICS: dict[str, frozenset[str]] = {
     }),
 }
 
-_INVENTORY_REQUIRED_AUTHOR_METRICS = frozenset(
-    {
-        "g-index",
-        "m-quotient",
-        "h5-index",
-        "Median citations",
-        "Career duration",
-    }
-)
 _VENUE_CATEGORY_LABELS = {
     "peer_reviewed_journal": "Journal",
     "peer_reviewed_conference": "Conference",
@@ -267,7 +278,7 @@ def build_author_identity(entry: dict[str, Any]) -> tuple[list[Any], dict[str, A
 
     identity = [
         entry["key"],
-        str(resolved_obs.get("name") or entry["name"]),
+        _unescape_display(resolved_obs.get("name") or entry["name"]),
         orcid or STATUS_NOT_PUBLICLY_REPORTED,
         oa_id or STATUS_NOT_PUBLICLY_REPORTED,
         s2_id or STATUS_NOT_PUBLICLY_REPORTED,
@@ -279,7 +290,7 @@ def build_author_identity(entry: dict[str, Any]) -> tuple[list[Any], dict[str, A
         "; ".join(entry["positions"]),
         confidence,
         f"{'OpenAlex' if prov == 'openalex' else 'Semantic Scholar'} profile (global; completeness unverified)",
-        "Eligible (global profile)",
+        ELIGIBLE_GLOBAL_LABEL,
     ]
     return identity, {"resolved": True}, profile_url
 
@@ -296,18 +307,22 @@ def build_publication_identity(
         and str(venue_papers[0].get("published_vs_preprint") or "").casefold() == "preprint"
     )
     cat_label = format_venue_category(details, venue_papers[0] if venue_papers else None)
+    is_conference = cat_label == "Conference"
+    no_serial = preprint or is_conference
     raw_issn = details.get("issn") or []
     issn_list = [raw_issn] if isinstance(raw_issn, str) else list(raw_issn)
-    issn_display = STATUS_NOT_APPLICABLE if preprint else (_join_unique([str(i) for i in issn_list]) or STATUS_NOT_PUBLICLY_REPORTED)
-    issn_l = STATUS_NOT_APPLICABLE if preprint else (str(details.get("issn_l") or "").strip() or STATUS_NOT_PUBLICLY_REPORTED)
-    publisher = str(details.get("publisher") or "").strip() or STATUS_NOT_PUBLICLY_REPORTED
+    issn_display = STATUS_NOT_APPLICABLE if no_serial else (_join_unique([str(i) for i in issn_list]) or STATUS_NOT_PUBLICLY_REPORTED)
+    issn_l = STATUS_NOT_APPLICABLE if no_serial else (str(details.get("issn_l") or "").strip() or STATUS_NOT_PUBLICLY_REPORTED)
+    publisher = _unescape_display(details.get("publisher")) or STATUS_NOT_PUBLICLY_REPORTED
     website = _safe_http_url(details.get("url"))
     subjects_raw = [str(t) for t in (details.get("topics") or []) if t]
     if not subjects_raw:
         subjects_raw = [str(t) for p in venue_papers for t in (p.get("topics") or [])[:2] if t]
     subjects = _join_unique(subjects_raw, limit=_MAX_SUBJECTS) or STATUS_NOT_PUBLICLY_REPORTED
     doaj_flag = details.get("is_in_doaj")
-    if doaj_flag is True:
+    if no_serial:
+        doaj_text = STATUS_NOT_APPLICABLE
+    elif doaj_flag is True:
         doaj_text = (
             "Yes (DOAJ verified — directory listing, not a ranking)"
             if cat_label == "Journal"
@@ -318,14 +333,16 @@ def build_publication_identity(
     else:
         doaj_text = STATUS_NOT_PUBLICLY_REPORTED
     licensed_na = STATUS_NOT_APPLICABLE if preprint else STATUS_LICENSE_RESTRICTED
-    metric_scope = (
-        "Not applicable (preprint repository)"
-        if preprint
-        else "Whole-source OpenAlex indicator (not topic-specific)"
-    )
+    ranking_year_val = STATUS_NOT_APPLICABLE if no_serial else STATUS_LICENSE_RESTRICTED
+    if preprint:
+        metric_scope = "Not applicable (preprint repository)"
+    elif is_conference:
+        metric_scope = "Conference-series OpenAlex indicator (global series; not edition- or topic-specific)"
+    else:
+        metric_scope = "Whole-source OpenAlex indicator (not topic-specific)"
     identity = [
         venue_id,
-        name,
+        _unescape_display(name),
         cat_label,
         issn_display,
         issn_l,
@@ -335,10 +352,10 @@ def build_publication_identity(
         doaj_text,
         licensed_na,
         licensed_na,
-        licensed_na,
+        ranking_year_val,
         metric_scope,
     ]
-    return identity, {"preprint": preprint}, website
+    return identity, {"preprint": preprint, "conference": is_conference}, website
 
 
 def _date_precision(raw: str | None) -> str:
@@ -367,8 +384,9 @@ def build_paper_identity(
     year_val: int | str = int(raw_year) if isinstance(raw_year, int) and not isinstance(raw_year, bool) else (
         int(str(raw_year)[:4]) if str(raw_year or "")[:4].isdigit() else STATUS_NOT_PUBLICLY_REPORTED
     )
-    first_pub_raw = str(paper.get("first_online_date") or paper.get("publication_date") or "").strip()
+    first_pub_raw = _select_first_pub(paper, year_val)
     first_pub = first_pub_raw[:_ISO_DATE_LEN] if first_pub_raw else (str(year_val) if isinstance(year_val, int) else STATUS_NOT_PUBLICLY_REPORTED)
+    uncalibrated_type = str(paper.get("publication_type") or "").casefold() in UNCALIBRATED_WORK_TYPES
     snap_raw = str(paper.get("retrieved_at") or run.get("retrieved_at") or "").strip()
     snapshot_date = snap_raw[:_ISO_DATE_LEN] if snap_raw else STATUS_NOT_PUBLICLY_REPORTED
     has_affs = any(
@@ -390,10 +408,10 @@ def build_paper_identity(
         links[14] = oa_url
     identity = [
         str(paper.get("paper_id") or ""),
-        str(paper.get("title") or ""),
-        author_names,
+        _unescape_display(paper.get("title")),
+        _unescape_display(author_names),
         author_ids,
-        str(paper.get("venue") or STATUS_NOT_PUBLICLY_REPORTED),
+        _unescape_display(paper.get("venue")) or STATUS_NOT_PUBLICLY_REPORTED,
         cat_label,
         venue_id or STATUS_NOT_PUBLICLY_REPORTED,
         year_val,
@@ -405,61 +423,4 @@ def build_paper_identity(
         oa_url or STATUS_NOT_PUBLICLY_REPORTED,
         _date_precision(first_pub_raw or (str(year_val) if isinstance(year_val, int) else "")),
     ]
-    return identity, {"preprint": preprint, "has_pmid": bool(pmid)}, links
-
-
-def resolve_metric_cell(
-    sheet_name: str,
-    metric_name: str,
-    value: Any,
-    context: dict[str, Any],
-) -> tuple[int | float | str, str | None]:
-    """Return (cell_value, optional_provenance_comment) for one metric cell."""
-    if isinstance(value, (int, float)) and not isinstance(value, bool):
-        return value, None
-    if isinstance(value, str) and value in STATUS_TOKENS:
-        if sheet_name == "PAPERS" and metric_name == "Self-citation rate (%)" and value == STATUS_NOT_APPLICABLE:
-            return value, "Not applicable: zero classified incoming citations."
-        if sheet_name == "PAPERS" and metric_name in {"Non-self citation count", "Self-citation count", "Self-citation rate (%)"}:
-            return value, "Unavailable: classified same-universe citation graph not available."
-        return value, "Not reported by connected providers."
-
-    spec = METRIC_SPECS[sheet_name][metric_name]
-    if sheet_name == "AUTHORS":
-        if not context.get("resolved"):
-            return STATUS_IDENTITY_UNRESOLVED, "Author identity unresolved or unlinked to an OpenAlex profile."
-        if metric_name in _INVENTORY_REQUIRED_AUTHOR_METRICS:
-            return STATUS_INSUFFICIENT_DATA, "Requires complete verified author publication inventory."
-        return STATUS_INSUFFICIENT_DATA, "Not reported on the linked provider profile."
-
-    if sheet_name == "PUBLICATIONS":
-        if spec.missing_status == STATUS_LICENSE_RESTRICTED:
-            return STATUS_LICENSE_RESTRICTED, "Not reported by connected providers for this venue."
-        if context.get("preprint"):
-            return (
-                STATUS_NOT_APPLICABLE,
-                "Not applicable: preprint repositories are not evaluated with journal/conference metrics.",
-            )
-        return spec.missing_status, "Not reported by connected providers for this venue."
-
-    # PAPERS
-    if metric_name == "RCR" and not context.get("has_pmid"):
-        return STATUS_NOT_APPLICABLE, "Not applicable: work is not PubMed-indexed (no PMID)."
-    if metric_name == "Publication-year citation percentile":
-        return (
-            STATUS_INSUFFICIENT_DATA,
-            "Disabled: coarse OpenAlex all-field integer band lacks precision and discrimination.",
-        )
-    if metric_name == "Influential citation count":
-        return (
-            STATUS_NOT_PUBLICLY_REPORTED,
-            "Semantic Scholar-specific indicator (distinct from OpenAlex Total citation count); "
-            "not reported for this identifier (never replaced with 0).",
-        )
-    if metric_name in {"Non-self citation count", "Self-citation count", "Self-citation rate (%)"}:
-        return STATUS_INSUFFICIENT_DATA, "Unavailable: classified same-universe citation graph not available."
-    if metric_name in {"FWCI", "Field-normalized citation percentile"}:
-        if context.get("preprint"):
-            return STATUS_NOT_APPLICABLE, "Not applicable: preprint works are excluded from calibrated field normalization."
-        return STATUS_NOT_PUBLICLY_REPORTED, "Not reported by OpenAlex for this work."
-    return spec.missing_status, "Not reported by connected providers."
+    return identity, {"preprint": preprint, "has_pmid": bool(pmid), "uncalibrated_work_type": uncalibrated_type}, links

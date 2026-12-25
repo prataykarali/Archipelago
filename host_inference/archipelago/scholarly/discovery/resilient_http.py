@@ -151,10 +151,12 @@ class ProviderReliabilityClient:
             return None, f"circuit_open:{open_reason or 'rate_limited'}"
 
         last_error: str | None = None
+        req_params = params
+        oa_key_fallback_tried = False
         for attempt in range(max_retries + 1):
             self._wait_for_slot(provider)
             try:
-                resp = session.get(url, params=params, headers=headers, timeout=timeout)
+                resp = session.get(url, params=req_params, headers=headers, timeout=timeout)
             except requests.RequestException as exc:
                 last_error = type(exc).__name__
                 if attempt < max_retries:
@@ -162,6 +164,23 @@ class ProviderReliabilityClient:
                     continue
                 self._record_failure(provider, last_error)
                 return None, last_error
+
+            if (
+                provider == "openalex"
+                and not oa_key_fallback_tried
+                and req_params
+                and "api_key" in req_params
+                and resp.status_code in {401, 403, 429}
+            ):
+                oa_key_fallback_tried = True
+                req_params = {k: v for k, v in req_params.items() if k != "api_key"}
+                self._wait_for_slot(provider)
+                try:
+                    resp = session.get(url, params=req_params, headers=headers, timeout=timeout)
+                except requests.RequestException as exc:
+                    last_error = type(exc).__name__
+                    self._record_failure(provider, last_error)
+                    return None, last_error
 
             if resp.status_code == 429 or resp.status_code >= 500:
                 last_error = "http_429" if resp.status_code == 429 else f"http_{resp.status_code}"

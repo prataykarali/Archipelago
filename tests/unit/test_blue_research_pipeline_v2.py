@@ -204,7 +204,7 @@ def test_paper_percentiles_self_citations_fcr_and_usage() -> None:
         "paper_id": "p1",
         "title": "Test Paper",
         "year": 2024,
-        "citation_count": 30,
+        "citation_count": 20,
         "influential_citations": 5,
         "reference_count": 40,
         "fwci": 2.4,
@@ -248,6 +248,7 @@ def test_paper_percentiles_self_citations_fcr_and_usage() -> None:
     # Zero incoming citations -> Self-citation rate is NOT_APPLICABLE (not 0 or ZeroDivisionError)
     paper_zero_in = {
         **paper,
+        "citation_count": 0,
         "opencitations_metrics": {
             "provider": "opencitations",
             "status": "COMPLETE",

@@ -1,0 +1,3894 @@
+{
+  "generated_at_utc": "2026-12-25T15:07:54.735678+00:00",
+  "frozen_inputs": {
+    "test1.xlsx": {
+      "source_path": "/home/pratay-karali/Desktop/test1.xlsx",
+      "frozen_path": "/home/pratay-karali/.gemini/antigravity/worktrees/archipelago/blue_branch_paper_extraction/docs/reports/second_test_repair/frozen_inputs/test1.xlsx",
+      "size_bytes": 49487,
+      "sha256": "c364328b7c71bc5e6d92b01e15a950a5c815834cfd42fe788f3d3a5e3d931b03",
+      "mode_octal": "0o444"
+    },
+    "test.xlsx": {
+      "source_path": "/home/pratay-karali/Desktop/test.xlsx",
+      "frozen_path": "/home/pratay-karali/.gemini/antigravity/worktrees/archipelago/blue_branch_paper_extraction/docs/reports/second_test_repair/frozen_inputs/test.xlsx",
+      "size_bytes": 131136,
+      "sha256": "578295379f58e19f3f9c2e0a5ee56691594c17685929c75d1312cf1600a30d53",
+      "mode_octal": "0o444"
+    },
+    "2nd.xlsx": {
+      "source_path": "/home/pratay-karali/Desktop/2nd.xlsx",
+      "frozen_path": "/home/pratay-karali/.gemini/antigravity/worktrees/archipelago/blue_branch_paper_extraction/docs/reports/second_test_repair/frozen_inputs/2nd.xlsx",
+      "size_bytes": 27652,
+      "sha256": "00cfd373a5914181bdc77ce37b5e4ed499bf5cd653330118673ae5d837014e57",
+      "mode_octal": "0o444"
+    },
+    "2st.xlsx": {
+      "source_path": "/home/pratay-karali/Desktop/2st.xlsx",
+      "frozen_path": "/home/pratay-karali/.gemini/antigravity/worktrees/archipelago/blue_branch_paper_extraction/docs/reports/second_test_repair/frozen_inputs/2st.xlsx",
+      "size_bytes": 48188,
+      "sha256": "00644a73c7be442d926bad0895b74c98b4a1634bf63a95f80ea7310a609612a1",
+      "mode_octal": "0o444"
+    }
+  },
+  "coverage": {
+    "test1.xlsx": {
+      "AUTHORS": {
+        "row_count": 153,
+        "col_count": 16,
+        "id_col_count": 6,
+        "metric_col_count": 10,
+        "total_metric_cells": 1530,
+        "numeric_metric_cells": 1510,
+        "blank_metric_cells": 20,
+        "numeric_pct": 98.69,
+        "status_token_counts": {},
+        "header_comments": 10,
+        "data_comments": 22,
+        "hyperlinks": 0,
+        "columns": {
+          "Author ID": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 153,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Author Name": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 153,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "ORCID": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 134,
+            "blank": 19,
+            "status_tokens": {}
+          },
+          "Identity Confidence": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 153,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Profile Completeness": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 153,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Ranking Eligibility": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 153,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "h-index": {
+            "is_metric": true,
+            "numeric": 151,
+            "non_status_text": 0,
+            "blank": 2,
+            "status_tokens": {}
+          },
+          "i10-index": {
+            "is_metric": true,
+            "numeric": 151,
+            "non_status_text": 0,
+            "blank": 2,
+            "status_tokens": {}
+          },
+          "Total citations": {
+            "is_metric": true,
+            "numeric": 151,
+            "non_status_text": 0,
+            "blank": 2,
+            "status_tokens": {}
+          },
+          "Total publications": {
+            "is_metric": true,
+            "numeric": 151,
+            "non_status_text": 0,
+            "blank": 2,
+            "status_tokens": {}
+          },
+          "Citations (1 year)": {
+            "is_metric": true,
+            "numeric": 151,
+            "non_status_text": 0,
+            "blank": 2,
+            "status_tokens": {}
+          },
+          "Citations (3 years)": {
+            "is_metric": true,
+            "numeric": 151,
+            "non_status_text": 0,
+            "blank": 2,
+            "status_tokens": {}
+          },
+          "Citations (5 years)": {
+            "is_metric": true,
+            "numeric": 151,
+            "non_status_text": 0,
+            "blank": 2,
+            "status_tokens": {}
+          },
+          "Mean citations": {
+            "is_metric": true,
+            "numeric": 151,
+            "non_status_text": 0,
+            "blank": 2,
+            "status_tokens": {}
+          },
+          "Citation velocity": {
+            "is_metric": true,
+            "numeric": 151,
+            "non_status_text": 0,
+            "blank": 2,
+            "status_tokens": {}
+          },
+          "Citation acceleration": {
+            "is_metric": true,
+            "numeric": 151,
+            "non_status_text": 0,
+            "blank": 2,
+            "status_tokens": {}
+          }
+        }
+      },
+      "PUBLICATIONS": {
+        "row_count": 23,
+        "col_count": 12,
+        "id_col_count": 4,
+        "metric_col_count": 8,
+        "total_metric_cells": 184,
+        "numeric_metric_cells": 168,
+        "blank_metric_cells": 16,
+        "numeric_pct": 91.3,
+        "status_token_counts": {},
+        "header_comments": 8,
+        "data_comments": 16,
+        "hyperlinks": 0,
+        "columns": {
+          "Venue ID": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 23,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Venue Name": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 23,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Venue Category": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 23,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Metric Scope": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 23,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "h-index": {
+            "is_metric": true,
+            "numeric": 21,
+            "non_status_text": 0,
+            "blank": 2,
+            "status_tokens": {}
+          },
+          "i10-index": {
+            "is_metric": true,
+            "numeric": 21,
+            "non_status_text": 0,
+            "blank": 2,
+            "status_tokens": {}
+          },
+          "i100-index": {
+            "is_metric": true,
+            "numeric": 21,
+            "non_status_text": 0,
+            "blank": 2,
+            "status_tokens": {}
+          },
+          "Total citations": {
+            "is_metric": true,
+            "numeric": 21,
+            "non_status_text": 0,
+            "blank": 2,
+            "status_tokens": {}
+          },
+          "Total publications": {
+            "is_metric": true,
+            "numeric": 21,
+            "non_status_text": 0,
+            "blank": 2,
+            "status_tokens": {}
+          },
+          "Mean citations per paper": {
+            "is_metric": true,
+            "numeric": 21,
+            "non_status_text": 0,
+            "blank": 2,
+            "status_tokens": {}
+          },
+          "Two-year mean citedness": {
+            "is_metric": true,
+            "numeric": 21,
+            "non_status_text": 0,
+            "blank": 2,
+            "status_tokens": {}
+          },
+          "Cited publication percentage": {
+            "is_metric": true,
+            "numeric": 21,
+            "non_status_text": 0,
+            "blank": 2,
+            "status_tokens": {}
+          }
+        }
+      },
+      "PAPERS": {
+        "row_count": 30,
+        "col_count": 27,
+        "id_col_count": 15,
+        "metric_col_count": 12,
+        "total_metric_cells": 360,
+        "numeric_metric_cells": 352,
+        "blank_metric_cells": 8,
+        "numeric_pct": 97.78,
+        "status_token_counts": {},
+        "header_comments": 12,
+        "data_comments": 8,
+        "hyperlinks": 77,
+        "columns": {
+          "Paper ID": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 30,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Paper Title": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 30,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Authors": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 30,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Author IDs": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 30,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Venue": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 28,
+            "blank": 2,
+            "status_tokens": {}
+          },
+          "Venue Category": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 30,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Venue ID": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 28,
+            "blank": 2,
+            "status_tokens": {}
+          },
+          "Year": {
+            "is_metric": false,
+            "numeric": 30,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "First Public Date": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 30,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Citation Snapshot Date": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 30,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Affiliation Metadata": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 30,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "DOI": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 28,
+            "blank": 2,
+            "status_tokens": {}
+          },
+          "Provider URL": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 30,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Repository / OA URL": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 19,
+            "blank": 11,
+            "status_tokens": {}
+          },
+          "Date Precision": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 30,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Total citation count": {
+            "is_metric": true,
+            "numeric": 30,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Influential citation count": {
+            "is_metric": true,
+            "numeric": 22,
+            "non_status_text": 0,
+            "blank": 8,
+            "status_tokens": {}
+          },
+          "Reference count": {
+            "is_metric": true,
+            "numeric": 30,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Citations (1 year)": {
+            "is_metric": true,
+            "numeric": 30,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Citations (3 years)": {
+            "is_metric": true,
+            "numeric": 30,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Citations (5 years)": {
+            "is_metric": true,
+            "numeric": 30,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Citations per year": {
+            "is_metric": true,
+            "numeric": 30,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Citation velocity": {
+            "is_metric": true,
+            "numeric": 30,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Citation acceleration": {
+            "is_metric": true,
+            "numeric": 30,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Author count": {
+            "is_metric": true,
+            "numeric": 30,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Institution count": {
+            "is_metric": true,
+            "numeric": 30,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Collaborating country count": {
+            "is_metric": true,
+            "numeric": 30,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {}
+          }
+        }
+      }
+    },
+    "test.xlsx": {
+      "AUTHORS": {
+        "row_count": 153,
+        "col_count": 42,
+        "id_col_count": 14,
+        "metric_col_count": 28,
+        "total_metric_cells": 4284,
+        "numeric_metric_cells": 3846,
+        "blank_metric_cells": 0,
+        "numeric_pct": 89.78,
+        "status_token_counts": {
+          "IDENTITY_UNRESOLVED": 56,
+          "INSUFFICIENT_SOURCE_DATA": 366,
+          "NOT_PUBLICLY_REPORTED": 16
+        },
+        "header_comments": 28,
+        "data_comments": 438,
+        "hyperlinks": 151,
+        "columns": {
+          "Author ID": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 153,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Author Name": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 153,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "ORCID": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 134,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 17,
+              "IDENTITY_UNRESOLVED": 2
+            }
+          },
+          "OpenAlex Author ID": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 151,
+            "blank": 0,
+            "status_tokens": {
+              "IDENTITY_UNRESOLVED": 2
+            }
+          },
+          "Semantic Scholar Author ID": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 124,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 29
+            }
+          },
+          "Current Affiliation": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 151,
+            "blank": 0,
+            "status_tokens": {
+              "IDENTITY_UNRESOLVED": 2
+            }
+          },
+          "Country": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 151,
+            "blank": 0,
+            "status_tokens": {
+              "IDENTITY_UNRESOLVED": 2
+            }
+          },
+          "Historical Affiliations": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 151,
+            "blank": 0,
+            "status_tokens": {
+              "IDENTITY_UNRESOLVED": 2
+            }
+          },
+          "Profile URL": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 151,
+            "blank": 0,
+            "status_tokens": {
+              "IDENTITY_UNRESOLVED": 2
+            }
+          },
+          "Research Interests": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 151,
+            "blank": 0,
+            "status_tokens": {
+              "IDENTITY_UNRESOLVED": 2
+            }
+          },
+          "Cohort Paper IDs & Positions": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 153,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Identity Confidence": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 153,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Profile Completeness": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 153,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Ranking Eligibility": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 153,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "h-index": {
+            "is_metric": true,
+            "numeric": 151,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "IDENTITY_UNRESOLVED": 2
+            }
+          },
+          "i10-index": {
+            "is_metric": true,
+            "numeric": 151,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "IDENTITY_UNRESOLVED": 2
+            }
+          },
+          "i20-index": {
+            "is_metric": true,
+            "numeric": 147,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 4,
+              "IDENTITY_UNRESOLVED": 2
+            }
+          },
+          "i50-index": {
+            "is_metric": true,
+            "numeric": 147,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 4,
+              "IDENTITY_UNRESOLVED": 2
+            }
+          },
+          "i100-index": {
+            "is_metric": true,
+            "numeric": 147,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 4,
+              "IDENTITY_UNRESOLVED": 2
+            }
+          },
+          "g-index": {
+            "is_metric": true,
+            "numeric": 147,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 4,
+              "IDENTITY_UNRESOLVED": 2
+            }
+          },
+          "e-index": {
+            "is_metric": true,
+            "numeric": 147,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 4,
+              "IDENTITY_UNRESOLVED": 2
+            }
+          },
+          "m-quotient": {
+            "is_metric": true,
+            "numeric": 143,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 4,
+              "IDENTITY_UNRESOLVED": 2,
+              "NOT_PUBLICLY_REPORTED": 4
+            }
+          },
+          "h5-index": {
+            "is_metric": true,
+            "numeric": 143,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 4,
+              "IDENTITY_UNRESOLVED": 2,
+              "NOT_PUBLICLY_REPORTED": 4
+            }
+          },
+          "Total citations": {
+            "is_metric": true,
+            "numeric": 151,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "IDENTITY_UNRESOLVED": 2
+            }
+          },
+          "Total publications": {
+            "is_metric": true,
+            "numeric": 151,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "IDENTITY_UNRESOLVED": 2
+            }
+          },
+          "Citations (1 year)": {
+            "is_metric": true,
+            "numeric": 151,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "IDENTITY_UNRESOLVED": 2
+            }
+          },
+          "Citations (3 years)": {
+            "is_metric": true,
+            "numeric": 151,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "IDENTITY_UNRESOLVED": 2
+            }
+          },
+          "Citations (5 years)": {
+            "is_metric": true,
+            "numeric": 151,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "IDENTITY_UNRESOLVED": 2
+            }
+          },
+          "Mean citations": {
+            "is_metric": true,
+            "numeric": 151,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "IDENTITY_UNRESOLVED": 2
+            }
+          },
+          "Median citations": {
+            "is_metric": true,
+            "numeric": 147,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 4,
+              "IDENTITY_UNRESOLVED": 2
+            }
+          },
+          "Maximum citations": {
+            "is_metric": true,
+            "numeric": 147,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 4,
+              "IDENTITY_UNRESOLVED": 2
+            }
+          },
+          "Citation velocity": {
+            "is_metric": true,
+            "numeric": 151,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "IDENTITY_UNRESOLVED": 2
+            }
+          },
+          "Citation acceleration": {
+            "is_metric": true,
+            "numeric": 151,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "IDENTITY_UNRESOLVED": 2
+            }
+          },
+          "FWCI": {
+            "is_metric": true,
+            "numeric": 147,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 4,
+              "IDENTITY_UNRESOLVED": 2
+            }
+          },
+          "Self-citation rate": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 151,
+              "IDENTITY_UNRESOLVED": 2
+            }
+          },
+          "Non-self citations": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 151,
+              "IDENTITY_UNRESOLVED": 2
+            }
+          },
+          "Career duration": {
+            "is_metric": true,
+            "numeric": 143,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 4,
+              "IDENTITY_UNRESOLVED": 2,
+              "NOT_PUBLICLY_REPORTED": 4
+            }
+          },
+          "Publications per year": {
+            "is_metric": true,
+            "numeric": 143,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 4,
+              "IDENTITY_UNRESOLVED": 2,
+              "NOT_PUBLICLY_REPORTED": 4
+            }
+          },
+          "Co-author count": {
+            "is_metric": true,
+            "numeric": 147,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 4,
+              "IDENTITY_UNRESOLVED": 2
+            }
+          },
+          "First-author paper count": {
+            "is_metric": true,
+            "numeric": 147,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 4,
+              "IDENTITY_UNRESOLVED": 2
+            }
+          },
+          "Corresponding-author paper count": {
+            "is_metric": true,
+            "numeric": 147,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 4,
+              "IDENTITY_UNRESOLVED": 2
+            }
+          },
+          "Uncited paper percentage": {
+            "is_metric": true,
+            "numeric": 147,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 4,
+              "IDENTITY_UNRESOLVED": 2
+            }
+          }
+        }
+      },
+      "PUBLICATIONS": {
+        "row_count": 23,
+        "col_count": 43,
+        "id_col_count": 13,
+        "metric_col_count": 30,
+        "total_metric_cells": 690,
+        "numeric_metric_cells": 189,
+        "blank_metric_cells": 0,
+        "numeric_pct": 27.39,
+        "status_token_counts": {
+          "LICENSE_RESTRICTED": 322,
+          "NOT_APPLICABLE": 32,
+          "SOURCE_NOT_ACCESSIBLE": 42,
+          "INSUFFICIENT_SOURCE_DATA": 63,
+          "NOT_PUBLICLY_REPORTED": 42
+        },
+        "header_comments": 30,
+        "data_comments": 501,
+        "hyperlinks": 11,
+        "columns": {
+          "Venue ID": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 23,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Venue Name": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 23,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Venue Category": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 23,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Print / Electronic ISSN": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 21,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_APPLICABLE": 2
+            }
+          },
+          "ISSN-L": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 21,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_APPLICABLE": 2
+            }
+          },
+          "Publisher": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 22,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 1
+            }
+          },
+          "Official Website": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 23,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Subject Categories": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 23,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "DOAJ Indexed": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 23,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Scopus Indexed": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 21,
+              "NOT_APPLICABLE": 2
+            }
+          },
+          "Web of Science Indexed": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 21,
+              "NOT_APPLICABLE": 2
+            }
+          },
+          "Ranking Year / Category": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 21,
+              "NOT_APPLICABLE": 2
+            }
+          },
+          "Metric Scope": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 23,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Journal Impact Factor (JIF)": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 23
+            }
+          },
+          "Five-year Impact Factor": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 23
+            }
+          },
+          "CiteScore": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 23
+            }
+          },
+          "CiteScore Percentile": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 23
+            }
+          },
+          "SJR": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 23
+            }
+          },
+          "SNIP": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 23
+            }
+          },
+          "Eigenfactor Score": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 23
+            }
+          },
+          "Normalized Eigenfactor Score": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 23
+            }
+          },
+          "Article Influence Score": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 23
+            }
+          },
+          "Immediacy Index": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 23
+            }
+          },
+          "h-index": {
+            "is_metric": true,
+            "numeric": 21,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_APPLICABLE": 2
+            }
+          },
+          "h5-index": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "SOURCE_NOT_ACCESSIBLE": 21,
+              "NOT_APPLICABLE": 2
+            }
+          },
+          "h5-median": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "SOURCE_NOT_ACCESSIBLE": 21,
+              "NOT_APPLICABLE": 2
+            }
+          },
+          "i10-index": {
+            "is_metric": true,
+            "numeric": 21,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_APPLICABLE": 2
+            }
+          },
+          "i100-index": {
+            "is_metric": true,
+            "numeric": 21,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_APPLICABLE": 2
+            }
+          },
+          "g-index": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 21,
+              "NOT_APPLICABLE": 2
+            }
+          },
+          "Journal Quartile (1–4)": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 23
+            }
+          },
+          "Citation Percentile": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 23
+            }
+          },
+          "Total citations": {
+            "is_metric": true,
+            "numeric": 21,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_APPLICABLE": 2
+            }
+          },
+          "Total publications": {
+            "is_metric": true,
+            "numeric": 21,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_APPLICABLE": 2
+            }
+          },
+          "Mean citations per paper": {
+            "is_metric": true,
+            "numeric": 21,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_APPLICABLE": 2
+            }
+          },
+          "Median citations per paper": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 21,
+              "NOT_APPLICABLE": 2
+            }
+          },
+          "Two-year mean citedness": {
+            "is_metric": true,
+            "numeric": 21,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_APPLICABLE": 2
+            }
+          },
+          "Acceptance rate (%)": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 21,
+              "NOT_APPLICABLE": 2
+            }
+          },
+          "Self-citation rate (%)": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 21,
+              "NOT_APPLICABLE": 2
+            }
+          },
+          "FWCI": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 21,
+              "NOT_APPLICABLE": 2
+            }
+          },
+          "Cited publication percentage": {
+            "is_metric": true,
+            "numeric": 21,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_APPLICABLE": 2
+            }
+          },
+          "Uncited publication percentage": {
+            "is_metric": true,
+            "numeric": 21,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_APPLICABLE": 2
+            }
+          },
+          "Cited half-life": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 23
+            }
+          },
+          "Citing half-life": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 23
+            }
+          }
+        }
+      },
+      "PAPERS": {
+        "row_count": 30,
+        "col_count": 40,
+        "id_col_count": 15,
+        "metric_col_count": 25,
+        "total_metric_cells": 750,
+        "numeric_metric_cells": 423,
+        "blank_metric_cells": 0,
+        "numeric_pct": 56.4,
+        "status_token_counts": {
+          "NOT_PUBLICLY_REPORTED": 70,
+          "INSUFFICIENT_SOURCE_DATA": 120,
+          "NOT_APPLICABLE": 17,
+          "LICENSE_RESTRICTED": 120
+        },
+        "header_comments": 25,
+        "data_comments": 327,
+        "hyperlinks": 77,
+        "columns": {
+          "Paper ID": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 30,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Paper Title": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 30,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Authors": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 30,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Author IDs": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 30,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Venue": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 28,
+            "blank": 0,
+            "status_tokens": {
+              "IDENTITY_UNRESOLVED": 2
+            }
+          },
+          "Venue Category": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 30,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Venue ID": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 28,
+            "blank": 0,
+            "status_tokens": {
+              "IDENTITY_UNRESOLVED": 2
+            }
+          },
+          "Year": {
+            "is_metric": false,
+            "numeric": 30,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "First Public Date": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 30,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Citation Snapshot Date": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 30,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Affiliation Metadata": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 30,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "DOI": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 28,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 2
+            }
+          },
+          "Provider URL": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 30,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Repository / OA URL": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 19,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 11
+            }
+          },
+          "Date Precision": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 30,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Total citation count": {
+            "is_metric": true,
+            "numeric": 30,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Influential citation count": {
+            "is_metric": true,
+            "numeric": 22,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 8
+            }
+          },
+          "Non-self citation count": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 30
+            }
+          },
+          "Self-citation count": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 30
+            }
+          },
+          "Self-citation rate (%)": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 30
+            }
+          },
+          "Reference count": {
+            "is_metric": true,
+            "numeric": 30,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Citations (1 year)": {
+            "is_metric": true,
+            "numeric": 30,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Citations (3 years)": {
+            "is_metric": true,
+            "numeric": 30,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Citations (5 years)": {
+            "is_metric": true,
+            "numeric": 30,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Citations per year": {
+            "is_metric": true,
+            "numeric": 30,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Citation velocity": {
+            "is_metric": true,
+            "numeric": 30,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Citation acceleration": {
+            "is_metric": true,
+            "numeric": 30,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "FWCI": {
+            "is_metric": true,
+            "numeric": 29,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 1
+            }
+          },
+          "RCR": {
+            "is_metric": true,
+            "numeric": 13,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_APPLICABLE": 17
+            }
+          },
+          "CNCI": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 30
+            }
+          },
+          "FCR": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 30
+            }
+          },
+          "Field-normalized citation percentile": {
+            "is_metric": true,
+            "numeric": 29,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 1
+            }
+          },
+          "Publication-year citation percentile": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 30
+            }
+          },
+          "Altmetric Attention Score": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 30
+            }
+          },
+          "Download count": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 30
+            }
+          },
+          "View count": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 30
+            }
+          },
+          "Reader count": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 30
+            }
+          },
+          "Author count": {
+            "is_metric": true,
+            "numeric": 30,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Institution count": {
+            "is_metric": true,
+            "numeric": 30,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Collaborating country count": {
+            "is_metric": true,
+            "numeric": 30,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {}
+          }
+        }
+      }
+    },
+    "2nd.xlsx": {
+      "AUTHORS": {
+        "row_count": 44,
+        "col_count": 16,
+        "id_col_count": 6,
+        "metric_col_count": 10,
+        "total_metric_cells": 440,
+        "numeric_metric_cells": 190,
+        "blank_metric_cells": 250,
+        "numeric_pct": 43.18,
+        "status_token_counts": {},
+        "header_comments": 10,
+        "data_comments": 256,
+        "hyperlinks": 0,
+        "columns": {
+          "Author ID": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 44,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Author Name": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 44,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "ORCID": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 2,
+            "blank": 42,
+            "status_tokens": {}
+          },
+          "Identity Confidence": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 44,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Profile Completeness": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 44,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Ranking Eligibility": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 44,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "h-index": {
+            "is_metric": true,
+            "numeric": 38,
+            "non_status_text": 0,
+            "blank": 6,
+            "status_tokens": {}
+          },
+          "i10-index": {
+            "is_metric": true,
+            "numeric": 38,
+            "non_status_text": 0,
+            "blank": 6,
+            "status_tokens": {}
+          },
+          "Total citations": {
+            "is_metric": true,
+            "numeric": 38,
+            "non_status_text": 0,
+            "blank": 6,
+            "status_tokens": {}
+          },
+          "Total publications": {
+            "is_metric": true,
+            "numeric": 38,
+            "non_status_text": 0,
+            "blank": 6,
+            "status_tokens": {}
+          },
+          "Citations (1 year)": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 44,
+            "status_tokens": {}
+          },
+          "Citations (3 years)": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 44,
+            "status_tokens": {}
+          },
+          "Citations (5 years)": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 44,
+            "status_tokens": {}
+          },
+          "Mean citations": {
+            "is_metric": true,
+            "numeric": 38,
+            "non_status_text": 0,
+            "blank": 6,
+            "status_tokens": {}
+          },
+          "Citation velocity": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 44,
+            "status_tokens": {}
+          },
+          "Citation acceleration": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 44,
+            "status_tokens": {}
+          }
+        }
+      },
+      "PUBLICATIONS": {
+        "row_count": 9,
+        "col_count": 12,
+        "id_col_count": 4,
+        "metric_col_count": 8,
+        "total_metric_cells": 72,
+        "numeric_metric_cells": 0,
+        "blank_metric_cells": 72,
+        "numeric_pct": 0.0,
+        "status_token_counts": {},
+        "header_comments": 8,
+        "data_comments": 72,
+        "hyperlinks": 0,
+        "columns": {
+          "Venue ID": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 9,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Venue Name": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 9,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Venue Category": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 9,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Metric Scope": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 9,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "h-index": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 9,
+            "status_tokens": {}
+          },
+          "i10-index": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 9,
+            "status_tokens": {}
+          },
+          "i100-index": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 9,
+            "status_tokens": {}
+          },
+          "Total citations": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 9,
+            "status_tokens": {}
+          },
+          "Total publications": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 9,
+            "status_tokens": {}
+          },
+          "Mean citations per paper": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 9,
+            "status_tokens": {}
+          },
+          "Two-year mean citedness": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 9,
+            "status_tokens": {}
+          },
+          "Cited publication percentage": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 9,
+            "status_tokens": {}
+          }
+        }
+      },
+      "PAPERS": {
+        "row_count": 13,
+        "col_count": 27,
+        "id_col_count": 15,
+        "metric_col_count": 12,
+        "total_metric_cells": 156,
+        "numeric_metric_cells": 64,
+        "blank_metric_cells": 92,
+        "numeric_pct": 41.03,
+        "status_token_counts": {},
+        "header_comments": 12,
+        "data_comments": 92,
+        "hyperlinks": 30,
+        "columns": {
+          "Paper ID": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 13,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Paper Title": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 13,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Authors": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 13,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Author IDs": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 13,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Venue": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 13,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Venue Category": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 13,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Venue ID": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 13,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Year": {
+            "is_metric": false,
+            "numeric": 13,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "First Public Date": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 13,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Citation Snapshot Date": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 13,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Affiliation Metadata": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 3,
+            "blank": 10,
+            "status_tokens": {}
+          },
+          "DOI": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 13,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Provider URL": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 13,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Repository / OA URL": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 4,
+            "blank": 9,
+            "status_tokens": {}
+          },
+          "Date Precision": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 13,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Total citation count": {
+            "is_metric": true,
+            "numeric": 13,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Influential citation count": {
+            "is_metric": true,
+            "numeric": 12,
+            "non_status_text": 0,
+            "blank": 1,
+            "status_tokens": {}
+          },
+          "Reference count": {
+            "is_metric": true,
+            "numeric": 13,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Citations (1 year)": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 13,
+            "status_tokens": {}
+          },
+          "Citations (3 years)": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 13,
+            "status_tokens": {}
+          },
+          "Citations (5 years)": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 13,
+            "status_tokens": {}
+          },
+          "Citations per year": {
+            "is_metric": true,
+            "numeric": 13,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Citation velocity": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 13,
+            "status_tokens": {}
+          },
+          "Citation acceleration": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 13,
+            "status_tokens": {}
+          },
+          "Author count": {
+            "is_metric": true,
+            "numeric": 13,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Institution count": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 13,
+            "status_tokens": {}
+          },
+          "Collaborating country count": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 13,
+            "status_tokens": {}
+          }
+        }
+      }
+    },
+    "2st.xlsx": {
+      "AUTHORS": {
+        "row_count": 44,
+        "col_count": 42,
+        "id_col_count": 14,
+        "metric_col_count": 28,
+        "total_metric_cells": 1232,
+        "numeric_metric_cells": 606,
+        "blank_metric_cells": 0,
+        "numeric_pct": 49.19,
+        "status_token_counts": {
+          "IDENTITY_UNRESOLVED": 168,
+          "INSUFFICIENT_SOURCE_DATA": 458
+        },
+        "header_comments": 28,
+        "data_comments": 626,
+        "hyperlinks": 38,
+        "columns": {
+          "Author ID": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 44,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Author Name": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 44,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "ORCID": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 2,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 36,
+              "IDENTITY_UNRESOLVED": 6
+            }
+          },
+          "OpenAlex Author ID": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 38,
+              "IDENTITY_UNRESOLVED": 6
+            }
+          },
+          "Semantic Scholar Author ID": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 38,
+            "blank": 0,
+            "status_tokens": {
+              "IDENTITY_UNRESOLVED": 6
+            }
+          },
+          "Current Affiliation": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 11,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 27,
+              "IDENTITY_UNRESOLVED": 6
+            }
+          },
+          "Country": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 38,
+              "IDENTITY_UNRESOLVED": 6
+            }
+          },
+          "Historical Affiliations": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 11,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 27,
+              "IDENTITY_UNRESOLVED": 6
+            }
+          },
+          "Profile URL": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 38,
+            "blank": 0,
+            "status_tokens": {
+              "IDENTITY_UNRESOLVED": 6
+            }
+          },
+          "Research Interests": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 38,
+              "IDENTITY_UNRESOLVED": 6
+            }
+          },
+          "Cohort Paper IDs & Positions": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 44,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Identity Confidence": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 44,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Profile Completeness": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 44,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Ranking Eligibility": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 44,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "h-index": {
+            "is_metric": true,
+            "numeric": 38,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "IDENTITY_UNRESOLVED": 6
+            }
+          },
+          "i10-index": {
+            "is_metric": true,
+            "numeric": 38,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "IDENTITY_UNRESOLVED": 6
+            }
+          },
+          "i20-index": {
+            "is_metric": true,
+            "numeric": 38,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "IDENTITY_UNRESOLVED": 6
+            }
+          },
+          "i50-index": {
+            "is_metric": true,
+            "numeric": 38,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "IDENTITY_UNRESOLVED": 6
+            }
+          },
+          "i100-index": {
+            "is_metric": true,
+            "numeric": 38,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "IDENTITY_UNRESOLVED": 6
+            }
+          },
+          "g-index": {
+            "is_metric": true,
+            "numeric": 38,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "IDENTITY_UNRESOLVED": 6
+            }
+          },
+          "e-index": {
+            "is_metric": true,
+            "numeric": 38,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "IDENTITY_UNRESOLVED": 6
+            }
+          },
+          "m-quotient": {
+            "is_metric": true,
+            "numeric": 28,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 10,
+              "IDENTITY_UNRESOLVED": 6
+            }
+          },
+          "h5-index": {
+            "is_metric": true,
+            "numeric": 28,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 10,
+              "IDENTITY_UNRESOLVED": 6
+            }
+          },
+          "Total citations": {
+            "is_metric": true,
+            "numeric": 38,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "IDENTITY_UNRESOLVED": 6
+            }
+          },
+          "Total publications": {
+            "is_metric": true,
+            "numeric": 38,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "IDENTITY_UNRESOLVED": 6
+            }
+          },
+          "Citations (1 year)": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 38,
+              "IDENTITY_UNRESOLVED": 6
+            }
+          },
+          "Citations (3 years)": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 38,
+              "IDENTITY_UNRESOLVED": 6
+            }
+          },
+          "Citations (5 years)": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 38,
+              "IDENTITY_UNRESOLVED": 6
+            }
+          },
+          "Mean citations": {
+            "is_metric": true,
+            "numeric": 38,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "IDENTITY_UNRESOLVED": 6
+            }
+          },
+          "Median citations": {
+            "is_metric": true,
+            "numeric": 38,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "IDENTITY_UNRESOLVED": 6
+            }
+          },
+          "Maximum citations": {
+            "is_metric": true,
+            "numeric": 38,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "IDENTITY_UNRESOLVED": 6
+            }
+          },
+          "Citation velocity": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 38,
+              "IDENTITY_UNRESOLVED": 6
+            }
+          },
+          "Citation acceleration": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 38,
+              "IDENTITY_UNRESOLVED": 6
+            }
+          },
+          "FWCI": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 38,
+              "IDENTITY_UNRESOLVED": 6
+            }
+          },
+          "Self-citation rate": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 38,
+              "IDENTITY_UNRESOLVED": 6
+            }
+          },
+          "Non-self citations": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 38,
+              "IDENTITY_UNRESOLVED": 6
+            }
+          },
+          "Career duration": {
+            "is_metric": true,
+            "numeric": 28,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 10,
+              "IDENTITY_UNRESOLVED": 6
+            }
+          },
+          "Publications per year": {
+            "is_metric": true,
+            "numeric": 28,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 10,
+              "IDENTITY_UNRESOLVED": 6
+            }
+          },
+          "Co-author count": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 38,
+              "IDENTITY_UNRESOLVED": 6
+            }
+          },
+          "First-author paper count": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 38,
+              "IDENTITY_UNRESOLVED": 6
+            }
+          },
+          "Corresponding-author paper count": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 38,
+              "IDENTITY_UNRESOLVED": 6
+            }
+          },
+          "Uncited paper percentage": {
+            "is_metric": true,
+            "numeric": 38,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "IDENTITY_UNRESOLVED": 6
+            }
+          }
+        }
+      },
+      "PUBLICATIONS": {
+        "row_count": 9,
+        "col_count": 43,
+        "id_col_count": 13,
+        "metric_col_count": 30,
+        "total_metric_cells": 270,
+        "numeric_metric_cells": 0,
+        "blank_metric_cells": 0,
+        "numeric_pct": 0.0,
+        "status_token_counts": {
+          "LICENSE_RESTRICTED": 126,
+          "NOT_PUBLICLY_REPORTED": 99,
+          "SOURCE_NOT_ACCESSIBLE": 18,
+          "INSUFFICIENT_SOURCE_DATA": 27
+        },
+        "header_comments": 30,
+        "data_comments": 270,
+        "hyperlinks": 0,
+        "columns": {
+          "Venue ID": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 9,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Venue Name": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 9,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Venue Category": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 9,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Print / Electronic ISSN": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 6,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 3
+            }
+          },
+          "ISSN-L": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 9
+            }
+          },
+          "Publisher": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 9,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Official Website": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 9
+            }
+          },
+          "Subject Categories": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 9
+            }
+          },
+          "DOAJ Indexed": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 9
+            }
+          },
+          "Scopus Indexed": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 9
+            }
+          },
+          "Web of Science Indexed": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 9
+            }
+          },
+          "Ranking Year / Category": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 9
+            }
+          },
+          "Metric Scope": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 9,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Journal Impact Factor (JIF)": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 9
+            }
+          },
+          "Five-year Impact Factor": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 9
+            }
+          },
+          "CiteScore": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 9
+            }
+          },
+          "CiteScore Percentile": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 9
+            }
+          },
+          "SJR": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 9
+            }
+          },
+          "SNIP": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 9
+            }
+          },
+          "Eigenfactor Score": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 9
+            }
+          },
+          "Normalized Eigenfactor Score": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 9
+            }
+          },
+          "Article Influence Score": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 9
+            }
+          },
+          "Immediacy Index": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 9
+            }
+          },
+          "h-index": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 9
+            }
+          },
+          "h5-index": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "SOURCE_NOT_ACCESSIBLE": 9
+            }
+          },
+          "h5-median": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "SOURCE_NOT_ACCESSIBLE": 9
+            }
+          },
+          "i10-index": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 9
+            }
+          },
+          "i100-index": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 9
+            }
+          },
+          "g-index": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 9
+            }
+          },
+          "Journal Quartile (1–4)": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 9
+            }
+          },
+          "Citation Percentile": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 9
+            }
+          },
+          "Total citations": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 9
+            }
+          },
+          "Total publications": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 9
+            }
+          },
+          "Mean citations per paper": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 9
+            }
+          },
+          "Median citations per paper": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 9
+            }
+          },
+          "Two-year mean citedness": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 9
+            }
+          },
+          "Acceptance rate (%)": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 9
+            }
+          },
+          "Self-citation rate (%)": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 9
+            }
+          },
+          "FWCI": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 9
+            }
+          },
+          "Cited publication percentage": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 9
+            }
+          },
+          "Uncited publication percentage": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 9
+            }
+          },
+          "Cited half-life": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 9
+            }
+          },
+          "Citing half-life": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 9
+            }
+          }
+        }
+      },
+      "PAPERS": {
+        "row_count": 13,
+        "col_count": 40,
+        "id_col_count": 15,
+        "metric_col_count": 25,
+        "total_metric_cells": 325,
+        "numeric_metric_cells": 98,
+        "blank_metric_cells": 0,
+        "numeric_pct": 30.15,
+        "status_token_counts": {
+          "NOT_PUBLICLY_REPORTED": 144,
+          "NOT_APPLICABLE": 18,
+          "LICENSE_RESTRICTED": 52,
+          "INSUFFICIENT_SOURCE_DATA": 13
+        },
+        "header_comments": 25,
+        "data_comments": 227,
+        "hyperlinks": 30,
+        "columns": {
+          "Paper ID": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 13,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Paper Title": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 13,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Authors": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 13,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Author IDs": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 13,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Venue": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 13,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Venue Category": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 13,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Venue ID": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 13,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Year": {
+            "is_metric": false,
+            "numeric": 13,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "First Public Date": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 13,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Citation Snapshot Date": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 13,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Affiliation Metadata": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 3,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 10
+            }
+          },
+          "DOI": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 13,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Provider URL": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 13,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Repository / OA URL": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 4,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 9
+            }
+          },
+          "Date Precision": {
+            "is_metric": false,
+            "numeric": 0,
+            "non_status_text": 13,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Total citation count": {
+            "is_metric": true,
+            "numeric": 13,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Influential citation count": {
+            "is_metric": true,
+            "numeric": 12,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 1
+            }
+          },
+          "Non-self citation count": {
+            "is_metric": true,
+            "numeric": 13,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Self-citation count": {
+            "is_metric": true,
+            "numeric": 13,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Self-citation rate (%)": {
+            "is_metric": true,
+            "numeric": 7,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_APPLICABLE": 6
+            }
+          },
+          "Reference count": {
+            "is_metric": true,
+            "numeric": 13,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Citations (1 year)": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 13
+            }
+          },
+          "Citations (3 years)": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 13
+            }
+          },
+          "Citations (5 years)": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 13
+            }
+          },
+          "Citations per year": {
+            "is_metric": true,
+            "numeric": 13,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Citation velocity": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 13
+            }
+          },
+          "Citation acceleration": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 13
+            }
+          },
+          "FWCI": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 13
+            }
+          },
+          "RCR": {
+            "is_metric": true,
+            "numeric": 1,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_APPLICABLE": 12
+            }
+          },
+          "CNCI": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 13
+            }
+          },
+          "FCR": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 13
+            }
+          },
+          "Field-normalized citation percentile": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 13
+            }
+          },
+          "Publication-year citation percentile": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "INSUFFICIENT_SOURCE_DATA": 13
+            }
+          },
+          "Altmetric Attention Score": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 13
+            }
+          },
+          "Download count": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 13
+            }
+          },
+          "View count": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 13
+            }
+          },
+          "Reader count": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "LICENSE_RESTRICTED": 13
+            }
+          },
+          "Author count": {
+            "is_metric": true,
+            "numeric": 13,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {}
+          },
+          "Institution count": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 13
+            }
+          },
+          "Collaborating country count": {
+            "is_metric": true,
+            "numeric": 0,
+            "non_status_text": 0,
+            "blank": 0,
+            "status_tokens": {
+              "NOT_PUBLICLY_REPORTED": 13
+            }
+          }
+        }
+      }
+    }
+  },
+  "lineage_2nd_vs_2st": {
+    "AUTHORS": {
+      "shared_cols": [
+        "Author ID",
+        "Author Name",
+        "ORCID",
+        "Identity Confidence",
+        "Profile Completeness",
+        "Ranking Eligibility",
+        "h-index",
+        "i10-index",
+        "Total citations",
+        "Total publications",
+        "Citations (1 year)",
+        "Citations (3 years)",
+        "Citations (5 years)",
+        "Mean citations",
+        "Citation velocity",
+        "Citation acceleration"
+      ],
+      "base_only_cols": [],
+      "expanded_only_cols": [
+        "OpenAlex Author ID",
+        "Semantic Scholar Author ID",
+        "Current Affiliation",
+        "Country",
+        "Historical Affiliations",
+        "Profile URL",
+        "Research Interests",
+        "Cohort Paper IDs & Positions",
+        "i20-index",
+        "i50-index",
+        "i100-index",
+        "g-index",
+        "e-index",
+        "m-quotient",
+        "h5-index",
+        "Median citations",
+        "Maximum citations",
+        "FWCI",
+        "Self-citation rate",
+        "Non-self citations",
+        "Career duration",
+        "Publications per year",
+        "Co-author count",
+        "First-author paper count",
+        "Corresponding-author paper count",
+        "Uncited paper percentage"
+      ],
+      "total_shared_diffs": 330,
+      "diffs_by_column": {
+        "Profile Completeness": 38,
+        "Citations (1 year)": 44,
+        "Citations (3 years)": 44,
+        "Citations (5 years)": 44,
+        "Citation velocity": 44,
+        "Citation acceleration": 44,
+        "ORCID": 42,
+        "h-index": 6,
+        "i10-index": 6,
+        "Total citations": 6,
+        "Total publications": 6,
+        "Mean citations": 6
+      },
+      "sample_diffs": [
+        {
+          "row": 2,
+          "column": "Profile Completeness",
+          "base": "Provider profile (global; completeness unverified)",
+          "expanded": "Semantic Scholar profile (global; completeness unverified)"
+        },
+        {
+          "row": 2,
+          "column": "Citations (1 year)",
+          "base": null,
+          "expanded": "INSUFFICIENT_SOURCE_DATA"
+        },
+        {
+          "row": 2,
+          "column": "Citations (3 years)",
+          "base": null,
+          "expanded": "INSUFFICIENT_SOURCE_DATA"
+        },
+        {
+          "row": 2,
+          "column": "Citations (5 years)",
+          "base": null,
+          "expanded": "INSUFFICIENT_SOURCE_DATA"
+        },
+        {
+          "row": 2,
+          "column": "Citation velocity",
+          "base": null,
+          "expanded": "INSUFFICIENT_SOURCE_DATA"
+        },
+        {
+          "row": 2,
+          "column": "Citation acceleration",
+          "base": null,
+          "expanded": "INSUFFICIENT_SOURCE_DATA"
+        },
+        {
+          "row": 3,
+          "column": "ORCID",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        },
+        {
+          "row": 3,
+          "column": "Profile Completeness",
+          "base": "Provider profile (global; completeness unverified)",
+          "expanded": "Semantic Scholar profile (global; completeness unverified)"
+        },
+        {
+          "row": 3,
+          "column": "Citations (1 year)",
+          "base": null,
+          "expanded": "INSUFFICIENT_SOURCE_DATA"
+        },
+        {
+          "row": 3,
+          "column": "Citations (3 years)",
+          "base": null,
+          "expanded": "INSUFFICIENT_SOURCE_DATA"
+        },
+        {
+          "row": 3,
+          "column": "Citations (5 years)",
+          "base": null,
+          "expanded": "INSUFFICIENT_SOURCE_DATA"
+        },
+        {
+          "row": 3,
+          "column": "Citation velocity",
+          "base": null,
+          "expanded": "INSUFFICIENT_SOURCE_DATA"
+        },
+        {
+          "row": 3,
+          "column": "Citation acceleration",
+          "base": null,
+          "expanded": "INSUFFICIENT_SOURCE_DATA"
+        },
+        {
+          "row": 4,
+          "column": "ORCID",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        },
+        {
+          "row": 4,
+          "column": "Profile Completeness",
+          "base": "Provider profile (global; completeness unverified)",
+          "expanded": "Semantic Scholar profile (global; completeness unverified)"
+        },
+        {
+          "row": 4,
+          "column": "Citations (1 year)",
+          "base": null,
+          "expanded": "INSUFFICIENT_SOURCE_DATA"
+        },
+        {
+          "row": 4,
+          "column": "Citations (3 years)",
+          "base": null,
+          "expanded": "INSUFFICIENT_SOURCE_DATA"
+        },
+        {
+          "row": 4,
+          "column": "Citations (5 years)",
+          "base": null,
+          "expanded": "INSUFFICIENT_SOURCE_DATA"
+        },
+        {
+          "row": 4,
+          "column": "Citation velocity",
+          "base": null,
+          "expanded": "INSUFFICIENT_SOURCE_DATA"
+        },
+        {
+          "row": 4,
+          "column": "Citation acceleration",
+          "base": null,
+          "expanded": "INSUFFICIENT_SOURCE_DATA"
+        }
+      ]
+    },
+    "PUBLICATIONS": {
+      "shared_cols": [
+        "Venue ID",
+        "Venue Name",
+        "Venue Category",
+        "Metric Scope",
+        "h-index",
+        "i10-index",
+        "i100-index",
+        "Total citations",
+        "Total publications",
+        "Mean citations per paper",
+        "Two-year mean citedness",
+        "Cited publication percentage"
+      ],
+      "base_only_cols": [],
+      "expanded_only_cols": [
+        "Print / Electronic ISSN",
+        "ISSN-L",
+        "Publisher",
+        "Official Website",
+        "Subject Categories",
+        "DOAJ Indexed",
+        "Scopus Indexed",
+        "Web of Science Indexed",
+        "Ranking Year / Category",
+        "Journal Impact Factor (JIF)",
+        "Five-year Impact Factor",
+        "CiteScore",
+        "CiteScore Percentile",
+        "SJR",
+        "SNIP",
+        "Eigenfactor Score",
+        "Normalized Eigenfactor Score",
+        "Article Influence Score",
+        "Immediacy Index",
+        "h5-index",
+        "h5-median",
+        "g-index",
+        "Journal Quartile (1–4)",
+        "Citation Percentile",
+        "Median citations per paper",
+        "Acceptance rate (%)",
+        "Self-citation rate (%)",
+        "FWCI",
+        "Uncited publication percentage",
+        "Cited half-life",
+        "Citing half-life"
+      ],
+      "total_shared_diffs": 72,
+      "diffs_by_column": {
+        "h-index": 9,
+        "i10-index": 9,
+        "i100-index": 9,
+        "Total citations": 9,
+        "Total publications": 9,
+        "Mean citations per paper": 9,
+        "Two-year mean citedness": 9,
+        "Cited publication percentage": 9
+      },
+      "sample_diffs": [
+        {
+          "row": 2,
+          "column": "h-index",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        },
+        {
+          "row": 2,
+          "column": "i10-index",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        },
+        {
+          "row": 2,
+          "column": "i100-index",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        },
+        {
+          "row": 2,
+          "column": "Total citations",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        },
+        {
+          "row": 2,
+          "column": "Total publications",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        },
+        {
+          "row": 2,
+          "column": "Mean citations per paper",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        },
+        {
+          "row": 2,
+          "column": "Two-year mean citedness",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        },
+        {
+          "row": 2,
+          "column": "Cited publication percentage",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        },
+        {
+          "row": 3,
+          "column": "h-index",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        },
+        {
+          "row": 3,
+          "column": "i10-index",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        },
+        {
+          "row": 3,
+          "column": "i100-index",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        },
+        {
+          "row": 3,
+          "column": "Total citations",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        },
+        {
+          "row": 3,
+          "column": "Total publications",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        },
+        {
+          "row": 3,
+          "column": "Mean citations per paper",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        },
+        {
+          "row": 3,
+          "column": "Two-year mean citedness",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        },
+        {
+          "row": 3,
+          "column": "Cited publication percentage",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        },
+        {
+          "row": 4,
+          "column": "h-index",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        },
+        {
+          "row": 4,
+          "column": "i10-index",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        },
+        {
+          "row": 4,
+          "column": "i100-index",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        },
+        {
+          "row": 4,
+          "column": "Total citations",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        }
+      ]
+    },
+    "PAPERS": {
+      "shared_cols": [
+        "Paper ID",
+        "Paper Title",
+        "Authors",
+        "Author IDs",
+        "Venue",
+        "Venue Category",
+        "Venue ID",
+        "Year",
+        "First Public Date",
+        "Citation Snapshot Date",
+        "Affiliation Metadata",
+        "DOI",
+        "Provider URL",
+        "Repository / OA URL",
+        "Date Precision",
+        "Total citation count",
+        "Influential citation count",
+        "Reference count",
+        "Citations (1 year)",
+        "Citations (3 years)",
+        "Citations (5 years)",
+        "Citations per year",
+        "Citation velocity",
+        "Citation acceleration",
+        "Author count",
+        "Institution count",
+        "Collaborating country count"
+      ],
+      "base_only_cols": [],
+      "expanded_only_cols": [
+        "Non-self citation count",
+        "Self-citation count",
+        "Self-citation rate (%)",
+        "FWCI",
+        "RCR",
+        "CNCI",
+        "FCR",
+        "Field-normalized citation percentile",
+        "Publication-year citation percentile",
+        "Altmetric Attention Score",
+        "Download count",
+        "View count",
+        "Reader count"
+      ],
+      "total_shared_diffs": 111,
+      "diffs_by_column": {
+        "Affiliation Metadata": 10,
+        "Citations (1 year)": 13,
+        "Citations (3 years)": 13,
+        "Citations (5 years)": 13,
+        "Citation velocity": 13,
+        "Citation acceleration": 13,
+        "Institution count": 13,
+        "Collaborating country count": 13,
+        "Repository / OA URL": 9,
+        "Influential citation count": 1
+      },
+      "sample_diffs": [
+        {
+          "row": 2,
+          "column": "Affiliation Metadata",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        },
+        {
+          "row": 2,
+          "column": "Citations (1 year)",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        },
+        {
+          "row": 2,
+          "column": "Citations (3 years)",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        },
+        {
+          "row": 2,
+          "column": "Citations (5 years)",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        },
+        {
+          "row": 2,
+          "column": "Citation velocity",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        },
+        {
+          "row": 2,
+          "column": "Citation acceleration",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        },
+        {
+          "row": 2,
+          "column": "Institution count",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        },
+        {
+          "row": 2,
+          "column": "Collaborating country count",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        },
+        {
+          "row": 3,
+          "column": "Affiliation Metadata",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        },
+        {
+          "row": 3,
+          "column": "Citations (1 year)",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        },
+        {
+          "row": 3,
+          "column": "Citations (3 years)",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        },
+        {
+          "row": 3,
+          "column": "Citations (5 years)",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        },
+        {
+          "row": 3,
+          "column": "Citation velocity",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        },
+        {
+          "row": 3,
+          "column": "Citation acceleration",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        },
+        {
+          "row": 3,
+          "column": "Institution count",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        },
+        {
+          "row": 3,
+          "column": "Collaborating country count",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        },
+        {
+          "row": 4,
+          "column": "Repository / OA URL",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        },
+        {
+          "row": 4,
+          "column": "Citations (1 year)",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        },
+        {
+          "row": 4,
+          "column": "Citations (3 years)",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        },
+        {
+          "row": 4,
+          "column": "Citations (5 years)",
+          "base": null,
+          "expanded": "NOT_PUBLICLY_REPORTED"
+        }
+      ]
+    }
+  },
+  "baseline_defects_2st": {
+    "pk_duplicates": {
+      "PAPERS": 0,
+      "AUTHORS": 0,
+      "PUBLICATIONS": 0
+    },
+    "fk_errors": [],
+    "html_escaped_venues": [
+      "AI &amp; SOCIETY",
+      "43rd AIAA/ASME/SAE/ASEE Joint Propulsion Conference &amp;amp; Exhibit",
+      "41st AIAA/ASME/SAE/ASEE Joint Propulsion Conference &amp;amp; Exhibit"
+    ],
+    "date_mismatches": [
+      {
+        "paper_id": "b0392876-d02d-5b2e-9bde-70561874cce9",
+        "title": "The Fredericksburg Eduacation Initiative (Fredericksburg High School Aeroscience Program)",
+        "year": 2007,
+        "first_public_date": "2012-06-18"
+      },
+      {
+        "paper_id": "74bf92da-a470-54cc-88cc-b001fae014e5",
+        "title": "Fredericksburg High School Aeroscience Program - Nozzle and Fuel Grain Material Study",
+        "year": 2007,
+        "first_public_date": "2012-06-18"
+      },
+      {
+        "paper_id": "66eb86a5-523b-51fc-9234-dee3029ca786",
+        "title": "The Fredericksburg Aeroscience Program",
+        "year": 2005,
+        "first_public_date": "2012-06-19"
+      },
+      {
+        "paper_id": "f1741965-c88d-51ee-9c71-cccd3cb9013e",
+        "title": "Fredericksburg High School Aeroscience Program - Nozzle and Fuel Grain Material Study",
+        "year": 2005,
+        "first_public_date": "2012-06-19"
+      },
+      {
+        "paper_id": "7b731976-c597-5b35-9679-0d6ed7de17cc",
+        "title": "Elementary Statistics. By H. Levy and E. E. Preidel,. Pp. vii, 184. 5s. 1944. Aeroscience manuals. (Nelson)",
+        "year": 1945,
+        "first_public_date": "2016-11-03"
+      }
+    ],
+    "citation_universe_issues": [
+      {
+        "paper_id": "3df697e4-8663-5f84-8cc7-37a49ab0d104",
+        "doi": "10.1007/s00146-025-02466-9",
+        "total": 2,
+        "nonself": 0,
+        "self": 0,
+        "note": "partial_universe"
+      },
+      {
+        "paper_id": "c870eb2b-f50f-528f-b35d-158c9c007bd3",
+        "doi": "10.1186/s40364-024-00557-1",
+        "total": 15,
+        "nonself": 10,
+        "self": 0,
+        "note": "partial_universe"
+      },
+      {
+        "paper_id": "a2a232e8-e421-5bd7-a7b7-467445d0447c",
+        "doi": "10.1162/pres.1995.4.2.110",
+        "total": 0,
+        "nonself": 1,
+        "self": 0
+      },
+      {
+        "paper_id": "97e41316-1a8d-5645-add0-ff7714689ec6",
+        "doi": "10.2514/1.j059183",
+        "total": 47,
+        "nonself": 45,
+        "self": 0,
+        "note": "partial_universe"
+      },
+      {
+        "paper_id": "88d3e568-7989-530e-a63f-ca9cf58cec8f",
+        "doi": "10.2514/6.2007-603",
+        "total": 23,
+        "nonself": 16,
+        "self": 0,
+        "note": "partial_universe"
+      },
+      {
+        "paper_id": "7a311388-a63d-5c03-aa2c-2623730c48dc",
+        "doi": "10.1016/0004-3702(86)90034-2",
+        "total": 15,
+        "nonself": 4,
+        "self": 0,
+        "note": "partial_universe"
+      },
+      {
+        "paper_id": "7b731976-c597-5b35-9679-0d6ed7de17cc",
+        "doi": "10.1017/s002555720020644x",
+        "total": 0,
+        "nonself": 1,
+        "self": 0
+      }
+    ],
+    "duplicate_title_groups": {
+      "fredericksburg high school aeroscience program - nozzle and fuel grain material study": [
+        {
+          "paper_id": "74bf92da-a470-54cc-88cc-b001fae014e5",
+          "doi": "10.2514/6.2007-5353",
+          "year": 2007,
+          "authors": "Katie Harvey; Jacob Geistweidt; Benjamin Itz; Eric Rode; Rebekah Sosland; Brett Williams"
+        },
+        {
+          "paper_id": "f1741965-c88d-51ee-9c71-cccd3cb9013e",
+          "doi": "10.2514/6.2005-3907",
+          "year": 2005,
+          "authors": "Chris Pratt; Matt Geistweidt; Bryce Klein; Cassandra Pate; Brett Williams"
+        }
+      ],
+      "artificial intelligence": [
+        {
+          "paper_id": "7a311388-a63d-5c03-aa2c-2623730c48dc",
+          "doi": "10.1016/0004-3702(86)90034-2",
+          "year": 1986,
+          "authors": "Roy Rada"
+        },
+        {
+          "paper_id": "f632962d-39a6-5795-ac44-b20cbe323ca1",
+          "doi": "10.1016/0004-3702(85)90088-8",
+          "year": 1985,
+          "authors": "Donna Reese"
+        }
+      ]
+    },
+    "unverified_author_count": 6,
+    "missing_openalex_author_id_count": 44,
+    "zero_metric_venues_count": 9
+  }
+}

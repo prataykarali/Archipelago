@@ -34,6 +34,7 @@ CACHE_READ_LIMIT = 50
 CACHE_TIMEOUT_SECONDS = 10
 OA_RATE_LIMIT_STATUS = 429
 OA_AUTH_ERROR_STATUSES = frozenset({401, 403})
+OA_KEY_FALLBACK_STATUSES = frozenset({401, 403, 429})
 S2_AUTHOR_FIELDS = "authorId,name,url,affiliations,homepage,paperCount,citationCount,hIndex,externalIds,papers.paperId,papers.citationCount,papers.year"
 DEFAULT_MAILTO = "researcher@archipelago.local"
 RATE_LIMITED_STATUS = "rate_limited"
@@ -101,8 +102,8 @@ def _oa_get(session: requests.Session, url: str, params: dict[str, Any]) -> tupl
     req_params = {**base_params, "api_key": api_key} if api_key else base_params
     try:
         resp = session.get(url, params=req_params, headers=headers, timeout=OA_TIMEOUT_SECONDS)
-        if api_key and resp.status_code in OA_AUTH_ERROR_STATUSES:
-            LOGGER.warning("OpenAlex rejected OPENALEX_API_KEY (%s); retrying with mailto only", resp.status_code)
+        if api_key and resp.status_code in OA_KEY_FALLBACK_STATUSES:
+            LOGGER.warning("OpenAlex rejected/limited OPENALEX_API_KEY (%s); retrying with mailto only", resp.status_code)
             resp = session.get(url, params=base_params, headers=headers, timeout=OA_TIMEOUT_SECONDS)
         if resp.status_code == OA_RATE_LIMIT_STATUS:
             return None, RATE_LIMITED_STATUS
