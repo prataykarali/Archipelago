@@ -98,7 +98,7 @@ def resolve_pmids_for_dois(
     by_doi: dict[str, dict[str, Any]] = {}
     for paper in papers:
         ids = paper.get("identifiers") or {}
-        if str(ids.get("pubmed_id") or "").rsplit("/", 1)[-1].isdigit():
+        if str(ids.get("pubmed_id") or ids.get("pmid") or "").rsplit("/", 1)[-1].isdigit():
             continue
         doi = _norm_doi(paper.get("doi"))
         if doi:

@@ -38,7 +38,10 @@ import { autoPrompt } from './07-open-page-viewer-modal.js';
                     
                     const nameWrapper = document.createElement('div');
                     nameWrapper.className = 'flex items-center truncate min-w-0';
-                    nameWrapper.innerHTML = `<span class="mr-1.5 px-1.5 py-0.5 rounded bg-accentPink/20 text-accentPink font-mono text-[10px] font-bold">${cit.evidence_id || 'S?'}</span>`;
+                    const badge = document.createElement('span');
+                    badge.className = 'mr-1.5 px-1.5 py-0.5 rounded bg-accentPink/20 text-accentPink font-mono text-[10px] font-bold';
+                    badge.textContent = cit.evidence_id || 'S?';
+                    nameWrapper.appendChild(badge);
                     
                     const name = document.createElement('span'); name.className = 'text-[13px] font-bold text-gray-300 truncate max-w-[200px] group-hover:text-accentPink transition-colors'; name.textContent = cleanDoc;
                     nameWrapper.appendChild(name);

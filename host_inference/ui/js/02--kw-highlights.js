@@ -285,8 +285,8 @@ import { state } from './00-state.js';
                 return `${clean}${verifiedPage ? `#page=${verifiedPage}` : ''}`;
             }
 
-            // 1. Direct Pearson URL already present
-            if (typeof directUrl === 'string' && directUrl.includes('pearson.com')) {
+            // 1. Direct Pearson URL already present (require HTTPS scheme to block javascript:/data: XSS)
+            if (typeof directUrl === 'string' && /^https:\/\//i.test(directUrl) && directUrl.includes('pearson.com')) {
                 return directUrl;
             }
 

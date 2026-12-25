@@ -363,12 +363,12 @@ import { buildArrowMarkerDefs, buildDeduplicatedTopology, clearStaleInspectorSta
                 return items.slice(0, 6).map(item => {
                     const lbl = _nodeLabel(item);
                     const safeLbl = escapeHTML(lbl);
-                    return `<button type="button" onclick="promptFromConcept('${safeLbl.replace(/'/g, "\\'")}')" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-all cursor-pointer ${pillCls}"><i class="${iconCls} text-[10px]"></i><span>${safeLbl}</span></button>`;
+                    return `<button type="button" data-concept-label="${safeLbl}" class="topology-concept-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-all cursor-pointer ${pillCls}"><i class="${iconCls} text-[10px]"></i><span>${safeLbl}</span></button>`;
                 }).join('');
             };
 
             const anchorHtml = anchor
-                ? `<button type="button" onclick="promptFromConcept('${escapeHTML(_nodeLabel(anchor)).replace(/'/g, "\\'")}')" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-200 hover:bg-amber-500/30 text-xs font-bold transition-all cursor-pointer"><i class="fa-solid fa-bullseye text-[11px]"></i><span>${escapeHTML(_nodeLabel(anchor))}</span></button>`
+                ? `<button type="button" data-concept-label="${escapeHTML(_nodeLabel(anchor))}" class="topology-concept-btn inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-200 hover:bg-amber-500/30 text-xs font-bold transition-all cursor-pointer"><i class="fa-solid fa-bullseye text-[11px]"></i><span>${escapeHTML(_nodeLabel(anchor))}</span></button>`
                 : `<span class="text-[11px] text-slate-400 italic">General topic</span>`;
 
             const anchorType = anchor && (anchor.concept_type || anchor.kind || anchor.type);
@@ -408,6 +408,12 @@ import { buildArrowMarkerDefs, buildDeduplicatedTopology, clearStaleInspectorSta
                     </div>
                 </div>
             `;
+            zone.querySelectorAll('.topology-concept-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const label = btn.getAttribute('data-concept-label') || '';
+                    if (label && typeof promptFromConcept === 'function') promptFromConcept(label);
+                });
+            });
         }
 
         function getOrCreateInteractiveZone(msgId) {
@@ -476,6 +482,12 @@ import { buildArrowMarkerDefs, buildDeduplicatedTopology, clearStaleInspectorSta
                     </button>
                 </div>
             `;
+            zone.querySelectorAll('.topology-concept-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const label = btn.getAttribute('data-concept-label') || '';
+                    if (label && typeof promptFromConcept === 'function') promptFromConcept(label);
+                });
+            });
         }
 
         window.getOrCreateOkfNodesZone = getOrCreateOkfNodesZone;

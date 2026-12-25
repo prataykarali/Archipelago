@@ -160,6 +160,7 @@ class OpenAlexAdapter:
                 doi=doi,
                 openalex_id=openalex_id,
                 pubmed_id=pmid,
+                pmid=pmid,
             ),
             authors=authors,
             venue=source_obj.get("display_name"),

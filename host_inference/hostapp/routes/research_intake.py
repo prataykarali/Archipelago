@@ -246,13 +246,13 @@ def register(app: Flask, ctx: AppContext) -> None:
 
     @app.post("/api/research/intake/papers")  # type: ignore[misc]
     def intake_papers() -> ResponseReturnValue:
-        if not request.headers.get("Authorization", "").startswith("Bearer "):
+        principal = vars(request)["archipelago_principal"]
+        if principal.get("auth_method") == "cookie" or not request.headers.get("Authorization", "").startswith("Bearer "):
             return jsonify({"error": "bearer_required"}), 401
         payload = request.get_json(silent=True)
         topic = str(payload.get("topic") or "").strip() if isinstance(payload, dict) else ""
         if len(topic) < 3 or len(topic) > MAX_TOPIC_CHARS:
             return jsonify({"error": "invalid_topic"}), 400
-        principal = vars(request)["archipelago_principal"]
         records, sources = discover_papers(topic, str(principal["id"]))
         if not records:
             return jsonify({"error": "sources_unavailable", "sources": sources}), 503
@@ -289,7 +289,7 @@ def register(app: Flask, ctx: AppContext) -> None:
         principal = vars(request)["archipelago_principal"]
         if principal.get("role") not in MANAGER_ROLES:
             return jsonify({"error": "forbidden"}), 403
-        if not request.headers.get("Authorization", "").startswith("Bearer "):
+        if principal.get("auth_method") == "cookie" or not request.headers.get("Authorization", "").startswith("Bearer "):
             return jsonify({"error": "bearer_required"}), 401
         payload = request.get_json(silent=True)
         url = str(payload.get("url") or "").strip() if isinstance(payload, dict) else ""

@@ -124,36 +124,33 @@ class PostgresResearchStore:
         return run_id
 
     def get_run(self, run_id: str, owner: str | None = None, manager: bool = False) -> dict[str, Any] | None:
-        """Return snapshot for caller or institutional access."""
-        del manager
+        """Return snapshot scoped strictly to ``owner`` unless ``manager=True``."""
+        if not owner and not manager:
+            return None
         if self._use_rpc():
+            params: dict[str, Any] = {"id": run_id}
             if owner:
-                try:
-                    res = self._rpc("get_run", {"id": run_id, "owner_id": owner})
-                    if res.get("found"):
-                        return res.get("payload")
-                except Exception:
-                    pass
+                params["owner_id"] = owner
+            if manager:
+                params["manager"] = True
             try:
-                res = self._rpc("get_run", {"id": run_id, "owner_id": owner or "00000000-0000-0000-0000-000000000000"})
+                res = self._rpc("get_run", params)
                 if res.get("found"):
                     return res.get("payload")
             except Exception:
-                pass
+                LOGGER.warning("RPC get_run failed for run_id=%s", run_id, exc_info=True)
             return None
         with self._connect() as db, db.cursor() as cursor:
-            if owner:
+            if manager:
+                cursor.execute(
+                    "SELECT payload FROM research_intelligence.s5_runs WHERE id = %s",
+                    (run_id,),
+                )
+            else:
                 cursor.execute(
                     "SELECT payload FROM research_intelligence.s5_runs WHERE id = %s AND owner_id = %s",
                     (run_id, owner),
                 )
-                row = cursor.fetchone()
-                if row:
-                    return row["payload"] if isinstance(row["payload"], dict) else json.loads(row["payload"])
-            cursor.execute(
-                "SELECT payload FROM research_intelligence.s5_runs WHERE id = %s",
-                (run_id,),
-            )
             row = cursor.fetchone()
         return (row["payload"] if isinstance(row["payload"], dict) else json.loads(row["payload"])) if row else None
 
@@ -165,12 +162,12 @@ class PostgresResearchStore:
                 try:
                     runs = list(self._rpc("list_runs", {"owner_id": owner}).get("runs") or [])
                 except Exception:
-                    pass
+                    LOGGER.warning("RPC list_runs failed for owner", exc_info=True)
             if not owner:
                 try:
                     runs = list(self._rpc("list_runs", {}).get("runs") or [])
                 except Exception:
-                    pass
+                    LOGGER.warning("RPC list_runs failed", exc_info=True)
             return runs
         with self._connect() as db, db.cursor() as cursor:
             if owner:

@@ -53,15 +53,23 @@ function setPapersEnrichmentStatus(message) {
   if (statusEl) statusEl.textContent = message;
 }
 
+function _readCsrfCookie() {
+  const m = document.cookie.match(/(?:^|;\s*)archipelago_csrf=([^;]+)/);
+  return m ? decodeURIComponent(m[1]) : "";
+}
+
 async function enrichPapersFallback(run, runId) {
   const endpoint = `/api/research/intelligence/runs/${encodeURIComponent(runId)}/inventory-step?steps=${PAPERS_ENRICHMENT_STEPS_PER_BATCH}`;
   for (let step = 0; step < PAPERS_ENRICHMENT_MAX_STEPS && activeRunId === runId && !isUnloading; step += 1) {
     try {
+      const headers = { "X-Requested-With": "fetch" };
+      const csrf = _readCsrfCookie();
+      if (csrf) headers["X-CSRF-Token"] = csrf;
       const response = await fetch(endpoint, {
         method: "POST",
         cache: "no-store",
         credentials: "same-origin",
-        headers: { "X-Requested-With": "fetch" },
+        headers,
       });
       if (!response.ok) throw new Error(`Enrichment service returned ${response.status}`);
       const progress = await response.json();
@@ -168,6 +176,7 @@ function enrichPapersRun(run, runId) {
   worker.postMessage({
     type: "start",
     runId,
+    csrfToken: _readCsrfCookie(),
     maxSteps: PAPERS_ENRICHMENT_MAX_STEPS,
     stepsPerBatch: PAPERS_ENRICHMENT_STEPS_PER_BATCH,
     refreshEvery: PAPERS_ENRICHMENT_REFRESH_EVERY,

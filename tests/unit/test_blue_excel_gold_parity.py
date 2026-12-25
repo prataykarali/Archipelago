@@ -593,3 +593,51 @@ def test_s2_author_inventory_normalization_completeness_gate() -> None:
     m_trunc = author_metrics(obs_trunc, {"retrieved_at": "2026-12-25T00:00:00Z"})
     assert m_trunc["h-index"] == 3
     assert m_trunc["g-index"] is None
+
+
+@pytest.mark.unit
+def test_recovered_oa_venue_schema_no_pmid_and_s2_double_prefix_fix(monkeypatch: pytest.MonkeyPatch) -> None:
+    from archipelago.scholarly.intelligence import (
+        bibliometric_values,
+        identity_recovery,
+        supplementary_enrichment,
+        workbook_compact,
+    )
+
+    venue = identity_recovery._normalize_oa_venue(
+        {
+            "id": "https://openalex.org/S2764702281",
+            "display_name": "Environmental Humanities",
+            "type": "journal",
+            "host_organization_name": "Duke University Press",
+            "homepage_url": "https://read.dukeupress.edu/environmental-humanities",
+            "is_oa": True,
+            "works_count": 500,
+            "cited_by_count": 19500,
+            "summary_stats": {"h_index": 58, "i10_index": 226, "2yr_mean_citedness": 1.8},
+        },
+        "2026-12-25T00:00:00Z",
+    )
+    assert venue["venue_category"] == "peer_reviewed_journal"
+    assert venue["name"] == "Environmental Humanities"
+    assert venue["publisher"] == "Duke University Press"
+    v_metrics = bibliometric_values.publication_metrics(venue)
+    assert v_metrics["h-index"] == 58
+    assert v_metrics["i10-index"] == 226
+    assert v_metrics["Total citations"] == 19500
+    assert v_metrics["Two-year mean citedness"] == 1.8
+
+    # Formula injection guard neutralizes leading tab/CR/space before '='.
+    assert workbook_compact._safe_text("\t=SUM(A1)") == "'\t=SUM(A1)"
+    assert workbook_compact._safe_text("  =CMD|evil") == "'  =CMD|evil"
+
+    # advance_paper_extras succeeds on non-biomedical runs returning icite status="no_pmid".
+    monkeypatch.setattr(supplementary_enrichment, "_read_cached_kind", lambda _k, _d, _s=None: {})
+    monkeypatch.setattr(supplementary_enrichment, "resolve_pmids_for_dois", lambda _p, session=None: {"status": "complete"})
+    monkeypatch.setattr(supplementary_enrichment, "enrich_icite_papers", lambda _p, session=None: {"status": "no_pmid", "requested": 0, "matched": 0})
+    monkeypatch.setattr(supplementary_enrichment, "fetch_mendeley_reader_counts", lambda _d, session=None: {"status": "credentials_required"})
+    monkeypatch.setattr(supplementary_enrichment, "fetch_altmetric_scores", lambda _d, session=None: {"status": "license_required"})
+    monkeypatch.setattr(supplementary_enrichment, "_flush_cache_rows", lambda _rows, _c=None: None)
+    run = {"papers": [{"doi": "10.1215/22011919-8142374", "identifiers": {}}]}
+    res = supplementary_enrichment.advance_paper_extras(run)
+    assert res["status"] == "complete"

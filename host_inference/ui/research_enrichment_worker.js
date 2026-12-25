@@ -50,11 +50,13 @@ async function runEnrichmentLoop(config, token) {
     const controller = new AbortController();
     activeController = controller;
     try {
+      const reqHeaders = { "X-Requested-With": "fetch" };
+      if (config.csrfToken) reqHeaders["X-CSRF-Token"] = String(config.csrfToken);
       const response = await fetch(endpoint, {
         method: "POST",
         cache: "no-store",
         credentials: "same-origin",
-        headers: { "X-Requested-With": "fetch" },
+        headers: reqHeaders,
         signal: controller.signal,
       });
       if (activeController === controller) activeController = null;

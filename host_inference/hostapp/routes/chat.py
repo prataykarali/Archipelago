@@ -62,6 +62,11 @@ TELEMETRY_NO_CONTENT = 204
 CHAT_REQUEST_DEADLINE_SECONDS = 70.0
 
 
+_HISTORY_MARKER_RE = re.compile(
+    r"\[(?:STREAM_META:[^\]]*|STREAM_START|STREAM_DONE|STREAM_(?:TRUNCATED|INCOMPLETE):[^\]]*|STAGE_EVENT:[^\]]*|CLEAN|MODEL_REWRITE)\]"
+)
+
+
 def _sanitize_history(raw_history: object) -> list[dict[str, str]]:
     """Bound conversation history length and strip control/protocol markers."""
     if not isinstance(raw_history, list):
@@ -74,7 +79,7 @@ def _sanitize_history(raw_history: object) -> list[dict[str, str]]:
         if role not in {"user", "assistant"}:
             continue
         content = CONTROL_CHARS.sub("", str(item.get("content") or ""))
-        content = content.replace("[STREAM_START]", "").replace(STREAM_DONE_MARKER, "").strip()
+        content = _HISTORY_MARKER_RE.sub("", content).replace("[STREAM_START]", "").replace(STREAM_DONE_MARKER, "").strip()
         if content:
             cleaned.append({"role": role, "content": content[:MAX_HISTORY_CONTENT_CHARS]})
     return cleaned
@@ -124,14 +129,19 @@ def _metadata_frame(chunks: list[str]) -> dict:
         return {}
 
 
-def _withdrawn_notice(sources: list) -> str:
+def _withdrawn_notice(sources: list, withdrawn_docs: set[str] | None = None) -> str:
     """First withdrawal notice among ``sources``, or "" when all are live.
 
     Re-derived on every cache replay rather than trusted from the cached
     payload, because a source can be withdrawn *after* the answer was cached.
     """
     for source in sources:
-        if isinstance(source, dict) and source.get("withdrawn"):
+        if not isinstance(source, dict):
+            continue
+        doc_id = str(source.get("doc_id") or "").strip()
+        if withdrawn_docs and doc_id and doc_id in withdrawn_docs:
+            return f"Source '{doc_id}' has been withdrawn from the active corpus."
+        if source.get("withdrawn"):
             notice = str(source.get("notice") or "").strip()
             if notice:
                 return notice
@@ -443,19 +453,25 @@ def register(app: Flask, ctx: AppContext) -> None:
         resolved_query = contextual_query(query, history)
         query_resolution_ms = round((time.perf_counter() - t_res_start) * 1000, 1)
 
-        graph_version = str(
-            getattr(getattr(ctx.engine, "graph", None), "graph_version", "unknown") or "unknown"
-        )
-        cp_info = getattr(getattr(ctx.engine, "catalog", None), "candidate_passages_info", None)
-        corpus_version = str(
-            (
-                cp_info.get("sha256")[:12]
-                if isinstance(cp_info, dict) and cp_info.get("sha256")
-                else None
+        try:
+            graph_version = str(
+                getattr(getattr(ctx.engine, "graph", None), "graph_version", "unknown") or "unknown"
             )
-            or getattr(getattr(ctx.engine, "graph", None), "corpus_source", None)
-            or "bundled"
-        )
+            cp_info = getattr(getattr(ctx.engine, "catalog", None), "candidate_passages_info", None)
+            corpus_version = str(
+                (
+                    cp_info.get("sha256")[:12]
+                    if isinstance(cp_info, dict) and cp_info.get("sha256")
+                    else None
+                )
+                or getattr(getattr(ctx.engine, "graph", None), "corpus_source", None)
+                or "bundled"
+            )
+        except Exception:
+            current_app.logger.exception("Unable to initialize corpus engine for chat")
+            return jsonify({"error": "chat_unavailable"}), 503
+        # Reset request deadline after one-time cold-start hydration so startup doesn't starve streaming.
+        t_req_start = time.perf_counter()
         release_sha = runtime_release_sha()
         access_profile = active_access_profile()
         tenant_scope = (
@@ -496,7 +512,11 @@ def register(app: Flask, ctx: AppContext) -> None:
         )
 
         if cache_key and callable(getattr(ctx.cache_service, "get_versioned_entry", None)):
-            cached = ctx.cache_service.get_versioned_entry(cache_key, fresh_run=fresh_run)
+            try:
+                cached = ctx.cache_service.get_versioned_entry(cache_key, fresh_run=fresh_run)
+            except Exception:
+                current_app.logger.debug("Versioned cache lookup skipped", exc_info=True)
+                cached = None
             if (
                 isinstance(cached, dict)
                 and cached.get("text")
@@ -504,7 +524,11 @@ def register(app: Flask, ctx: AppContext) -> None:
             ):
                 cached_meta = dict(cached["metadata"])
                 cached_citations = cached_meta.get("citations") or []
-                if not _withdrawn_notice(cached_citations):
+                withdrawn_fn = getattr(
+                    getattr(ctx.engine, "withdrawal", None), "withdrawn_documents", None
+                )
+                withdrawn_docs = set(withdrawn_fn()) if callable(withdrawn_fn) else None
+                if not _withdrawn_notice(cached_citations, withdrawn_docs=withdrawn_docs):
                     ctx.cache_metrics.record_request()
                     ctx.cache_metrics.record_hit()
                     total_hit_ms = round((time.perf_counter() - t_req_start) * 1000, 1)
@@ -842,8 +866,11 @@ def register(app: Flask, ctx: AppContext) -> None:
                                     f"\n[STAGE_EVENT:{json.dumps({'stage': st_name, 'status': 'done', 'request_id': request_id})}]\n"
                                 )
                             if rest:
-                                yield rest
-                                captured_prose.append(rest)
+                                if "[" in rest and active_citations is not None:
+                                    rest, _removed = validate_response_citations(rest, active_citations)
+                                if rest:
+                                    yield rest
+                                    captured_prose.append(rest)
                             continue
                         if "[STREAM_META:" in chunk:
                             if cite_tail:
@@ -857,8 +884,9 @@ def register(app: Flask, ctx: AppContext) -> None:
                                 cite_tail = ""
                             try:
                                 prefix, tail = chunk.split("[STREAM_META:", 1)
-                                json_str, suffix = tail.split("]", 1)
-                                tmeta = json.loads(json_str)
+                                tmeta, end_idx = json.JSONDecoder().raw_decode(tail)
+                                rest_after_json = tail[end_idx:]
+                                suffix = rest_after_json[1:] if rest_after_json.startswith("]") else rest_after_json
                                 total_now = round((time.perf_counter() - t_req_start) * 1000, 1)
                                 visible_now = (
                                     ttft_visible_ms if ttft_visible_ms is not None else total_now
@@ -1005,10 +1033,17 @@ def register(app: Flask, ctx: AppContext) -> None:
         concept = CONTROL_CHARS.sub("", raw_concept).strip()
         if len(concept) > MAX_CONCEPT_CHARS:
             return jsonify({"error": "invalid_concept"}), 400
-        record_user_action("quiz_activity", concept)
+        try:
+            record_user_action("quiz_activity", concept)
+        except Exception:
+            current_app.logger.debug("Telemetry write skipped for diagnostic_mcqs", exc_info=True)
         principal = getattr(request, "archipelago_principal", None)
         if principal and principal.get("id"):
-            saved = ctx.limiter.completed_quiz(principal["id"], concept)
+            try:
+                saved = ctx.limiter.completed_quiz(principal["id"], concept)
+            except Exception:
+                current_app.logger.warning("Completed quiz lookup failed", exc_info=True)
+                saved = None
             if saved:
                 return jsonify(
                     {
@@ -1018,7 +1053,11 @@ def register(app: Flask, ctx: AppContext) -> None:
                         "target_concept": concept,
                     }
                 )
-        return jsonify(ctx.engine.diagnostic_payload(concept))
+        try:
+            return jsonify(ctx.engine.diagnostic_payload(concept))
+        except Exception:
+            current_app.logger.exception("diagnostic_mcqs engine failure")
+            return jsonify({"error": "diagnostic_unavailable"}), 503
 
     @app.post("/api/chat/adaptive-step")
     def adaptive_step():
@@ -1029,12 +1068,23 @@ def register(app: Flask, ctx: AppContext) -> None:
         if len(target) > MAX_CONCEPT_CHARS:
             return jsonify({"error": "invalid_target_concept"}), 400
         if principal and principal.get("id") and target:
-            saved = ctx.limiter.completed_quiz(principal["id"], target)
+            try:
+                saved = ctx.limiter.completed_quiz(principal["id"], target)
+            except Exception:
+                current_app.logger.warning("Completed quiz lookup failed", exc_info=True)
+                saved = None
             if saved:
                 return jsonify(saved)
-        result = ctx.engine.adaptive_step(body)
+        try:
+            result = ctx.engine.adaptive_step(body)
+        except Exception:
+            current_app.logger.exception("adaptive_step engine failure")
+            return jsonify({"error": "diagnostic_unavailable"}), 503
         if principal and principal.get("id") and target and result.get("completed"):
-            ctx.limiter.save_completed_quiz(principal["id"], target, result)
+            try:
+                ctx.limiter.save_completed_quiz(principal["id"], target, result)
+            except Exception:
+                current_app.logger.warning("Completed quiz save failed", exc_info=True)
         return jsonify(result)
 
     @app.post("/api/chat/telemetry")

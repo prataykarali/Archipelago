@@ -30,7 +30,7 @@ PAGE_SIZE = 100
 CACHE_DAYS = 30
 CACHE_TABLE = "bibliometric_inventory_cache"
 CACHE_MODEL_VERSION = "bibliometric-inventory-v1"
-CACHE_READ_LIMIT = 200
+CACHE_READ_LIMIT = 50
 CACHE_TIMEOUT_SECONDS = 10
 CACHE_WRITE_TIMEOUT_SECONDS = 12
 HYDRATE_WORKERS = 7
@@ -85,23 +85,26 @@ def load_states(run: dict[str, Any], session: requests.Session | None = None) ->
         return {}
     url, key = creds
     keys = [_cache_key(kind, eid) for kind, eid, _ in targets]
-    response = (session or pooled_session()).get(
-        f"{url}/rest/v1/{CACHE_TABLE}",
-        headers=_cache_headers(key),
-        params={"cache_key": f"in.({','.join(keys)})", "select": "cache_key,response,expires_at", "limit": CACHE_READ_LIMIT},
-        timeout=CACHE_TIMEOUT_SECONDS,
-    )
-    response.raise_for_status()
+    sess = session or pooled_session()
     now = datetime.now(UTC)
-    rows = response.json()
-    by_key = {}
-    for row in rows if isinstance(rows, list) else []:
-        try:
-            expiry = datetime.fromisoformat(str(row.get("expires_at")).replace("Z", "+00:00"))
-        except (ValueError, TypeError):
-            continue
-        if expiry > now and isinstance(row.get("response"), dict):
-            by_key[row["cache_key"]] = row["response"]
+    by_key: dict[str, dict[str, Any]] = {}
+    for start in range(0, len(keys), CACHE_READ_LIMIT):
+        chunk = keys[start : start + CACHE_READ_LIMIT]
+        response = sess.get(
+            f"{url}/rest/v1/{CACHE_TABLE}",
+            headers=_cache_headers(key),
+            params={"cache_key": f"in.({','.join(chunk)})", "select": "cache_key,response,expires_at", "limit": CACHE_READ_LIMIT},
+            timeout=CACHE_TIMEOUT_SECONDS,
+        )
+        response.raise_for_status()
+        rows = response.json()
+        for row in rows if isinstance(rows, list) else []:
+            try:
+                expiry = datetime.fromisoformat(str(row.get("expires_at")).replace("Z", "+00:00"))
+            except (ValueError, TypeError):
+                continue
+            if expiry > now and isinstance(row.get("response"), dict):
+                by_key[row["cache_key"]] = row["response"]
     return {(kind, eid): by_key[_cache_key(kind, eid)]
             for kind, eid, _ in targets if _cache_key(kind, eid) in by_key}
 
@@ -148,7 +151,7 @@ def _fetch_page(kind: str, entity_id: str, cursor: str, page: int, session: requ
     return _get_json_with_retry(
         session, "https://api.openalex.org/works",
         params={"filter": f"{field}:{entity_id}", "per_page": page_size,
-                **paging, "select": select},
+                "sort": "publication_date:desc,id:asc", **paging, "select": select},
         timeout=12,
     )
 
@@ -218,8 +221,12 @@ def _merge_works_page(
     )
     if not more:
         expected_count = state.get("expected_count")
+        tolerance = max(2, int(0.01 * expected_count)) if isinstance(expected_count, int) else 0
+        count_ok = (
+            isinstance(expected_count, int) and abs(expected_count - len(works)) <= tolerance
+        )
         state["status"] = (
-            "COMPLETE" if expected_count == len(works) and not state.get("invalid_work_count") else "PARTIAL"
+            "COMPLETE" if count_ok and not state.get("invalid_work_count") else "PARTIAL"
         )
         return True
     return False

@@ -76,7 +76,8 @@ function appendMetaRow(label, valueNodeOrText) {
 
 function createLink(href, label) {
   const link = document.createElement('a');
-  link.href = href;
+  const safe = String(href || '').trim();
+  link.href = /^(?:https?:\/\/|\/(?:read\?|open\/|papers\/|research))/i.test(safe) ? safe : '#';
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
   link.textContent = label;
@@ -333,9 +334,9 @@ async function showNode(node) {
     renderGroupingNodeInspector(node);
     return;
   }
-  if (node.source_url && kind === 'institutional_page') {
+  if (node.source_url && kind === 'institutional_page' && /^https?:\/\//i.test(String(node.source_url).trim())) {
     elements.summary.textContent = node.summary || 'This record has no abstract or extract.';
-    elements.source.href = node.source_url;
+    elements.source.href = String(node.source_url).trim();
     elements.source.textContent = 'Open source ↗';
     elements.source.hidden = false;
     elements.expand.disabled = true;

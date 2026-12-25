@@ -140,8 +140,10 @@ def safe_cell(value: Any) -> Any:
     """Prevent spreadsheet formula execution from untrusted metadata."""
     if value is None or isinstance(value, (int, float, bool, date)):
         return value
-    value = str(value)[:MAX_CELL_CHARS]
-    return "'" + value if value.startswith(("=", "+", "-", "@")) else value
+    text = str(value)[:MAX_CELL_CHARS]
+    if text.startswith(("=", "+", "-", "@", "\t", "\r", "\n")) or text.lstrip(" \t\r\n").startswith(("=", "+", "-", "@")):
+        return "'" + text
+    return text
 
 
 def _names(items: list[Any]) -> str:

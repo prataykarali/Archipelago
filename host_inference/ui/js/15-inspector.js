@@ -307,7 +307,9 @@ function renderGroundingBadge(trace, metadata = null) {
 
     const modeLabels = {
         xkiro_synthesis: 'Live Provider (XKIRO)',
-        nvidia_fallback: 'Live Provider (Fallback)',
+        nvidia_fallback: 'Live Provider (NVIDIA Fallback)',
+        openrouter_fallback: 'Live Provider (OpenRouter Fallback)',
+        huggingface_fallback: 'Live Provider (HuggingFace Fallback)',
         verified_deterministic: 'Deterministic · Evidence-Backed',
         provider_unavailable_fallback: 'Provider Unavailable · Grounded Fallback',
     };

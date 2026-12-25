@@ -3,11 +3,21 @@
 const boundResearchExcelLinks = new WeakSet();
 const boundResearchExcelConfigs = new WeakMap();
 const trackedExportControllers = new Set();
+const linkExportControllers = new WeakMap();
 const trackedExportUrls = new Set();
 const RESEARCH_EXPORT_SCHEMA = "bibliometric83.v2";
 const RESEARCH_EXPORT_SCHEMAS = new Set(["bibliometric83.v2", "bibliometric30.v1"]);
 const EXPORT_REVOKE_DELAY_MS = 10000;
-let activeExcelDownloadController = null;
+
+function abortLinkResearchExport(link) {
+  const controller = link ? linkExportControllers.get(link) : null;
+  if (!controller) return;
+  linkExportControllers.delete(link);
+  trackedExportControllers.delete(controller);
+  try {
+    controller.abort();
+  } catch (_) {}
+}
 
 function revokeResearchExportUrl(url) {
   if (!url) return;
@@ -18,13 +28,12 @@ function revokeResearchExportUrl(url) {
 }
 
 function abortActiveResearchExport() {
-  if (!activeExcelDownloadController) return;
-  const controller = activeExcelDownloadController;
-  activeExcelDownloadController = null;
-  trackedExportControllers.delete(controller);
-  try {
-    controller.abort();
-  } catch (_) {}
+  for (const controller of Array.from(trackedExportControllers)) {
+    trackedExportControllers.delete(controller);
+    try {
+      controller.abort();
+    } catch (_) {}
+  }
 }
 
 function cleanupResearchExports() {
@@ -57,9 +66,9 @@ async function downloadResearchExcel(link) {
   const config = boundResearchExcelConfigs.get(link);
   if (!link || !config?.endpoint) return;
 
-  abortActiveResearchExport();
+  abortLinkResearchExport(link);
   const controller = new AbortController();
-  activeExcelDownloadController = controller;
+  linkExportControllers.set(link, controller);
   trackedExportControllers.add(controller);
 
   const generation = String(Number(link.dataset.exportGeneration || 0) + 1);
@@ -108,8 +117,8 @@ async function downloadResearchExcel(link) {
     }
   } finally {
     trackedExportControllers.delete(controller);
-    if (activeExcelDownloadController === controller) {
-      activeExcelDownloadController = null;
+    if (linkExportControllers.get(link) === controller) {
+      linkExportControllers.delete(link);
     }
     if (link.dataset.exportGeneration === generation) {
       link.removeAttribute("aria-disabled");

@@ -59,6 +59,7 @@ const PRE_SEND_AUTH_TIMEOUT_MS = 8000;
                         const timer = setTimeout(() => {
                             const err = new Error('AUTH_VERIFY_TIMEOUT');
                             err.reason = 'auth_timeout';
+                            try { preSendController.abort(); } catch (_) {}
                             reject(err);
                         }, PRE_SEND_AUTH_TIMEOUT_MS);
                         preSendController.signal.addEventListener('abort', () => clearTimeout(timer), { once: true });

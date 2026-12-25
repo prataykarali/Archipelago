@@ -432,10 +432,10 @@ class CacheService:
             self._evict_if_full(self._mem_response, now_dt.timestamp())
             self._mem_response[cache_key] = data
 
-        # 2. Persist to Supabase REST asynchronously / best-effort
-        if self.has_supabase and self.supabase_table_available and not self._closed and self._executor is not None:
+        # 2. Persist to Supabase REST (bounded sync write on Vercel so Lambda freeze doesn't drop it)
+        if self.has_supabase and self.supabase_table_available and not self._closed:
 
-            def _push():
+            def _push(req_timeout: float | tuple[float, float] = 4.0) -> None:
                 if self._closed:
                     return
                 try:
@@ -443,14 +443,17 @@ class CacheService:
                     payload.pop("expires_at_epoch", None)
                     url = f"{self.supabase_url}/rest/v1/ai_response_cache"
                     poster = self._session.post if self._session is not None else requests.post
-                    poster(url, headers=self._headers(), json=payload, timeout=4.0)
-                except Exception:
-                    pass
+                    poster(url, headers=self._headers(), json=payload, timeout=req_timeout)
+                except Exception as exc:
+                    logger.debug("Supabase cache write skipped: %s", type(exc).__name__)
 
-            try:
-                self._executor.submit(_push)
-            except RuntimeError:
-                pass
+            if os.environ.get("VERCEL"):
+                _push((1.0, 1.5))
+            elif self._executor is not None:
+                try:
+                    self._executor.submit(_push)
+                except RuntimeError as exc:
+                    logger.debug("Cache executor unavailable: %s", type(exc).__name__)
 
     # ─── Retrieval Cache (Doc 03 Section 6) ───────────────────────────────
 

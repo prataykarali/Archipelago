@@ -10,7 +10,12 @@ from typing import Any
 import requests
 
 from .budget_guard import reserve_budget
-from .enrichment import _author_observation_from_oa, _merge_openalex_work_item, venue_observation
+from .enrichment import (
+    _author_observation_from_oa,
+    _merge_openalex_work_item,
+    classify_venue_category,
+    venue_observation,
+)
 from .http_pool import bulk_upsert_cache, pooled_session
 
 LOGGER = logging.getLogger(__name__)
@@ -25,7 +30,7 @@ OA_ID_BATCH_SIZE = 50
 S2_AUTHOR_BATCH_SIZE = 40
 OA_TIMEOUT_SECONDS = 8
 S2_TIMEOUT_SECONDS = 12
-CACHE_READ_LIMIT = 200
+CACHE_READ_LIMIT = 50
 CACHE_TIMEOUT_SECONDS = 10
 OA_RATE_LIMIT_STATUS = 429
 OA_AUTH_ERROR_STATUSES = frozenset({401, 403})
@@ -147,33 +152,51 @@ def _extract_oa_paper_cache(item: dict[str, Any], doi: str, now: str) -> dict[st
             "countries_distinct_count": item.get("countries_distinct_count"),
             "topics": item.get("topics"),
             "open_access": oa_info,
-            "primary_location": {"source": {"id": src.get("id")}},
+            "primary_location": {
+                "source": {
+                    "id": src.get("id"),
+                    "display_name": src.get("display_name"),
+                    "type": src.get("type"),
+                }
+            },
             "authorships": authorships,
         },
     }
 
 
 def _normalize_oa_venue(item: dict[str, Any], now: str) -> dict[str, Any]:
+    sid = str(item.get("id") or "").rsplit("/", 1)[-1]
     stats = item.get("summary_stats") or {}
+    name = item.get("display_name") or item.get("name")
+    vtype = item.get("type")
     return {
         "status": "COMPLETE",
-        "id": str(item.get("id") or "").rsplit("/", 1)[-1],
-        "provider": "openalex",
-        "retrieved_at": now,
-        "display_name": item.get("display_name"),
-        "type": item.get("type"),
+        "id": f"https://openalex.org/{sid}" if sid else "",
+        "short_id": sid,
+        "name": name,
+        "display_name": name,
+        "type": vtype,
+        "venue_category": classify_venue_category(name, vtype),
+        "publisher": item.get("host_organization_name") or item.get("publisher"),
         "issn_l": item.get("issn_l"),
         "issn": item.get("issn") or [],
-        "host_organization_name": item.get("host_organization_name"),
-        "homepage_url": item.get("homepage_url"),
-        "is_oa": item.get("is_oa"),
+        "url": item.get("homepage_url") or item.get("url"),
+        "source_metadata_url": f"https://openalex.org/{sid}" if sid else None,
+        "open_access": item.get("is_oa") if "is_oa" in item else item.get("open_access"),
         "is_in_doaj": item.get("is_in_doaj"),
         "works_count": item.get("works_count"),
         "cited_by_count": item.get("cited_by_count"),
-        "h_index": stats.get("h_index"),
-        "i10_index": stats.get("i10_index"),
-        "openalex_2yr_mean_citedness": stats.get("2yr_mean_citedness"),
-        "topics": [t.get("display_name") for t in (item.get("topics") or [])[:6] if t.get("display_name")],
+        "h_index": stats.get("h_index") if "h_index" in stats else item.get("h_index"),
+        "i10_index": stats.get("i10_index") if "i10_index" in stats else item.get("i10_index"),
+        "openalex_2yr_mean_citedness": (
+            stats.get("2yr_mean_citedness")
+            if "2yr_mean_citedness" in stats
+            else item.get("openalex_2yr_mean_citedness")
+        ),
+        "topics": [t.get("display_name") if isinstance(t, dict) else str(t) for t in (item.get("topics") or [])[:6] if t],
+        "provider": "openalex",
+        "retrieved_at": now,
+        "licensed_metrics_status": "LICENSE_RESTRICTED",
     }
 
 
@@ -450,14 +473,22 @@ def hydrate_identity_recovery(run: dict[str, Any], session: requests.Session | N
         enriched_venues: dict[str, dict[str, Any]] = {}
         for vid, v in oa_venues.items():
             if v.get("status") == "COMPLETE":
-                enriched_venues[vid] = {**v, "venue_id": f"https://openalex.org/{vid}"}
+                normalized = v if v.get("venue_category") and v.get("name") else _normalize_oa_venue(v, str(v.get("retrieved_at") or now))
+                enriched_venues[vid] = {**normalized, "venue_id": f"https://openalex.org/{vid}"}
         for paper in run.get("papers") or []:
             vid = _oa_entity_id((paper.get("source_metadata") or {}).get("venue_id"), "S")
             if vid and vid in enriched_venues:
                 paper["venue_details"] = venue_observation(paper, now, enriched_venues)
 
     existing_obs = list(run.get("author_observations") or [])
-    seen_obs = {(str(o.get("provider") or ""), str(o.get("id") or "").rsplit("/", 1)[-1]) for o in existing_obs if isinstance(o, dict)}
+    seen_obs = {
+        (
+            str(o.get("provider") or ""),
+            str(o.get("id") or "").rsplit("/", 1)[-1].removeprefix("s2:").removeprefix("orcid:"),
+        )
+        for o in existing_obs
+        if isinstance(o, dict)
+    }
     for obs_map, prov in ((oa_authors, "openalex"), (s2_authors, "semantic_scholar")):
         for eid, obs in obs_map.items():
             if obs.get("status") == "COMPLETE" and obs.get("enrichment_status") == "AVAILABLE" and (prov, eid) not in seen_obs:

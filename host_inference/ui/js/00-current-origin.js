@@ -60,7 +60,7 @@ const CHAT_RESPONSE_TIMEOUT_MS = 75000;
         // Stream watchdogs: pre-header first-byte budget (35s), inter-chunk idle gap (25s), and wall-clock cap (75s).
         // The wall-clock cap sits above the server's 70s deadline in chat.py so the server
         // always gets to emit its own terminal frame instead of being cut off by the browser.
-        const STREAM_FIRST_BYTE_TIMEOUT_MS = 35000;
+        const STREAM_FIRST_BYTE_TIMEOUT_MS = 50000;
 
         const STREAM_IDLE_TIMEOUT_MS = 25000;
 

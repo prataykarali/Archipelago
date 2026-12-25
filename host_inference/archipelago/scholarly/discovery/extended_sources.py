@@ -171,7 +171,7 @@ def search_openaire(session: requests.Session, query: str, limit: int) -> dict[s
     last_body: bytes | None = None
     last_status: int | None = None
 
-    for page in range(1, 7):
+    for page in range(1, 2):
         remaining = target - len(records)
         if remaining <= 0:
             break
@@ -182,7 +182,7 @@ def search_openaire(session: requests.Session, query: str, limit: int) -> dict[s
             OPENAIRE_URL,
             params={"search": query, "pageSize": cur_size, "page": page},
             headers={"Accept": "application/json"},
-            timeout=TIMEOUT_SECONDS,
+            timeout=6,
             ttl_seconds=ttl,
         )
         if resp is None:
@@ -278,7 +278,7 @@ def search_datacite(session: requests.Session, query: str, limit: int) -> dict[s
     last_body: bytes | None = None
     last_status: int | None = None
 
-    for page in range(1, 7):
+    for page in range(1, 2):
         remaining = target - len(records)
         if remaining <= 0:
             break
@@ -289,7 +289,7 @@ def search_datacite(session: requests.Session, query: str, limit: int) -> dict[s
             DATACITE_URL,
             params={"query": query, "page[size]": cur_size, "page[number]": page},
             headers={"Accept": "application/json"},
-            timeout=TIMEOUT_SECONDS,
+            timeout=6,
             ttl_seconds=ttl,
         )
         if resp is None:

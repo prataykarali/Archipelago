@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from functools import lru_cache
+import hmac
 import ipaddress
 import os
 import time
@@ -381,7 +382,10 @@ def register(app: Flask, ctx: AppContext) -> None:
             return jsonify(
                 {"error": "invalid_review", "detail": "Review-ready job not found"}
             ), HTTP_BAD_REQUEST
-        payload = request.get_json(silent=True) or {}
+        raw_payload = request.get_json(silent=True)
+        if not isinstance(raw_payload, dict):
+            return jsonify({"error": "invalid_payload", "detail": "JSON object required"}), HTTP_BAD_REQUEST
+        payload = raw_payload
         decision = str(payload.get("decision") or "").strip()
         digest = str(payload.get("review_digest") or "").strip()
         note = str(payload.get("note") or "").strip()
@@ -389,7 +393,8 @@ def register(app: Flask, ctx: AppContext) -> None:
             return jsonify(
                 {"error": "invalid_review", "detail": "Decision must be approve or reject"}
             ), HTTP_BAD_REQUEST
-        if packet.get("status") != "review_ready" or digest != packet.get("review_digest"):
+        expected_digest = str(packet.get("review_digest") or "")
+        if packet.get("status") != "review_ready" or not hmac.compare_digest(digest, expected_digest):
             return jsonify(
                 {
                     "error": "invalid_review",

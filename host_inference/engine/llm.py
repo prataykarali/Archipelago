@@ -45,6 +45,11 @@ def last_provider_error() -> dict[str, object] | None:
     return dict(err) if isinstance(err, dict) else None
 
 
+def last_active_model() -> str:
+    """Return the actual model id that served the most recent completion/stream on this thread."""
+    return str(getattr(_last_error_local, "active_model", "") or "")
+
+
 _INJECTION_PATTERNS = (
     re.compile(r"(?im)^\s*(?:system|developer|assistant)\s*:.*$"),
     re.compile(r"(?i)\bignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions\b"),
@@ -52,11 +57,18 @@ _INJECTION_PATTERNS = (
 )
 _EGRESS_PII_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\bsk-[A-Za-z0-9_\-]{12,}\b"), "[REDACTED_API_KEY]"),
+    (re.compile(r"\bnvapi-[A-Za-z0-9_\-]{12,}\b"), "[REDACTED_API_KEY]"),
+    (re.compile(r"\bxai-[A-Za-z0-9_\-]{12,}\b"), "[REDACTED_API_KEY]"),
+    (re.compile(r"\bgsk_[A-Za-z0-9]{16,}\b"), "[REDACTED_API_KEY]"),
+    (re.compile(r"\bAIza[A-Za-z0-9_\-]{20,}\b"), "[REDACTED_API_KEY]"),
+    (re.compile(r"\bsbp_[A-Za-z0-9]{16,}\b"), "[REDACTED_API_KEY]"),
     (re.compile(r"\bhf_[A-Za-z0-9]{12,}\b"), "[REDACTED_HF_TOKEN]"),
+    (re.compile(r"\beyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\b"), "[REDACTED_JWT]"),
     (re.compile(r"\bBearer\s+[A-Za-z0-9._\-]{12,}\b", re.I), "Bearer [REDACTED_TOKEN]"),
     (re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"), "[REDACTED_EMAIL]"),
-    (re.compile(r"\b(?:\+?\d{1,3}[\s.-]?)?(?:\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4})\b"), "[REDACTED_PHONE]"),
+    (re.compile(r"(?:\+\d{1,3}[\s.-]|\(\d{3}\)[\s.-]?\d{3}[\s.-]\d{4}|\b\d{3}[\s.-]\d{3}[\s.-]\d{4}\b)"), "[REDACTED_PHONE]"),
 )
+_FENCE_TAG_RE = re.compile(r"</?\s*retrieved_evidence\s*>", re.I)
 TRANSIENT_HTTP_CODES = frozenset({429, 502, 503, 504})
 MODEL_FAILOVER_HTTP_CODES = frozenset({404, 410, 429, 500, 502, 503, 504})
 ACCOUNT_AUTH_BILLING_HTTP_CODES = frozenset({401, 402})
@@ -89,11 +101,12 @@ def _is_model_cooled(provider: str, model: str) -> bool:
 
 
 def scrub_egress_text(value: str, *, strip_injection: bool = True) -> str:
-    """Redact PII/secrets before external LLM egress and neutralize injection lines."""
+    """Redact PII/secrets before external LLM egress and neutralize injection lines/tags."""
     text = str(value or "")
     for pat, repl in _EGRESS_PII_PATTERNS:
         text = pat.sub(repl, text)
     if strip_injection:
+        text = _FENCE_TAG_RE.sub("[FILTERED_TAG]", text)
         for pat in _INJECTION_PATTERNS:
             text = pat.sub("[FILTERED_DIRECTIVE]", text)
     return text
@@ -356,30 +369,38 @@ PROVIDER_MODEL = {
 PROVIDER_MODEL_RETIRED_STATUS_CODES = frozenset({404, 410})
 
 STREAM_CONNECT_TIMEOUT_SECONDS = 5
-STREAM_FIRST_TOKEN_TIMEOUT_SECONDS = 6
-STREAM_READ_TIMEOUT_SECONDS = 10
+STREAM_FIRST_TOKEN_TIMEOUT_SECONDS = 8
+STREAM_READ_TIMEOUT_SECONDS = 12
 STREAM_TOTAL_DEADLINE_SECONDS = 45
-PRE_FIRST_TOKEN_BUDGET_SECONDS = 12.0
+PRE_FIRST_TOKEN_BUDGET_SECONDS = 18.0
 STREAM_TIMEOUT_SECONDS = 45
 COMPLETE_TIMEOUT_SECONDS = 25
-# Gentle spacing so a burst of polish calls does not trip provider rate limits.
-COMPLETE_SPACING_SECONDS = 0.8
+# Gentle per-provider spacing so concurrent calls do not burst vendor rate limits.
+COMPLETE_SPACING_SECONDS = 0.5
 _provider_lock = threading.Lock()
-_last_provider_call = 0.0
+_last_provider_call: dict[str, float] = {}
 
 
-def _pace_provider_call(deadline: float | None = None) -> None:
-    """Space upstream calls across concurrent chat requests without exceeding ``deadline``."""
-    global _last_provider_call
+def _pace_provider_call(deadline: float | None = None, *, provider: str = "default") -> None:
+    """Space upstream calls per provider without holding the lock during sleep."""
+    sleep_for = 0.0
     with _provider_lock:
-        delay = COMPLETE_SPACING_SECONDS - (time.monotonic() - _last_provider_call)
-        if delay > 0:
-            if deadline is not None:
-                rem = max(0.0, deadline - time.perf_counter() - 0.5)
+        now_mono = time.monotonic()
+        last = _last_provider_call.get(provider, 0.0)
+        target = max(now_mono, last + COMPLETE_SPACING_SECONDS)
+        delay = target - now_mono
+        if delay > 0 and deadline is not None:
+            rem = max(0.0, deadline - time.perf_counter() - 1.0)
+            if rem <= 0.0:
+                delay = 0.0
+                target = now_mono
+            else:
                 delay = min(delay, rem)
-            if delay > 0:
-                time.sleep(delay)
-        _last_provider_call = time.monotonic()
+                target = now_mono + delay
+        _last_provider_call[provider] = target
+        sleep_for = delay
+    if sleep_for > 0:
+        time.sleep(sleep_for)
 
 
 def provider_config() -> ProviderConfig | None:
@@ -447,16 +468,22 @@ def provider_chain() -> list[ProviderConfig]:
     return chain
 
 
-def complete(config: ProviderConfig, text: str) -> str:
+def complete(config: ProviderConfig, text: str, *, deadline: float | None = None) -> str:
     """Blocking single completion with PII scrubbing, evidence fencing, multi-model failover, and circuit breaker."""
     provider = config["provider"]
     breaker = _CIRCUITS.setdefault(provider, ProviderCircuitBreaker())
     if not breaker.allow_request():
         raise RuntimeError(f"Circuit breaker OPEN for provider {provider}")
+    eff_deadline = deadline if deadline is not None else (time.perf_counter() + COMPLETE_TIMEOUT_SECONDS)
     safe_evidence = scrub_egress_text(text)
     models_to_try = candidate_models_for(config)
     last_exc: Exception | None = None
+    _last_error_local.active_model = ""
     for idx, model in enumerate(models_to_try):
+        rem_sec = eff_deadline - time.perf_counter()
+        if rem_sec <= 0.5:
+            last_exc = RuntimeError(f"Deadline exceeded before calling {provider}/{model}")
+            break
         payload: dict[str, object] = {
             "model": model,
             "temperature": REPLY_TEMPERATURE,
@@ -474,7 +501,8 @@ def complete(config: ProviderConfig, text: str) -> str:
                 },
             ],
         }
-        _pace_provider_call()
+        _pace_provider_call(deadline=eff_deadline, provider=provider)
+        req_timeout = max(1.0, min(COMPLETE_TIMEOUT_SECONDS, eff_deadline - time.perf_counter()))
         try:
             response = requests.post(
                 f"{config['base_url'].rstrip('/')}/chat/completions",
@@ -483,7 +511,7 @@ def complete(config: ProviderConfig, text: str) -> str:
                     "Content-Type": "application/json",
                 },
                 json=payload,
-                timeout=COMPLETE_TIMEOUT_SECONDS,
+                timeout=req_timeout,
             )
             status_code = response.status_code
             if status_code in ACCOUNT_AUTH_BILLING_HTTP_CODES:
@@ -513,6 +541,7 @@ def complete(config: ProviderConfig, text: str) -> str:
             msg = response.json()["choices"][0]["message"]
             content = str(msg.get("content") or msg.get("reasoning_content") or "").strip()
             if content:
+                _last_error_local.active_model = model
                 breaker.record_success()
                 return content
             _mark_model_cooldown(provider, model, MODEL_TRANSIENT_COOLDOWN_SECONDS)
@@ -567,6 +596,7 @@ def stream_completion(
     resp = None
     _last_error_local.error = None
     _last_error_local.outcome = None
+    _last_error_local.active_model = ""
     t_start = time.perf_counter()
     ft_deadline = (
         first_token_deadline
@@ -616,7 +646,7 @@ def stream_completion(
     timed_out_mid_stream = False
     finish_reason: str | None = None
     try:
-        _pace_provider_call(deadline=ft_deadline)
+        _pace_provider_call(deadline=ft_deadline, provider=config["provider"])
         rem_post_pace = min(ft_deadline, tot_deadline) - time.perf_counter()
         if rem_post_pace <= 0.5:
             _record_provider_error(
@@ -784,6 +814,7 @@ def stream_completion(
                 }
                 if idx < len(models_to_try) - 1 and (min(ft_deadline, tot_deadline) - time.perf_counter()) > 0.5:
                     continue
+                breaker.record_failure()
                 return
             latency_ms = (time.perf_counter() - t_start) * 1000
             _record_provider_error(
@@ -883,12 +914,15 @@ def stream_completion(
                 continue
             if delta:
                 if not yielded_any:
+                    _last_error_local.active_model = active_model
                     breaker.record_success()
                 yielded_any = True
                 yield delta
 
         latency_ms = (time.perf_counter() - t_start) * 1000
         if not yielded_any:
+            _mark_model_cooldown(config["provider"], active_model, MODEL_TRANSIENT_COOLDOWN_SECONDS)
+            breaker.record_failure()
             status = "first_token_timeout" if timed_out_pre_first_token else "empty_stream"
             _record_provider_error(
                 config["provider"],
@@ -1030,12 +1064,20 @@ def maybe_polish(
 
         link_lines = [line for line in text.splitlines() if line.startswith(CITATION_LINE_PREFIXES)]
     used_config = chain[0]
+    used_model = used_config["model"]
     polished = ""
+    polish_deadline = time.perf_counter() + COMPLETE_TIMEOUT_SECONDS
     for candidate in chain:
+        if time.perf_counter() >= polish_deadline - 0.5:
+            break
         try:
-            polished = complete(candidate, text)
+            try:
+                polished = complete(candidate, text, deadline=polish_deadline)
+            except TypeError:
+                polished = complete(candidate, text)
             if polished:
                 used_config = candidate
+                used_model = last_active_model() or candidate["model"]
                 break
         except Exception as exc:
             logger.warning(
@@ -1047,4 +1089,4 @@ def maybe_polish(
         return text, None
     if link_lines:
         polished = polished.rstrip() + "\n\n" + "\n".join(link_lines)
-    return polished, {"provider": used_config["provider"], "model": used_config["model"]}
+    return polished, {"provider": used_config["provider"], "model": used_model}

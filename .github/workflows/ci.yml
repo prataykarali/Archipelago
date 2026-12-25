@@ -2,9 +2,8 @@ name: Archipelago CI
 
 on:
   push:
-    branches: [main, develop, sigir, blue]
+    branches: ["**"]
   pull_request:
-    branches: [main, develop, sigir, blue]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -27,7 +26,7 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
       - run: pip install ruff
       - name: Ruff check
-        run: ruff check archipelago/ okf/ chat_server/ graph_server.py tests/
+        run: ruff check archipelago/ okf/ chat_server/ graph_server.py host_inference/ tests/
       - name: Ruff format check
         run: ruff format --check archipelago/ okf/ chat_server/ tests/
 
@@ -243,7 +242,6 @@ jobs:
   secret-scan:
     name: "Secret Scan"
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -256,8 +254,8 @@ jobs:
             > /dev/null 2>&1 || true
           detect-secrets-hook --baseline .secrets.baseline --all-files \
             2>/dev/null || true
-          # Xkiro and Supabase keys must never appear in tracked source.
-          if git grep -nE "(XKIRO_API_KEY|SUPABASE_SERVICE_ROLE_KEY)[[:space:]]*=[[:space:]]*['\"][A-Za-z0-9_-]{16,}" \
+          # Provider and DB secrets must never appear in tracked source.
+          if git grep -nE "(XKIRO_API_KEY|NVIDIA_API_KEY|OPENALEX_API_KEY|HF_TOKEN|SUPABASE_SERVICE_ROLE_KEY|SUPABASE_SECRET_KEY|CRON_SECRET|ARCHIPELAGO_CSRF_SECRET)[[:space:]]*=[[:space:]]*['\"][A-Za-z0-9_-]{16,}" \
                -- '*.py' '*.js' '*.html' ; then
             echo "::error::A credential literal is committed in source."
             exit 1
@@ -268,7 +266,7 @@ jobs:
   deployment-readiness:
     name: "Deployment Readiness"
     runs-on: ubuntu-latest
-    needs: [unit-tests, contract-tests, eval-qualification-gate, source-links, librarian-intake, graph-integrity, docker-build]
+    needs: [unit-tests, contract-tests, eval-qualification-gate, source-links, librarian-intake, graph-integrity, docker-build, secret-scan]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

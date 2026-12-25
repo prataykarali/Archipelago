@@ -9,7 +9,9 @@ inventory progress. Only verified provider exhaustion marks a class complete.
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+import logging
 import os
+import time
 from typing import Any
 
 import requests
@@ -22,6 +24,8 @@ from .inventory_enrichment import (
 )
 from .storage import hosted_store
 from .supplementary_enrichment import advance_paper_extras, advance_venue_aggregates
+
+LOGGER = logging.getLogger(__name__)
 
 TABLE = "bibliometric_enrichment_jobs"
 JOB_CLASSES = ("papers", "authors", "venues", "citations")
@@ -181,10 +185,15 @@ def cancel_run_jobs(run_id: str, owner_id: str) -> dict[str, Any]:
     return {"run_id": run_id, "cancelled": len(rows), "status": "CANCELLED"}
 
 
-def tick(max_steps: int = 12) -> dict[str, Any]:
-    """Claim one due job and run bounded steps until it completes or must yield."""
+def tick(max_steps: int = 12, wall_budget_seconds: float = 220.0) -> dict[str, Any]:
+    """Claim one due job and run bounded steps until it completes, hits wall budget, or yields."""
+    from .identity_recovery import advance_identity_recovery, hydrate_identity_recovery
+    from .inventory_enrichment import pooled_session
+
+    deadline = time.monotonic() + wall_budget_seconds
     url, headers = _client()
-    response = requests.post(
+    client = pooled_session()
+    response = client.post(
         f"{url}/rest/v1/rpc/claim_bibliometric_enrichment_job",
         headers=headers, json={}, timeout=10,
     )
@@ -200,9 +209,16 @@ def tick(max_steps: int = 12) -> dict[str, Any]:
         if not run:
             _update(key, status="FAILED", last_error="saved_run_missing", lease_until=None)
             return {"status": "failed", "error": "saved_run_missing", "job_class": job_class}
+        try:
+            advance_identity_recovery(run, session=client)
+            hydrate_identity_recovery(run, session=client)
+        except (OSError, RuntimeError, ValueError):
+            LOGGER.warning("Identity recovery skipped during enrichment tick", exc_info=True)
         steps = 0
         result: dict[str, Any] = {"status": "pending"}
         for _ in range(max(1, min(max_steps, MAX_STEPS))):
+            if time.monotonic() >= deadline:
+                break
             result = _step(run, job_class)
             steps += 1
             if result.get("status") == "complete":

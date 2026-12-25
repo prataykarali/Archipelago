@@ -11,6 +11,7 @@ details about any violations found.
 
 from __future__ import annotations
 
+import ast
 from pathlib import Path
 import re
 from shutil import which as shutil_which
@@ -265,28 +266,28 @@ def gate_dependency_direction(root: Path) -> GateResult:
 
 
 def gate_except_pass(root: Path) -> GateResult:
-    """Check for except: pass and except Exception: pass patterns."""
+    """Check for bare/broad except-pass patterns (single-line and multi-line) via AST."""
     result = GateResult(name="Pass 4c: No except: pass")
 
     files = find_python_files(root)
     violations: list[str] = []
 
-    except_pass_patterns = [
-        re.compile(r"^\s*except\s*:\s*pass"),
-        re.compile(r"^\s*except\s+Exception\s*:\s*pass"),
-    ]
-
     for filepath in files:
         try:
-            lines = filepath.read_text(encoding="utf-8").splitlines()
-        except (UnicodeDecodeError, OSError):
+            source = filepath.read_text(encoding="utf-8")
+            tree = ast.parse(source, filename=str(filepath))
+        except (UnicodeDecodeError, OSError, SyntaxError):
             continue
 
         rel_path = filepath.relative_to(root)
-        for line_no, line in enumerate(lines, start=1):
-            for pattern in except_pass_patterns:
-                if pattern.match(line):
-                    violations.append(f"{rel_path}:{line_no} {line.strip()}")
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.ExceptHandler):
+                continue
+            is_broad = node.type is None or (
+                isinstance(node.type, ast.Name) and node.type.id in {"Exception", "BaseException"}
+            )
+            if is_broad and len(node.body) == 1 and isinstance(node.body[0], ast.Pass):
+                violations.append(f"{rel_path}:{node.lineno} except ...: pass")
 
     if violations:
         result.passed = False

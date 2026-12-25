@@ -786,7 +786,7 @@ def enrich_icite_papers(
     """
     by_pmid: dict[str, dict[str, Any]] = {}
     for paper in papers:
-        raw = str((paper.get("identifiers") or {}).get("pubmed_id") or "").rsplit("/", 1)[-1]
+        raw = str((paper.get("identifiers") or {}).get("pubmed_id") or (paper.get("identifiers") or {}).get("pmid") or "").rsplit("/", 1)[-1]
         if raw.isdigit():
             by_pmid[raw] = paper
     if not by_pmid:

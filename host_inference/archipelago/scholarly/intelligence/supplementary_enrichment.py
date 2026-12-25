@@ -180,7 +180,7 @@ def advance_paper_extras(
 
     transient_fail = (
         _failed(epmc, {"complete", "empty", "skipped"})
-        or _failed(icite, {"complete", "empty", "skipped", "available"})
+        or _failed(icite, {"complete", "empty", "skipped", "available", "no_pmid"})
         or _failed(mendeley, {"complete", "credentials_required"})
         or _failed(altmetric, {"complete", "license_required"})
     )

@@ -27,6 +27,8 @@ SYNTHESIS_MODES = frozenset(
     {
         "xkiro_synthesis",
         "nvidia_fallback",
+        "openrouter_fallback",
+        "huggingface_fallback",
         "verified_deterministic",
         "provider_unavailable_fallback",
     }
@@ -199,6 +201,10 @@ def infer_synthesis_mode(
         return "xkiro_synthesis"
     if "nvidia" in provider:
         return "nvidia_fallback"
+    if "openrouter" in provider:
+        return "openrouter_fallback"
+    if "huggingface" in provider:
+        return "huggingface_fallback"
     if provider == "fallback" or (payload or {}).get("provider_unavailable"):
         return "provider_unavailable_fallback"
     return "verified_deterministic"

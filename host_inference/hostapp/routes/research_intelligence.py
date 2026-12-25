@@ -142,6 +142,8 @@ def _resolve_principal(ctx: AppContext | None = None) -> dict[str, str] | None:
             request.archipelago_principal = principal  # type: ignore[attr-defined]
     if principal is not None and isinstance(principal, dict):
         if not str(principal.get("id") or "").strip():
+            if ctx is not None and getattr(ctx, "auth", None) is not None and ctx.auth.required():
+                return None
             principal["id"] = "00000000-0000-0000-0000-000000000000"
             request.archipelago_principal = principal
         return cast(dict[str, str], principal)
@@ -454,7 +456,7 @@ def register(app: Flask, _ctx: AppContext) -> None:
                         run,
                         max_entities=4,
                         max_pages=2,
-                        kinds={"author"},
+                        kinds={"author", "venue"},
                         preloaded_states=preloaded,
                     )
                     count += int(step_result.get("processed") or 0)
@@ -506,6 +508,10 @@ def register(app: Flask, _ctx: AppContext) -> None:
                 overall_status = "budget_exhausted"
             elif any(st in {"pending", "deferred", "IN_PROGRESS"} for st in sub_statuses):
                 overall_status = "pending"
+            elif any(st == "rate_limited" for st in sub_statuses):
+                overall_status = "rate_limited"
+            elif any(st in {"provider_unavailable", "PROVIDER_UNAVAILABLE", "unavailable"} for st in sub_statuses):
+                overall_status = "provider_unavailable"
             else:
                 overall_status = str(result.get("status") or "complete")
         except (OSError, RuntimeError):

@@ -836,9 +836,11 @@ function enrichInventories(run) {
     void enrichInventoriesFallback(run, currentStatus);
   };
 
+  const csrfMatch = document.cookie.match(/(?:^|;\s*)archipelago_csrf=([^;]+)/);
   worker.postMessage({
     type: "start",
     runId: run,
+    csrfToken: csrfMatch ? decodeURIComponent(csrfMatch[1]) : "",
     maxSteps: DOSSIER_ENRICHMENT_MAX_STEPS,
     stepsPerBatch: DOSSIER_ENRICHMENT_STEPS_PER_BATCH,
     refreshEvery: DOSSIER_ENRICHMENT_REFRESH_EVERY,

@@ -294,9 +294,9 @@ import { citationPageUrl, citationTitle, getResponseCitations } from './02--kw-h
         const ALLOWED_MARKDOWN_TAGS = new Set([
             'p', 'br', 'b', 'strong', 'i', 'em', 'u', 's', 'del', 'code', 'pre',
             'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote',
-            'a', 'span', 'div', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'hr',
+            'a', 'button', 'span', 'div', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'hr',
         ]);
-        const ALLOWED_MARKDOWN_ATTRS = new Set(['href', 'target', 'rel', 'class', 'title', 'colspan', 'rowspan']);
+        const ALLOWED_MARKDOWN_ATTRS = new Set(['href', 'target', 'rel', 'class', 'title', 'colspan', 'rowspan', 'type', 'data-cite-idx']);
 
         function sanitizeMarkdown(html) {
             const template = document.createElement('template');
@@ -382,11 +382,6 @@ import { citationPageUrl, citationTitle, getResponseCitations } from './02--kw-h
                 const res = linkForCitation(id);
                 return res !== null ? res : '';
             });
-            // Bare IDs the model sometimes emits without brackets.
-            processedText = processedText.replace(/(?<!\[)\b((?:S|P)\d+)\b(?!\])/g, (match, id) => {
-                const res = linkForCitation(id);
-                return res !== null ? res : '';
-            });
             // When structured citations exist, strip redundant trailing markdown "Sources:" blocks
             // and raw appended PDF link lines; appendEvidenceRail renders one clean, deduplicated Sources bar.
             if (cites.length > 0) {
@@ -396,9 +391,10 @@ import { citationPageUrl, citationTitle, getResponseCitations } from './02--kw-h
             }
             // Strip trailing incomplete bracket citation markers during live streaming (e.g. "[S", "[S1", "[S1:")
             processedText = processedText.replace(/\[(?:S|P)\d*:?[^\]]*$/i, '');
-            // Convert numeric citations [1], [2] to clickable evidence links (delegated click avoids inline onclick XSS surface)
+            // Convert numeric citations [1], [2] to clickable evidence links only when citation exists.
             processedText = processedText.replace(/\[(\d+)\]/g, (match, num) => {
                 const idx = parseInt(num, 10) - 1;
+                if (idx < 0 || idx >= cites.length) return match;
                 return `<button type="button" class="inline-cite-btn px-1.5 py-0.5 mx-0.5 rounded bg-accentPurple/20 hover:bg-accentPurple/40 text-accentPurple border border-accentPurple/30 text-[10px] font-bold cursor-pointer transition-all" data-cite-idx="${idx}" title="View citation ${num} in Inspector">[${num}]</button>`;
             });
             // Clean up spaces / soft hyphens / weird mid-word en-dashes from model output.

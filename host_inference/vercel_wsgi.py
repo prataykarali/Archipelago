@@ -63,6 +63,8 @@ def _validate_vercel_environment() -> None:
         raise RuntimeError(
             "Release blocked: research database URL is not scoped to the required project"
         )
+    if os.environ.get("ARCHIPELAGO_AUTH_REQUIRED", "1") != "0" and not os.environ.get("ARCHIPELAGO_CSRF_SECRET", "").strip():
+        logger.warning("ARCHIPELAGO_CSRF_SECRET is unset on Vercel; cookie CSRF token signing requires it")
 
 
 def create_vercel_app() -> Flask:

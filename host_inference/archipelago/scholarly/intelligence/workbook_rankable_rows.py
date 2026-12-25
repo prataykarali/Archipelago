@@ -215,7 +215,7 @@ def build_author_identity(entry: dict[str, Any]) -> tuple[list[Any], dict[str, A
     prov = str((resolved_obs or {}).get("provider") or "")
     orcid = _bare_orcid((resolved_obs or obs or {}).get("orcid")) or entry.get("orcid")
     oa_id = (_bare_oa_author((resolved_obs or {}).get("id")) if prov == "openalex" else None) or entry.get("oa_id")
-    s2_id = (str((resolved_obs or {}).get("id")) if prov == "semantic_scholar" else None) or entry.get("s2_id")
+    s2_id = (str((resolved_obs or {}).get("id")).removeprefix("s2:") if prov == "semantic_scholar" else None) or entry.get("s2_id")
 
     if not is_resolved:
         identity = [
@@ -380,7 +380,7 @@ def build_paper_identity(
     ids = paper.get("identifiers") or {}
     provider_url = _safe_http_url(ids.get("openalex_id") or paper.get("url"))
     oa_url = _safe_http_url(paper.get("oa_url") or paper.get("pdf_url"))
-    pmid = str(ids.get("pubmed_id") or "").strip()
+    pmid = str(ids.get("pubmed_id") or ids.get("pmid") or "").strip()
     links: dict[int, str] = {}
     if doi:
         links[12] = f"https://doi.org/{doi}"

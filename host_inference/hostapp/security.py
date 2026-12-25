@@ -448,7 +448,7 @@ class AuthGuard:
             return None, "Handoff ticket origin mismatch."
         expected_nonce = entry.get("nonce") or ""
         cleaned_nonce = (nonce or "").strip()
-        if expected_nonce and cleaned_nonce != expected_nonce:
+        if expected_nonce and not hmac.compare_digest(cleaned_nonce, expected_nonce):
             return None, "Handoff ticket nonce mismatch."
         if self.is_revoked(entry["token"]):
             return None, "The underlying session has been logged out."
@@ -636,15 +636,15 @@ class AuthGuard:
         if header_token:
             principal, err = self._resolve_token(header_token, url, key)
             if principal is not None:
+                principal["auth_method"] = "bearer"
                 return principal, None
-            is_session_register = request.path == "/api/auth/session" and request.method == "POST"
-            if cookie_token and cookie_token != header_token and not is_session_register:
-                cookie_principal, _cookie_err = self._resolve_token(cookie_token, url, key)
-                if cookie_principal is not None:
-                    return cookie_principal, None
+            # Fail closed on an explicit invalid Authorization: Bearer header instead of falling back to cookies.
             return None, err
         if cookie_token:
-            return self._resolve_token(cookie_token, url, key)
+            principal, err = self._resolve_token(cookie_token, url, key)
+            if principal is not None:
+                principal["auth_method"] = "cookie"
+            return principal, err
         return None, "A Supabase session is required."
 
     def _resolve_token(self, token: str, url: str, key: str) -> tuple[dict | None, str | None]:

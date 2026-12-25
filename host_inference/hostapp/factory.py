@@ -102,6 +102,10 @@ def create_app(ctx: AppContext | None = None) -> Flask:
         provision()
     context = ctx or build_context()
     app = Flask(__name__)
+    if os.environ.get("VERCEL") or os.environ.get("ARCHIPELAGO_TRUST_PROXY") == "1":
+        from werkzeug.middleware.proxy_fix import ProxyFix
+
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)  # type: ignore[method-assign]
     app.debug = False
     app.config["DEBUG"] = False
     app.config["PROPAGATE_EXCEPTIONS"] = False

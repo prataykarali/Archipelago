@@ -78,7 +78,7 @@ async function openPageViewerModal(docId, page = 1, highlight = '') {
                             ${hl ? ' · topic: ' + escapeHTML(hl) : ''}
                         </p>
                     </div>
-                    <a href="${pagePdfUrl}"
+                    <a href="${/^(?:https:\/\/|\/(?:read\?|open\/|papers\/|api\/page-view\?))/i.test(String(pagePdfUrl || '').trim()) ? escapeHTML(String(pagePdfUrl).trim()) : '#'}"
                        target="_blank" rel="noopener noreferrer"
                        class="px-3 py-1.5 rounded-lg bg-accentPurple text-white text-sm font-bold hover:bg-accentPurple/80 transition-all shrink-0">
                         Open this page ↗

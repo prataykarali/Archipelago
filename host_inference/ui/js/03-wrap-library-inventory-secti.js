@@ -108,7 +108,8 @@ import { applyCorpusProfileUi } from './22-welcome-suggestions.js';
                                     </thead>
                                     <tbody>
                                         ${inventoryCards.map(card => {
-                                            const rUrl = card.reader_url || '';
+                                            const rawUrl = String(card.reader_url || '').trim();
+                                            const rUrl = /^(?:https:\/\/|\/(?:read\?|open\/|papers\/|api\/page-view\?))/i.test(rawUrl) ? rawUrl : '';
                                             return `
                                                 <tr class="border-b border-white/10 hover:bg-white/5 transition-colors">
                                                     <td class="py-2 px-3 font-semibold text-gray-200">${escapeHTML(card.title || 'Catalogue Title')}</td>

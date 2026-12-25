@@ -206,10 +206,11 @@ def register(app: Flask, ctx: AppContext) -> None:
         body_dict = body if isinstance(body, dict) else {}
         ticket = str(body_dict.get("ticket") or "").strip()
         nonce = str(body_dict.get("nonce") or body_dict.get("state") or "").strip()
-        caller_origin = (
-            request.headers.get("Origin", "").strip()
-            or str(body_dict.get("target_origin") or body_dict.get("origin") or "").strip()
-        )
+        caller_origin = request.headers.get("Origin", "").strip()
+        if not caller_origin:
+            return _set_private_no_store(
+                jsonify({"error": "bad_request", "detail": "Origin header is required for handoff redemption."})
+            ), 400
         redeem = getattr(ctx.auth, "redeem_handoff_ticket", None)
         if not callable(redeem):
             return _set_private_no_store(

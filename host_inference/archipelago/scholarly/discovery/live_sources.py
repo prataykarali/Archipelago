@@ -336,6 +336,7 @@ class LiveResearchSources:
                 doi=identifiers.get("DOI"),
                 arxiv_id=identifiers.get("ArXiv"),
                 pubmed_id=identifiers.get("PubMed"),
+                pmid=identifiers.get("PubMed"),
                 semantic_scholar_id=paper_id,
             ),
             is_open_access=item.get("isOpenAccess"),

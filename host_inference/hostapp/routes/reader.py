@@ -564,10 +564,16 @@ def register(app: Flask, ctx: AppContext) -> None:
             )
 
         def generate():
+            bytes_sent = 0
+            max_pdf_bytes = 80_000_000
             try:
+                bytes_sent += len(first_chunk)
                 yield first_chunk
                 for chunk in upstream.iter_content(HF_STREAM_CHUNK_BYTES):
                     if chunk:
+                        bytes_sent += len(chunk)
+                        if bytes_sent > max_pdf_bytes:
+                            break
                         yield chunk
             finally:
                 upstream.close()

@@ -83,7 +83,7 @@ def load_openalex_venue_metrics(
         raise RuntimeError("venue_registry_not_configured")
     ids = list(dict.fromkeys(
         source_id for paper in run.get("papers") or []
-        if (source_id := _venue_id(paper.get("venue_details") or {})).startswith("S")
+        if re.fullmatch(r"S\d+", (source_id := _venue_id(paper.get("venue_details") or {})))
     ))
     if not ids:
         return {}
@@ -91,16 +91,24 @@ def load_openalex_venue_metrics(
     if not year.isdigit():
         year = str(date.today().year)
     url, key = creds
-    response = (session or requests.Session()).get(
-        f"{url}/rest/v1/{TABLE}", headers=_cache_headers(key),
-        params={"provider": "eq.openalex", "source_id": f"in.({','.join(ids)})",
-                "reporting_year": f"eq.{year}", "metric_name": f"eq.{OPENALEX_MEAN}",
-                "select": "source_id,metric_value,source_url,dataset_version,dataset_hash,retrieved_at", "limit": MAX_REGISTRY_ROWS},
-        timeout=10,
-    )
-    response.raise_for_status()
-    return {str(row["source_id"]): row for row in response.json()
-            if isinstance(row, dict) and row.get("source_id")}
+    from .http_pool import pooled_session
+
+    sess = session or pooled_session()
+    out: dict[str, dict[str, Any]] = {}
+    for start in range(0, len(ids), 50):
+        chunk = ids[start : start + 50]
+        response = sess.get(
+            f"{url}/rest/v1/{TABLE}", headers=_cache_headers(key),
+            params={"provider": "eq.openalex", "source_id": f"in.({','.join(chunk)})",
+                    "reporting_year": f"eq.{year}", "metric_name": f"eq.{OPENALEX_MEAN}",
+                    "select": "source_id,metric_value,source_url,dataset_version,dataset_hash,retrieved_at", "limit": MAX_REGISTRY_ROWS},
+            timeout=10,
+        )
+        response.raise_for_status()
+        for row in response.json():
+            if isinstance(row, dict) and row.get("source_id"):
+                out[str(row["source_id"])] = row
+    return out
 
 
 def normalize_issn(raw: object) -> str | None:

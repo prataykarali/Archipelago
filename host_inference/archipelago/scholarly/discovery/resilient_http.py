@@ -32,6 +32,9 @@ DEFAULT_MAX_RETRIES = 2
 MAX_RETRY_AFTER_SECONDS = 5.0
 CIRCUIT_FAILURE_THRESHOLD = 3
 CIRCUIT_COOLDOWN_SECONDS = 60.0
+RATE_LIMIT_COOLDOWN_SECONDS = 10.0
+MAX_CACHE_ENTRIES = 256
+MAX_CACHED_BODY_BYTES = 1_000_000
 
 
 @dataclass
@@ -98,7 +101,8 @@ class ProviderReliabilityClient:
             state.consecutive_failures += 1
             state.last_reason = reason
             if state.consecutive_failures >= CIRCUIT_FAILURE_THRESHOLD:
-                state.open_until = time.monotonic() + CIRCUIT_COOLDOWN_SECONDS
+                cooldown = RATE_LIMIT_COOLDOWN_SECONDS if reason == "http_429" else CIRCUIT_COOLDOWN_SECONDS
+                state.open_until = time.monotonic() + cooldown
 
     @staticmethod
     def parse_retry_after(header_value: str | None) -> float | None:
@@ -170,10 +174,17 @@ class ProviderReliabilityClient:
                 return resp, last_error
 
             self._record_success(provider)
-            if resp.ok and ttl_seconds > 0:
+            if resp.ok and ttl_seconds > 0 and len(resp.content) <= MAX_CACHED_BODY_BYTES:
+                now_mono = time.monotonic()
                 with self._lock:
+                    if len(self._cache) >= MAX_CACHE_ENTRIES:
+                        expired = [k for k, v in self._cache.items() if v.expires_at <= now_mono]
+                        for ek in expired:
+                            self._cache.pop(ek, None)
+                        while len(self._cache) >= MAX_CACHE_ENTRIES:
+                            self._cache.pop(next(iter(self._cache)), None)
                     self._cache[key] = CacheEntry(
-                        expires_at=time.monotonic() + ttl_seconds,
+                        expires_at=now_mono + ttl_seconds,
                         status_code=resp.status_code,
                         content=resp.content,
                         headers=dict(resp.headers),

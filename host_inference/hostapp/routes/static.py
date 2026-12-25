@@ -69,7 +69,7 @@ _BLOCKED_NAMES = frozenset(
     }
 )
 _OPEN_ACCESS_BLOCKED_ASSETS = frozenset({"iem-logo.png", "uem-logo.png"})
-_STATIC_AUTH_HTML = AUTH_GATED_PAGES | {"index.html", "academic_graph.html", "librarian.html"}
+_PUBLIC_HTML_ALLOWLIST = frozenset({"landing.html", "login.html"})
 
 
 def _is_blocked_static_path(filename: str) -> bool:
@@ -144,17 +144,27 @@ def register(app: Flask, ctx: AppContext) -> None:
 
     @app.get("/<path:filename>")
     def static_files(filename):
+        from urllib.parse import quote
+
         if _is_blocked_static_path(filename):
             return jsonify({"error": "not_found"}), 404
         lower_name = filename.lower()
-        stem_name = lower_name.removesuffix(".html")
-        if (lower_name in _STATIC_AUTH_HTML or stem_name in _STATIC_AUTH_HTML) and ctx.auth.required():
-            principal, _error = ctx.auth.principal()
-            if principal is None:
-                next_path = f"/{filename}"
-                if not is_safe_redirect_target(next_path):
-                    next_path = "/chat"
-                return redirect(f"/login?next={next_path}")
+        # Block direct serving of protected .html shells so all role/auth checks on route handlers apply.
+        if lower_name.endswith(".html") and lower_name not in _PUBLIC_HTML_ALLOWLIST:
+            if lower_name in AUTH_GATED_PAGES or lower_name in {"index.html", "academic_graph.html", "librarian.html"}:
+                if ctx.auth.required():
+                    principal, _error = ctx.auth.principal()
+                    if principal is None:
+                        next_path = f"/{filename}"
+                        if not is_safe_redirect_target(next_path):
+                            next_path = "/chat"
+                        return redirect(f"/login?next={quote(next_path, safe='/')}")
+                    if lower_name == "academic_graph.html" and str(principal.get("role") or "") not in {"faculty", "librarian", "administrator"}:
+                        return jsonify({"error": "forbidden"}), 403
+                    if lower_name == "librarian.html" and str(principal.get("role") or "") not in {"librarian", "administrator"}:
+                        return jsonify({"error": "forbidden"}), 403
+            else:
+                return jsonify({"error": "not_found"}), 404
         if filename in {"index.html", "library.html"}:
             resp = make_response(assembled_page(UI, filename))
             resp.headers["Cache-Control"] = "private, no-store"

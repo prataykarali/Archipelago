@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 import hashlib
+import json
+import logging
 import os
 from typing import Any
 
@@ -12,12 +14,13 @@ import requests
 from .budget_guard import reserve_budget
 from .http_pool import bulk_upsert_cache, pooled_session
 
+LOGGER = logging.getLogger(__name__)
 MAX_OPENCITATIONS_BYTES = 5_000_000
 S2_BATCH_SIZE = 100
 OC_MAX_PER_STEP = 5
 HTTP_TIMEOUT_S2 = 20
 HTTP_TIMEOUT_OC = 15
-CACHE_READ_LIMIT = 200
+CACHE_READ_LIMIT = 50
 CACHE_TIMEOUT = 10
 S2_TERMINAL_STATUSES = frozenset({"COMPLETE", "NOT_FOUND", "IDENTITY_MISMATCH"})
 
@@ -248,50 +251,63 @@ def advance_opencitations(
                     states[doi] = state
                     processed += 1
                     continue
-                response = client.get(
+                with client.get(
                     f"https://api.opencitations.net/index/v2/citations/doi:{quote(doi, safe='')}",
                     headers={"Accept": "application/json"},
                     timeout=HTTP_TIMEOUT_OC,
-                )
-                state["http_status"] = response.status_code
-                if len(response.content) > MAX_OPENCITATIONS_BYTES:
-                    state["status"] = "BULK_REQUIRED"
-                    state["reason"] = "opencitations_payload_exceeds_serverless_limit"
-                    rows_to_save.append(build_cache_row("paper_oc", doi, state))
-                    states[doi] = state
-                    processed += 1
-                    continue
-                state["response_sha256"] = hashlib.sha256(response.content).hexdigest()
-                if response.status_code == 429:
-                    return {
-                        "status": "rate_limited",
-                        "completed": len(states),
-                        "total": len(dois),
-                        "processed": processed,
-                    }
-                if response.status_code == 404:
-                    state["status"] = "NOT_FOUND"
-                else:
-                    response.raise_for_status()
-                    edges = response.json()
-                    if not isinstance(edges, list):
-                        raise ValueError("invalid_opencitations_response")
-                    classes = [
-                        str(edge.get("author_sc") or "").lower()
-                        for edge in edges
-                        if isinstance(edge, dict)
-                    ]
-                    state.update(
-                        {
-                            "status": "COMPLETE",
-                            "incoming_citation_count": len(edges),
-                            "author_self_count": classes.count("yes"),
-                            "author_nonself_count": classes.count("no"),
-                            "classification_complete": len(classes) == len(edges)
-                            and all(value in {"yes", "no"} for value in classes),
-                            "scope": "OpenCitations indexed incoming edges only",
+                    stream=True,
+                ) as response:
+                    state["http_status"] = response.status_code
+                    chunks: list[bytes] = []
+                    total_bytes = 0
+                    too_large = False
+                    for chunk in response.iter_content(chunk_size=65536):
+                        if not chunk:
+                            continue
+                        total_bytes += len(chunk)
+                        if total_bytes > MAX_OPENCITATIONS_BYTES:
+                            too_large = True
+                            break
+                        chunks.append(chunk)
+                    if too_large:
+                        state["status"] = "BULK_REQUIRED"
+                        state["reason"] = "opencitations_payload_exceeds_serverless_limit"
+                        rows_to_save.append(build_cache_row("paper_oc", doi, state))
+                        states[doi] = state
+                        processed += 1
+                        continue
+                    body = b"".join(chunks)
+                    state["response_sha256"] = hashlib.sha256(body).hexdigest()
+                    if response.status_code == 429:
+                        return {
+                            "status": "rate_limited",
+                            "completed": len(states),
+                            "total": len(dois),
+                            "processed": processed,
                         }
-                    )
+                    if response.status_code == 404:
+                        state["status"] = "NOT_FOUND"
+                    else:
+                        response.raise_for_status()
+                        edges = json.loads(body.decode("utf-8"))
+                        if not isinstance(edges, list):
+                            raise ValueError("invalid_opencitations_response")
+                        classes = [
+                            str(edge.get("author_sc") or "").lower()
+                            for edge in edges
+                            if isinstance(edge, dict)
+                        ]
+                        state.update(
+                            {
+                                "status": "COMPLETE",
+                                "incoming_citation_count": len(edges),
+                                "author_self_count": classes.count("yes"),
+                                "author_nonself_count": classes.count("no"),
+                                "classification_complete": len(classes) == len(edges)
+                                and all(value in {"yes", "no"} for value in classes),
+                                "scope": "OpenCitations indexed incoming edges only",
+                            }
+                        )
             except (requests.RequestException, ValueError) as exc:
                 return {
                     "status": "provider_unavailable",
@@ -316,11 +332,12 @@ def advance_opencitations(
                         session=client,
                     )
             except (RuntimeError, requests.RequestException, ValueError):
-                pass
+                LOGGER.warning("OpenCitations cache persist failed", exc_info=True)
     terminal_oc = {"COMPLETE", "NOT_FOUND", "BULK_REQUIRED"}
+    completed_count = sum(state.get("status") in terminal_oc for state in states.values())
     return {
-        "status": "pending",
-        "completed": sum(state.get("status") in terminal_oc for state in states.values()),
+        "status": "complete" if completed_count >= len(dois) else "pending",
+        "completed": completed_count,
         "total": len(dois),
         "processed": processed,
     }

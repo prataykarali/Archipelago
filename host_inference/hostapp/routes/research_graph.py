@@ -95,7 +95,7 @@ def register(app: Flask, ctx: AppContext) -> None:
             return jsonify({"error": "forbidden"}), 403
         # The browser uses a bearer token; rejecting cookie-only mutations
         # prevents a cross-site form from editing a staff account's graph.
-        if not request.headers.get("Authorization", "").startswith("Bearer "):
+        if principal.get("auth_method") == "cookie" or not request.headers.get("Authorization", "").startswith("Bearer "):
             return jsonify({"error": "bearer_required"}), 401
         payload = request.get_json(silent=True)
         if not isinstance(payload, dict):

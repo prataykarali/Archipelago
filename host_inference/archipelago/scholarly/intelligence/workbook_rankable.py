@@ -56,7 +56,9 @@ def _safe_text(value: Any) -> Any:
     if value is None or isinstance(value, (int, float, bool)):
         return value
     text = str(value)[:MAX_TEXT]
-    return "'" + text if text.lstrip().startswith(("=", "+", "-", "@")) else text
+    if text.startswith(("=", "+", "-", "@", "\t", "\r", "\n")) or text.lstrip(" \t\r\n").startswith(("=", "+", "-", "@")):
+        return "'" + text
+    return text
 
 
 def _init_sheet(book: Workbook, name: str) -> Any:
@@ -166,7 +168,13 @@ def build_rankable_workbook(run: dict[str, Any]) -> BytesIO:
     for row in run.get("author_observations") or []:
         if not isinstance(row, dict) or not row.get("id"):
             continue
-        bare_id = str(row["id"]).rsplit("/", 1)[-1].strip()
+        bare_id = (
+            str(row["id"])
+            .rsplit("/", 1)[-1]
+            .strip()
+            .removeprefix("s2:")
+            .removeprefix("orcid:")
+        )
         prov = str(row.get("provider") or "").strip().lower()
         if prov == "semantic_scholar":
             observations[f"s2:{bare_id}"] = row

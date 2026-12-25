@@ -50,6 +50,7 @@ from .llm import (
     PRE_FIRST_TOKEN_BUDGET_SECONDS,
     STREAM_FIRST_TOKEN_TIMEOUT_SECONDS,
     STREAM_TOTAL_DEADLINE_SECONDS,
+    last_active_model,
     last_provider_error,
     last_stream_outcome,
     provider_chain,
@@ -811,8 +812,21 @@ class Engine:
                 "MULTI_CONCEPT",
             }
         )
+        _evidence_required_routes = frozenset(
+            {
+                "GRAPH_SYNTHESIS",
+                "RELATION",
+                "CROSS_DOMAIN",
+                "DISCONNECTED",
+                "MULTI_CONCEPT",
+                "BOOK_PAGE",
+                "RESEARCH_UNVERIFIED",
+            }
+        )
         is_insufficient_ungrounded = (
-            payload.get("response_status") == "INSUFFICIENT" and not evidence_backed
+            payload.get("response_status") == "INSUFFICIENT"
+            and not evidence_backed
+            and route in _evidence_required_routes
         )
         if bounded_without_passages or is_insufficient_ungrounded:
             if (result.get("extra") or {}).get("reason") != "v5_zero_serving_eligible":
@@ -972,24 +986,25 @@ class Engine:
         link_lines = list(dict.fromkeys(line for line in link_lines if line))
 
         selected = first_token = stream = None
+        selected_model = ""
         # Restored: the salvage deleted this but line 939 uses it (NameError on every request).
         wait_started = time.perf_counter()
+        pre_ft_deadline = min(deadline - 0.5, wait_started + PRE_FIRST_TOKEN_BUDGET_SECONDS)
         candidates = provider_chain() if config else []
-        for idx, candidate in enumerate(candidates):
+        for _idx, candidate in enumerate(candidates):
             now = time.perf_counter()
             rem_total = max(0.0, deadline - now)
-            if rem_total <= 0.5:
+            if rem_total <= 0.5 or now >= pre_ft_deadline:
                 break
-            remaining_candidates = max(1, len(candidates) - idx)
             per_candidate_ft = max(
-                1.5,
+                2.0,
                 min(
                     STREAM_FIRST_TOKEN_TIMEOUT_SECONDS,
-                    PRE_FIRST_TOKEN_BUDGET_SECONDS / remaining_candidates,
+                    pre_ft_deadline - now,
                     rem_total * 0.65,
                 ),
             )
-            ft_deadline = min(deadline - 0.5, now + per_candidate_ft)
+            ft_deadline = min(pre_ft_deadline, deadline - 0.5, now + per_candidate_ft)
             try:
                 if reply_detail == "expanded" or reply_template_id:
                     attempt = iter(
@@ -1046,6 +1061,7 @@ class Engine:
             first = next(attempt, None)
             if first:
                 selected = candidate
+                selected_model = last_active_model() or candidate["model"]
                 first_token = first
                 stream = attempt
                 break
@@ -1128,21 +1144,35 @@ class Engine:
         payload["fallback_reason"] = (
             "primary_provider_failover" if selected["provider"] != "xkiro" else None
         )
-        payload["model"] = {"provider": selected["provider"], "model": selected["model"]}
+        actual_model = selected_model or selected["model"]
+        payload["model"] = {"provider": selected["provider"], "model": actual_model}
         trace.update(
             provider=selected["provider"],
             provider_status="streaming",
             fallback_reason=payload["fallback_reason"],
-            model=selected["model"],
+            model=actual_model,
             synthesis_mode=payload["synthesis_mode"],
             template_influenced=bool(reply_detail == "expanded" or reply_template_id),
         )
         payload["logs"].append(
-            {"step": selected["provider"], "status": "ok", "details": selected["model"]}
+            {"step": selected["provider"], "status": "ok", "details": actual_model}
         )
         _control_re = re.compile(r"\[(?:STREAM_META:[^\]]*|STREAM_START|STREAM_DONE|STREAM_(?:TRUNCATED|INCOMPLETE):[^\]]*|CLEAN|MODEL_REWRITE)\]")
-        def _scrub_stream_delta(chunk: str) -> str:
-            return _control_re.sub("", chunk) if "[" in chunk else chunk
+        _control_buf = ""
+        _max_control_tail = 64
+
+        def _scrub_stream_delta(chunk: str, *, flush: bool = False) -> str:
+            nonlocal _control_buf
+            combined = _control_buf + chunk
+            _control_buf = ""
+            if "[" in combined:
+                combined = _control_re.sub("", combined)
+            if not flush:
+                open_idx = combined.rfind("[")
+                if open_idx != -1 and "]" not in combined[open_idx:] and (len(combined) - open_idx) <= _max_control_tail:
+                    _control_buf = combined[open_idx:]
+                    combined = combined[:open_idx]
+            return combined
 
         yield json.dumps(payload) + "\n[STREAM_START]\n"
         first_clean = _scrub_stream_delta(first_token)
