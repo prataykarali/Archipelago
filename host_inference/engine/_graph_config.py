@@ -40,6 +40,15 @@ EXTRA_ALIASES: dict[str, str] = {
     "physical frame": "paging",
     "optimal substructure": "dynamic_programming",
     "overlapping subproblems": "dynamic_programming",
+    "database": "relational_database",
+    "databases": "relational_database",
+    "dbms": "relational_database",
+    "database system": "relational_database",
+    "database systems": "relational_database",
+    "database management system": "relational_database",
+    "operating system": "operating_system",
+    "operating systems": "operating_system",
+    "os": "operating_system",
 }
 
 _INTERDISCIPLINARY_EDGE_BRIDGES: frozenset[frozenset[str]] = frozenset(

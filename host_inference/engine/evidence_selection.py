@@ -351,8 +351,64 @@ _DOC_DOMAIN_HINTS: tuple[tuple[str, tuple[str, ...]], ...] = (
     (DOMAIN_PHYSICS_EE, ("concepts_of_modern_physics", "digital_signal_processing")),
 )
 
+# English question/function stopwords excluded from distinctive query tokens and bigrams.
+_QUESTION_STOPWORDS = frozenset(
+    {
+        "what",
+        "is",
+        "are",
+        "was",
+        "were",
+        "the",
+        "a",
+        "an",
+        "this",
+        "that",
+        "these",
+        "those",
+        "does",
+        "do",
+        "did",
+        "can",
+        "could",
+        "would",
+        "should",
+        "how",
+        "why",
+        "when",
+        "where",
+        "who",
+        "which",
+        "tell",
+        "me",
+        "please",
+        "in",
+        "on",
+        "of",
+        "to",
+        "for",
+        "by",
+        "from",
+        "with",
+        "into",
+        "as",
+        "at",
+        "or",
+        "and",
+        "not",
+        "be",
+        "been",
+        "being",
+        "have",
+        "has",
+        "had",
+        "its",
+        "it",
+    }
+)
+
 # Generic academic / operation tokens that must NOT alone trigger catalog citations.
-_GENERIC_QUERY_TOKENS = frozenset(
+_GENERIC_QUERY_TOKENS = _QUESTION_STOPWORDS | frozenset(
     {
         "explain",
         "compare",
@@ -429,7 +485,6 @@ _GENERIC_QUERY_TOKENS = frozenset(
         "mechanics",
         "concept",
         "concepts",
-        "operating",
     }
 )
 
@@ -795,6 +850,8 @@ def _query_bigrams(raw: str) -> list[str]:
     out: list[str] = []
     for idx in range(len(words) - 1):
         w1, w2 = words[idx], words[idx + 1]
+        if w1 in _QUESTION_STOPWORDS or w2 in _QUESTION_STOPWORDS:
+            continue
         if w1 in _GENERIC_QUERY_TOKENS and w2 in _GENERIC_QUERY_TOKENS:
             continue
         out.append(f"{w1} {w2}")

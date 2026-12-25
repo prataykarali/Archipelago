@@ -373,6 +373,69 @@ def _merge_graph(
                 "review_status": "VERIFIED_ACTIVE",
             }
 
+    if "operating_system" not in nodes_by_id:
+        nodes_by_id["operating_system"] = {
+            "id": "operating_system",
+            "label": "Operating System",
+            "concept_type": "concept",
+            "difficulty": "beginner",
+            "summary": (
+                "System software that virtualizes CPU, memory, and persistent storage, "
+                "coordinates concurrency, and provides safe abstractions for running programs."
+            ),
+            "tags": ["operating systems", "systems"],
+            "sources": [],
+            "source_categories": [],
+            "sections": [],
+            "prerequisites": [],
+            "unlocks": ["virtual_memory", "paging", "cpu_scheduling", "process_management"],
+            "related": [],
+            "degree": 0,
+            "source_count": 0,
+            "aliases": ["operating systems", "os"],
+            "domain": DOMAIN_LABELS["os"],
+            "review_status": "VERIFIED_ACTIVE",
+        }
+
+    # Ensure foundational OS/DB nodes carry canonical textbook anchors.
+    def _ensure_doc_anchor(node_id: str, doc_needles: tuple[str, ...]) -> None:
+        node = nodes_by_id.get(node_id)
+        if not node:
+            return
+        srcs = node.setdefault("sources", [])
+        seen = {str(s.get("doc_id") or "") for s in srcs}
+        for needle in doc_needles:
+            match = next(
+                (
+                    p
+                    for p in all_passages
+                    if p.get("origin") in {"library_books_existing", "library_books_pymupdf", "library_books_ocr"}
+                    and needle in str(p.get("doc_id") or "").lower()
+                    and str(p.get("doc_id") or "") not in seen
+                    and int(p.get("page") or 0) >= 2
+                ),
+                None,
+            )
+            if match is None:
+                continue
+            seen.add(str(match["doc_id"]))
+            srcs.append(
+                {
+                    "doc_id": match["doc_id"],
+                    "title": match["title"],
+                    "page_number": match["page"],
+                    "hf_repo": match["hf_repo"],
+                    "hf_path": match["hf_path"],
+                    "hf_revision": match["hf_revision"],
+                    "text_passage": match["text"][:480],
+                    "source_category": "library_books_hf",
+                }
+            )
+        node["source_count"] = len(srcs)
+
+    _ensure_doc_anchor("operating_system", ("01_introduction.pdf", "02_cpu_virtualization.pdf"))
+    _ensure_doc_anchor("relational_database", ("watt-eng-dbdesign-2014.pdf",))
+
     # Build quick token index over concept labels for real HF page anchoring.
     label_terms: dict[str, list[str]] = {}
     for nid, node in nodes_by_id.items():
@@ -416,6 +479,23 @@ def _merge_graph(
 
     edges = list(base.get("edges") or [])
     existing_edge_keys = {(e.get("from_id"), e.get("to_id"), e.get("relation")) for e in edges}
+    for target_id in ("virtual_memory", "paging", "cpu_scheduling", "process_management"):
+        ek = ("operating_system", target_id, "ENABLES")
+        if target_id in nodes_by_id and ek not in existing_edge_keys:
+            edges.append(
+                {
+                    "from_id": "operating_system",
+                    "from_name": "Operating System",
+                    "to_id": target_id,
+                    "to_name": str(nodes_by_id[target_id].get("label") or target_id),
+                    "relation": "ENABLES",
+                    "edge_type": "ENABLES",
+                    "source": "blue_foundational_os_anchor",
+                    "provenance_origin": "ostep_three_easy_pieces",
+                    "review_status": "VERIFIED_ACTIVE",
+                }
+            )
+            existing_edge_keys.add(ek)
     for edge in f2_graph_info["verified_edges"]:
         ek = (edge["from_id"], edge["to_id"], edge["relation"])
         if ek not in existing_edge_keys and edge["from_id"] in nodes_by_id and edge["to_id"] in nodes_by_id:

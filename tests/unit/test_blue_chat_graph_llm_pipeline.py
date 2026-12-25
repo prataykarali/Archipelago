@@ -152,3 +152,39 @@ def test_llm_four_provider_chain_and_maybe_polish_failover(
     assert "Polished academic answer." in polished
     assert "[S1] link" in polished
     assert meta is not None and meta["provider"] == "huggingface"
+
+
+def test_stopword_filtering_and_bigrams_for_foundational_queries() -> None:
+    from engine.evidence_selection import (
+        _distinctive_tokens,
+        _query_bigrams,
+        select_catalog_passages,
+    )
+
+    assert _distinctive_tokens("what is database") == {"database"}
+    assert "operating" in _distinctive_tokens("what is operating system")
+    assert _query_bigrams("what is database") == []
+    assert _query_bigrams("what is operating system") == ["operating system"]
+
+    class MiniCatalog:
+        passages = [  # noqa: RUF012
+            {
+                "doc_id": "sigir2027_verified_v5/documents/books/WATT-ENG-DBDESIGN-2014.pdf",
+                "page": 5,
+                "domain": "Database Systems",
+                "text": "A database is a shared collection of logically related data designed to meet the information needs of an organization.",
+                "tokens": {"database", "shared", "collection", "logically", "related", "data", "organization"},
+            },
+            {
+                "doc_id": "sigir2027_verified_v5/documents/books/ostep_three_easy_pieces/01_Introduction.pdf",
+                "page": 3,
+                "domain": "Operating Systems",
+                "text": "An operating system is software that virtualizes the CPU, memory, and disk so many programs can run safely.",
+                "tokens": {"operating", "system", "software", "virtualizes", "cpu", "memory", "disk", "programs"},
+            },
+        ]
+
+    db_cites = select_catalog_passages(MiniCatalog(), "what is database", max_citations=2)
+    os_cites = select_catalog_passages(MiniCatalog(), "what is operating system", max_citations=2)
+    assert db_cites and "WATT-ENG-DBDESIGN-2014.pdf" in db_cites[0]["doc_id"]
+    assert os_cites and "01_Introduction.pdf" in os_cites[0]["doc_id"]
