@@ -396,3 +396,48 @@ def test_resilient_http_respects_max_retry_after(monkeypatch: pytest.MonkeyPatch
     resp, err = client.get(_FakeSess(), "openalex", "https://api.openalex.org/works", ttl_seconds=0.0, max_retries=1, max_retry_after=1.5)
     assert resp is not None and resp.status_code == 200 and err is None
     assert sleeps and max(sleeps) <= 1.5
+
+
+@pytest.mark.unit
+def test_advance_identity_recovery_calls_bulk_upsert_with_valid_signature(monkeypatch: pytest.MonkeyPatch) -> None:
+    from archipelago.scholarly.intelligence import (
+        citation_graph_enrichment,
+        identity_recovery,
+        inventory_enrichment,
+    )
+
+    captured: list[tuple[str, dict[str, str], str, list[dict[str, Any]], Any]] = []
+    monkeypatch.setattr(inventory_enrichment, "_credentials", lambda: ("https://example.supabase.co", "svc-key"))
+    monkeypatch.setattr(citation_graph_enrichment, "load_semantic_scholar_states", lambda _run, _c: {})
+    monkeypatch.setattr(identity_recovery, "_read_cached_map", lambda _k, _ids, _c: {})
+    monkeypatch.setattr(identity_recovery, "reserve_budget", lambda _p, cost=1, session=None: (True, {}))
+    monkeypatch.setattr(
+        identity_recovery,
+        "_oa_get",
+        lambda _s, url, _p: ({"results": []}, None) if "works" in url else (None, "rate_limited"),
+    )
+    monkeypatch.setattr(
+        identity_recovery,
+        "bulk_upsert_cache",
+        lambda url, headers, table, rows, session=None: captured.append((url, headers, table, rows, session)),
+    )
+
+    class _FakeSess:
+        def post(self, *_args: Any, **_kwargs: Any) -> Any:
+            class _Resp:
+                status_code = 200
+                ok = True
+
+                def json(self) -> list[dict[str, Any]]:
+                    return [{"authorId": "108574472", "name": "B. Garlick", "paperCount": 27, "citationCount": 254, "hIndex": 7, "externalIds": {}, "affiliations": []}]
+
+            return _Resp()
+
+    run = {"papers": [{"doi": "10.1215/22011919-8142374", "source_metadata": {"author_s2_ids": ["108574472"]}}]}
+    res = identity_recovery.advance_identity_recovery(run, session=_FakeSess())
+    assert res["s2_authors"] == 1
+    assert len(captured) == 1
+    url, _hdrs, table, rows, _sess = captured[0]
+    assert url == "https://example.supabase.co"
+    assert table == inventory_enrichment.CACHE_TABLE
+    assert len(rows) == 2

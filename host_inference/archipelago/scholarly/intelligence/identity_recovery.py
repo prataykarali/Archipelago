@@ -389,7 +389,7 @@ def advance_identity_recovery(run: dict[str, Any], session: requests.Session | N
 
     if rows_to_save:
         url, key = creds
-        bulk_upsert_cache(client, f"{url}/rest/v1/{CACHE_TABLE}", _cache_headers(key), rows_to_save)
+        bulk_upsert_cache(url, _cache_headers(key), CACHE_TABLE, rows_to_save, session=client)
 
     if oa_status == BUDGET_EXHAUSTED_STATUS and s2_status == BUDGET_EXHAUSTED_STATUS:
         overall = BUDGET_EXHAUSTED_STATUS
