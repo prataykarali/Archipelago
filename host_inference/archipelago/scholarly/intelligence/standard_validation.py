@@ -84,7 +84,6 @@ def distinct_standard_papers(papers: list[dict[str, Any]]) -> list[dict[str, Any
         title = normalize_title(str(paper["title"]))
         year = paper.get("year") or str(paper.get("publication_date") or "")[:4]
         keys = [
-            f"title:{title}",
             f"title_author_year:{title}|{first_author}|{year}",
             f"title_surname_year:{title}|{surname}|{year}",
         ]
@@ -95,7 +94,16 @@ def distinct_standard_papers(papers: list[dict[str, Any]]) -> list[dict[str, Any
         for field in ("openalex_id", "semantic_scholar_id"):
             if ids.get(field):
                 keys.insert(0, f"{field}:{str(ids[field]).rsplit('/', 1)[-1].casefold()}")
-        existing = next((seen[key] for key in keys if key in seen), None)
+        existing = None
+        for key in keys:
+            if key not in seen:
+                continue
+            candidate = output[seen[key]]
+            prior_doi = str(candidate.get("doi") or "").casefold().removeprefix("https://doi.org/")
+            if DOI_PATTERN.fullmatch(doi) and DOI_PATTERN.fullmatch(prior_doi) and doi != prior_doi:
+                continue
+            existing = seen[key]
+            break
         if existing is None:
             seen.update({key: len(output) for key in keys})
             output.append({**paper, "provenance": list(paper.get("provenance") or [])})

@@ -13,7 +13,8 @@ import requests
 
 STORE_PATH = "/rest/v1/research_intake_records"
 STORE_TIMEOUT_SECONDS = 10
-MAX_RECORDS = 200
+MAX_RECORDS = 400
+RECORD_PAGE_SIZE = 200
 GRAPH_PAGE_SIZE = 400
 GRAPH_MAX_RECORDS = 2000
 COUNT_KINDS = ("paper", "institutional_page")
@@ -119,22 +120,31 @@ def save_records(records: list[dict[str, object]]) -> int:
 
 
 def list_records(kind: str | None = None, topic: str | None = None) -> list[dict[str, Any]]:
-    """Read recently ingested records for the research workspace."""
+    """Read every active record for a topic across pages, up to the export cap."""
     endpoint, headers = _endpoint()
-    params: dict[str, str | int] = {
-        "select": RECORD_COLUMNS,
-        "order": "updated_at.desc",
-        "limit": MAX_RECORDS,
-    }
-    if kind:
-        params["kind"] = f"eq.{kind}"
-    if topic:
-        params["topic"] = f"eq.{topic}"
-    response = _http_get(endpoint, params=params, headers=headers, timeout=STORE_TIMEOUT_SECONDS)
-    response.raise_for_status()
-    rows = response.json()
-    if not isinstance(rows, list):
-        raise ValueError("Unexpected research storage response")
+    rows: list[dict[str, Any]] = []
+    while len(rows) < MAX_RECORDS:
+        page_size = min(RECORD_PAGE_SIZE, MAX_RECORDS - len(rows))
+        params: dict[str, str | int] = {
+            "select": RECORD_COLUMNS,
+            "order": "updated_at.desc",
+            "limit": page_size,
+            "offset": len(rows),
+        }
+        if kind:
+            params["kind"] = f"eq.{kind}"
+        if topic:
+            params["topic"] = f"eq.{topic}"
+        response = _http_get(
+            endpoint, params=params, headers=headers, timeout=STORE_TIMEOUT_SECONDS
+        )
+        response.raise_for_status()
+        page = response.json()
+        if not isinstance(page, list):
+            raise ValueError("Unexpected research storage response")
+        rows.extend(page)
+        if len(page) < page_size:
+            break
     return [row for row in rows if _active(row)]
 
 
@@ -175,7 +185,7 @@ def list_managed_college_records() -> list[dict[str, Any]]:
 def retire_record(row: dict[str, Any], checked_at: str) -> None:
     """Remove a confirmed missing campus page from active graph and retrieval."""
     endpoint, headers = _endpoint()
-    metadata = {**row.get("metadata", {}), "active": False, "retired_at": checked_at}
+    metadata = {**(row.get("metadata") or {}), "active": False, "retired_at": checked_at}
     response = _http_patch(
         endpoint,
         params={"record_key": f"eq.{row['record_key']}"},

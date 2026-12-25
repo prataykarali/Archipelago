@@ -282,6 +282,14 @@ def build_paper_okf(record: dict[str, Any], query: str | None = None) -> dict[st
         pointer="/published_at",
     )
     add_citation_observations(parameters, record, year, _set, _number)
+    _set(
+        parameters,
+        "citation_metrics",
+        "field_normalized_citation_impact",
+        _number(metadata.get("fwci")),
+        record,
+        pointer="/metadata/fwci",
+    )
     add_relevance_observations(parameters, record, query, _set, similarity, tokens)
     add_graph_observations(parameters, record, _set, _number)
     add_novelty_observations(parameters, record, _set, _number)

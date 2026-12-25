@@ -14,10 +14,34 @@ from ..context import AppContext
 
 LOGGER = logging.getLogger(__name__)
 MAX_MONITORS_PER_TICK = 1
+DEFAULT_ENRICHMENT_STEPS = 12
+MAX_ENRICHMENT_STEPS = 48
 
 
 def register(app: Flask, _ctx: AppContext) -> None:
     """Register the bounded S5 scheduled monitor tick endpoint."""
+
+    @app.get("/api/internal/bibliometric-enrichment-tick")
+    def bibliometric_enrichment_tick() -> ResponseReturnValue:
+        secret = os.getenv("CRON_SECRET", "").strip()
+        if not secret:
+            return jsonify({"error": "scheduler_not_configured"}), 503
+        if not compare_digest(request.headers.get("Authorization", ""), f"Bearer {secret}"):
+            return jsonify({"error": "unauthorized"}), 401
+        from archipelago.scholarly.intelligence.enrichment_jobs import tick
+
+        requested = request.args.get("steps", type=int)
+        steps = (
+            requested
+            if requested is not None and 1 <= requested <= MAX_ENRICHMENT_STEPS
+            else DEFAULT_ENRICHMENT_STEPS
+        )
+        try:
+            result = tick(max_steps=steps)
+        except Exception:
+            LOGGER.exception("Bibliometric enrichment tick failed")
+            return jsonify({"error": "enrichment_tick_failed"}), 503
+        return jsonify({**result, "steps_requested": steps})
 
     @app.get("/api/internal/s5-monitor-tick")
     def s5_monitor_tick() -> ResponseReturnValue:

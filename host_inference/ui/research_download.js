@@ -4,7 +4,7 @@ const preparedResearchExports = new WeakMap();
 const activeResearchControllers = new WeakMap();
 const trackedExportControllers = new Set();
 const trackedExportUrls = new Set();
-const RESEARCH_EXPORT_SCHEMA = "paper-venue-v2";
+const RESEARCH_EXPORT_SCHEMA = "bibliometric83.v2";
 
 function revokeResearchExportUrl(url) {
   if (!url) return;

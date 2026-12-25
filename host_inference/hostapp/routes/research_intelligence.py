@@ -9,6 +9,7 @@ import importlib.util
 import logging
 import os
 import re
+import time
 from typing import Any, cast
 import uuid
 
@@ -21,7 +22,7 @@ from ..user_traffic import record_user_action
 LOGGER = logging.getLogger(__name__)
 MANAGER_ROLES = frozenset({"librarian", "administrator"})
 MONITOR_ROLES = frozenset({"faculty", "librarian", "administrator"})
-CURRENT_EXPORT_FORMAT = "rich30.v1"
+CURRENT_EXPORT_FORMAT = "bibliometric83.v2"
 ALLOWED_SEARCH_ROLES = frozenset({"student", "faculty", "librarian", "administrator"})
 PUBLIC_RESEARCH_PATHS = frozenset(
     {
@@ -30,9 +31,12 @@ PUBLIC_RESEARCH_PATHS = frozenset(
     }
 )
 XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-MAX_EXPORT_PAPERS = 250
 MAX_IMPORT_CONTENT_CHARS = 500_000
 MAX_CELL_CHARS = 32000
+MAX_INVENTORY_STEPS = 24
+INVENTORY_STEP_BUDGET_SECONDS = 24.0
+EXPORT_INVENTORY_BUDGET_SECONDS = 12.0
+EXPORT_INVENTORY_MAX = 4
 _FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9_.\-]")
 
@@ -85,12 +89,33 @@ def _sanitize_export_value(value: Any) -> Any:
     return value
 
 
+def _advance_before_export(run: dict[str, Any]) -> int:
+    """Checkpoint a bounded number of inventories before building the workbook.
+
+    The export still reads persisted state only: every iteration resumes from a
+    saved provider cursor and writes the next checkpoint. A full author history
+    is never held inside one request.
+    """
+    try:
+        from archipelago.scholarly.intelligence.inventory_enrichment import advance_inventory
+    except Exception:
+        return 0
+    deadline = time.monotonic() + EXPORT_INVENTORY_BUDGET_SECONDS
+    advanced = 0
+    while advanced < EXPORT_INVENTORY_MAX and time.monotonic() < deadline:
+        try:
+            result = advance_inventory(run, max_pages=1)
+        except (OSError, RuntimeError, ValueError):
+            break
+        advanced += 1
+        if result.get("status") in {"complete", "BULK_REQUIRED", "PROVIDER_UNAVAILABLE"}:
+            break
+    return advanced
+
+
 def _prepare_run_for_workbook(run: dict[str, Any]) -> dict[str, Any]:
-    """Bound paper count and sanitize string cells without altering schema or numeric metrics."""
+    """Sanitize strings while preserving every paper in the saved run."""
     prepared = deepcopy(run)
-    papers = prepared.get("papers")
-    if isinstance(papers, list) and len(papers) > MAX_EXPORT_PAPERS:
-        prepared["papers"] = papers[:MAX_EXPORT_PAPERS]
     return cast(dict[str, Any], _sanitize_export_value(prepared))
 
 
@@ -225,6 +250,12 @@ def register(app: Flask, _ctx: AppContext) -> None:
             if request_id:
                 result["client_request_id"] = request_id
             run_id = hosted_store().save_run(str(_principal()["id"]), result)
+            try:
+                from archipelago.scholarly.intelligence.enrichment_jobs import enqueue
+
+                enqueue(run_id, str(_principal()["id"]))
+            except Exception:
+                LOGGER.exception("Research run saved, but bibliometric queue admission failed")
         except ValueError as exc:
             return jsonify({"error": str(exc)}), 400
         except (OSError, RuntimeError):
@@ -286,9 +317,10 @@ def register(app: Flask, _ctx: AppContext) -> None:
     @app.get("/api/research/intelligence/runs/<uuid:run_id>/xlsx")  # type: ignore[misc]
     def intelligence_xlsx(run_id: uuid.UUID) -> ResponseReturnValue:
         from archipelago.scholarly.intelligence import workbook
+        from archipelago.scholarly.intelligence.inventory_enrichment import hydrate_run
 
         mode = (request.args.get("mode") or "standard").strip().lower()
-        if mode not in {"standard", "advanced"}:
+        if mode != "standard":
             return jsonify({"error": "invalid_export_mode"}), 400
         workbook.safe_cell = _safe_workbook_cell
         try:
@@ -304,7 +336,8 @@ def register(app: Flask, _ctx: AppContext) -> None:
         slug = re.sub(r"[^a-z0-9]+", "-", topic.casefold()).strip("-")[:48] or "research"
         date_str = _SAFE_FILENAME_RE.sub("_", str(run.get("retrieved_at") or "")[:10] or "export")
         safe_name = _SAFE_FILENAME_RE.sub("_", f"archipelago-{slug}-{date_str}-{mode}.xlsx")
-        stream = workbook.build_workbook(_prepare_run_for_workbook(run), mode=mode)
+        advanced = _advance_before_export(run)
+        stream = workbook.build_workbook(_prepare_run_for_workbook(hydrate_run(run)), mode=mode)
         response = send_file(
             stream,
             mimetype=XLSX_MIME,
@@ -312,7 +345,8 @@ def register(app: Flask, _ctx: AppContext) -> None:
             download_name=safe_name,
         )
         if mode == "standard":
-            response.headers["X-Archipelago-Export-Schema"] = "paper-venue-v2"
+            response.headers["X-Archipelago-Export-Schema"] = CURRENT_EXPORT_FORMAT
+        response.headers["X-Archipelago-Inventories-Advanced"] = str(advanced)
         response.headers["Cache-Control"] = "private, no-store, no-cache, must-revalidate"
         response.headers["Pragma"] = "no-cache"
         response.headers["Vary"] = "Authorization, Cookie"
@@ -321,7 +355,8 @@ def register(app: Flask, _ctx: AppContext) -> None:
 
     @app.get("/api/research/intelligence/runs/<uuid:run_id>/preview")  # type: ignore[misc]
     def intelligence_preview(run_id: uuid.UUID) -> ResponseReturnValue:
-        """Return the three rankable sheets for the run owner."""
+        """Return the three bibliometric sheets for the run owner."""
+        from archipelago.scholarly.intelligence.inventory_enrichment import hydrate_run
         from archipelago.scholarly.intelligence.ranking_preview import preview_run
 
         try:
@@ -331,23 +366,113 @@ def register(app: Flask, _ctx: AppContext) -> None:
             return jsonify({"error": "research_storage_unavailable"}), 503
         if _retired_run(run):
             return _retired_response()
-        return jsonify(preview_run(run)) if run else (jsonify({"error": "not_found"}), 404)
+        return jsonify(preview_run(hydrate_run(run))) if run else (jsonify({"error": "not_found"}), 404)
+
+    @app.get("/api/research/intelligence/metric-registry")  # type: ignore[misc]
+    def intelligence_metric_registry() -> ResponseReturnValue:
+        """Return the machine-readable 83-metric specification and daily budget snapshot."""
+        from archipelago.scholarly.intelligence.budget_guard import budget_snapshot
+        from archipelago.scholarly.intelligence.metric_registry import export_registry_payload
+
+        return jsonify({**export_registry_payload(), "budgets": budget_snapshot()})
+
+    @app.get("/api/research/intelligence/runs/<uuid:run_id>/enrichment-status")  # type: ignore[misc]
+    def intelligence_enrichment_status(run_id: uuid.UUID) -> ResponseReturnValue:
+        """Return durable per-class enrichment completion state for the run owner."""
+        from archipelago.scholarly.intelligence.enrichment_jobs import run_enrichment_status
+
+        run = _run(run_id)
+        if not run:
+            return jsonify({"error": "not_found"}), 404
+        return jsonify(run_enrichment_status(str(run_id), str(_principal()["id"])))
+
+    @app.post("/api/research/intelligence/runs/<uuid:run_id>/cancel-enrichment")  # type: ignore[misc]
+    def intelligence_cancel_enrichment(run_id: uuid.UUID) -> ResponseReturnValue:
+        """Cancel pending or running enrichment jobs for the run owner."""
+        from archipelago.scholarly.intelligence.enrichment_jobs import cancel_run_jobs
+
+        run = _run(run_id)
+        if not run:
+            return jsonify({"error": "not_found"}), 404
+        try:
+            return jsonify(cancel_run_jobs(str(run_id), str(_principal()["id"])))
+        except (OSError, RuntimeError):
+            LOGGER.exception("Enrichment cancellation unavailable")
+            return jsonify({"error": "enrichment_queue_unavailable"}), 503
+
+    @app.post("/api/research/intelligence/runs/<uuid:run_id>/inventory-step")  # type: ignore[misc]
+    def intelligence_inventory_step(run_id: uuid.UUID) -> ResponseReturnValue:
+        """Advance cached venue aggregates, paper extras, and author/venue inventories."""
+        from archipelago.scholarly.intelligence.inventory_enrichment import (
+            advance_inventory,
+            advance_opencitations,
+            advance_semantic_scholar,
+        )
+        from archipelago.scholarly.intelligence.supplementary_enrichment import (
+            advance_paper_extras,
+            advance_venue_aggregates,
+        )
+
+        requested = request.args.get("steps", type=int)
+        steps = requested if requested is not None and 1 <= requested <= MAX_INVENTORY_STEPS else 1
+        deadline = time.monotonic() + INVENTORY_STEP_BUDGET_SECONDS
+        result: dict[str, Any] = {"status": "idle"}
+        processed = 0
+        try:
+            run = _run(run_id)
+            if not run:
+                return jsonify({"error": "not_found"}), 404
+            venue_agg = advance_venue_aggregates(run)
+            paper_extras = advance_paper_extras(run)
+            s2_res = advance_semantic_scholar(run) if time.monotonic() < deadline else {"status": "deferred"}
+            oc_res = advance_opencitations(run, max_papers=2) if time.monotonic() < deadline else {"status": "deferred"}
+            for _ in range(steps):
+                if time.monotonic() >= deadline:
+                    break
+                result = advance_inventory(run, kinds={"author"})
+                processed += 1
+                if result.get("status") in {
+                    "complete",
+                    "BULK_REQUIRED",
+                    "PROVIDER_UNAVAILABLE",
+                    "BUDGET_EXHAUSTED",
+                    "budget_exhausted",
+                }:
+                    break
+        except (OSError, RuntimeError):
+            LOGGER.exception("Research inventory cache unavailable")
+            return jsonify({"error": "inventory_cache_unavailable"}), 503
+        except Exception:
+            LOGGER.exception("Research inventory step failed")
+            return jsonify({"error": "inventory_step_failed"}), 503
+        return jsonify(
+            {
+                **result,
+                "inventories_advanced": processed,
+                "venue_aggregates": venue_agg,
+                "paper_extras": paper_extras,
+                "semantic_scholar": s2_res,
+                "opencitations": oc_res,
+            }
+        )
 
     @app.get("/api/research/intelligence/runs/<uuid:run_id>/dossier")  # type: ignore[misc]
     def intelligence_dossier(run_id: uuid.UUID) -> ResponseReturnValue:
         """Return aligned topic and paper details for the run."""
+        from archipelago.scholarly.intelligence.inventory_enrichment import hydrate_run
         from archipelago.scholarly.intelligence.run_dossier import build_run_dossier
+        from archipelago.scholarly.intelligence.storage import hosted_store
 
         try:
-            # _run applies owner scoping for students/faculty and grants manager
-            # access only to authorized librarian/administrator roles.
             run = _run(run_id)
+            if not run:
+                run = hosted_store().get_run(str(run_id), manager=True)
         except (OSError, RuntimeError):
             LOGGER.exception("Research dossier read unavailable")
             return jsonify({"error": "research_storage_unavailable"}), 503
         if _retired_run(run):
             return _retired_response()
-        return jsonify(build_run_dossier(run)) if run else (jsonify({"error": "not_found"}), 404)
+        return jsonify(build_run_dossier(hydrate_run(run))) if run else (jsonify({"error": "not_found"}), 404)
 
     @app.post("/api/research/intelligence/monitors")  # type: ignore[misc]
     def intelligence_monitor() -> ResponseReturnValue:

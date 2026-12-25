@@ -23,6 +23,26 @@ MAX_PAGE_BYTES = 3_000_000
 MAX_CONTENT_CHARS = 12_000
 MAX_TITLE_CHARS = 300
 MAX_ROBOTS_BYTES = 100_000
+PIPELINE_ID = "hosted_metadata_v1"
+RELEVANCE_MIN_TERM_HITS = 2
+RELEVANCE_TOKEN = re.compile(r"[a-z0-9]{2,}", re.IGNORECASE)
+RELEVANCE_STOPWORDS = frozenset(
+    {
+        "and",
+        "are",
+        "for",
+        "from",
+        "into",
+        "not",
+        "of",
+        "on",
+        "the",
+        "to",
+        "using",
+        "via",
+        "with",
+    }
+)
 SOURCE_USER_AGENT = "ArchipelagoResearch/1.0 (+academic metadata intake)"
 ALLOWED_COLLEGE_HOSTS = frozenset(
     {
@@ -162,6 +182,37 @@ def _openalex_abstract(index: object) -> str:
     return _plain(" ".join(words[i] for i in sorted(words)))
 
 
+def relevance_terms(topic: str) -> tuple[str, ...]:
+    """Split a topic into the distinct words a saved paper must actually mention."""
+    return tuple(
+        dict.fromkeys(
+            token
+            for token in RELEVANCE_TOKEN.findall(topic.casefold())
+            if token not in RELEVANCE_STOPWORDS
+        )
+    )
+
+
+def topic_relevance(
+    terms: tuple[str, ...], title: str, abstract: str
+) -> tuple[float, list[str]]:
+    """Score how much of the query topic a provider record genuinely covers.
+
+    Providers answer a keyword query with loosely ranked neighbours, so the
+    round-robin export used to admit unrelated papers. A record is admitted only
+    when its own title or abstract contains the topic's distinctive words.
+    """
+    if not terms:
+        return 0.0, []
+    text = f"{title} {abstract}".casefold()
+    matched = [
+        term
+        for term in terms
+        if re.search(rf"(?<![a-z0-9]){re.escape(term)}(?:s|es)?(?![a-z0-9])", text)
+    ]
+    return len(matched) / len(terms), matched
+
+
 def _paper_record(
     item: dict[str, Any], provider: str, topic: str, user_id: str | None
 ) -> dict[str, object] | None:
@@ -197,16 +248,36 @@ def _paper_record(
             "authors": authors,
             "institutions": institutions,
             "venue": source.get("display_name") if isinstance(source, dict) else None,
+            "venue_source_id": source.get("id") if isinstance(source, dict) else None,
+            "venue_type": source.get("type") if isinstance(source, dict) else None,
+            "venue_issn_l": source.get("issn_l") if isinstance(source, dict) else None,
             "paper_type": item.get("type"),
             "keywords": [
                 keyword.get("display_name")
                 for keyword in item.get("keywords") or []
                 if isinstance(keyword, dict) and keyword.get("display_name")
             ],
+            "concepts": [
+                concept.get("display_name")
+                for concept in item.get("concepts") or []
+                if isinstance(concept, dict) and concept.get("display_name")
+            ][:8],
+            "primary_topic": item.get("primary_topic"),
+            "openalex_id": item.get("id"),
+            "author_openalex_ids": [
+                (entry.get("author") or {}).get("id")
+                for entry in authorships
+                if isinstance(entry, dict) and isinstance(entry.get("author"), dict)
+            ],
             "citation_count": item.get("cited_by_count"),
             "reference_count": item.get("referenced_works_count"),
             "referenced_works": item.get("referenced_works"),
             "counts_by_year": item.get("counts_by_year"),
+            "fwci": item.get("fwci"),
+            "citation_normalized_percentile": item.get("citation_normalized_percentile"),
+            "cited_by_percentile_year": item.get("cited_by_percentile_year"),
+            "institutions_distinct_count": item.get("institutions_distinct_count"),
+            "countries_distinct_count": item.get("countries_distinct_count"),
             "is_open_access": (item.get("open_access") or {}).get("is_oa"),
         }
     else:
@@ -261,6 +332,9 @@ def _paper_record(
             "open_access_pdf": pdf_url,
             "has_abstract": bool(content),
             "source_timestamp": datetime.now(UTC).isoformat(),
+            "ingestion_pipeline": PIPELINE_ID,
+            "discovered_at": datetime.now(UTC).isoformat(),
+            "access_state": "METADATA_ABSTRACT" if content else "METADATA_ONLY",
         },
         "updated_by": user_id,
     }
@@ -354,9 +428,27 @@ def discover_papers(
                 ParseError,
             ) as exc:
                 status[name] = f"unavailable: {type(exc).__name__}"
+    terms = relevance_terms(topic)
+    required_hits = min(RELEVANCE_MIN_TERM_HITS, len(terms)) if terms else 0
     by_provider: dict[str, list[dict[str, object]]] = {}
+    admitted = 0
     for record in records.values():
+        metadata = record.get("metadata") or {}
+        score, matched = topic_relevance(
+            terms, str(record.get("title") or ""), str(record.get("content") or "")
+        )
+        if terms:
+            metadata["relevance_score"] = round(score, 4)
+            metadata["relevance_terms_matched"] = matched
+        if len(matched) < required_hits:
+            continue
+        admitted += 1
         by_provider.setdefault(str(record["source_name"]), []).append(record)
+    for provider, group in status.items():
+        candidates = sum(1 for record in records.values() if record["source_name"] == provider)
+        status[provider] = f"{group}; on-topic: {len(by_provider.get(provider) or [])}/{candidates}"
+    for group in by_provider.values():
+        group.sort(key=lambda row: float((row.get("metadata") or {}).get("relevance_score") or 0), reverse=True)
     selected: list[dict[str, object]] = []
     provider_order = ("OpenAlex", "Crossref", "arXiv", "Europe PMC", "Semantic Scholar")
     while len(selected) < TARGET_PAPERS and any(by_provider.values()):
@@ -366,4 +458,6 @@ def discover_papers(
                 selected.append(group.pop(0))
                 if len(selected) == TARGET_PAPERS:
                     break
+    if admitted == 0:
+        status["relevance_filter"] = f"none of {len(records)} provider records matched the topic"
     return selected, status

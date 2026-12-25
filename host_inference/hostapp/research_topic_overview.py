@@ -11,7 +11,20 @@ from .research_evidence_guard import valid_evidence_item
 from .research_okf import build_paper_okf
 
 PIPELINE_ID = "local_indra_v3"
+HOSTED_PIPELINE_ID = "hosted_metadata_v1"
 VERIFIED_STATES = frozenset({"verified", "quote_matched", "abstract_quote_matched"})
+CONTENT_SECTIONS = frozenset(
+    {
+        "methodology",
+        "datasets",
+        "experiments",
+        "performance",
+        "efficiency",
+        "claims",
+        "evidence",
+        "reproducibility",
+    }
+)
 CONTRACT_SECTIONS = frozenset(
     {
         "identity",
@@ -58,13 +71,11 @@ def build_topic_overview(topic: str, rows: list[dict[str, Any]]) -> dict[str, An
     years: Counter[str] = Counter()
     coverage: Counter[str] = Counter()
     access: Counter[str] = Counter()
+    extraction: Counter[str] = Counter()
+    pipelines: Counter[str] = Counter()
     for row in rows:
         metadata = row.get("metadata") or {}
-        if (
-            row.get("kind") != "paper"
-            or metadata.get("ingestion_pipeline") != PIPELINE_ID
-            or metadata.get("active") is False
-        ):
+        if row.get("kind") != "paper" or metadata.get("active") is False:
             continue
         okf = build_paper_okf(row, topic)
         observed = [item for item in okf["feature_observations"] if _reported(item.get("value"))]
@@ -91,6 +102,16 @@ def build_topic_overview(topic: str, rows: list[dict[str, Any]]) -> dict[str, An
             years[year] += 1
         state = str(metadata.get("access_state") or "METADATA_ONLY")
         access[state] += 1
+        pipeline = str(metadata.get("ingestion_pipeline") or PIPELINE_ID)
+        pipelines[pipeline] += 1
+        content_groups = [name for name in present_groups if name in CONTENT_SECTIONS]
+        if evidence:
+            extraction_state = "QUOTE_VERIFIED"
+        elif content_groups:
+            extraction_state = "ABSTRACT_EXTRACTED"
+        else:
+            extraction_state = "METADATA_ONLY"
+        extraction[extraction_state] += 1
         authors = metadata.get("authors") or []
         abstract = unescape(HTML_TAG.sub("", str(row.get("content") or ""))).strip()
         citation = okf["citation_metrics"]["citation_count"]["value"]
@@ -109,9 +130,12 @@ def build_topic_overview(topic: str, rows: list[dict[str, Any]]) -> dict[str, An
                 "source_url": row.get("source_url"),
                 "provider": provider,
                 "access_state": state,
+                "pipeline": pipeline,
+                "abstract_present": bool(abstract),
                 "citation_count": citation if _reported(citation) else None,
                 "observed_fields": len(observed),
                 "quoted_facts": len(evidence),
+                "extraction_state": extraction_state,
                 "sections": present_groups,
                 "abstract": abstract[:MAX_ABSTRACT_CHARS],
             }
@@ -120,6 +144,8 @@ def build_topic_overview(topic: str, rows: list[dict[str, Any]]) -> dict[str, An
         "topic": topic,
         "paper_count": len(papers),
         "providers": dict(providers),
+        "extraction_states": dict(extraction),
+        "pipelines": dict(pipelines),
         "publication_years": dict(sorted(years.items())),
         "section_coverage": dict(coverage),
         "access_states": dict(access),
