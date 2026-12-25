@@ -57,6 +57,7 @@
     epoch: null,
     graphInstance: null,
     overrides: {},
+    lastEpochDiff: null,
   };
 
   function H() {
@@ -468,7 +469,7 @@
     const tokPart = Number(syn.completion_tokens || 0) > 0 ? ` · ${syn.completion_tokens} tok` : "";
     const pillText = isLive
       ? `Live AI · ${syn.provider} (${syn.model}) · ${Number(syn.latency_ms || 0).toFixed(0)} ms${tokPart}`
-      : isAbstain ? "Gate G2 Abstained · LLM Suppressed" : "Deterministic Grounded Fallback";
+      : isAbstain ? "Gate G3 / C14 Abstained · LLM Suppressed" : "Deterministic Grounded Fallback";
     synHead.appendChild(el("span", "px-2 py-0.5 rounded-full text-[10px] font-mono bg-slate-900/80 text-slate-200 border border-slate-600/60", pillText));
     synBox.appendChild(synHead);
     const bodyWrap = el("div", "space-y-1.5");
@@ -506,6 +507,16 @@
     details.open = Boolean(options.openAudit || state.uiArm === "STATIC_PROVENANCE_UI" || data.ablation_profile_id === "ABL-06_NO_QUARANTINE");
     details.appendChild(el("summary", "cursor-pointer font-semibold text-rose-200", `Tier-2 Quarantine Audit Drawer · ${items.length} hidden neighborhood edges · Controls & Limits`));
 
+    if (state.lastEpochDiff) {
+      const df = state.lastEpochDiff;
+      const diffBox = el("div", "mt-2.5 rounded-lg border border-cyan-400/35 bg-cyan-950/25 px-2.5 py-2 text-[10.5px] text-cyan-100 space-y-0.5");
+      diffBox.id = "f2-epoch-diff-strip";
+      diffBox.appendChild(el("div", "font-bold text-cyan-200", `Before/After Epoch Diff: #${df.prevEpoch} [${df.prevActive} active / ${df.prevQuar} quar] → #${df.nextEpoch} [${df.nextActive} active / ${df.nextQuar} quar]`));
+      diffBox.appendChild(el("div", "font-mono text-[10px] text-slate-200", `${df.relationshipId} · ${df.action} → ${df.newState}`));
+      diffBox.appendChild(el("div", "text-[10px] text-slate-300", "Scope: active graph edges & prerequisites only; cited passages unchanged."));
+      details.appendChild(diffBox);
+    }
+
     const pinned = el("div", "mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2");
     const globalOverrides = state.epoch?.state?.overrides || readEphemeralState().overrides || {};
     const poisonActive = globalOverrides[DEMO_POISON_ID] === "VERIFIED_ACTIVE";
@@ -522,6 +533,13 @@
     quarBtn.id = "f2-pin-poison-quarantine";
     quarBtn.addEventListener("click", () => toggleQuarantine(DEMO_POISON_ID, "QUARANTINED"));
     pBtns.append(reinBtn, quarBtn);
+    if (poisonActive) {
+      const raftBtn = el("button", "px-2.5 py-1 rounded-md bg-indigo-600/85 hover:bg-indigo-500 text-white text-[10.5px] font-semibold cursor-pointer", "Check Raft Prereqs");
+      raftBtn.type = "button";
+      raftBtn.id = "f2-pin-check-raft";
+      raftBtn.addEventListener("click", () => runF2Query("What are the prerequisites for Raft Consensus?", { ablation: "FULL_F2", openAudit: true }));
+      pBtns.appendChild(raftBtn);
+    }
     const poisonStatus = el("div", "text-[10px] text-slate-300", `Current state: ${poisonActive ? "REINSTATED (leaked)" : "QUARANTINED"}`);
     poisonStatus.id = "f2-pin-poison-status";
     pCard.append(poisonStatus, pBtns);
@@ -633,9 +651,9 @@
       riskNotes.push(`Homonym separation active — kept distinct without merging: ${(qa.domains_hit || []).join(" vs ")} (DB B-Tree ≠ IR Inverted Index).`);
     }
     if (badge === "CORPUS_GAP") {
-      riskNotes.push("Gate G2 CORPUS_GAP abstention — target concept absent from open corpus; zero citations emitted.");
+      riskNotes.push("Coverage Probe + Gate G3 / C14 CORPUS_GAP abstention — target concept absent from open corpus; zero citations emitted.");
     } else if (badge === "INSUFFICIENT_SUPPORT") {
-      riskNotes.push("Gate G2 INSUFFICIENT_SUPPORT abstention — in-domain records exist, but context falls below CPU sufficiency threshold.");
+      riskNotes.push("C14 Sufficiency INSUFFICIENT_SUPPORT abstention — in-domain records exist, but context falls below CPU sufficiency threshold.");
     }
     if (data.ablation_profile_id === "ABL-06_NO_QUARANTINE") {
       riskNotes.push(`Simulation active (ABL-06): quarantine bypassed globally for comparison (GPU NLI 0.936 / CPU 0.66 on ${DEMO_POISON_ID}).`);
@@ -808,6 +826,10 @@
   }
 
   async function toggleQuarantine(relationshipId, action) {
+    const prevEp = state.epoch || {};
+    const prevEpoch = prevEp.corpus_epoch_id ?? CANONICAL_EPOCH_SEED;
+    const prevActive = prevEp.active_relationship_count ?? ((prevEp.verified_active_count || 0) + (prevEp.contested_active_count || 0));
+    const prevQuar = prevEp.quarantined_relationship_count ?? 51;
     const r = await fetch("/api/v1/quarantine", {
       method: "POST",
       cache: "no-store",
@@ -823,13 +845,27 @@
     if (!r.ok) return;
     const d = await r.json();
     if (d.state) writeEphemeralState(d.state);
-    if (d.epoch) updateEpochPill(d.epoch);
+    if (d.epoch) {
+      updateEpochPill(d.epoch);
+      state.lastEpochDiff = {
+        prevEpoch,
+        prevActive,
+        prevQuar,
+        nextEpoch: d.epoch.corpus_epoch_id ?? d.new_corpus_epoch_id,
+        nextActive: d.epoch.active_relationship_count ?? ((d.epoch.verified_active_count || 0) + (d.epoch.contested_active_count || 0)),
+        nextQuar: d.epoch.quarantined_relationship_count,
+        relationshipId,
+        action,
+        newState: d.new_qualification_state || (action === "REINSTATED" ? "VERIFIED_ACTIVE" : "REVERSIBLY_QUARANTINED"),
+      };
+    }
     // Keep global FULL_F2 intact so single-edge toggles NEVER flip ABL-06.
     await runF2Query(state.lastQuery, { ablation: "FULL_F2", openAudit: true });
   }
 
   async function resetSession() {
     state.ablation = "FULL_F2";
+    state.lastEpochDiff = null;
     resetEphemeralState();
     const ablBtn = document.getElementById("f2-abl06-btn");
     if (ablBtn) ablBtn.textContent = "Simulate ABL-06: Disable All Quarantine";
@@ -850,6 +886,7 @@
   async function eraseIrbSession() {
     const btn = document.getElementById("f2-erase-btn");
     state.ablation = "FULL_F2";
+    state.lastEpochDiff = null;
     resetEphemeralState();
     if (!state.irbSessionId) {
       const cr = await fetch("/api/v1/irb/session", {

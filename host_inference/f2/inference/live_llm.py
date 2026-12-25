@@ -322,17 +322,17 @@ def synthesize_f2_answer(result: dict[str, Any]) -> dict[str, Any]:
     if (not is_flat_arm_b) and (badge in ABSTENTION_BADGES or suf_verdict == "INSUFFICIENT_ABSTAIN"):
         if badge == "CORPUS_GAP":
             abstain_text = (
-                "Gate G2 abstained (CORPUS_GAP) — target concept is absent from the "
+                "Abstained via Coverage Probe + Gate G3 / C14 (CORPUS_GAP) — target concept is absent from the "
                 "235-record open corpus; live LLM generation suppressed to prevent hallucinated citations."
             )
         elif badge == "INSUFFICIENT_SUPPORT":
             abstain_text = (
-                "Gate G2 abstained (INSUFFICIENT_SUPPORT) — in-domain records exist, "
+                "Abstained via Coverage Probe + Gate G3 / C14 (INSUFFICIENT_SUPPORT) — in-domain records exist, "
                 "but retrieved context falls below the CPU sufficiency gate; live LLM generation suppressed."
             )
         else:
             abstain_text = (
-                "Gate G2 abstained (INSUFFICIENT_ABSTAIN) — live LLM generation "
+                "Abstained via Coverage Probe + Gate G3 / C14 (INSUFFICIENT_ABSTAIN) — live LLM generation "
                 "suppressed to prevent hallucinated citations."
             )
         return {

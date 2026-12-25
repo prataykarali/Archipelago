@@ -101,8 +101,8 @@
                     <img id="header-graph-btn-img" src="/ui/assets/graph_btn.png" class="w-full h-full object-contain transition-all duration-200" alt="Graph toggle">
                     <span id="graph-toggle-label" class="sr-only">Graph: ON</span>
                 </button>
-                <button type="button" id="toggle-left-sidebar-btn" onclick="toggleLeftSidebar()" class="w-10 h-10 flex items-center justify-center transition-all duration-200 hover:scale-105 cursor-pointer" title="Graph menu" aria-label="Toggle menu">
-                    <img src="/ui/assets/library_btn.png" class="w-full h-full object-contain" alt="Library menu">
+                <button type="button" id="toggle-left-sidebar-btn" onclick="toggleLeftSidebar()" class="w-10 h-10 flex items-center justify-center transition-all duration-200 hover:scale-105 cursor-pointer" title="Navigation menu" aria-label="Toggle menu">
+                    <img src="/ui/assets/library_btn.png" class="w-full h-full object-contain" alt="Navigation menu">
                 </button>
                 <button type="button" id="toggle-pipeline-btn" onclick="togglePipeline()" class="w-10 h-10 flex items-center justify-center transition-all duration-200 hover:scale-105 cursor-pointer" title="Pipeline breakdown" aria-label="Toggle pipeline breakdown">
                     <img src="/ui/assets/brain_btn.png" class="w-full h-full object-contain" alt="Pipeline breakdown">
@@ -142,7 +142,7 @@
                     </div>
                     <div id="new-document-evidence" class="hidden space-y-2"></div>
                     <p id="selected-document-label" class="hidden"></p>
-                    <h2 id="corpus-heading" class="hidden">Ask the library</h2>
+                    <h2 id="corpus-heading" class="hidden">Ask Archipelago F2</h2>
 
                 </section>
 
@@ -183,6 +183,16 @@
                             </div>
                             <i class="fa-solid fa-arrow-up-right-from-square text-[10px] text-gray-500 group-hover:text-white transition-colors"></i>
                         </a>
+                        <a href="https://github.com/prataykarali/Archipelago-F2-" target="_blank" rel="noopener noreferrer" class="p-3 rounded-xl bg-slate-800/60 border border-slate-700/60 hover:border-accentPurple/50 hover:bg-slate-800 text-gray-200 flex items-center justify-between transition-all group">
+                            <div class="flex items-center gap-2.5">
+                                <i class="fa-brands fa-github text-base text-violet-300 w-5 text-center" aria-hidden="true"></i>
+                                <div>
+                                    <p class="font-bold text-xs text-white group-hover:text-violet-200">Public F2 Repository</p>
+                                    <p class="text-[10px] text-gray-400">Code, corpus &amp; eval scripts</p>
+                                </div>
+                            </div>
+                            <i class="fa-solid fa-arrow-up-right-from-square text-[10px] text-gray-500 group-hover:text-white transition-colors"></i>
+                        </a>
                     </div>
                 </div>
 
@@ -199,7 +209,7 @@
             <main id="chat-main" class="flex-1 flex flex-col min-w-0 bg-black/10 relative">
 
                 <!-- Edge slider toggles -->
-                <button type="button" id="edge-toggle-left" class="edge-toggle edge-toggle-left" onclick="toggleLeftSidebar()" title="Open library menu" aria-label="Toggle left panel">
+                <button type="button" id="edge-toggle-left" class="edge-toggle edge-toggle-left" onclick="toggleLeftSidebar()" title="Open menu" aria-label="Toggle left panel">
                     <i class="fa-solid fa-chevron-right text-sm" id="edge-toggle-left-icon"></i>
                 </button>
                 <button type="button" id="edge-toggle-right" class="edge-toggle edge-toggle-right" onclick="togglePipeline()" title="Open pipeline" aria-label="Toggle right panel">
@@ -268,8 +278,8 @@
 
 <!-- JS Logic -->
     <script type="module" src="/js/index.js?v=sigir2027_r8"></script>
-    <script defer src="/js/f2_inspector_bridge.js?v=sigir2027_r8"></script>
-    <script defer src="/js/f2_chat_bridge.js?v=sigir2027_r10"></script>
+    <script defer src="/js/f2_inspector_bridge.js?v=sigir2027_r11"></script>
+    <script defer src="/js/f2_chat_bridge.js?v=sigir2027_r11"></script>
     <script defer src="/js/f2_personalized_quiz.js?v=sigir2027_r8"></script>
 </body>
 </html>
