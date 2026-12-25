@@ -23,6 +23,11 @@ LOGGER = logging.getLogger(__name__)
 MANAGER_ROLES = frozenset({"librarian", "administrator"})
 MONITOR_ROLES = frozenset({"faculty", "librarian", "administrator"})
 CURRENT_EXPORT_FORMAT = "bibliometric83.v2"
+COMPACT_EXPORT_FORMAT = "bibliometric30.v1"
+EXPORT_FORMATS = {
+    "standard": CURRENT_EXPORT_FORMAT,
+    "compact": COMPACT_EXPORT_FORMAT,
+}
 ALLOWED_SEARCH_ROLES = frozenset({"student", "faculty", "librarian", "administrator"})
 PUBLIC_RESEARCH_PATHS = frozenset(
     {
@@ -329,7 +334,7 @@ def register(app: Flask, _ctx: AppContext) -> None:
         from archipelago.scholarly.intelligence.inventory_enrichment import hydrate_run
 
         mode = (request.args.get("mode") or "standard").strip().lower()
-        if mode != "standard":
+        if mode not in EXPORT_FORMATS:
             return jsonify({"error": "invalid_export_mode"}), 400
         workbook.safe_cell = _safe_workbook_cell
         try:
@@ -354,8 +359,7 @@ def register(app: Flask, _ctx: AppContext) -> None:
             as_attachment=True,
             download_name=safe_name,
         )
-        if mode == "standard":
-            response.headers["X-Archipelago-Export-Schema"] = CURRENT_EXPORT_FORMAT
+        response.headers["X-Archipelago-Export-Schema"] = EXPORT_FORMATS[mode]
         response.headers["X-Archipelago-Inventories-Advanced"] = str(advanced)
         response.headers["Cache-Control"] = "private, no-store, no-cache, must-revalidate"
         response.headers["Pragma"] = "no-cache"

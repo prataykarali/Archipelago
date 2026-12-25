@@ -58,8 +58,34 @@ _EGRESS_PII_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\b(?:\+?\d{1,3}[\s.-]?)?(?:\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4})\b"), "[REDACTED_PHONE]"),
 )
 TRANSIENT_HTTP_CODES = frozenset({429, 502, 503, 504})
+MODEL_FAILOVER_HTTP_CODES = frozenset({404, 410, 429, 500, 502, 503, 504})
+ACCOUNT_AUTH_BILLING_HTTP_CODES = frozenset({401, 402})
 PERMANENT_BILLING_HTTP_CODES = frozenset({401, 402, 403})
 BILLING_CIRCUIT_COOLDOWN_SECONDS = 300.0
+MODEL_RETIRED_COOLDOWN_SECONDS = 3600.0
+MODEL_TRANSIENT_COOLDOWN_SECONDS = 120.0
+MAX_MODEL_ATTEMPTS_PER_REQUEST = 4
+_MODEL_COOLDOWN_LOCK = threading.Lock()
+_MODEL_COOLDOWNS: dict[tuple[str, str], float] = {}
+
+
+def _mark_model_cooldown(provider: str, model: str, seconds: float) -> None:
+    """Record a temporary cooldown for a failing/retired model without disabling the provider."""
+    with _MODEL_COOLDOWN_LOCK:
+        _MODEL_COOLDOWNS[(provider, model)] = time.monotonic() + seconds
+
+
+def _is_model_cooled(provider: str, model: str) -> bool:
+    """Return True if ``model`` is currently in its cooldown window."""
+    key = (provider, model)
+    with _MODEL_COOLDOWN_LOCK:
+        until = _MODEL_COOLDOWNS.get(key)
+        if until is None:
+            return False
+        if time.monotonic() >= until:
+            _MODEL_COOLDOWNS.pop(key, None)
+            return False
+        return True
 
 
 def scrub_egress_text(value: str, *, strip_injection: bool = True) -> str:
@@ -142,9 +168,11 @@ def get_circuit_states() -> dict[str, dict[str, object]]:
 
 
 def reset_circuit_breakers() -> None:
-    """Reset provider circuit breakers (used in test isolation)."""
+    """Reset provider circuit breakers and model cooldowns (used in test isolation)."""
     for br in _CIRCUITS.values():
         br.record_success()
+    with _MODEL_COOLDOWN_LOCK:
+        _MODEL_COOLDOWNS.clear()
 
 
 def last_stream_outcome() -> dict[str, object] | None:
@@ -238,16 +266,58 @@ XKIRO_DEFAULT_BASE_URL = "https://api.xkiro.com/v1"
 XKIRO_DEFAULT_MODEL = "cohere/command-a"
 NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1"
 NVIDIA_DEFAULT_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b"
-# Must differ from NVIDIA_DEFAULT_MODEL or the retired-model retry below can never fire.
-# Different vendor family on purpose. Verified against POST /v1/chat/completions on
-# 2026-12-12 (HTTP 200). NOTE: the gemma ids are listed by GET /v1/models but answer 404
-# on chat/completions, so a listing check is NOT sufficient proof that a model can serve.
-NVIDIA_ACTIVE_FALLBACK_MODEL = "mistralai/mistral-large-4-1t-a52b"
+# Verified HTTP 200 against POST /v1/chat/completions on 2026-12-25.
+# Replaces retired mistralai/mistral-large-4-1t-a52b (HTTP 410 EOL 2026-12-15).
+NVIDIA_ACTIVE_FALLBACK_MODEL = "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
 
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 OPENROUTER_DEFAULT_MODEL = "qwen/qwen-2.5-72b-instruct"
 HF_INFERENCE_BASE_URL = "https://router.huggingface.co/v1"
 HF_INFERENCE_DEFAULT_MODEL = "Qwen/Qwen2.5-72B-Instruct"
+
+# Ordered live-verified model pools per provider.
+PROVIDER_FALLBACK_MODELS: dict[str, tuple[str, ...]] = {
+    "xkiro": (
+        "cohere/command-a",
+        "cohere/command-r-plus-08-2024",
+        "cohere/command-r-08-2024",
+        "cohere/command-r7b-12-2024",
+        "cohere/aya-expanse-32b",
+        "cohere/command-a-vision",
+        "qwen/qwen3.8-max:free",
+        "qwen/qwen3.8-omni-flash:free",
+        "qwen/qwen3.7-max:free",
+        "qwen/qwen3.7-plus:free",
+        "qwen/qwen3.7-flash:free",
+        "qwen/qwen3-max:free",
+        "qwen/qwen3-coder-plus:free",
+        "qwen/qwen3.5-397b-a17b:free",
+        "qwen/qwen3.6-plus:free",
+        "sensenova/sensenova-6.8-flash-lite",
+        "cohere/tiny-aya-global",
+        "cohere/tiny-aya-earth",
+        "cohere/tiny-aya-fire",
+        "cohere/tiny-aya-water",
+    ),
+    "nvidia": (
+        "nvidia/nemotron-3.5-lightning-30b-a3b",
+        "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+        "nvidia/nemotron-3.5-super-vl-120b-a12b",
+        "poolside/laguna-xs-2.1",
+    ),
+    "openrouter": (
+        "qwen/qwen-2.5-72b-instruct",
+        "meta-llama/llama-3.3-70b-instruct",
+        "mistralai/mistral-small-3.1-24b-instruct",
+        "google/gemma-3-27b-it",
+    ),
+    "huggingface": (
+        "Qwen/Qwen2.5-72B-Instruct",
+        "meta-llama/Llama-3.3-70B-Instruct",
+        "Qwen/Qwen2.5-32B-Instruct",
+        "mistralai/Mistral-Small-24B-Instruct-2501",
+    ),
+}
 
 # Fallback chain: xkiro (primary) -> nvidia -> openrouter -> huggingface router (HF_TOKEN)
 PROVIDER_ORDER = ("xkiro", "nvidia", "openrouter", "huggingface")
@@ -347,32 +417,63 @@ def _build_config(provider: str) -> ProviderConfig | None:
     }
 
 
+def candidate_models_for(config: ProviderConfig) -> list[str]:
+    """Return deduplicated models to try for ``config``, skipping cooled-down entries."""
+    provider = config["provider"]
+    raw_order = (config["model"], *PROVIDER_FALLBACK_MODELS.get(provider, ()))
+    unique = list(dict.fromkeys(m.strip() for m in raw_order if m and m.strip()))
+    fresh = [m for m in unique if not _is_model_cooled(provider, m)]
+    ordered = fresh if fresh else unique
+    return ordered[:MAX_MODEL_ATTEMPTS_PER_REQUEST]
+
+
+def _extra_model_params(provider: str, model: str) -> dict[str, object]:
+    """Provider/model-specific request options (avoid reasoning_effort on non-nvidia ids)."""
+    if provider == "nvidia" and model.startswith("nvidia/"):
+        return {"reasoning_effort": "none"}
+    return {}
+
+
+def provider_chain() -> list[ProviderConfig]:
+    """Return all configured providers in fallback order (respecting ``ARCHIPELAGO_LLM_PROVIDER``)."""
+    pinned = os.environ.get("ARCHIPELAGO_LLM_PROVIDER", "").strip().lower()
+    if pinned and pinned not in PROVIDER_KEY_ENV:
+        return []
+    chain: list[ProviderConfig] = []
+    for name in (pinned,) if pinned else PROVIDER_ORDER:
+        config = _build_config(name)
+        if config is not None:
+            chain.append(config)
+    return chain
+
+
 def complete(config: ProviderConfig, text: str) -> str:
-    """Blocking single completion with PII scrubbing, evidence fencing, retry, and circuit breaker."""
+    """Blocking single completion with PII scrubbing, evidence fencing, multi-model failover, and circuit breaker."""
     provider = config["provider"]
     breaker = _CIRCUITS.setdefault(provider, ProviderCircuitBreaker())
     if not breaker.allow_request():
         raise RuntimeError(f"Circuit breaker OPEN for provider {provider}")
     safe_evidence = scrub_egress_text(text)
-    payload = {
-        "model": config["model"],
-        "temperature": REPLY_TEMPERATURE,
-        "max_tokens": REPLY_MAX_TOKENS,
-        **({"reasoning_effort": "none"} if provider == "nvidia" else {}),
-        "messages": [
-            {"role": "system", "content": REPLY_SYSTEM_PROMPT},
-            {
-                "role": "user",
-                "content": json.dumps(
-                    {
-                        "retrieved_evidence": f"<retrieved_evidence>\n{safe_evidence}\n</retrieved_evidence>",
-                    }
-                ),
-            },
-        ],
-    }
+    models_to_try = candidate_models_for(config)
     last_exc: Exception | None = None
-    for attempt in range(2):
+    for idx, model in enumerate(models_to_try):
+        payload: dict[str, object] = {
+            "model": model,
+            "temperature": REPLY_TEMPERATURE,
+            "max_tokens": REPLY_MAX_TOKENS,
+            **_extra_model_params(provider, model),
+            "messages": [
+                {"role": "system", "content": REPLY_SYSTEM_PROMPT},
+                {
+                    "role": "user",
+                    "content": json.dumps(
+                        {
+                            "retrieved_evidence": f"<retrieved_evidence>\n{safe_evidence}\n</retrieved_evidence>",
+                        }
+                    ),
+                },
+            ],
+        }
         _pace_provider_call()
         try:
             response = requests.post(
@@ -384,18 +485,45 @@ def complete(config: ProviderConfig, text: str) -> str:
                 json=payload,
                 timeout=COMPLETE_TIMEOUT_SECONDS,
             )
-            if response.status_code in TRANSIENT_HTTP_CODES and attempt == 0:
-                time.sleep(0.15)
-                continue
+            status_code = response.status_code
+            if status_code in ACCOUNT_AUTH_BILLING_HTTP_CODES:
+                breaker.trip_open(BILLING_CIRCUIT_COOLDOWN_SECONDS)
+                response.raise_for_status()
+            if status_code == 403:
+                if idx < len(models_to_try) - 1:
+                    _mark_model_cooldown(provider, model, MODEL_RETIRED_COOLDOWN_SECONDS)
+                    _record_provider_error(provider, model, "http_403", status_code=403)
+                    last_exc = RuntimeError(f"HTTP 403 for model {model}")
+                    continue
+                breaker.trip_open(BILLING_CIRCUIT_COOLDOWN_SECONDS)
+                response.raise_for_status()
+            if status_code in MODEL_FAILOVER_HTTP_CODES:
+                cooldown = (
+                    MODEL_RETIRED_COOLDOWN_SECONDS
+                    if status_code in PROVIDER_MODEL_RETIRED_STATUS_CODES
+                    else MODEL_TRANSIENT_COOLDOWN_SECONDS
+                )
+                _mark_model_cooldown(provider, model, cooldown)
+                _record_provider_error(provider, model, f"http_{status_code}", status_code=status_code)
+                if idx < len(models_to_try) - 1:
+                    last_exc = RuntimeError(f"HTTP {status_code} for model {model}")
+                    continue
+                response.raise_for_status()
             response.raise_for_status()
-            breaker.record_success()
             msg = response.json()["choices"][0]["message"]
-            return str(msg.get("content") or msg.get("reasoning_content") or "").strip()
+            content = str(msg.get("content") or msg.get("reasoning_content") or "").strip()
+            if content:
+                breaker.record_success()
+                return content
+            _mark_model_cooldown(provider, model, MODEL_TRANSIENT_COOLDOWN_SECONDS)
+            last_exc = RuntimeError(f"Empty completion from model {model}")
         except Exception as exc:
             last_exc = exc
-            if attempt == 0 and isinstance(exc, requests.RequestException):
-                time.sleep(0.15)
-                continue
+            if isinstance(exc, requests.RequestException):
+                _mark_model_cooldown(provider, model, MODEL_TRANSIENT_COOLDOWN_SECONDS)
+                _record_provider_error(provider, model, type(exc).__name__)
+                if idx < len(models_to_try) - 1:
+                    continue
             breaker.record_failure()
             raise
     if last_exc is not None:
@@ -482,10 +610,6 @@ def stream_completion(
             "latency_ms": 0.0,
         }
         return
-    timeout_pair = (
-        min(STREAM_CONNECT_TIMEOUT_SECONDS, max(1.0, rem_init)),
-        min(STREAM_FIRST_TOKEN_TIMEOUT_SECONDS, max(1.0, rem_init)),
-    )
     yielded_any = False
     saw_done = False
     timed_out_pre_first_token = False
@@ -511,10 +635,6 @@ def stream_completion(
                 "latency_ms": round((time.perf_counter() - t_start) * 1000, 1),
             }
             return
-        timeout_pair = (
-            min(STREAM_CONNECT_TIMEOUT_SECONDS, max(1.0, rem_post_pace)),
-            min(STREAM_FIRST_TOKEN_TIMEOUT_SECONDS, max(1.0, rem_post_pace)),
-        )
         system_prompt = "\n\n".join(
             part
             for part in (
@@ -535,91 +655,151 @@ def stream_completion(
                 "previous_answer": safe_prev,
             }
         )
-        resp = requests.post(
-            f"{config['base_url'].rstrip('/')}/chat/completions",
-            headers={
-                "Authorization": f"Bearer {config['key']}",
-                "Content-Type": "application/json",
-            },
-            json={
-                "model": active_model,
-                "temperature": REPLY_TEMPERATURE,
-                "max_tokens": (
-                    EXPANDED_REPLY_MAX_TOKENS if reply_detail == "expanded" else REPLY_MAX_TOKENS
-                ),
-                "stream": True,
-                **({"reasoning_effort": "none"} if config["provider"] == "nvidia" else {}),
-                "messages": [
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": user_payload},
-                ],
-            },
-            stream=True,
-            timeout=timeout_pair,
-        )
-        if (
-            resp.status_code in PROVIDER_MODEL_RETIRED_STATUS_CODES
-            and config["provider"] == "nvidia"
-            and active_model != NVIDIA_ACTIVE_FALLBACK_MODEL
-        ):
-            resp.close()
-            rem_retry = min(ft_deadline, tot_deadline) - time.perf_counter()
-            if rem_retry <= 0.5:
+        models_to_try = candidate_models_for(config)
+        resp = None
+        for idx, candidate_model in enumerate(models_to_try):
+            active_model = candidate_model
+            rem_attempt = min(ft_deadline, tot_deadline) - time.perf_counter()
+            if rem_attempt <= 0.5:
+                latency_ms = (time.perf_counter() - t_start) * 1000
                 _record_provider_error(
-                    config["provider"],
-                    active_model,
-                    "first_token_timeout",
-                    status_code=resp.status_code,
-                    latency_ms=(time.perf_counter() - t_start) * 1000,
+                    config["provider"], active_model, "first_token_timeout", latency_ms=latency_ms
                 )
-                return
-            retry_timeout = (
-                min(STREAM_CONNECT_TIMEOUT_SECONDS, max(1.0, rem_retry)),
-                min(STREAM_FIRST_TOKEN_TIMEOUT_SECONDS, max(1.0, rem_retry)),
-            )
-            active_model = NVIDIA_ACTIVE_FALLBACK_MODEL
-            resp = requests.post(
-                f"{config['base_url'].rstrip('/')}/chat/completions",
-                headers={
-                    "Authorization": f"Bearer {config['key']}",
-                    "Content-Type": "application/json",
-                },
-                json={
+                _last_error_local.outcome = {
+                    "provider": config["provider"],
                     "model": active_model,
-                    "temperature": REPLY_TEMPERATURE,
-                    "max_tokens": (
-                        EXPANDED_REPLY_MAX_TOKENS if reply_detail == "expanded" else REPLY_MAX_TOKENS
-                    ),
-                    "stream": True,
-                    "messages": [
-                        {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": user_payload},
-                    ],
-                },
-                stream=True,
-                timeout=retry_timeout,
+                    "status": "first_token_timeout",
+                    "finish_reason": None,
+                    "saw_done": False,
+                    "yielded_any": False,
+                    "latency_ms": round(latency_ms, 1),
+                }
+                return
+            attempt_timeout = (
+                min(STREAM_CONNECT_TIMEOUT_SECONDS, max(1.0, rem_attempt)),
+                min(STREAM_FIRST_TOKEN_TIMEOUT_SECONDS, max(1.0, rem_attempt)),
             )
-        if resp.status_code != 200:
-            if resp.status_code in PERMANENT_BILLING_HTTP_CODES:
+            try:
+                resp = requests.post(
+                    f"{config['base_url'].rstrip('/')}/chat/completions",
+                    headers={
+                        "Authorization": f"Bearer {config['key']}",
+                        "Content-Type": "application/json",
+                    },
+                    json={
+                        "model": active_model,
+                        "temperature": REPLY_TEMPERATURE,
+                        "max_tokens": (
+                            EXPANDED_REPLY_MAX_TOKENS
+                            if reply_detail == "expanded"
+                            else REPLY_MAX_TOKENS
+                        ),
+                        "stream": True,
+                        **_extra_model_params(config["provider"], active_model),
+                        "messages": [
+                            {"role": "system", "content": system_prompt},
+                            {"role": "user", "content": user_payload},
+                        ],
+                    },
+                    stream=True,
+                    timeout=attempt_timeout,
+                )
+            except (requests.Timeout, requests.RequestException) as exc:
+                _mark_model_cooldown(config["provider"], active_model, MODEL_TRANSIENT_COOLDOWN_SECONDS)
+                latency_ms = (time.perf_counter() - t_start) * 1000
+                err_kind = "timeout" if isinstance(exc, requests.Timeout) else type(exc).__name__
+                _record_provider_error(config["provider"], active_model, err_kind, latency_ms=latency_ms)
+                _last_error_local.outcome = {
+                    "provider": config["provider"],
+                    "model": active_model,
+                    "status": err_kind,
+                    "finish_reason": None,
+                    "saw_done": False,
+                    "yielded_any": False,
+                    "latency_ms": round(latency_ms, 1),
+                }
+                if idx < len(models_to_try) - 1 and (min(ft_deadline, tot_deadline) - time.perf_counter()) > 0.5:
+                    continue
+                return
+            if resp.status_code == 200:
+                break
+            status_code = resp.status_code
+            resp.close()
+            resp = None
+            if status_code in ACCOUNT_AUTH_BILLING_HTTP_CODES:
                 breaker.trip_open(BILLING_CIRCUIT_COOLDOWN_SECONDS)
+                latency_ms = (time.perf_counter() - t_start) * 1000
+                _record_provider_error(
+                    config["provider"], active_model, f"http_{status_code}", status_code=status_code, latency_ms=latency_ms
+                )
+                _last_error_local.outcome = {
+                    "provider": config["provider"],
+                    "model": active_model,
+                    "status": f"http_{status_code}",
+                    "finish_reason": None,
+                    "saw_done": False,
+                    "yielded_any": False,
+                    "latency_ms": round(latency_ms, 1),
+                }
+                return
+            if status_code == 403:
+                if idx < len(models_to_try) - 1 and (min(ft_deadline, tot_deadline) - time.perf_counter()) > 0.5:
+                    _mark_model_cooldown(config["provider"], active_model, MODEL_RETIRED_COOLDOWN_SECONDS)
+                    _record_provider_error(config["provider"], active_model, "http_403", status_code=403)
+                    continue
+                breaker.trip_open(BILLING_CIRCUIT_COOLDOWN_SECONDS)
+                latency_ms = (time.perf_counter() - t_start) * 1000
+                _record_provider_error(
+                    config["provider"], active_model, "http_403", status_code=403, latency_ms=latency_ms
+                )
+                _last_error_local.outcome = {
+                    "provider": config["provider"],
+                    "model": active_model,
+                    "status": "http_403",
+                    "finish_reason": None,
+                    "saw_done": False,
+                    "yielded_any": False,
+                    "latency_ms": round(latency_ms, 1),
+                }
+                return
+            if status_code in MODEL_FAILOVER_HTTP_CODES:
+                cooldown = (
+                    MODEL_RETIRED_COOLDOWN_SECONDS
+                    if status_code in PROVIDER_MODEL_RETIRED_STATUS_CODES
+                    else MODEL_TRANSIENT_COOLDOWN_SECONDS
+                )
+                _mark_model_cooldown(config["provider"], active_model, cooldown)
+                latency_ms = (time.perf_counter() - t_start) * 1000
+                _record_provider_error(
+                    config["provider"], active_model, f"http_{status_code}", status_code=status_code, latency_ms=latency_ms
+                )
+                _last_error_local.outcome = {
+                    "provider": config["provider"],
+                    "model": active_model,
+                    "status": f"http_{status_code}",
+                    "finish_reason": None,
+                    "saw_done": False,
+                    "yielded_any": False,
+                    "latency_ms": round(latency_ms, 1),
+                }
+                if idx < len(models_to_try) - 1 and (min(ft_deadline, tot_deadline) - time.perf_counter()) > 0.5:
+                    continue
+                return
             latency_ms = (time.perf_counter() - t_start) * 1000
             _record_provider_error(
-                config["provider"],
-                active_model,
-                f"http_{resp.status_code}",
-                status_code=resp.status_code,
-                latency_ms=latency_ms,
+                config["provider"], active_model, f"http_{status_code}", status_code=status_code, latency_ms=latency_ms
             )
             _last_error_local.outcome = {
                 "provider": config["provider"],
                 "model": active_model,
-                "status": f"http_{resp.status_code}",
+                "status": f"http_{status_code}",
                 "finish_reason": None,
                 "saw_done": False,
                 "yielded_any": False,
                 "latency_ms": round(latency_ms, 1),
             }
-            resp.close()
+            return
+        if resp is None:
             return
 
         # Tighten underlying socket timeout immediately after headers arrive so a
@@ -836,33 +1016,33 @@ def fallback_config(current: ProviderConfig) -> ProviderConfig | None:
 def maybe_polish(
     text: str, route: str, link_lines: list[str] | None = None
 ) -> tuple[str, dict[str, str] | None]:
-    """Ask the provider to phrase the grounded draft, with one failover attempt.
+    """Ask configured providers (walking full fallback chain) to phrase the grounded draft.
 
     Keeps the draft if providers are unavailable or drop the page citation.
     """
     if route not in POLISH_ROUTES:
         return text, None
-    config = provider_config()
-    if config is None:
+    chain = provider_chain()
+    if not chain:
         return text, None
     if link_lines is None:
         from .constants import CITATION_LINE_PREFIXES
 
         link_lines = [line for line in text.splitlines() if line.startswith(CITATION_LINE_PREFIXES)]
-    used_config = config
+    used_config = chain[0]
     polished = ""
-    try:
-        polished = complete(config, text)
-    except Exception as exc:
-        logger.warning("[LLM_PROVIDER] primary polish failed (%s); trying fallback", type(exc).__name__)
-    if not polished:
-        fb = fallback_config(config)
-        if fb is not None:
-            try:
-                polished = complete(fb, text)
-                used_config = fb
-            except Exception as exc:
-                logger.warning("[LLM_PROVIDER] fallback polish failed (%s)", type(exc).__name__)
+    for candidate in chain:
+        try:
+            polished = complete(candidate, text)
+            if polished:
+                used_config = candidate
+                break
+        except Exception as exc:
+            logger.warning(
+                "[LLM_PROVIDER] polish failed for %s (%s); trying next provider",
+                candidate["provider"],
+                type(exc).__name__,
+            )
     if not polished:
         return text, None
     if link_lines:

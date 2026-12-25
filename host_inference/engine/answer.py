@@ -50,9 +50,9 @@ from .llm import (
     PRE_FIRST_TOKEN_BUDGET_SECONDS,
     STREAM_FIRST_TOKEN_TIMEOUT_SECONDS,
     STREAM_TOTAL_DEADLINE_SECONDS,
-    fallback_config,
     last_provider_error,
     last_stream_outcome,
+    provider_chain,
     provider_config,
     stream_completion,
 )
@@ -974,9 +974,7 @@ class Engine:
         selected = first_token = stream = None
         # Restored: the salvage deleted this but line 939 uses it (NameError on every request).
         wait_started = time.perf_counter()
-        candidates = [
-            c for c in ((config, fallback_config(config)) if config else ()) if c is not None
-        ]
+        candidates = provider_chain() if config else []
         for idx, candidate in enumerate(candidates):
             now = time.perf_counter()
             rem_total = max(0.0, deadline - now)

@@ -160,12 +160,16 @@ def _metric(value: Any, missing_reason: str = NA) -> Any:
 
 
 def build_workbook(run: dict[str, Any], mode: str = "standard") -> BytesIO:
-    """Build the stable 83-metric public export or the internal advanced audit workbook."""
+    """Build the 83-metric export, compact 30-metric export, or internal audit workbook."""
     normalized_mode = (mode or "standard").strip().casefold()
     if normalized_mode == "standard":
         from .workbook_rankable import build_rankable_workbook
 
         return build_rankable_workbook(run)
+    if normalized_mode == "compact":
+        from .workbook_compact import build_compact_workbook
+
+        return build_compact_workbook(run)
     if normalized_mode != "advanced":
         raise ValueError("invalid_export_mode")
     return _build_advanced_workbook(run)

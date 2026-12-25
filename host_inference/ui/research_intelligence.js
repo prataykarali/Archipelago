@@ -241,12 +241,23 @@ function renderRun(run, dossier = null, dossierError = null, prepareExport = fal
   s5('retrieved-at').textContent = `Retrieved ${run.retrieved_at} · ${paperRows.length} source-linked papers · Provider retrieval order is preserved.`;
   s5('provider-status').textContent = (run.sources || []).map(source => `${source.source}: ${source.status} (${source.record_count})`).join(' · ') + (dossierError ? ' · Detailed bibliometrics are temporarily unavailable; saved paper records are shown.' : '');
   const excelLink = s5('excel-link');
+  const excelCompactLink = s5('excel-compact-link');
   if (excelLink && effectiveRunId && typeof bindResearchExcelButton === 'function') {
     bindResearchExcelButton(
       excelLink,
       `/api/research/intelligence/runs/${encodeURIComponent(effectiveRunId)}/xlsx?mode=standard`,
-      `archipelago-research-${effectiveRunId.slice(0, 8)}-bibliometrics.xlsx`,
-      s5('provider-status')
+      `archipelago-research-${effectiveRunId.slice(0, 8)}-full-83.xlsx`,
+      s5('provider-status'),
+      'bibliometric83.v2'
+    );
+  }
+  if (excelCompactLink && effectiveRunId && typeof bindResearchExcelButton === 'function') {
+    bindResearchExcelButton(
+      excelCompactLink,
+      `/api/research/intelligence/runs/${encodeURIComponent(effectiveRunId)}/xlsx?mode=compact`,
+      `archipelago-research-${effectiveRunId.slice(0, 8)}-compact-30.xlsx`,
+      s5('provider-status'),
+      'bibliometric30.v1'
     );
   }
   const list = s5('paper-results');

@@ -441,3 +441,155 @@ def test_advance_identity_recovery_calls_bulk_upsert_with_valid_signature(monkey
     assert url == "https://example.supabase.co"
     assert table == inventory_enrichment.CACHE_TABLE
     assert len(rows) == 2
+
+
+@pytest.mark.unit
+def test_compact_workbook_matches_bibliometric30_spec_and_route() -> None:
+    from archipelago.scholarly.intelligence import workbook
+
+    run = _sample_run()
+    buf = workbook.build_workbook(run, mode="compact")
+    wb = openpyxl.load_workbook(BytesIO(buf.getvalue()))
+    assert wb.sheetnames == ["AUTHORS", "PUBLICATIONS", "PAPERS"]
+
+    expected_headers = {
+        "AUTHORS": (
+            "Author ID", "Author Name", "ORCID", "Identity Confidence",
+            "Profile Completeness", "Ranking Eligibility", "h-index", "i10-index",
+            "Total citations", "Total publications", "Citations (1 year)",
+            "Citations (3 years)", "Citations (5 years)", "Mean citations",
+            "Citation velocity", "Citation acceleration",
+        ),
+        "PUBLICATIONS": (
+            "Venue ID", "Venue Name", "Venue Category", "Metric Scope",
+            "h-index", "i10-index", "i100-index", "Total citations",
+            "Total publications", "Mean citations per paper",
+            "Two-year mean citedness", "Cited publication percentage",
+        ),
+        "PAPERS": (
+            "Paper ID", "Paper Title", "Authors", "Author IDs", "Venue",
+            "Venue Category", "Venue ID", "Year", "First Public Date",
+            "Citation Snapshot Date", "Affiliation Metadata", "DOI",
+            "Provider URL", "Repository / OA URL", "Date Precision",
+            "Total citation count", "Influential citation count",
+            "Reference count", "Citations (1 year)", "Citations (3 years)",
+            "Citations (5 years)", "Citations per year", "Citation velocity",
+            "Citation acceleration", "Author count", "Institution count",
+            "Collaborating country count",
+        ),
+    }
+    expected_highlights = {
+        "AUTHORS": ["G", "H", "I", "O"],
+        "PUBLICATIONS": ["E", "F", "G", "H", "K", "L"],
+        "PAPERS": ["P", "V", "W"],
+    }
+    for name, exp_hdr in expected_headers.items():
+        ws = wb[name]
+        assert tuple(c.value for c in ws[1]) == exp_hdr
+        assert ws.freeze_panes == "C2"
+        assert ws.views.sheetView[0].showGridLines is False
+        hl = [c.column_letter for c in ws[1] if c.fill and str(c.fill.fgColor.rgb).endswith("0E5E5E")]
+        assert hl == expected_highlights[name]
+        metric_hdr_comments = [c for c in ws[1] if c.comment and c.comment.author == "Archipelago schema"]
+        assert len(metric_hdr_comments) > 0
+
+    # Unresolved author row leaves missing metric cells blank (None) with ranking gate comment.
+    ws_a = wb["AUTHORS"]
+    assert ws_a.cell(2, 7).value == 6  # Resolved Ben Garlick h-index
+    unresolved_row = next(r for r in range(2, ws_a.max_row + 1) if ws_a.cell(r, 2).value == "Lorna Collins")
+    assert ws_a.cell(unresolved_row, 3).value is None
+    assert ws_a.cell(unresolved_row, 6).comment is not None
+    assert ws_a.cell(unresolved_row, 6).comment.author == "Archipelago ranking gate"
+    assert ws_a.cell(unresolved_row, 7).value is None
+    assert ws_a.cell(unresolved_row, 7).comment is not None
+    assert ws_a.cell(unresolved_row, 7).comment.author == "Archipelago availability"
+
+    # Preprint venue row leaves metric cells blank (None).
+    ws_v = wb["PUBLICATIONS"]
+    preprint_row = next(r for r in range(2, ws_v.max_row + 1) if ws_v.cell(r, 3).value == "Preprint repository")
+    assert all(ws_v.cell(preprint_row, c).value is None for c in range(5, 13))
+
+    # PAPERS links on L, M, N and formula neutralization on preprint title.
+    ws_p = wb["PAPERS"]
+    assert ws_p.cell(2, 12).hyperlink is not None
+    assert ws_p.cell(2, 13).hyperlink is not None
+    assert ws_p.cell(2, 14).hyperlink is not None
+    assert str(ws_p.cell(3, 2).value).startswith("'=")
+
+
+@pytest.mark.unit
+def test_compact_xlsx_route_sets_bibliometric30_header(monkeypatch: pytest.MonkeyPatch) -> None:
+    from flask import Flask
+    from hostapp.routes import research_intelligence as ri
+
+    class _FakeAuth:
+        def required(self) -> bool:
+            return False
+
+        def principal(self) -> tuple[dict[str, str], None]:
+            return ({"id": "00000000-0000-0000-0000-000000000000", "role": "student", "username": "u", "token": ""}, None)
+
+    class _FakeCtx:
+        auth = _FakeAuth()
+
+    app = Flask(__name__)
+    ri.register(app, _FakeCtx())  # type: ignore[arg-type]
+    monkeypatch.setattr(ri, "_run", lambda _run_id: _sample_run())
+    monkeypatch.setattr(
+        "archipelago.scholarly.intelligence.inventory_enrichment.hydrate_run",
+        lambda run: run,
+    )
+    client = app.test_client()
+    run_id = "11111111-1111-1111-1111-111111111111"
+    r_std = client.get(f"/api/research/intelligence/runs/{run_id}/xlsx?mode=standard")
+    assert r_std.status_code == 200
+    assert r_std.headers.get("X-Archipelago-Export-Schema") == "bibliometric83.v2"
+    r_cmp = client.get(f"/api/research/intelligence/runs/{run_id}/xlsx?mode=compact")
+    assert r_cmp.status_code == 200
+    assert r_cmp.headers.get("X-Archipelago-Export-Schema") == "bibliometric30.v1"
+    assert openpyxl.load_workbook(BytesIO(r_cmp.data))["AUTHORS"].max_column == 16
+    r_bad = client.get(f"/api/research/intelligence/runs/{run_id}/xlsx?mode=bogus")
+    assert r_bad.status_code == 400
+
+
+@pytest.mark.unit
+def test_s2_author_inventory_normalization_completeness_gate() -> None:
+    from archipelago.scholarly.intelligence.bibliometric_values import author_metrics
+    from archipelago.scholarly.intelligence.identity_recovery import _normalize_s2_author
+
+    complete_item = {
+        "authorId": "108574472",
+        "name": "B. Garlick",
+        "paperCount": 4,
+        "citationCount": 45,
+        "hIndex": 3,
+        "externalIds": {},
+        "affiliations": ["York St John University"],
+        "papers": [
+            {"paperId": "p1", "citationCount": 20, "year": 2020},
+            {"paperId": "p2", "citationCount": 15, "year": 2022},
+            {"paperId": "p3", "citationCount": 10, "year": 2024},
+            {"paperId": "p4", "citationCount": 0, "year": 2025},
+        ],
+    }
+    obs_complete = _normalize_s2_author(complete_item, "2026-12-25T00:00:00Z")
+    assert obs_complete["papers_checked"] is True
+    assert obs_complete["metrics"]["inventory_status"] == "COMPLETE"
+    m_complete = author_metrics(obs_complete, {"retrieved_at": "2026-12-25T00:00:00Z"})
+    assert m_complete["h-index"] == 3
+    assert m_complete["i10-index"] == 3
+    assert m_complete["g-index"] == 4
+    assert m_complete["e-index"] == pytest.approx(math.sqrt(36))
+    assert m_complete["Median citations"] == 12.5
+    assert m_complete["Career duration"] == 7
+    assert m_complete["Uncited paper percentage"] == pytest.approx(25.0)
+    assert m_complete["m-quotient"] == pytest.approx(3 / 7)
+    assert m_complete["h5-index"] == 2
+
+    truncated_item = {**complete_item, "paperCount": 20}
+    obs_trunc = _normalize_s2_author(truncated_item, "2026-12-25T00:00:00Z")
+    assert obs_trunc["papers_checked"] is True
+    assert "inventory_status" not in obs_trunc["metrics"]
+    m_trunc = author_metrics(obs_trunc, {"retrieved_at": "2026-12-25T00:00:00Z"})
+    assert m_trunc["h-index"] == 3
+    assert m_trunc["g-index"] is None

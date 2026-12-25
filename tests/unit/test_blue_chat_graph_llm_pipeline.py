@@ -260,3 +260,99 @@ def test_llm_circuit_breaker_trips_immediately_on_402(monkeypatch: pytest.Monkey
     err = llm.last_provider_error()
     assert err is not None and err["error_type"] == "circuit_open"
     llm.reset_circuit_breakers()
+
+
+def test_llm_verified_model_pools_exclude_eol_mistral() -> None:
+    assert len(llm.PROVIDER_FALLBACK_MODELS["xkiro"]) >= 15
+    assert len(llm.PROVIDER_FALLBACK_MODELS["nvidia"]) >= 3
+    assert "mistralai/mistral-large-4-1t-a52b" not in llm.PROVIDER_FALLBACK_MODELS["nvidia"]
+    assert llm.NVIDIA_ACTIVE_FALLBACK_MODEL != "mistralai/mistral-large-4-1t-a52b"
+    assert llm._extra_model_params("nvidia", "nvidia/nemotron-3.5-lightning-30b-a3b") == {"reasoning_effort": "none"}
+    assert llm._extra_model_params("nvidia", "poolside/laguna-xs-2.1") == {}
+
+
+def test_llm_stream_completion_fails_over_within_provider_on_410_and_429(monkeypatch: pytest.MonkeyPatch) -> None:
+    llm.reset_circuit_breakers()
+    tried_models: list[str] = []
+
+    class _FakeStreamResp:
+        def __init__(self, status_code: int, lines: list[bytes] | None = None) -> None:
+            self.status_code = status_code
+            self._lines = lines or []
+
+        def iter_content(self, chunk_size: int | None = None):
+            yield from self._lines
+
+        def close(self) -> None:
+            return None
+
+    def _fake_post(_url: str, *, json: dict, **_kwargs) -> _FakeStreamResp:
+        model = str(json["model"])
+        tried_models.append(model)
+        if len(tried_models) == 1:
+            return _FakeStreamResp(410)
+        if len(tried_models) == 2:
+            return _FakeStreamResp(429)
+        return _FakeStreamResp(
+            200,
+            [
+                b'data: {"choices":[{"delta":{"content":"Recovered"}}]}\n\n',
+                b'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\n',
+                b"data: [DONE]\n\n",
+            ],
+        )
+
+    monkeypatch.setattr(llm.requests, "post", _fake_post)
+    monkeypatch.setattr(llm, "_pace_provider_call", lambda deadline=None: None)
+    cfg: llm.ProviderConfig = {
+        "provider": "xkiro",
+        "base_url": "https://api.xkiro.com/v1",
+        "key": "test-key",
+        "model": "cohere/command-a",
+    }
+    chunks = list(llm.stream_completion(cfg, "evidence", "what is database"))
+    assert "".join(chunks) == "Recovered"
+    assert len(tried_models) == 3
+    assert tried_models[0] == "cohere/command-a"
+    # First two models should now be cooled down so next call skips them.
+    next_candidates = llm.candidate_models_for(cfg)
+    assert tried_models[0] not in next_candidates
+    assert tried_models[1] not in next_candidates
+    assert tried_models[2] == next_candidates[0]
+    llm.reset_circuit_breakers()
+
+
+def test_llm_complete_fails_over_on_503(monkeypatch: pytest.MonkeyPatch) -> None:
+    llm.reset_circuit_breakers()
+    tried_models: list[str] = []
+
+    class _FakeResp:
+        def __init__(self, status_code: int, content: str = "") -> None:
+            self.status_code = status_code
+            self._content = content
+
+        def raise_for_status(self) -> None:
+            if self.status_code >= 400:
+                raise RuntimeError(f"HTTP {self.status_code}")
+
+        def json(self) -> dict:
+            return {"choices": [{"message": {"content": self._content}}]}
+
+    def _fake_post(_url: str, *, json: dict, **_kwargs) -> _FakeResp:
+        tried_models.append(str(json["model"]))
+        if len(tried_models) == 1:
+            return _FakeResp(503)
+        return _FakeResp(200, "Polished via backup model.")
+
+    monkeypatch.setattr(llm.requests, "post", _fake_post)
+    monkeypatch.setattr(llm, "_pace_provider_call", lambda deadline=None: None)
+    cfg: llm.ProviderConfig = {
+        "provider": "nvidia",
+        "base_url": "https://integrate.api.nvidia.com/v1",
+        "key": "test-key",
+        "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+    }
+    assert llm.complete(cfg, "draft evidence") == "Polished via backup model."
+    assert len(tried_models) == 2
+    assert tried_models[0] != tried_models[1]
+    llm.reset_circuit_breakers()

@@ -22,14 +22,14 @@ KIND_AUTHOR_S2 = "author_s2_profile"
 
 OA_DOI_BATCH_SIZE = 25
 OA_ID_BATCH_SIZE = 50
-S2_AUTHOR_BATCH_SIZE = 100
+S2_AUTHOR_BATCH_SIZE = 40
 OA_TIMEOUT_SECONDS = 8
 S2_TIMEOUT_SECONDS = 12
 CACHE_READ_LIMIT = 200
 CACHE_TIMEOUT_SECONDS = 10
 OA_RATE_LIMIT_STATUS = 429
 OA_AUTH_ERROR_STATUSES = frozenset({401, 403})
-S2_AUTHOR_FIELDS = "authorId,name,url,affiliations,homepage,paperCount,citationCount,hIndex,externalIds"
+S2_AUTHOR_FIELDS = "authorId,name,url,affiliations,homepage,paperCount,citationCount,hIndex,externalIds,papers.paperId,papers.citationCount,papers.year"
 DEFAULT_MAILTO = "researcher@archipelago.local"
 RATE_LIMITED_STATUS = "rate_limited"
 BUDGET_EXHAUSTED_STATUS = "budget_exhausted"
@@ -183,8 +183,30 @@ def _normalize_s2_author(item: dict[str, Any], now: str) -> dict[str, Any]:
     aff_objs = [{"institution": name, "country_code": None, "years": []} for name in aff_names]
     ext = item.get("externalIds") or {}
     orcid = ext.get("ORCID") or None
+    works_inventory = [
+        {"id": str(p["paperId"]), "cited_by_count": int(p["citationCount"]), "publication_year": p.get("year")}
+        for p in (item.get("papers") or [])
+        if isinstance(p, dict)
+        and p.get("paperId")
+        and isinstance(p.get("citationCount"), int)
+        and not isinstance(p.get("citationCount"), bool)
+        and p["citationCount"] >= 0
+    ]
+    reported_count = item.get("paperCount")
+    is_complete = bool(works_inventory) and isinstance(reported_count, int) and len(works_inventory) >= reported_count
+    metrics: dict[str, Any] = {
+        "h_index": item.get("hIndex"),
+        "citation_count": item.get("citationCount"),
+        "publication_count": reported_count,
+        "definition": "Semantic Scholar indexed works and citations at retrieval time",
+        "author_id": aid,
+    }
+    if is_complete:
+        metrics["inventory_status"] = "COMPLETE"
+        metrics["works_inventory"] = works_inventory
     return {
         "status": "COMPLETE",
+        "papers_checked": True,
         "id": aid,
         "name": str(item.get("name") or "").strip() or aid,
         "orcid": orcid,
@@ -196,13 +218,7 @@ def _normalize_s2_author(item: dict[str, Any], now: str) -> dict[str, Any]:
         "retrieved_at": now,
         "affiliations": aff_objs,
         "current_affiliations": aff_objs[:2],
-        "metrics": {
-            "h_index": item.get("hIndex"),
-            "citation_count": item.get("citationCount"),
-            "publication_count": item.get("paperCount"),
-            "definition": "Semantic Scholar indexed works and citations at retrieval time",
-            "author_id": aid,
-        },
+        "metrics": metrics,
         "topics": [],
     }
 
@@ -353,7 +369,12 @@ def advance_identity_recovery(run: dict[str, Any], session: requests.Session | N
                     oa_status = "unavailable"
 
     cached_s2_authors = _read_cached_map(KIND_AUTHOR_S2, s2_aids, client)
-    pending_s2 = [s for s in s2_aids if s not in cached_s2_authors][:S2_AUTHOR_BATCH_SIZE]
+    pending_s2 = [
+        s
+        for s in s2_aids
+        if s not in cached_s2_authors
+        or (cached_s2_authors[s].get("status") == "COMPLETE" and not cached_s2_authors[s].get("papers_checked"))
+    ][:S2_AUTHOR_BATCH_SIZE]
     if pending_s2:
         allowed, _b = reserve_budget("semantic_scholar", cost=1, session=client)
         if not allowed:

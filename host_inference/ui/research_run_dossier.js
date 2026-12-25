@@ -376,12 +376,16 @@ function renderRunTopic(dossier, context) {
   
   const actions = dossierEl("topic-actions");
   const xlsx = context.run ? `/api/research/intelligence/runs/${encodeURIComponent(context.run)}/xlsx?mode=standard` : "/research/example/Archipelago_State_Space_Models_Rankable.xlsx";
-  const excelLink = dossierLink("Download Excel ↗", xlsx, "topic-action");
+  const xlsxCompact = context.run ? `/api/research/intelligence/runs/${encodeURIComponent(context.run)}/xlsx?mode=compact` : "";
+  const excelLink = dossierLink("Download Full Excel (83 metrics) ↗", xlsx, "topic-action");
+  const excelCompactLink = xlsxCompact ? dossierLink("Download Compact Excel (30 metrics) ↗", xlsxCompact, "topic-action secondary") : null;
   const papersUrl = context.run ? `/research/papers?run=${encodeURIComponent(context.run)}` : "/research";
   
   if (actions) {
     actions.replaceChildren();
-    actions.append(excelLink, dossierLink("Browse papers ↗", papersUrl, "topic-action secondary"));
+    actions.append(excelLink);
+    if (excelCompactLink) actions.append(excelCompactLink);
+    actions.append(dossierLink("Browse papers ↗", papersUrl, "topic-action secondary"));
     if (context.run) {
       actions.append(dossierLink("Ask chat about this topic ↗", `/chat?research_run_id=${encodeURIComponent(context.run)}`, "topic-action secondary"));
       const cancelBtn = document.createElement("button");
@@ -412,7 +416,10 @@ function renderRunTopic(dossier, context) {
   if (papersLink) papersLink.href = papersUrl;
 
   if (context.run && typeof bindResearchExcelButton === "function") {
-    bindResearchExcelButton(excelLink, xlsx, `archipelago-research-${context.run.slice(0, 8)}-bibliometrics.xlsx`, statusEl);
+    bindResearchExcelButton(excelLink, xlsx, `archipelago-research-${context.run.slice(0, 8)}-full-83.xlsx`, statusEl, "bibliometric83.v2");
+    if (excelCompactLink) {
+      bindResearchExcelButton(excelCompactLink, xlsxCompact, `archipelago-research-${context.run.slice(0, 8)}-compact-30.xlsx`, statusEl, "bibliometric30.v1");
+    }
   }
   
   const stats = dossierEl("topic-stats");

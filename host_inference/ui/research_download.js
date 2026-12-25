@@ -5,6 +5,7 @@ const boundResearchExcelConfigs = new WeakMap();
 const trackedExportControllers = new Set();
 const trackedExportUrls = new Set();
 const RESEARCH_EXPORT_SCHEMA = "bibliometric83.v2";
+const RESEARCH_EXPORT_SCHEMAS = new Set(["bibliometric83.v2", "bibliometric30.v1"]);
 const EXPORT_REVOKE_DELAY_MS = 10000;
 let activeExcelDownloadController = null;
 
@@ -79,7 +80,9 @@ async function downloadResearchExcel(link) {
       throw new Error("Your session has expired or lacks permission for this workbook. Please sign in again.");
     }
     if (!response.ok) throw new Error(`Excel export failed (${response.status})`);
-    if (response.headers.get("X-Archipelago-Export-Schema") !== RESEARCH_EXPORT_SCHEMA) {
+    const schema = response.headers.get("X-Archipelago-Export-Schema");
+    const expectedSchema = config.expectedSchema;
+    if (expectedSchema ? schema !== expectedSchema : !RESEARCH_EXPORT_SCHEMAS.has(schema)) {
       throw new Error("This export is outdated. Refresh the Research page and retry.");
     }
     const workbook = await response.blob();
@@ -115,13 +118,13 @@ async function downloadResearchExcel(link) {
   }
 }
 
-function bindResearchExcelButton(link, url, filename, statusEl) {
+function bindResearchExcelButton(link, url, filename, statusEl, expectedSchema) {
   if (!link || !url) return;
   if (!link.dataset.defaultLabel) {
     link.dataset.defaultLabel = link.textContent || "Download paper data (Excel)";
   }
   link.href = url;
-  boundResearchExcelConfigs.set(link, { endpoint: url, filename, statusEl });
+  boundResearchExcelConfigs.set(link, { endpoint: url, filename, statusEl, expectedSchema });
   if (boundResearchExcelLinks.has(link)) return;
   boundResearchExcelLinks.add(link);
   link.addEventListener("click", event => {
