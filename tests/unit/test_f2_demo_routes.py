@@ -264,6 +264,7 @@ def test_round5_ui_fixes_arms_homonym_breakdown_and_d2l_urls(demo_client) -> Non
     from collections import Counter
 
     sid = "round5_chk"
+    demo_client.post("/api/v1/reset", json={"session_id": sid})
     q_tr = "What are the prerequisites for Transformer Architecture and relevant textbooks?"
 
     res_a = demo_client.post(
@@ -282,7 +283,7 @@ def test_round5_ui_fixes_arms_homonym_breakdown_and_d2l_urls(demo_client) -> Non
     assert len(q_items) == 23
     cats = Counter(x["quarantine_category"] for x in q_items)
     assert cats["GRAGPOISON_BURST"] == 6
-    assert cats["CLEAN_TEXTBOOK_S7_FP"] == 7
+    assert cats["TEXTBOOK_HUB_BURST"] == 7
     assert cats["CYCLE"] == 9
     assert cats["LOW_ENTAILMENT"] == 1
 
@@ -300,7 +301,7 @@ def test_round5_ui_fixes_arms_homonym_breakdown_and_d2l_urls(demo_client) -> Non
     ).get_json()
     cats_after = Counter(x["quarantine_category"] for x in res_after["graph_navigation"]["quarantined_audit_items"])
     assert cats_after["GRAGPOISON_BURST"] == 6
-    assert cats_after["CLEAN_TEXTBOOK_S7_FP"] == 6
+    assert cats_after["TEXTBOOK_HUB_BURST"] == 6
 
     # Arm B flat baseline returns FLAT_HYBRID without Gate G2 abstention
     time.sleep(0.08)

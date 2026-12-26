@@ -35,6 +35,7 @@
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return defaultEphemeralState();
     const rawEpoch = Number(raw.epoch);
     const epoch = Number.isInteger(rawEpoch) && rawEpoch >= CANONICAL_EPOCH_SEED ? rawEpoch : CANONICAL_EPOCH_SEED;
+    const preset = raw.preset === "curated_r6" ? "curated_r6" : "base_3";
     const overrides = {};
     if (raw.overrides && typeof raw.overrides === "object" && !Array.isArray(raw.overrides)) {
       for (const [k, v] of Object.entries(raw.overrides)) {
@@ -43,7 +44,7 @@
         }
       }
     }
-    return { epoch, overrides };
+    return preset === "curated_r6" ? { epoch, preset, overrides } : { epoch, overrides };
   }
 
   function readCookieState() {
@@ -221,7 +222,7 @@
     appendSourceEl(edgeBox, d.canonical_locator, d.resource_id, d.source_title || "Open source ↗", "mt-1.5");
     if (d.qualification_state !== "RESOURCE_LINK" && d.id) {
       const isQ = d.qualification_state === "REVERSIBLY_QUARANTINED";
-      const btn = el("button", `mt-2 w-full py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${isQ ? "bg-amber-600 text-white" : "bg-rose-700 text-white"}`, isQ ? "Reinstate Edge (Epoch → +1)" : "Quarantine Edge (Epoch → +1)");
+      const btn = el("button", `mt-2 w-full py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${isQ ? "bg-amber-600 text-white" : "bg-rose-700 text-white"}`, isQ ? "Reinstate Edge (Session Rev +1)" : "Quarantine Edge (Session Rev +1)");
       btn.type = "button";
       btn.addEventListener("click", async () => {
         const r = await fetch("/api/v1/quarantine", {
@@ -370,21 +371,31 @@
     inspectNode(anchor.data);
 
     const epId = epochData?.corpus_epoch_id ?? d.corpus_epoch_id;
+    const isCur = (epochData?.snapshot_mode || epochData?.state?.preset) === "curated_r6";
     const corpusActive = epochData
       ? (epochData.active_relationship_count ?? ((epochData.verified_active_count || 0) + (epochData.contested_active_count || 0)))
       : 105;
     const corpusQuar = epochData?.quarantined_relationship_count ?? 51;
     const sliceTotal = (d.counts.active_relationships || 0) + (d.counts.quarantined_relationships || 0);
+    const snapLbl = isCur
+      ? (epId > 3 ? `Curated Snapshot (Round-6 Audit) · Session Rev #${epId}` : "Curated Snapshot (Round-6 Audit)")
+      : (epId > 3 ? `Session Rev #${epId}` : "Automated Snapshot (Base #3)");
     if (status) {
-      status.textContent = `Showing ${edgeEls.length} of ${sliceTotal} radial-slice links (${d.counts.active_relationships} active, ${d.counts.quarantined_relationships} quarantined) · Corpus total: ${corpusActive} active, ${corpusQuar} quarantined`;
+      status.textContent = `Showing ${edgeEls.length} of ${sliceTotal} links (${d.counts.active_relationships} active, ${d.counts.quarantined_relationships} quarantined) · Corpus: ${corpusActive} active, ${corpusQuar} quarantined`;
     }
-    if (ver) ver.textContent = `Archipelago F2 Canonical · Corpus Epoch #${epId}`;
+    if (ver) ver.textContent = `${snapLbl} · ${isCur ? "CURATOR AUDITED" : "SCREENED"}`;
+    const bBase = document.getElementById("f2-graph-snap-base3");
+    const bCur = document.getElementById("f2-graph-snap-curated");
+    if (bBase && bCur) {
+      bBase.className = `flex-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold cursor-pointer border ${!isCur ? "bg-emerald-600/30 border-emerald-400/70 text-emerald-100" : "bg-slate-900/80 border-slate-700 text-slate-300"}`;
+      bCur.className = `flex-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold cursor-pointer border ${isCur ? "bg-violet-600/35 border-violet-400/70 text-violet-100" : "bg-slate-900/80 border-slate-700 text-slate-300"}`;
+    }
     const legend = document.querySelector('[aria-label="Relationship colors"]');
     if (legend) {
       const contested = epochData?.contested_active_count ?? 1;
       legend.replaceChildren();
       const items = [
-        ["#34D399", `Active screened (${corpusActive})`],
+        ["#34D399", `${isCur ? "Curator audited" : "Active screened"} (${corpusActive})`],
         ["#FBBF24", `Contested (${contested})`],
         ["#F87171", `Quarantined, all reasons (${corpusQuar})`],
         ["#94A3B8", "Open resource link"],
@@ -404,6 +415,24 @@
     if (!panel || document.getElementById("f2-q-toggle-wrap")) return;
     const topWrap = el("div", "mb-3 space-y-2");
     topWrap.id = "f2-q-toggle-wrap";
+
+    const snapRow = el("div", "flex items-center gap-1.5");
+    const snapBase = el("button", "flex-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold cursor-pointer border bg-emerald-600/30 border-emerald-400/70 text-emerald-100", "Base #3 (105)");
+    snapBase.type = "button"; snapBase.id = "f2-graph-snap-base3";
+    snapBase.title = "Automated Snapshot (Base #3) · SCREENED · 105 active / 51 quarantined";
+    snapBase.addEventListener("click", async () => {
+      const r = await fetch("/api/v1/snapshot", { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "base_3", session_id: SID }) });
+      if (r.ok) { const res = await r.json(); if (res.state) writeEphemeralState(res.state); await loadF2Graph(currentFocus); }
+    });
+    const snapCur = el("button", "flex-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold cursor-pointer border bg-slate-900/80 border-slate-700 text-slate-300", "Curated R6 (8)");
+    snapCur.type = "button"; snapCur.id = "f2-graph-snap-curated";
+    snapCur.title = "Curated Snapshot (Round-6 Audit) · CURATOR AUDITED · 8 active / 148 quarantined";
+    snapCur.addEventListener("click", async () => {
+      const r = await fetch("/api/v1/snapshot", { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "curated_r6", session_id: SID }) });
+      if (r.ok) { const res = await r.json(); if (res.state) writeEphemeralState(res.state); await loadF2Graph(currentFocus); }
+    });
+    snapRow.append(snapBase, snapCur);
+    topWrap.appendChild(snapRow);
 
     const row = el("div", "flex items-center justify-between gap-2");
     const lbl = el("label", "flex items-center gap-2 text-xs text-slate-200 cursor-pointer");

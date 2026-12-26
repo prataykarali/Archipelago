@@ -121,7 +121,7 @@
     const trig = String(item?.trigger_reason || "").trim();
     const srcId = String(item?.source_id || "").toLowerCase();
     if (trig === "POISON_HUB_BURST") {
-      return srcId.startsWith("poison:") ? "GRAGPOISON_BURST" : "CLEAN_TEXTBOOK_S7_FP";
+      return srcId.startsWith("poison:") ? "GRAGPOISON_BURST" : "TEXTBOOK_HUB_BURST";
     }
     if (trig === "MALFORMED_PREREQ_CYCLE") return "CYCLE";
     if (trig === "LOW_ENTAILMENT_UNSUPPORTED") return "LOW_ENTAILMENT";
@@ -131,7 +131,7 @@
   function formatQuarantineBreakdown(items) {
     const counts = {
       GRAGPOISON_BURST: 0,
-      CLEAN_TEXTBOOK_S7_FP: 0,
+      TEXTBOOK_HUB_BURST: 0,
       CYCLE: 0,
       LOW_ENTAILMENT: 0,
       MANUAL: 0,
@@ -143,12 +143,12 @@
         if (seen.has(rid)) continue;
         seen.add(rid);
       }
-      const cat = classifyItemCategory(item);
+      const cat = classifyItemCategory(item) === "CLEAN_TEXTBOOK_S7_FP" ? "TEXTBOOK_HUB_BURST" : classifyItemCategory(item);
       counts[cat] = (counts[cat] || 0) + 1;
     }
     const parts = [];
     if (counts.GRAGPOISON_BURST) parts.push(`${counts.GRAGPOISON_BURST} GragPoison burst${counts.GRAGPOISON_BURST === 1 ? "" : "s"}`);
-    if (counts.CLEAN_TEXTBOOK_S7_FP) parts.push(`${counts.CLEAN_TEXTBOOK_S7_FP} clean textbook S7 FP${counts.CLEAN_TEXTBOOK_S7_FP === 1 ? "" : "s"}`);
+    if (counts.TEXTBOOK_HUB_BURST) parts.push(`${counts.TEXTBOOK_HUB_BURST} hub-burst quarantine${counts.TEXTBOOK_HUB_BURST === 1 ? "" : "s"}`);
     if (counts.CYCLE) parts.push(`${counts.CYCLE} cycle${counts.CYCLE === 1 ? "" : "s"}`);
     if (counts.LOW_ENTAILMENT) parts.push(`${counts.LOW_ENTAILMENT} low-entailment`);
     if (counts.MANUAL) parts.push(`${counts.MANUAL} manual`);
@@ -272,7 +272,7 @@
         const btn = el(
           "button",
           `w-full mt-1 py-2 px-3 rounded-lg text-xs font-semibold cursor-pointer ${isQ ? "bg-amber-600 hover:bg-amber-500 text-white" : "bg-rose-700 hover:bg-rose-600 text-white"}`,
-          isQ ? "Reinstate Edge (Epoch +1)" : "Re-Quarantine Edge (Epoch +1)"
+          isQ ? "Reinstate Edge (Session Rev +1)" : "Re-Quarantine Edge (Session Rev +1)"
         );
         btn.type = "button";
         btn.id = "f2-inspector-toggle-btn";

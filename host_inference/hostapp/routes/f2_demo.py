@@ -219,6 +219,14 @@ def register(app: Flask, _ctx: AppContext) -> None:
         except (ValueError, sqlite3.IntegrityError) as exc:
             return jsonify({"error": "conflict", "detail": str(exc)}), 409
 
+    @app.post("/api/v1/snapshot")
+    def f2_snapshot() -> tuple[Response, int]:
+        payload = request.get_json(silent=True) or {}
+        raw_mode = str(payload.get("mode") or "base_3").strip()
+        mode = "curated_r6" if raw_mode == "curated_r6" else "base_3"
+        status = get_f2_runtime().switch_snapshot(mode, _session_from_request(payload))
+        return _json_no_store({"status": "OK", **status}, cookie_state=status.get("state"))
+
     @app.post("/api/v1/reset")
     def f2_reset() -> tuple[Response, int]:
         payload = request.get_json(silent=True) or {}

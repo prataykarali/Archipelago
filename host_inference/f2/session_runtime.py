@@ -27,13 +27,16 @@ import numpy as np
 from rank_bm25 import BM25Okapi
 
 from f2.ephemeral_state import (
+    ALLOWED_PRESETS,
     CANONICAL_EPOCH_SEED,
+    DEFAULT_PRESET,
     StateFingerprint,
     activate_epoch_row,
     apply_ephemeral_state,
     compute_overrides,
     default_ephemeral_state,
     load_canonical_rel_states,
+    preset_base_states,
     state_fingerprint,
 )
 from f2.inference.orchestrator import ArchipelagoInferenceEngine
@@ -273,14 +276,18 @@ class F2SessionRuntime:
             self._sessions[sid] = entry
             return sid, entry
 
-    def _derive_state_locked(self, entry: _SessionEntry) -> dict[str, Any]:
+    def _derive_state_locked(self, entry: _SessionEntry, preset: str = DEFAULT_PRESET) -> dict[str, Any]:
         eid = get_active_epoch_id(entry.ing.con) or CANONICAL_EPOCH_SEED
+        norm_preset = preset if preset in ALLOWED_PRESETS else DEFAULT_PRESET
         overrides = (
-            compute_overrides(entry.ing.con, self._canonical_rel_states)
+            compute_overrides(entry.ing.con, self._canonical_rel_states, preset=norm_preset)
             if self._canonical_rel_states is not None
             else {}
         )
-        return {"epoch": eid, "overrides": overrides}
+        out: dict[str, Any] = {"epoch": eid, "overrides": overrides}
+        if norm_preset != DEFAULT_PRESET:
+            out["preset"] = norm_preset
+        return out
 
     def _sync_state_locked(
         self, entry: _SessionEntry, ephemeral_state: dict[str, Any] | None
@@ -289,8 +296,14 @@ class F2SessionRuntime:
             return None
         fp = state_fingerprint(ephemeral_state)
         cur_eid = get_active_epoch_id(entry.ing.con) or CANONICAL_EPOCH_SEED
+        preset = str(ephemeral_state.get("preset", DEFAULT_PRESET))
+        if preset not in ALLOWED_PRESETS:
+            preset = DEFAULT_PRESET
         if entry.synced_state == fp and cur_eid == int(ephemeral_state["epoch"]):
-            return {"epoch": int(ephemeral_state["epoch"]), "overrides": dict(ephemeral_state.get("overrides") or {})}
+            out: dict[str, Any] = {"epoch": int(ephemeral_state["epoch"]), "overrides": dict(ephemeral_state.get("overrides") or {})}
+            if preset != DEFAULT_PRESET:
+                out["preset"] = preset
+            return out
         normalized = apply_ephemeral_state(entry.ing.con, self._canonical_rel_states, ephemeral_state)
         assert self._static_cache is not None
         new_bundle = _build_active_bundle(
@@ -309,23 +322,52 @@ class F2SessionRuntime:
             synced = self._sync_state_locked(entry, ephemeral_state)
             con = entry.ing.con
             eid = get_active_epoch_id(con) or CANONICAL_EPOCH_SEED
+            cur_preset = (
+                str(synced.get("preset", DEFAULT_PRESET))
+                if synced is not None
+                else (entry.synced_state[1] if entry.synced_state is not None else DEFAULT_PRESET)
+            )
+            if cur_preset not in ALLOWED_PRESETS:
+                cur_preset = DEFAULT_PRESET
             src_cnt = int(con.execute("SELECT COUNT(*) FROM sources").fetchone()[0])
             psg_cnt = int(con.execute("SELECT COUNT(*) FROM passages").fetchone()[0])
             ver_cnt = int(con.execute("SELECT COUNT(*) FROM relationships WHERE qualification_state = 'VERIFIED_ACTIVE'").fetchone()[0])
             con_cnt = int(con.execute("SELECT COUNT(*) FROM relationships WHERE qualification_state = 'CONTESTED_ACTIVE'").fetchone()[0])
-            qnt_cnt = int(con.execute("SELECT COUNT(*) FROM relationships WHERE qualification_state = 'REVERSIBLY_QUARANTINED'").fetchone()[0])
+            q_ids = [
+                str(r[0])
+                for r in con.execute(
+                    "SELECT relationship_id FROM relationships WHERE qualification_state = 'REVERSIBLY_QUARANTINED' ORDER BY relationship_id"
+                ).fetchall()
+            ]
+            qnt_cnt = len(q_ids)
+            is_curated = cur_preset == "curated_r6"
+            snap_label = "Curated Snapshot (Round-6 Audit)" if is_curated else "Automated Snapshot (Base #3)"
+            badge_label = "CURATOR AUDITED" if is_curated else "SCREENED"
             return {
                 "session_id": sid,
                 "corpus_epoch_id": eid,
+                "snapshot_mode": cur_preset,
+                "snapshot_label": snap_label,
+                "badge_label": badge_label,
                 "source_count": src_cnt,
                 "passage_count": psg_cnt,
                 "verified_active_count": ver_cnt,
                 "contested_active_count": con_cnt,
                 "active_relationship_count": ver_cnt + con_cnt,
                 "quarantined_relationship_count": qnt_cnt,
+                "quarantined_relationship_ids": q_ids,
                 "parity_verified": True,
-                "state": synced if synced is not None else self._derive_state_locked(entry),
+                "state": synced if synced is not None else self._derive_state_locked(entry, cur_preset),
             }
+
+    def switch_snapshot(self, mode: str, session_id: str | None = None) -> dict[str, Any]:
+        """Switch a session cleanly between Automated Base #3 and Curated Round-6 Audit presets."""
+        preset = mode if mode in ALLOWED_PRESETS else DEFAULT_PRESET
+        sid, entry = self._ensure_session(session_id)
+        with self._lock:
+            target = default_ephemeral_state(preset=preset)
+            synced = self._sync_state_locked(entry, target)
+            return self.get_epoch_status(sid, ephemeral_state=synced)
 
     def run_query(self, *, query_text: str, architecture_mode: str, ablation_profile_id: str, ui_arm: str, top_k: int, modality_filter: str | None, session_id: str | None, ephemeral_state: dict[str, Any] | None = None) -> dict[str, Any]:
         """Execute an F2 query against the caller's session-scoped engine."""
@@ -381,13 +423,34 @@ class F2SessionRuntime:
                 entry.ing.con, next_epoch, self._static_cache, entry.ing.policy_hash
             )
             entry.inf.update_bundle(new_bundle)
+            cur_preset = (
+                str(synced.get("preset", DEFAULT_PRESET))
+                if synced is not None
+                else (entry.synced_state[1] if entry.synced_state is not None else DEFAULT_PRESET)
+            )
+            if cur_preset not in ALLOWED_PRESETS:
+                cur_preset = DEFAULT_PRESET
             new_overrides = (
                 dict(synced["overrides"])
                 if synced is not None
-                else (compute_overrides(entry.ing.con, self._canonical_rel_states) if self._canonical_rel_states is not None else {})
+                else (
+                    compute_overrides(entry.ing.con, self._canonical_rel_states, preset=cur_preset)
+                    if self._canonical_rel_states is not None
+                    else {}
+                )
             )
-            new_overrides[relationship_id] = new_state
-            new_state_obj = {"epoch": next_epoch, "overrides": new_overrides}
+            baseline = (
+                preset_base_states(self._canonical_rel_states, cur_preset)
+                if self._canonical_rel_states is not None
+                else {}
+            )
+            if cur_preset == "curated_r6" and baseline.get(relationship_id) == new_state:
+                new_overrides.pop(relationship_id, None)
+            else:
+                new_overrides[relationship_id] = new_state
+            new_state_obj: dict[str, Any] = {"epoch": next_epoch, "overrides": new_overrides}
+            if cur_preset != DEFAULT_PRESET:
+                new_state_obj["preset"] = cur_preset
             entry.synced_state = state_fingerprint(new_state_obj)
             return {
                 "status": "OK",
