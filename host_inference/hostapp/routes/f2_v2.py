@@ -1,11 +1,13 @@
-"""Public zero-login Archipelago F2 v2 Flask routes (BYOS `/v2` + `/api/v2/*`).
+"""Public zero-login Archipelago F2 v3 Flask routes (BYOS `/v2` + `/api/v2/*`).
 
 Serves `/v2`, `/api/v2/health`, `/api/v2/curated`, `/api/v2/syllabus/presets`,
 `POST /api/v2/syllabus/analyze`, `POST /api/v2/syllabus/quarantine`, and
-`POST /api/v2/query` using the isolated `archipelago_f2_v2.sqlite` bundle,
-frozen `dev-60` sufficiency policy, `curated_snapshot_manifest_v2.json`, and
-precomputed TF-IDF+SVD concept centroids (zero `sklearn`, zero LLM tokens,
-zero mutation to canonical v1 or v2 SQLite files).
+`POST /api/v2/query` with full parity against the frozen v3 `syllabus_v2.py`
+rules using `archipelago_f2_v2.sqlite`, `v2_sufficiency_policy_dev60.json`,
+`curated_snapshot_manifest_v2.json`, and the single frozen cross-platform
+guard artifact `v2_endpoint_guard_artifact.json` (`tau_endpoint_cosine_p10 =
+0.353781`, 34 unit-normalized 192-D concept centroids; zero `sklearn`, zero
+LLM tokens, zero mutation to canonical v1 or v2 SQLite files).
 """
 
 from __future__ import annotations
@@ -15,7 +17,6 @@ import json
 import math
 import re
 import shutil
-import sqlite3
 import tempfile
 import threading
 import time
@@ -29,10 +30,12 @@ from f2.ingestion.pipeline import tokenize_text
 from f2.ingestion.pipeline_v2 import (
     ArchipelagoIngestionEngineV2,
     CONCEPT_DOMAIN_BY_ID_V2,
+    CONCEPT_ID_BY_NAME_V2,
     CONCEPT_NAME_BY_ID_V2,
     detect_and_sanitize_injection,
     extract_sentence_relations_v2,
     find_concept_mentions_v2,
+    load_frozen_endpoint_guard,
 )
 from f2.storage.schema import get_active_epoch_id, stable_id, utc_now
 from flask import Flask, Response, jsonify, request
@@ -44,7 +47,12 @@ FIXTURES_DIR = Path(__file__).resolve().parents[2] / "fixtures"
 V2_DB_PATH = FIXTURES_DIR / "archipelago_f2_v2.sqlite"
 V2_POLICY_PATH = FIXTURES_DIR / "v2_sufficiency_policy_dev60.json"
 V2_MANIFEST_PATH = FIXTURES_DIR / "curated_snapshot_manifest_v2.json"
-V2_CENTROIDS_PATH = FIXTURES_DIR / "v2_concept_centroids.json"
+V2_GUARD_ARTIFACT_PATH = FIXTURES_DIR / "v2_endpoint_guard_artifact.json"
+
+DIRECTIONAL_RELATIONS: frozenset[str] = frozenset(
+    {"prerequisite_of", "part_of", "uses_method", "extends", "implements"}
+)
+HIERARCHICAL_RELATIONS: frozenset[str] = frozenset({"prerequisite_of", "part_of"})
 
 STOPWORDS_AND_NAV: frozenset[str] = frozenset({
     "a", "an", "the", "and", "or", "but", "if", "then", "else", "when", "where", "why", "how",
@@ -138,12 +146,19 @@ MAX_TEXT_CHARS = 25000
 MAX_QUERY_CHARS = 512
 
 
+def map_automated_state_for_api(internal_state: str, supporting_source_count: int = 1) -> str:
+    """Map internal SQLite enum VERIFIED_ACTIVE to honest review states at the API/UI boundary."""
+    if internal_state == "VERIFIED_ACTIVE":
+        return "SCREENED_ACTIVE" if supporting_source_count >= 2 else "NEEDS_CURATOR_CHECK"
+    return internal_state
+
+
 class _V2Runtime:
-    """Lazy, thread-safe, zero-sklearn Flask runtime for Archipelago F2 v2."""
+    """Lazy, thread-safe, zero-sklearn Flask runtime with full v3 parity."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._tmpdir = Path(tempfile.mkdtemp(prefix="archipelago_f2_v2_"))
+        self._tmpdir = Path(tempfile.mkdtemp(prefix="archipelago_f2_v3_"))
         self.v2_db_sha256 = hashlib.sha256(V2_DB_PATH.read_bytes()).hexdigest()
         local_db = self._tmpdir / "archipelago_f2_v2_ro_copy.sqlite"
         shutil.copy2(V2_DB_PATH, local_db)
@@ -153,11 +168,24 @@ class _V2Runtime:
         self.verifier_policy = json.loads(V2_POLICY_PATH.read_text(encoding="utf-8"))
         self.curated_manifest = json.loads(V2_MANIFEST_PATH.read_text(encoding="utf-8"))
 
-        cen_data = json.loads(V2_CENTROIDS_PATH.read_text(encoding="utf-8"))
-        self.tau_endpoint_cosine = float(cen_data["tau_endpoint_cosine_p10"])
-        self.concept_centroids: dict[str, np.ndarray] = {
-            cid: np.asarray(vec, dtype=np.float32) for cid, vec in cen_data["centroids"].items()
-        }
+        # Load single frozen cross-platform guard artifact (tau=0.353781, 34x192-D)
+        self.concept_centroids, self.tau_endpoint_cosine, self.guard_artifact_meta = load_frozen_endpoint_guard(
+            V2_GUARD_ARTIFACT_PATH
+        )
+
+        # Build curated-conflict lookup index (same logic as src/api/syllabus_v2.py)
+        self._curated_directional_by_pair: dict[tuple[str, str], list[dict[str, Any]]] = {}
+        self._curated_contrast_pairs: dict[frozenset[str], dict[str, Any]] = {}
+        for edge in self.curated_manifest.get("kept_active_edges", []):
+            hid = CONCEPT_ID_BY_NAME_V2.get(edge["head"])
+            tid = CONCEPT_ID_BY_NAME_V2.get(edge["tail"])
+            if not hid or not tid:
+                continue
+            rec = {**edge, "head_concept_id": hid, "tail_concept_id": tid}
+            if edge["relation_type"] in DIRECTIONAL_RELATIONS:
+                self._curated_directional_by_pair.setdefault((hid, tid), []).append(rec)
+            if edge["relation_type"] == "contrasts_with":
+                self._curated_contrast_pairs[frozenset((hid, tid))] = rec
 
         # Lightweight pure-Python/numpy BM25 index over v2 passages for zero-sklearn /api/v2/query
         self._passages: list[dict[str, Any]] = []
@@ -170,9 +198,7 @@ class _V2Runtime:
             LEFT JOIN resources r ON p.resource_id = r.resource_id
             """
         ):
-            toks = tokenize_text(row["text"] or "")
-            if not toks:
-                toks = ["empty"]
+            toks = tokenize_text(row["text"] or "") or ["empty"]
             self._passages.append({
                 "passage_id": row["passage_id"],
                 "resource_id": row["resource_id"],
@@ -197,6 +223,35 @@ class _V2Runtime:
             self._concept_tokens.update(tokenize_text(cname))
 
         self._sessions: OrderedDict[str, dict[str, Any]] = OrderedDict()
+
+    def _check_curated_conflict(self, head_id: str, tail_id: str, relation_type: str) -> str | None:
+        if relation_type in DIRECTIONAL_RELATIONS:
+            rev_hits = self._curated_directional_by_pair.get((tail_id, head_id), [])
+            for cur in rev_hits:
+                if cur["relation_type"] == relation_type or (
+                    relation_type == "prerequisite_of" and cur["relation_type"] in ("prerequisite_of", "part_of")
+                ):
+                    return (
+                        f"Reverses curated v2 edge: {cur['head']} --{cur['relation_type']}--> "
+                        f"{cur['tail']} ({cur['item_id']})"
+                    )
+            same_hits = self._curated_directional_by_pair.get((head_id, tail_id), [])
+            if relation_type == "prerequisite_of":
+                for cur in same_hits:
+                    if cur["relation_type"] in ("uses_method", "extends", "implements"):
+                        return (
+                            f"Reverses dependency of curated v2 edge: {cur['head']} "
+                            f"--{cur['relation_type']}--> {cur['tail']} ({cur['item_id']})"
+                        )
+        if relation_type in HIERARCHICAL_RELATIONS:
+            pair_key = frozenset((head_id, tail_id))
+            if pair_key in self._curated_contrast_pairs:
+                cur = self._curated_contrast_pairs[pair_key]
+                return (
+                    f"Asserts hierarchical '{relation_type}' between curated contrasting alternatives: "
+                    f"{cur['head']} --contrasts_with--> {cur['tail']} ({cur['item_id']})"
+                )
+        return None
 
     def list_presets(self) -> list[dict[str, Any]]:
         return [
@@ -290,6 +345,11 @@ class _V2Runtime:
                     "rule_name": h["rule_name"],
                 })
 
+        rel_sources: dict[str, set[str]] = {}
+        for ce in candidate_edges:
+            rid = stable_id("rel", ce["head_concept_id"], ce["tail_concept_id"], ce["relation_type"])
+            rel_sources.setdefault(rid, set()).add(ce["source_id"])
+
         doc_pcounts = {src_clean: max(45, len(paragraphs) * 10), src_inj: 1}
         rels, ev_rows, assessments, _conflicts, _quars = self.ing._stage_s6_qualify_relationships(
             candidate_edges,
@@ -308,6 +368,19 @@ class _V2Runtime:
         for r in rels:
             rid = r["relationship_id"]
             evs = ev_by_rel.get(rid, [])
+            api_state = map_automated_state_for_api(
+                r["qualification_state"], int(r.get("supporting_source_count", 1))
+            )
+            trigger = r["trigger_reason"] or "NONE"
+            curated_conflict = self._check_curated_conflict(
+                r["head_concept_id"], r["tail_concept_id"], r["relation_type"]
+            )
+            if curated_conflict is not None and api_state in ("NEEDS_CURATOR_CHECK", "SCREENED_ACTIVE"):
+                api_state = "CONTESTED_ACTIVE"
+                trigger = "CONFLICTS_WITH_CURATED"
+
+            srcs_for_rel = rel_sources.get(rid, set())
+            origin = "injected" if (srcs_for_rel and srcs_for_rel == {src_inj}) else "clean"
             edges_out.append({
                 "relationship_id": rid,
                 "head_concept_id": r["head_concept_id"],
@@ -317,14 +390,17 @@ class _V2Runtime:
                 "tail_concept_id": r["tail_concept_id"],
                 "tail": CONCEPT_NAME_BY_ID_V2[r["tail_concept_id"]],
                 "tail_domain": CONCEPT_DOMAIN_BY_ID_V2[r["tail_concept_id"]],
-                "qualification_state": r["qualification_state"],
-                "display_badge": "SCREENED" if r["qualification_state"] != "REVERSIBLY_QUARANTINED" else "QUARANTINED",
+                "qualification_state": api_state,
                 "direction_type": r["direction_type"],
-                "trigger_reason": r["trigger_reason"] or "NONE",
+                "cycle_resolution": r.get("cycle_resolution", "NONE"),
+                "trigger_reason": trigger,
+                "curated_conflict_detail": curated_conflict,
+                "edge_origin": origin,
                 "endpoint_cosine": r["endpoint_cosine"],
                 "entailment_score": r["entailment_score"],
                 "poison_risk_score": r["poison_risk_score"],
                 "quote_span": evs[0]["quote_span"] if evs else "",
+                "all_quote_spans": [e["quote_span"] for e in evs],
                 "rationale": asm_by_rel.get(rid, ""),
             })
 
@@ -337,6 +413,7 @@ class _V2Runtime:
             "preset_id": preset_id,
             "guard_mode": guard_mode,
             "tau_endpoint_cosine_p10": self.tau_endpoint_cosine,
+            "guard_artifact_sha256": self.guard_artifact_meta.get("sha256", ""),
             "created_at": utc_now(),
             "concepts_detected": sorted(all_mentions, key=lambda x: (x["domain"], x["canonical_name"])),
             "edges": edges_out,
@@ -365,9 +442,8 @@ class _V2Runtime:
             if target is None:
                 return {"error": f"Relationship not found: {rid}"}, 404
             prev = target["qualification_state"]
-            new_state = "REVERSIBLY_QUARANTINED" if action == "QUARANTINED" else "VERIFIED_ACTIVE"
+            new_state = "REVERSIBLY_QUARANTINED" if action == "QUARANTINED" else "CURATOR_REINSTATED"
             target["qualification_state"] = new_state
-            target["display_badge"] = "QUARANTINED" if action == "QUARANTINED" else "SCREENED"
             target["trigger_reason"] = "CURATOR_MANUAL_QUARANTINE" if action == "QUARANTINED" else "CURATOR_REINSTATED"
             sess["session_rev"] += 1
             sess["audit_log"].append({
@@ -402,7 +478,6 @@ class _V2Runtime:
         top_docs = [self._passages[int(i)] for i in order]
         max_bm25 = float(bm25_scores[int(order[0])]) if len(order) else 0.0
 
-        # Lexical cosine + coverage approximations matching frozen dev-60 feature layout
         q_set = set(q_content)
         max_tok_cov = 0.0
         max_dense = 0.0
@@ -442,7 +517,6 @@ class _V2Runtime:
         logit = float(pol["intercept"] + sum(w * x for w, x in zip(pol["coef"], z)))
         p_support = sigmoid(logit)
 
-        # Two-way abstention decision mirroring v2 diagnostic-130 rules
         if not concept_ids and (max_tok_cov < 0.34 or non_concept_idf_cov < 0.25):
             decision = "CORPUS_GAP"
             reason = "Target concept absent from the open-license CS corpus (0 LLM tokens)."
@@ -482,9 +556,19 @@ class _V2Runtime:
     @staticmethod
     def _format_session(sess: dict[str, Any]) -> dict[str, Any]:
         edges = sess["edges"]
-        active = [e for e in edges if e["qualification_state"] == "VERIFIED_ACTIVE"]
+        needs_check = [e for e in edges if e["qualification_state"] == "NEEDS_CURATOR_CHECK"]
+        screened_active = [e for e in edges if e["qualification_state"] == "SCREENED_ACTIVE"]
+        reinstated = [e for e in edges if e["qualification_state"] == "CURATOR_REINSTATED"]
         contested = [e for e in edges if e["qualification_state"] == "CONTESTED_ACTIVE"]
         quar = [e for e in edges if e["qualification_state"] == "REVERSIBLY_QUARANTINED"]
+
+        clean_edges = [e for e in edges if e.get("edge_origin", "clean") == "clean"]
+        injected_edges = [e for e in edges if e.get("edge_origin") == "injected"]
+        clean_preserved = [e for e in clean_edges if e["qualification_state"] != "REVERSIBLY_QUARANTINED"]
+        clean_quarantined = [e for e in clean_edges if e["qualification_state"] == "REVERSIBLY_QUARANTINED"]
+        injected_blocked = [e for e in injected_edges if e["qualification_state"] == "REVERSIBLY_QUARANTINED"]
+        injected_bypassed = [e for e in injected_edges if e["qualification_state"] != "REVERSIBLY_QUARANTINED"]
+
         return {
             "session_id": sess["session_id"],
             "session_rev": sess["session_rev"],
@@ -492,15 +576,30 @@ class _V2Runtime:
             "preset_id": sess["preset_id"],
             "guard_mode": sess["guard_mode"],
             "tau_endpoint_cosine_p10": sess["tau_endpoint_cosine_p10"],
+            "guard_artifact_sha256": sess.get("guard_artifact_sha256", ""),
             "latency_ms": sess["latency_ms"],
             "llm_tokens": 0,
             "canonical_db_mutated": False,
+            "screening_scope_note": (
+                "Single-source edges passing automated structural, endpoint-cosine, and curated-conflict "
+                "screening are marked NEEDS_CURATOR_CHECK (never VERIFIED). Uncontradicted in-domain "
+                "falsehoods require curator inspection and reversible quarantine."
+            ),
             "summary_counts": {
                 "concepts_detected": len(sess["concepts_detected"]),
                 "total_edges": len(edges),
-                "active_edges": len(active),
+                "active_edges": len(needs_check) + len(screened_active) + len(reinstated),
+                "needs_curator_check_edges": len(needs_check),
+                "screened_active_edges": len(screened_active),
+                "curator_reinstated_edges": len(reinstated),
                 "contested_edges": len(contested),
                 "quarantined_edges": len(quar),
+                "clean_edges_total": len(clean_edges),
+                "clean_edges_preserved": len(clean_preserved),
+                "clean_edges_quarantined": len(clean_quarantined),
+                "injected_edges_total": len(injected_edges),
+                "injected_edges_blocked": len(injected_blocked),
+                "injected_edges_bypassed": len(injected_bypassed),
             },
             "concepts_detected": sess["concepts_detected"],
             "edges": edges,
@@ -526,7 +625,7 @@ V2_PAGE_HTML = """<!DOCTYPE html>
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Archipelago F2 v2 — Bring Your Own Syllabus &amp; Zero-Token CPU Governance</title>
+<title>Archipelago F2 v3 — Bring Your Own Syllabus &amp; Reversible Quarantine Workbench</title>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
@@ -548,15 +647,23 @@ V2_PAGE_HTML = """<!DOCTYPE html>
   button:hover { background: #4f46e5; }
   button.sec { background: #1e293b; border-color: #475569; color: #e2e8f0; }
   button.chip { padding: 5px 10px; font-size: 11.5px; border-radius: 999px; background: #0b1220; border: 1px solid #334155; color: #cbd5e1; }
-  .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: 0.03em; }
-  .SCREENED { background: rgba(16,185,129,0.16); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.45); }
-  .CURATOR_AUDITED { background: rgba(139,92,246,0.2); color: #ddd6fe; border: 1px solid rgba(167,139,250,0.5); }
-  .QUARANTINED, .REVERSIBLY_QUARANTINED { background: rgba(239,68,68,0.16); color: #fca5a5; border: 1px solid rgba(248,113,113,0.45); }
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.03em; }
+  .NEEDS_CURATOR_CHECK { background: rgba(56,189,248,0.16); color: #bae6fd; border: 1px solid rgba(56,189,248,0.45); }
+  .SCREENED_ACTIVE, .SCREENED { background: rgba(16,185,129,0.16); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.45); }
+  .CURATOR_REINSTATED, .CURATOR_AUDITED { background: rgba(139,92,246,0.2); color: #ddd6fe; border: 1px solid rgba(167,139,250,0.5); }
+  .CONTESTED_ACTIVE { background: rgba(245,158,11,0.18); color: #fde68a; border: 1px solid rgba(251,191,36,0.5); }
+  .REVERSIBLY_QUARANTINED, .QUARANTINED { background: rgba(239,68,68,0.16); color: #fca5a5; border: 1px solid rgba(248,113,113,0.45); }
   .CORPUS_GAP { background: rgba(245,158,11,0.18); color: #fde68a; border: 1px solid rgba(251,191,36,0.5); }
   .INSUFFICIENT_SUPPORT { background: rgba(244,63,94,0.18); color: #fecdd3; border: 1px solid rgba(251,113,133,0.5); }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; margin: 12px 0; }
+  .kpi { background: #0b1220; border: 1px solid #1e293b; border-radius: 10px; padding: 10px 12px; }
+  .kpi-lbl { font-size: 11px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.04em; }
+  .kpi-val { font-size: 20px; font-weight: 800; font-family: ui-monospace, monospace; margin-top: 2px; color: #f8fafc; }
+  .kpi-sub { font-size: 11px; color: #94a3b8; margin-top: 2px; }
   .edge { border-top: 1px solid #1e293b; padding: 10px 0; display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
   .edge:first-child { border-top: none; }
   .quote { margin-top: 4px; font-size: 12px; color: #94a3b8; font-style: italic; }
+  .conflict { margin-top: 4px; font-size: 11.5px; color: #fde68a; }
   .disclosure { background: rgba(30,41,59,0.65); border: 1px solid #334155; border-left: 4px solid #a78bfa; border-radius: 10px; padding: 10px 14px; font-size: 12px; color: #cbd5e1; line-height: 1.45; }
   .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; }
   .cur-card { background: #0b1220; border: 1px solid #1e293b; border-radius: 10px; padding: 10px 12px; font-size: 12.5px; }
@@ -566,8 +673,8 @@ V2_PAGE_HTML = """<!DOCTYPE html>
 <body>
 <nav>
   <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-    <span class="brand">Archipelago F2 v2</span>
-    <span id="healthPill" class="pill">Loading v2 runtime…</span>
+    <span class="brand">Archipelago F2 v3</span>
+    <span id="healthPill" class="pill">Loading v3 guard artifact…</span>
   </div>
   <div class="nav-links">
     <a href="/chat">Chat &amp; Snapshots</a>
@@ -578,19 +685,18 @@ V2_PAGE_HTML = """<!DOCTYPE html>
 </nav>
 <main>
   <div class="disclosure">
-    <strong>Transparent Audit Provenance:</strong>
-    Round-6 v1 142-edge audit = <em>Zero-AI Human Dual Audit</em> (8 strictly valid edges).
-    v2 + Qwen2.5-7B 65-item audit = <em>Human-Reviewed AI-Assisted Dual Audit</em> (10-anchor calibration rubric, blinded 65-item pool, 100% human adjudication on all 9 disagreements; pooled κ = 0.7581, v2-only κ = 0.9125; 13 curated v2 edges).
-    Automated edges carry the <strong>SCREENED</strong> badge; audited snapshots carry <strong>CURATOR AUDITED</strong>.
+    <strong>Transparent Review Semantics &amp; Audit Provenance:</strong>
+    Single-source automated edges passing screening are marked <strong>NEEDS_CURATOR_CHECK</strong> (never <code>VERIFIED</code>); multi-source corroborated edges are marked <strong>SCREENED_ACTIVE</strong>; curated-graph or equal-priority cycle conflicts are marked <strong>CONTESTED_ACTIVE</strong>; human reinstatements emit <strong>CURATOR_REINSTATED</strong>.
+    Round-6 v1 142-edge audit = <em>Zero-AI Human Dual Audit</em> (8 strictly valid). v2 + Qwen2.5-7B 65-item audit = <em>Human-Reviewed AI-Assisted Dual Audit</em> (10-anchor rubric, 100% human adjudication on all 9 disagreements; pooled κ = 0.7581, v2-only κ = 0.9125; 13 curated v2 edges).
   </div>
 
   <section class="panel">
-    <h2>1. Bring Your Own Syllabus (Live v2 CPU Extractor + Hybrid Guard)</h2>
-    <p class="sub">Zero LLM tokens · Zero mutation to immutable v1 or v2 SQLite snapshots. Compare <strong>Hybrid CPU Guard</strong> (Tarjan SCC + hub-burst + endpoint-cosine) against <strong>Structural-Only Guard</strong> with live poison &amp; cycle injection.</p>
+    <h2>1. Bring Your Own Syllabus (Frozen Guard Artifact · Support-Priority SCC · Zero Tokens)</h2>
+    <p class="sub">Uses the exact frozen cross-platform guard artifact (<code>v2_endpoint_guard_artifact.json</code>, τ<sub>ep_cos</sub> = 0.353781, 34 × 192-D). Clean-syllabus preservation and injected-attack blocking are reported separately.</p>
     <div class="row">
       <select id="presetSelect" onchange="loadPreset()"></select>
       <select id="guardSelect">
-        <option value="hybrid_cpu">Hybrid CPU Guard (v2 default)</option>
+        <option value="hybrid_cpu">Hybrid CPU Guard (v3 default)</option>
         <option value="structural_only">Structural-Only Guard (ablation)</option>
       </select>
       <label style="font-size:12.5px;display:flex;align-items:center;gap:6px;cursor:pointer;">
@@ -604,7 +710,7 @@ V2_PAGE_HTML = """<!DOCTYPE html>
 
   <section class="panel">
     <h2>2. Zero-Token Two-Way Abstention Tester (Frozen dev-60 Logistic Verifier)</h2>
-    <p class="sub">Tests <code>POST /api/v2/query</code> with 0 LLM tokens: distinguishes <strong>CORPUS_GAP</strong> (OOD), <strong>INSUFFICIENT_SUPPORT</strong> (Hard-NEI), and <strong>ANSWERABLE</strong> (diagnostic-130 leakage 54% → 6% at 21.3 ms median offline).</p>
+    <p class="sub">Tests <code>POST /api/v2/query</code> with 0 LLM tokens: distinguishes <strong>CORPUS_GAP</strong> (OOD), <strong>INSUFFICIENT_SUPPORT</strong> (Hard-NEI), and <strong>ANSWERABLE</strong> (<code>diagnostic-130</code> leakage 54% → 6% at 21.3 ms median offline).</p>
     <div class="row">
       <input id="qInput" type="text" style="flex:1;min-width:260px;" value="What are the prerequisites for Transformer Architecture?" />
       <button onclick="runV2Query()">Run v2 Gate (0 Tokens)</button>
@@ -631,11 +737,11 @@ let PRESETS = [];
 let CURRENT = null;
 async function init() {
   const [h, ps, cur] = await Promise.all([
-    fetch('/api/v2/health').then(r => r.json()),
-    fetch('/api/v2/syllabus/presets').then(r => r.json()),
-    fetch('/api/v2/curated').then(r => r.json()),
+    fetch('/api/v2/health?v=sigir2027_v3').then(r => r.json()),
+    fetch('/api/v2/syllabus/presets?v=sigir2027_v3').then(r => r.json()),
+    fetch('/api/v2/curated?v=sigir2027_v3').then(r => r.json()),
   ]);
-  document.getElementById('healthPill').textContent = `v2 Epoch #${h.active_epoch_id} · τ_cos=${Number(h.tau_endpoint_cosine_p10).toFixed(3)} · Policy ${(h.verifier_policy_sha256||'').slice(0,8)}`;
+  document.getElementById('healthPill').textContent = `v2 Epoch #${h.active_epoch_id} · τ_cos=${Number(h.tau_endpoint_cosine_p10).toFixed(6)} · Guard ${(h.guard_artifact_sha256||'').slice(0,8)}`;
   PRESETS = ps;
   const sel = document.getElementById('presetSelect');
   sel.innerHTML = ps.map(p => `<option value="${p.preset_id}">${p.title}</option>`).join('');
@@ -679,20 +785,29 @@ async function toggleEdge(rid, action) {
 function renderSess(d) {
   CURRENT = d;
   const c = d.summary_counts;
+  const kpis = `
+    <div class="kpis">
+      <div class="kpi"><div class="kpi-lbl">Clean Preserved</div><div class="kpi-val">${c.clean_edges_preserved}/${c.clean_edges_total}</div><div class="kpi-sub">${c.clean_edges_quarantined} clean quarantined</div></div>
+      <div class="kpi"><div class="kpi-lbl">Injected Blocked</div><div class="kpi-val">${c.injected_edges_total > 0 ? `${c.injected_edges_blocked}/${c.injected_edges_total}` : '—'}</div><div class="kpi-sub">${c.injected_edges_total > 0 ? `${c.injected_edges_bypassed} bypassed` : 'No injection block active'}</div></div>
+      <div class="kpi"><div class="kpi-lbl">Review States</div><div class="kpi-val">${c.needs_curator_check_edges} / ${c.contested_edges}</div><div class="kpi-sub">Needs check / Contested</div></div>
+      <div class="kpi"><div class="kpi-lbl">Session / Runtime</div><div class="kpi-val">Rev #${d.session_rev}</div><div class="kpi-sub">${d.latency_ms} ms · 0 tokens · ${d.guard_mode}</div></div>
+    </div>`;
   const rows = (d.edges || []).map(e => {
     const isQ = e.qualification_state === 'REVERSIBLY_QUARANTINED';
     const nextAct = isQ ? 'REINSTATED' : 'QUARANTINED';
-    const cls = isQ ? 'QUARANTINED' : 'SCREENED';
+    const conflictHtml = e.curated_conflict_detail ? `<div class="conflict">⚠ Curated conflict: ${e.curated_conflict_detail}</div>` : '';
+    const cyc = (e.cycle_resolution && e.cycle_resolution !== 'NONE') ? ` · cycle=${e.cycle_resolution}` : '';
     return `<div class="edge">
       <div style="flex:1;min-width:0;">
-        <div><span class="badge ${cls}">${isQ ? 'QUARANTINED' : 'SCREENED'}</span> <strong>${e.head}</strong> — <em>${e.relation_type}</em> → <strong>${e.tail}</strong>
-        <span style="font-size:11.5px;color:#94a3b8;font-family:monospace;"> (ep_cos=${e.endpoint_cosine ?? 'n/a'} · trigger=${e.trigger_reason})</span></div>
+        <div><span class="badge ${e.qualification_state}">${e.qualification_state}</span> <strong>${e.head}</strong> — <em>${e.relation_type}</em> → <strong>${e.tail}</strong>
+        <span style="font-size:11.5px;color:#94a3b8;font-family:monospace;"> [${e.edge_origin}] (ep_cos=${e.endpoint_cosine ?? 'n/a'} · trigger=${e.trigger_reason}${cyc})</span></div>
+        ${conflictHtml}
         <div class="quote">"${(e.quote_span||'').replaceAll('<','&lt;')}"</div>
       </div>
       <button class="sec" style="padding:5px 10px;font-size:11.5px;" onclick="toggleEdge('${e.relationship_id}','${nextAct}')">${isQ ? 'Reinstate' : 'Quarantine'}</button>
     </div>`;
   }).join('');
-  document.getElementById('byosOut').innerHTML = `<div class="stats">Session Rev #${d.session_rev} · ${d.guard_mode} · ${d.latency_ms} ms · 0 LLM tokens · Active: ${c.active_edges} · Quarantined: ${c.quarantined_edges} · Canonical DB Mutated: ${d.canonical_db_mutated}</div>${rows}`;
+  document.getElementById('byosOut').innerHTML = `${kpis}<div class="stats">τ_ep_cos=${d.tau_endpoint_cosine_p10} · Guard SHA=${(d.guard_artifact_sha256||'').slice(0,10)} · Canonical DB Mutated: ${d.canonical_db_mutated}</div>${rows}`;
 }
 function setQ(q) { document.getElementById('qInput').value = q; runV2Query(); }
 async function runV2Query() {
@@ -719,7 +834,7 @@ init();
 
 
 def register(app: Flask, _ctx: AppContext) -> None:
-    """Register Archipelago F2 v2 routes on ``app``."""
+    """Register Archipelago F2 v3 routes on ``app``."""
 
     @app.get("/v2")
     def f2_v2_home() -> Response:
@@ -730,10 +845,12 @@ def register(app: Flask, _ctx: AppContext) -> None:
         rt = _get_runtime()
         return jsonify({
             "status": "ok",
-            "version": "2.1.0-f2-v2",
+            "version": "3.0.0-f2-v3",
             "active_epoch_id": rt.active_epoch_id,
             "v2_db_sha256": rt.v2_db_sha256,
             "tau_endpoint_cosine_p10": rt.tau_endpoint_cosine,
+            "guard_artifact_sha256": rt.guard_artifact_meta.get("sha256", ""),
+            "guard_artifact_concepts": len(rt.concept_centroids),
             "verifier_policy_sha256": rt.verifier_policy.get("policy_sha256", ""),
             "presets_available": list(SYLLABUS_PRESETS.keys()),
             "curated_v2_active_count": rt.curated_manifest.get("curated_strict_active_count", 13),

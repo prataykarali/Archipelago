@@ -23,17 +23,26 @@ import numpy as np
 try:
     from sklearn.linear_model import LogisticRegression
     from sklearn.preprocessing import StandardScaler
-except ImportError:  # Inference only uses frozen JSON weights + numpy
+except ImportError:
     LogisticRegression = None  # type: ignore[assignment,misc]
     StandardScaler = None  # type: ignore[assignment,misc]
 
-from f2.inference.orchestrator import (
-    DEFAULT_INFERENCE_POLICY,
-    ArchipelagoInferenceEngine,
-    sigmoid,
-)
-from f2.ingestion.pipeline import ProjectionBundle, tokenize_text
-from f2.ingestion.pipeline_v2 import find_concept_mentions_v2
+try:
+    from f2.inference.orchestrator import (
+        DEFAULT_INFERENCE_POLICY,
+        ArchipelagoInferenceEngine,
+        sigmoid,
+    )
+    from f2.ingestion.pipeline import ProjectionBundle, tokenize_text
+    from f2.ingestion.pipeline_v2 import find_concept_mentions_v2
+except ImportError:  # Standalone Archipelago-F2 repo layout
+    from f2.inference.orchestrator import (  # type: ignore[no-redef]
+        DEFAULT_INFERENCE_POLICY,
+        ArchipelagoInferenceEngine,
+        sigmoid,
+    )
+    from f2.ingestion.pipeline import ProjectionBundle, tokenize_text  # type: ignore[no-redef]
+    from f2.ingestion.pipeline_v2 import find_concept_mentions_v2  # type: ignore[no-redef]
 
 SUFFICIENCY_FEATURE_NAMES: tuple[str, ...] = (
     "max_bm25",
