@@ -54,7 +54,7 @@ PUBLIC_API = frozenset(
         "/api/research/intake/scheduled",
     }
 )
-PUBLIC_API_PREFIXES: tuple[str, ...] = ("/api/v1/",)
+PUBLIC_API_PREFIXES: tuple[str, ...] = ("/api/v1/", "/api/v2/")
 
 # Ingestion only ever runs on the local library workstation.
 INGESTION_PREFIXES = ("/api/ingest", "/api/documents", "/api/manual")

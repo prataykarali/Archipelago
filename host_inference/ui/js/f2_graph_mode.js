@@ -431,7 +431,11 @@
       const r = await fetch("/api/v1/snapshot", { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "curated_r6", session_id: SID }) });
       if (r.ok) { const res = await r.json(); if (res.state) writeEphemeralState(res.state); await loadF2Graph(currentFocus); }
     });
-    snapRow.append(snapBase, snapCur);
+    const snapV2 = el("a", "rounded-lg px-2 py-1.5 text-[11px] font-semibold border bg-indigo-600/25 border-indigo-400/60 text-indigo-100 no-underline text-center whitespace-nowrap", "v2 (13) / BYOS ↗");
+    snapV2.id = "f2-graph-snap-v2";
+    snapV2.href = "/v2";
+    snapV2.title = "Open Bring Your Own Syllabus (/v2) & Curated Snapshot v2 (13 active / 10 quar, Human-Reviewed AI-Assisted Dual Audit)";
+    snapRow.append(snapBase, snapCur, snapV2);
     topWrap.appendChild(snapRow);
 
     const row = el("div", "flex items-center justify-between gap-2");

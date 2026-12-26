@@ -288,15 +288,22 @@
     bBase.addEventListener("click", () => switchSnapshot("base_3"));
     const bCur = el("button", "", "Curated Round-6 (8)");
     bCur.type = "button"; bCur.id = "f2-snap-curated";
-    bCur.title = "Curated Snapshot (Round-6 Audit) · CURATOR AUDITED · 8 strictly quote-valid active / 148 quarantined";
+    bCur.title = "Curated Snapshot (Round-6 Audit) · Zero-AI Human Dual Audit · CURATOR AUDITED · 8 strictly quote-valid active / 148 quarantined";
     bCur.addEventListener("click", () => switchSnapshot("curated_r6"));
-    snapSeg.append(bBase, bCur);
+    const bV2 = el("a", "px-2 py-0.5 text-[10.5px] font-semibold text-cyan-200 hover:text-white whitespace-nowrap no-underline flex items-center", "v2 Curated (13) ↗");
+    bV2.id = "f2-snap-v2-curated";
+    bV2.href = "/v2#curated-v2";
+    bV2.title = "Isolated v2 Curated Snapshot (13 active / 10 quar) · Human-Reviewed AI-Assisted Dual Audit (v2 κ=0.9125) · CURATOR AUDITED";
+    snapSeg.append(bBase, bCur, bV2);
+    const byosLink = el("a", "text-[10.5px] font-semibold px-2.5 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/50 text-indigo-100 hover:bg-indigo-500/35 whitespace-nowrap no-underline", "Bring Your Own Syllabus (/v2) ↗");
+    byosLink.id = "f2-nav-byos-v2";
+    byosLink.href = "/v2";
     const cpuBadge = el("span", "text-[10.5px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/45 text-amber-200 cursor-help whitespace-nowrap", "CPU Heuristic Mode");
     cpuBadge.id = "f2-cpu-mode-badge";
-    const cpuTip = "Serverless CPU heuristic gate (p<0.56 or term_cov<0.34); offline benchmarks evaluate GPU NLI";
+    const cpuTip = "Serverless CPU heuristic gate (p<0.56 or term_cov<0.34); see /v2 for the dev-60 frozen logistic verifier (54%→6% Hard-NEI leakage)";
     cpuBadge.title = cpuTip;
     cpuBadge.setAttribute("aria-label", cpuTip);
-    left.append(epochPill, snapSeg, cpuBadge);
+    left.append(epochPill, snapSeg, byosLink, cpuBadge);
 
     const right = el("div", "flex flex-wrap items-center gap-2");
     const seg = el("div", "f2-seg");
