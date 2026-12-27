@@ -17,6 +17,7 @@ Serves `/v2`, `/api/v2/health`, `/api/v2/curated`, `/api/v2/syllabus/presets`,
 from __future__ import annotations
 
 import hashlib
+import heapq
 import json
 import math
 import re
@@ -24,7 +25,7 @@ import shutil
 import tempfile
 import threading
 import time
-from collections import Counter, OrderedDict
+from collections import Counter, OrderedDict, deque
 from pathlib import Path
 from typing import Any
 
@@ -678,7 +679,29 @@ class _V2Runtime:
         with self._lock:
             sess = self._sessions.get(sid)
             if sess is None:
-                return {"error": f"Syllabus session_id not found: {sid}"}, 404
+                snap = payload.get("session_snapshot") or {}
+                if snap.get("edges") is not None and snap.get("concepts_detected") is not None:
+                    sess = {
+                        "session_id": sid or str(snap.get("session_id") or "stateless"),
+                        "session_rev": int(snap.get("session_rev") or 1),
+                        "title": str(snap.get("title") or "Audited Syllabus Graph"),
+                        "preset_id": snap.get("preset_id"),
+                        "guard_mode": str(snap.get("guard_mode") or "domain_aware_hybrid"),
+                        "extraction_mode": str(snap.get("extraction_mode") or "hybrid_outline_and_prose"),
+                        "tau_endpoint_cosine_p10": self.tau_endpoint_cosine,
+                        "guard_artifact_sha256": self.guard_artifact_meta.get("sha256", ""),
+                        "created_at": utc_now(),
+                        "outline_units_detected": int(snap.get("outline_units_detected") or 0),
+                        "concepts_detected": list(snap["concepts_detected"]),
+                        "edges": [dict(e) for e in snap["edges"]],
+                        "audit_log": list(snap.get("audit_log") or []),
+                        "latency_ms": float(snap.get("latency_ms") or 0.0),
+                        "llm_tokens": 0,
+                        "canonical_db_mutated": False,
+                    }
+                    self._sessions[sess["session_id"]] = sess
+                else:
+                    return {"error": f"Syllabus session_id not found: {sid}"}, 404
             target = next((e for e in sess["edges"] if e["relationship_id"] == rid), None)
             if target is None:
                 return {"error": f"Relationship not found: {rid}"}, 404
@@ -696,6 +719,117 @@ class _V2Runtime:
                 "timestamp": utc_now(),
             })
             return self._format_session(sess), 200
+
+    def compute_study_order(self, payload: dict[str, Any]) -> tuple[dict[str, Any], int]:
+        t0 = time.perf_counter()
+        sid = str(payload.get("session_id") or "").strip() or None
+        with self._lock:
+            sess = self._sessions.get(sid) if sid else None
+        if sess is not None:
+            edges = sess["edges"]
+            concepts = sess["concepts_detected"]
+            session_id = sess["session_id"]
+            session_rev = sess["session_rev"]
+            preset_id = sess.get("preset_id")
+        elif payload.get("edges") is not None and payload.get("concepts_detected") is not None:
+            edges = list(payload["edges"])
+            concepts = list(payload["concepts_detected"])
+            session_id = sid or "stateless"
+            session_rev = int(payload.get("session_rev") or 1)
+            preset_id = payload.get("preset_id")
+        else:
+            return {
+                "error": f"Syllabus session_id not found: {sid}. Supply inline edges and concepts_detected for stateless evaluation."
+            }, 404
+
+        target_id = str(payload.get("target_concept_id") or "").strip() or choose_default_target_concept(
+            edges, concepts, preset_id=preset_id
+        )
+        if not target_id:
+            return {"error": "No concepts available to compute a proposed study order."}, 400
+
+        active_order = compute_proposed_study_order(edges, concepts, target_id, include_quarantined=False)
+        unscreened_order = compute_proposed_study_order(edges, concepts, target_id, include_quarantined=True)
+        diff_vs_unscreened = diff_study_orders(unscreened_order, active_order)
+        prev_order = payload.get("previous_order")
+        diff_vs_previous_rev = diff_study_orders(prev_order, active_order) if prev_order is not None else None
+        latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        return {
+            "session_id": session_id,
+            "session_rev": session_rev,
+            "target_concept_id": active_order["target_concept_id"],
+            "target_concept_name": active_order["target_concept_name"],
+            "active_order": active_order,
+            "unscreened_order": unscreened_order,
+            "diff_vs_unscreened": diff_vs_unscreened,
+            "diff_vs_previous_rev": diff_vs_previous_rev,
+            "latency_ms": latency_ms,
+            "llm_tokens": 0,
+            "canonical_db_mutated": False,
+        }, 200
+
+    def export_graph(
+        self,
+        session_id: str | None,
+        target_concept_id: str | None = None,
+        payload: dict[str, Any] | None = None,
+    ) -> tuple[dict[str, Any], int]:
+        with self._lock:
+            sess = self._sessions.get(session_id) if session_id else None
+        if sess is not None:
+            edges = sess["edges"]
+            concepts = sess["concepts_detected"]
+            sid = sess["session_id"]
+            rev = sess["session_rev"]
+            title = sess["title"]
+            preset_id = sess.get("preset_id")
+            guard_mode = sess.get("guard_mode")
+            extraction_mode = sess.get("extraction_mode")
+            tau = sess.get("tau_endpoint_cosine_p10", self.tau_endpoint_cosine)
+            guard_sha = sess.get("guard_artifact_sha256", self.guard_artifact_meta.get("sha256", ""))
+            audit_log = sess.get("audit_log", [])
+        elif payload and payload.get("edges") is not None and payload.get("concepts_detected") is not None:
+            edges = list(payload["edges"])
+            concepts = list(payload["concepts_detected"])
+            sid = str(payload.get("session_id") or session_id or "stateless")
+            rev = int(payload.get("session_rev") or 1)
+            title = str(payload.get("title") or "Audited Syllabus Graph")
+            preset_id = payload.get("preset_id")
+            guard_mode = str(payload.get("guard_mode") or "domain_aware_hybrid")
+            extraction_mode = str(payload.get("extraction_mode") or "hybrid_outline_and_prose")
+            tau = self.tau_endpoint_cosine
+            guard_sha = self.guard_artifact_meta.get("sha256", "")
+            audit_log = list(payload.get("audit_log") or [])
+        else:
+            return {"error": f"Syllabus session_id not found: {session_id}"}, 404
+
+        tid = (target_concept_id or "").strip() or choose_default_target_concept(
+            edges, concepts, preset_id=preset_id
+        )
+        study_order = compute_proposed_study_order(edges, concepts, tid, include_quarantined=False) if tid else None
+        active_edges = [e for e in edges if e["qualification_state"] != "REVERSIBLY_QUARANTINED"]
+        quarantined_edges = [e for e in edges if e["qualification_state"] == "REVERSIBLY_QUARANTINED"]
+        contested_edges = [e for e in edges if e["qualification_state"] == "CONTESTED_ACTIVE"]
+        return {
+            "schema_version": "archipelago-f2-audited-graph-v1",
+            "exported_at": utc_now(),
+            "session_id": sid,
+            "session_rev": rev,
+            "title": title,
+            "preset_id": preset_id,
+            "guard_mode": guard_mode,
+            "extraction_mode": extraction_mode,
+            "guard_artifact_sha256": guard_sha,
+            "tau_endpoint_cosine_p10": tau,
+            "canonical_db_mutated": False,
+            "llm_tokens": 0,
+            "nodes": concepts,
+            "active_edges": active_edges,
+            "quarantined_edges": quarantined_edges,
+            "contested_edges": contested_edges,
+            "proposed_study_order": study_order,
+            "audit_log": audit_log,
+        }, 200
 
     def query_v2(self, payload: dict[str, Any]) -> tuple[dict[str, Any], int]:
         t0 = time.perf_counter()
@@ -779,6 +913,15 @@ class _V2Runtime:
         else:
             with self._lock:
                 sess = self._sessions.get(session_id)
+                if sess is None:
+                    snap = payload.get("session_snapshot") or {}
+                    if snap.get("edges") is not None and snap.get("concepts_detected") is not None:
+                        sess = {
+                            "session_id": session_id,
+                            "session_rev": int(snap.get("session_rev") or 1),
+                            "concepts_detected": list(snap["concepts_detected"]),
+                            "edges": list(snap["edges"]),
+                        }
                 if sess is None:
                     session_graph_context = {
                         "attached": False,
@@ -977,6 +1120,425 @@ _RUNTIME: _V2Runtime | None = None
 _RUNTIME_LOCK = threading.Lock()
 
 
+STUDY_ORDER_HONESTY_NOTE = (
+    "Proposed study order derived by deterministic topological sort (not a verified learning path). "
+    "Steps marked SYLLABUS_SEQUENCE / NEEDS_CURATOR_CHECK reflect raw syllabus adjacency awaiting curator review."
+)
+
+PRESET_DEFAULT_TARGETS: dict[str, str] = {
+    "database_internals": "Query Optimization",
+    "db_6week_outline": "Query Optimization",
+    "transformers_nlp": "Transformer Architecture",
+    "distributed_consensus": "Distributed Consensus",
+}
+
+
+def _orient_study_edge(edge: dict[str, Any]) -> tuple[str, str] | None:
+    rel = str(edge.get("relation_type") or "").strip()
+    h = str(edge.get("head_concept_id") or "").strip()
+    t = str(edge.get("tail_concept_id") or "").strip()
+    if not h or not t or h == t:
+        return None
+    if rel in ("prerequisite_of", "part_of"):
+        return (h, t)
+    if rel in ("uses_method", "implements", "extends"):
+        return (t, h)
+    return None
+
+
+def _tarjan_scc(nodes: set[str], adj: dict[str, set[str]]) -> list[list[str]]:
+    index_counter = [0]
+    stack: list[str] = []
+    on_stack: set[str] = set()
+    indices: dict[str, int] = {}
+    lowlinks: dict[str, int] = {}
+    sccs: list[list[str]] = []
+
+    def strongconnect(v: str) -> None:
+        indices[v] = index_counter[0]
+        lowlinks[v] = index_counter[0]
+        index_counter[0] += 1
+        stack.append(v)
+        on_stack.add(v)
+        for w in sorted(adj.get(v, ())):
+            if w not in nodes:
+                continue
+            if w not in indices:
+                strongconnect(w)
+                lowlinks[v] = min(lowlinks[v], lowlinks[w])
+            elif w in on_stack:
+                lowlinks[v] = min(lowlinks[v], indices[w])
+        if lowlinks[v] == indices[v]:
+            comp: list[str] = []
+            while True:
+                w = stack.pop()
+                on_stack.remove(w)
+                comp.append(w)
+                if w == v:
+                    break
+            sccs.append(sorted(comp))
+
+    for v in sorted(nodes):
+        if v not in indices:
+            strongconnect(v)
+    return sccs
+
+
+def choose_default_target_concept(
+    edges: list[dict[str, Any]],
+    concepts_detected: list[dict[str, Any]],
+    preset_id: str | None = None,
+) -> str | None:
+    if not concepts_detected:
+        return None
+    preferred = PRESET_DEFAULT_TARGETS.get(str(preset_id or ""))
+    if preferred:
+        for c in concepts_detected:
+            if c.get("canonical_name") == preferred:
+                return str(c["concept_id"])
+    name_by_id = {str(c["concept_id"]): str(c.get("canonical_name") or c["concept_id"]) for c in concepts_detected}
+    all_ids = set(name_by_id.keys())
+    adj: dict[str, set[str]] = {cid: set() for cid in all_ids}
+    in_deg: dict[str, int] = {cid: 0 for cid in all_ids}
+    for e in edges:
+        if e.get("qualification_state") == "REVERSIBLY_QUARANTINED":
+            continue
+        oriented = _orient_study_edge(e)
+        if not oriented:
+            continue
+        u, v = oriented
+        if u in all_ids and v in all_ids and v not in adj[u]:
+            adj[u].add(v)
+            in_deg[v] += 1
+    heap: list[tuple[str, str]] = [(name_by_id[cid].lower(), cid) for cid in all_ids if in_deg[cid] == 0]
+    heapq.heapify(heap)
+    ordered: list[str] = []
+    while heap:
+        _, u = heapq.heappop(heap)
+        ordered.append(u)
+        for v in sorted(adj[u]):
+            in_deg[v] -= 1
+            if in_deg[v] == 0:
+                heapq.heappush(heap, (name_by_id[v].lower(), v))
+    if ordered:
+        return ordered[-1]
+    return sorted(all_ids, key=lambda cid: (name_by_id[cid].lower(), cid))[-1]
+
+
+def _study_edge_brief(e: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "relationship_id": str(e.get("relationship_id") or ""),
+        "head": str(e.get("head") or ""),
+        "tail": str(e.get("tail") or ""),
+        "relation_type": str(e.get("relation_type") or ""),
+        "evidence_channel": str(e.get("evidence_channel") or "EXPLICIT_PROSE"),
+        "qualification_state": str(e.get("qualification_state") or "NEEDS_CURATOR_CHECK"),
+        "edge_origin": str(e.get("edge_origin") or "clean"),
+        "quote_span": str(e.get("quote_span") or ""),
+    }
+
+
+def compute_proposed_study_order(
+    edges: list[dict[str, Any]],
+    concepts_detected: list[dict[str, Any]],
+    target_concept_id: str,
+    include_quarantined: bool = False,
+) -> dict[str, Any]:
+    concept_by_id: dict[str, dict[str, Any]] = {}
+    for c in concepts_detected:
+        cid = str(c.get("concept_id") or "")
+        if cid:
+            concept_by_id[cid] = {
+                "concept_id": cid,
+                "canonical_name": str(c.get("canonical_name") or cid),
+                "taxonomy_status": str(c.get("taxonomy_status") or "INDEXED_REF"),
+            }
+    for e in edges:
+        for id_k, name_k, tax_k in (
+            ("head_concept_id", "head", "head_taxonomy_status"),
+            ("tail_concept_id", "tail", "tail_taxonomy_status"),
+        ):
+            cid = str(e.get(id_k) or "")
+            if cid and cid not in concept_by_id:
+                concept_by_id[cid] = {
+                    "concept_id": cid,
+                    "canonical_name": str(e.get(name_k) or cid),
+                    "taxonomy_status": str(e.get(tax_k) or "INDEXED_REF"),
+                }
+    if target_concept_id not in concept_by_id:
+        for cid, meta in concept_by_id.items():
+            if meta["canonical_name"].lower() == target_concept_id.lower():
+                target_concept_id = cid
+                break
+        else:
+            concept_by_id[target_concept_id] = {
+                "concept_id": target_concept_id,
+                "canonical_name": target_concept_id,
+                "taxonomy_status": "INDEXED_REF",
+            }
+    filtered = [
+        e for e in edges
+        if include_quarantined or e.get("qualification_state") != "REVERSIBLY_QUARANTINED"
+    ]
+    oriented: list[tuple[str, str, dict[str, Any]]] = []
+    rev_adj: dict[str, set[str]] = {}
+    for e in filtered:
+        pair = _orient_study_edge(e)
+        if not pair:
+            continue
+        u, v = pair
+        oriented.append((u, v, e))
+        rev_adj.setdefault(v, set()).add(u)
+
+    ancestors: set[str] = {target_concept_id}
+    dq: deque[str] = deque([target_concept_id])
+    while dq:
+        cur = dq.popleft()
+        for prev in rev_adj.get(cur, ()):
+            if prev not in ancestors:
+                ancestors.add(prev)
+                dq.append(prev)
+
+    subgraph_edges = [(u, v, e) for (u, v, e) in oriented if u in ancestors and v in ancestors]
+    adj: dict[str, set[str]] = {cid: set() for cid in ancestors}
+    in_deg: dict[str, int] = {cid: 0 for cid in ancestors}
+    incoming_raw: dict[str, list[dict[str, Any]]] = {cid: [] for cid in ancestors}
+    outgoing_raw: dict[str, list[dict[str, Any]]] = {cid: [] for cid in ancestors}
+    for u, v, e in subgraph_edges:
+        incoming_raw[v].append(e)
+        outgoing_raw[u].append(e)
+        if v not in adj[u]:
+            adj[u].add(v)
+            in_deg[v] += 1
+
+    def sort_key(cid: str) -> tuple[str, str]:
+        return (concept_by_id[cid]["canonical_name"].lower(), cid)
+
+    heap: list[tuple[str, str, str]] = [(*sort_key(cid), cid) for cid in ancestors if in_deg[cid] == 0]
+    heapq.heapify(heap)
+    ordered_ids: list[str] = []
+    while heap:
+        _, _, u = heapq.heappop(heap)
+        ordered_ids.append(u)
+        for v in sorted(adj[u], key=sort_key):
+            in_deg[v] -= 1
+            if in_deg[v] == 0:
+                heapq.heappush(heap, (*sort_key(v), v))
+
+    def build_step(cid: str, rank: int) -> dict[str, Any]:
+        meta = concept_by_id[cid]
+        raw_sup = incoming_raw[cid] if incoming_raw[cid] else outgoing_raw[cid]
+        seen_rids: set[str] = set()
+        sup: list[dict[str, Any]] = []
+        for e in raw_sup:
+            rid = str(e.get("relationship_id") or "")
+            if rid in seen_rids:
+                continue
+            seen_rids.add(rid)
+            sup.append(_study_edge_brief(e))
+        sup.sort(key=lambda x: (0 if x["edge_origin"] == "injected" else 1, x["relationship_id"]))
+        has_unchecked = any(
+            x["evidence_channel"] == "SYLLABUS_SEQUENCE" or x["qualification_state"] == "NEEDS_CURATOR_CHECK"
+            for x in sup
+        )
+        has_injected = any(x["edge_origin"] == "injected" for x in sup)
+        return {
+            "rank": rank,
+            "concept_id": cid,
+            "canonical_name": meta["canonical_name"],
+            "taxonomy_status": meta["taxonomy_status"],
+            "is_target": cid == target_concept_id,
+            "supporting_edges": sup,
+            "has_unchecked_edge": has_unchecked,
+            "has_injected_edge": has_injected,
+        }
+
+    steps = [build_step(cid, i + 1) for i, cid in enumerate(ordered_ids)]
+    has_cycle = len(ordered_ids) < len(ancestors)
+    cycle_nodes: list[dict[str, Any]] = []
+    cycle_edges: list[dict[str, Any]] = []
+    if has_cycle:
+        status = "CYCLE_CORRUPTED"
+        remaining = ancestors - set(ordered_ids)
+        rem_adj = {u: {v for v in adj[u] if v in remaining} for u in remaining}
+        sccs = _tarjan_scc(remaining, rem_adj)
+        cycle_node_ids = {
+            n
+            for scc in sccs
+            if len(scc) > 1 or (len(scc) == 1 and scc[0] in rem_adj.get(scc[0], set()))
+            for n in scc
+        }
+        cycle_nodes = sorted(
+            [concept_by_id[cid] for cid in cycle_node_ids],
+            key=lambda m: (m["canonical_name"].lower(), m["concept_id"]),
+        )
+        seen_cyc: set[str] = set()
+        for u, v, e in subgraph_edges:
+            if u in cycle_node_ids and v in cycle_node_ids:
+                rid = str(e.get("relationship_id") or "")
+                if rid not in seen_cyc:
+                    seen_cyc.add(rid)
+                    cycle_edges.append(_study_edge_brief(e))
+        cycle_edges.sort(key=lambda x: (0 if x["edge_origin"] == "injected" else 1, x["relationship_id"]))
+    else:
+        status = "DAG_ORDERED"
+
+    unique_sub_edges: dict[str, dict[str, Any]] = {}
+    for _, _, e in subgraph_edges:
+        rid = str(e.get("relationship_id") or "")
+        if rid and rid not in unique_sub_edges:
+            unique_sub_edges[rid] = e
+
+    unchecked_edge_count = sum(
+        1
+        for e in unique_sub_edges.values()
+        if e.get("evidence_channel") == "SYLLABUS_SEQUENCE" or e.get("qualification_state") == "NEEDS_CURATOR_CHECK"
+    )
+    unchecked_step_count = sum(1 for s in steps if s["has_unchecked_edge"])
+    subgraph_edge_briefs = [
+        {
+            "relationship_id": str(e.get("relationship_id") or ""),
+            "source": u,
+            "target": v,
+            "head": str(e.get("head") or ""),
+            "tail": str(e.get("tail") or ""),
+            "relation_type": str(e.get("relation_type") or ""),
+            "evidence_channel": str(e.get("evidence_channel") or "EXPLICIT_PROSE"),
+            "qualification_state": str(e.get("qualification_state") or "NEEDS_CURATOR_CHECK"),
+            "edge_origin": str(e.get("edge_origin") or "clean"),
+        }
+        for u, v, e in subgraph_edges
+    ]
+    return {
+        "status": status,
+        "has_cycle": has_cycle,
+        "target_concept_id": target_concept_id,
+        "target_concept_name": concept_by_id[target_concept_id]["canonical_name"],
+        "include_quarantined": include_quarantined,
+        "steps": steps,
+        "acyclic_prefix": steps,
+        "cycle_nodes": cycle_nodes,
+        "cycle_edges": cycle_edges,
+        "subgraph_edges": subgraph_edge_briefs,
+        "subgraph_edge_count": len(unique_sub_edges),
+        "unchecked_edge_count": unchecked_edge_count,
+        "unchecked_step_count": unchecked_step_count,
+        "honesty_note": STUDY_ORDER_HONESTY_NOTE,
+        "llm_tokens": 0,
+    }
+
+
+def _extract_order_steps_and_cycle(
+    order: dict[str, Any] | list[dict[str, Any]] | None,
+) -> tuple[list[dict[str, Any]], bool]:
+    if order is None:
+        return [], False
+    if isinstance(order, list):
+        return order, False
+    return list(order.get("steps") or []), bool(order.get("has_cycle", False))
+
+
+def diff_study_orders(
+    baseline_order: dict[str, Any] | list[dict[str, Any]] | None,
+    current_order: dict[str, Any] | list[dict[str, Any]],
+) -> dict[str, Any]:
+    base_steps, base_cycle = _extract_order_steps_and_cycle(baseline_order)
+    curr_steps, curr_cycle = _extract_order_steps_and_cycle(current_order)
+    base_by_id = {str(s["concept_id"]): s for s in base_steps}
+    curr_by_id = {str(s["concept_id"]): s for s in curr_steps}
+
+    diff_steps: list[dict[str, Any]] = []
+    added_concepts: list[str] = []
+    moved_concepts: list[str] = []
+    counts = {"ADDED": 0, "REMOVED": 0, "MOVED": 0, "UNCHANGED": 0}
+    target_move: tuple[str, int, int] | None = None
+
+    for s in curr_steps:
+        cid = str(s["concept_id"])
+        curr_rank = int(s["rank"])
+        prev = base_by_id.get(cid)
+        if prev is None:
+            diff_status = "ADDED"
+            prev_rank = None
+            delta = None
+            added_concepts.append(str(s["canonical_name"]))
+        else:
+            prev_rank = int(prev["rank"])
+            delta = curr_rank - prev_rank
+            if delta == 0:
+                diff_status = "UNCHANGED"
+            else:
+                diff_status = "MOVED"
+                moved_concepts.append(str(s["canonical_name"]))
+                if s.get("is_target"):
+                    target_move = (str(s["canonical_name"]), prev_rank, curr_rank)
+        counts[diff_status] += 1
+        diff_steps.append({
+            **s,
+            "diff_status": diff_status,
+            "prev_rank": prev_rank,
+            "curr_rank": curr_rank,
+            "rank_delta": delta,
+        })
+
+    removed_steps: list[dict[str, Any]] = []
+    removed_concepts: list[str] = []
+    for s in base_steps:
+        cid = str(s["concept_id"])
+        if cid not in curr_by_id:
+            counts["REMOVED"] += 1
+            removed_concepts.append(str(s["canonical_name"]))
+            removed_steps.append({
+                **s,
+                "diff_status": "REMOVED",
+                "prev_rank": int(s["rank"]),
+                "curr_rank": None,
+                "rank_delta": None,
+            })
+
+    if not base_cycle and curr_cycle:
+        cyc_names = ", ".join(
+            n["canonical_name"] for n in (current_order.get("cycle_nodes", []) if isinstance(current_order, dict) else [])
+        )
+        summary = f"Cycle introduced ({cyc_names or 'dependency loop'}): topological order is CYCLE_CORRUPTED."
+    elif base_cycle and not curr_cycle:
+        summary = f"Cycle resolved: restored valid DAG order with {len(curr_steps)} step(s)."
+    elif removed_concepts and target_move:
+        t_name, p_r, c_r = target_move
+        summary = (
+            f"Removed {len(removed_concepts)} step(s) ({', '.join(removed_concepts)}) and "
+            f"restored {t_name} from step #{p_r} → #{c_r}."
+        )
+    elif added_concepts and target_move:
+        t_name, p_r, c_r = target_move
+        summary = (
+            f"Added {len(added_concepts)} step(s) ({', '.join(added_concepts)}); "
+            f"{t_name} shifted from step #{p_r} → #{c_r}."
+        )
+    elif added_concepts and removed_concepts:
+        summary = f"Added {', '.join(added_concepts)} and removed {', '.join(removed_concepts)}."
+    elif removed_concepts:
+        summary = f"Removed {len(removed_concepts)} step(s): {', '.join(removed_concepts)}."
+    elif added_concepts:
+        summary = f"Added {len(added_concepts)} step(s): {', '.join(added_concepts)}."
+    elif moved_concepts:
+        summary = f"Reordered {len(moved_concepts)} step(s): {', '.join(moved_concepts)}."
+    else:
+        summary = "No change in proposed study order."
+
+    return {
+        "status_counts": counts,
+        "steps": diff_steps,
+        "removed_steps": removed_steps,
+        "added_concepts": added_concepts,
+        "removed_concepts": removed_concepts,
+        "moved_concepts": moved_concepts,
+        "baseline_has_cycle": base_cycle,
+        "current_has_cycle": curr_cycle,
+        "summary": summary,
+    }
+
+
 def _get_runtime() -> _V2Runtime:
     global _RUNTIME
     if _RUNTIME is None:
@@ -991,78 +1553,94 @@ V2_PAGE_HTML = """<!DOCTYPE html>
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Archipelago F2 v5 — CPU Graph Auditing, Reversible Quarantine &amp; Sufficiency Pre-Flight Workbench</title>
+<title>Archipelago F2 — CPU Graph Auditing, Proposed Study Order &amp; Sufficiency Pre-Flight</title>
 <style>
-  :root { color-scheme: dark; }
+  :root { color-scheme: light; }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif; background: #070b14; color: #f1f5f9; }
-  nav { background: #0f172a; border-bottom: 1px solid #1e293b; padding: 12px 24px; display: flex; flex-wrap: wrap; gap: 14px; justify-content: space-between; align-items: center; }
+  body { margin: 0; font-family: "Liberation Sans", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f8fafc; color: #0f172a; line-height: 1.45; }
+  nav { background: #ffffff; border-bottom: 1px solid #cbd5e1; padding: 12px 24px; display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; }
   .nav-links { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  .nav-links a { color: #cbd5e1; text-decoration: none; font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 999px; border: 1px solid #334155; background: #0b1220; }
-  .nav-links a.active { color: #ede9fe; border-color: #8b5cf6; background: rgba(139,92,246,0.22); }
-  .brand { font-size: 15px; font-weight: 800; letter-spacing: 0.02em; color: #f8fafc; }
-  .pill { font-size: 11px; font-family: ui-monospace, monospace; padding: 4px 10px; border-radius: 999px; background: rgba(16,185,129,0.14); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.4); }
-  main { max-width: 1180px; margin: 20px auto 40px; padding: 0 20px; display: grid; gap: 18px; }
-  .panel { background: #0f172a; border: 1px solid #1e293b; border-radius: 14px; padding: 18px; }
-  h2 { margin: 0 0 6px; font-size: 17px; color: #f8fafc; }
-  .sub { margin: 0 0 12px; font-size: 12.5px; color: #94a3b8; line-height: 1.45; }
+  .nav-links a { color: #334155; text-decoration: none; font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 999px; border: 1px solid #cbd5e1; background: #f8fafc; }
+  .nav-links a.active { color: #1d4ed8; border-color: #93c5fd; background: #eff6ff; }
+  .brand { font-size: 16px; font-weight: 800; color: #0f172a; letter-spacing: -0.01em; }
+  .pill { font-size: 11.5px; font-family: "Liberation Mono", ui-monospace, monospace; padding: 4px 10px; border-radius: 999px; background: #f0fdf4; color: #166534; border: 1px solid #86efac; }
+  main { max-width: 1160px; margin: 18px auto 40px; padding: 0 18px; display: grid; gap: 16px; }
+  .panel { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 18px 20px; box-shadow: 0 1px 2px rgba(15,23,42,0.04); }
+  h2 { margin: 0 0 6px; font-size: 17px; font-weight: 800; color: #0f172a; }
+  .sub { margin: 0 0 12px; font-size: 13px; color: #475569; }
   .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
-  textarea, input[type=text], select { background: #070b14; color: #f1f5f9; border: 1px solid #334155; border-radius: 8px; padding: 9px 11px; font-size: 13px; }
-  textarea { width: 100%; min-height: 122px; resize: vertical; line-height: 1.45; }
-  button { background: #6366f1; color: #fff; border: 1px solid #818cf8; border-radius: 8px; padding: 9px 14px; font-size: 13px; font-weight: 700; cursor: pointer; }
-  button:hover { background: #4f46e5; }
-  button.sec { background: #1e293b; border-color: #475569; color: #e2e8f0; }
-  button.chip { padding: 5px 10px; font-size: 11.5px; border-radius: 999px; background: #0b1220; border: 1px solid #334155; color: #cbd5e1; }
-  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.03em; margin-right: 4px; }
-  .NEEDS_CURATOR_CHECK { background: rgba(56,189,248,0.16); color: #bae6fd; border: 1px solid rgba(56,189,248,0.45); }
-  .SCREENED_ACTIVE, .SCREENED { background: rgba(16,185,129,0.16); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.45); }
-  .CURATOR_REINSTATED, .CURATOR_AUDITED { background: rgba(139,92,246,0.2); color: #ddd6fe; border: 1px solid rgba(167,139,250,0.5); }
-  .CONTESTED_ACTIVE { background: rgba(245,158,11,0.18); color: #fde68a; border: 1px solid rgba(251,191,36,0.5); }
-  .REVERSIBLY_QUARANTINED, .QUARANTINED { background: rgba(239,68,68,0.16); color: #fca5a5; border: 1px solid rgba(248,113,113,0.45); }
-  .CHAN_PROSE { background: rgba(168,85,247,0.18); color: #e9d5ff; border: 1px solid rgba(192,132,252,0.45); }
-  .CHAN_SEQ { background: rgba(148,163,184,0.16); color: #cbd5e1; border: 1px solid rgba(148,163,184,0.4); }
-  .TAX_OPEN { background: rgba(234,179,8,0.16); color: #fef08a; border: 1px solid rgba(250,204,21,0.45); }
-  .CORPUS_GAP { background: rgba(245,158,11,0.18); color: #fde68a; border: 1px solid rgba(251,191,36,0.5); }
-  .INSUFFICIENT_SUPPORT { background: rgba(244,63,94,0.18); color: #fecdd3; border: 1px solid rgba(251,113,133,0.5); }
-  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; margin: 12px 0; }
-  .kpi { background: #0b1220; border: 1px solid #1e293b; border-radius: 10px; padding: 10px 12px; }
-  .kpi-lbl { font-size: 11px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.04em; }
-  .kpi-val { font-size: 20px; font-weight: 800; font-family: ui-monospace, monospace; margin-top: 2px; color: #f8fafc; }
-  .kpi-sub { font-size: 11px; color: #94a3b8; margin-top: 2px; }
-  .edge, .edge-card { border-top: 1px solid #1e293b; padding: 10px 0; display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+  textarea, input[type=text], select { background: #ffffff; color: #0f172a; border: 1px solid #94a3b8; border-radius: 8px; padding: 8px 11px; font-size: 13px; font-family: inherit; }
+  textarea { width: 100%; min-height: 110px; resize: vertical; line-height: 1.45; }
+  button { background: #1d4ed8; color: #ffffff; border: 1px solid #1e40af; border-radius: 8px; padding: 8px 14px; font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit; }
+  button:hover { background: #1e40af; }
+  button.sec { background: #f1f5f9; border: 1px solid #94a3b8; color: #0f172a; }
+  button.sec:hover { background: #e2e8f0; }
+  button.chip { padding: 5px 11px; font-size: 12px; border-radius: 999px; background: #f8fafc; border: 1px solid #cbd5e1; color: #334155; font-weight: 600; }
+  button.chip:hover { background: #eff6ff; border-color: #93c5fd; color: #1d4ed8; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.02em; margin-right: 4px; border: 1px solid transparent; vertical-align: middle; }
+  .SCREENED_ACTIVE, .SCREENED { background: #dcfce7; color: #166534; border-color: #86efac; }
+  .NEEDS_CURATOR_CHECK { background: #e0f2fe; color: #075985; border-color: #7dd3fc; }
+  .CURATOR_REINSTATED, .CURATOR_AUDITED { background: #ede9fe; color: #5b21b6; border-color: #c4b5fd; }
+  .CONTESTED_ACTIVE, .CORPUS_GAP { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
+  .REVERSIBLY_QUARANTINED, .QUARANTINED, .INSUFFICIENT_SUPPORT { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
+  .CHAN_PROSE { background: #f3e8ff; color: #6b21a8; border-color: #d8b4fe; }
+  .CHAN_SEQ { background: #f1f5f9; color: #334155; border-color: #cbd5e1; }
+  .TAX_OPEN { background: #fef9c3; color: #854d0e; border-color: #fde047; }
+  .diff-ADDED { background: #fef3c7; color: #92400e; border-color: #f59e0b; }
+  .diff-REMOVED { background: #fee2e2; color: #991b1b; border-color: #f87171; }
+  .diff-MOVED { background: #dbeafe; color: #1e40af; border-color: #60a5fa; }
+  .diff-UNCHANGED { background: #f1f5f9; color: #475569; border-color: #cbd5e1; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 12px 0; }
+  .kpi { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px 12px; }
+  .kpi-lbl { font-size: 11px; color: #475569; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; }
+  .kpi-val { font-size: 20px; font-weight: 800; font-family: "Liberation Mono", ui-monospace, monospace; margin-top: 2px; color: #0f172a; }
+  .kpi-sub { font-size: 11.5px; color: #64748b; margin-top: 2px; }
+  .edge, .edge-card { border-top: 1px solid #e2e8f0; padding: 10px 0; display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; font-size: 13.5px; }
   .edge:first-child, .edge-card:first-child { border-top: none; }
-  .tradeoff-bar { background: #0b1220; border: 1px solid #1e293b; border-left: 3px solid #6366f1; border-radius: 8px; padding: 9px 12px; font-size: 12.5px; color: #e2e8f0; margin: 10px 0; }
-  .quote { margin-top: 4px; font-size: 12px; color: #94a3b8; font-style: italic; }
-  .conflict { margin-top: 4px; font-size: 11.5px; color: #fde68a; }
-  .disclosure { background: rgba(30,41,59,0.65); border: 1px solid #334155; border-left: 4px solid #a78bfa; border-radius: 10px; padding: 10px 14px; font-size: 12px; color: #cbd5e1; line-height: 1.45; }
+  .tradeoff-bar { background: #eff6ff; border: 1px solid #bfdbfe; border-left: 4px solid #1d4ed8; border-radius: 8px; padding: 9px 12px; font-size: 13px; color: #0f172a; margin: 10px 0; }
+  .cycle-banner { background: #fef2f2; border: 1px solid #fca5a5; border-left: 4px solid #dc2626; border-radius: 8px; padding: 10px 12px; color: #991b1b; font-size: 13px; margin: 10px 0; font-weight: 600; }
+  .quote { margin-top: 4px; font-size: 12.5px; color: #475569; font-style: italic; }
+  .conflict { margin-top: 4px; font-size: 12px; color: #92400e; font-weight: 600; }
+  .disclosure { background: #f8fafc; border: 1px solid #cbd5e1; border-left: 4px solid #0f766e; border-radius: 10px; padding: 10px 14px; font-size: 12.5px; color: #334155; }
+  .step-grid { display: grid; gap: 7px; margin-top: 8px; }
+  .step-row { display: flex; align-items: flex-start; gap: 10px; padding: 8px 11px; border: 1px solid #cbd5e1; border-radius: 8px; background: #ffffff; font-size: 13.5px; }
+  .step-row.added { border-color: #f59e0b; background: #fffbeb; }
+  .step-row.removed { border-color: #fca5a5; background: #fef2f2; color: #991b1b; }
+  .step-row.removed .step-name { text-decoration: line-through; }
+  .step-row.moved { border-color: #60a5fa; background: #eff6ff; }
+  .step-rank { font-weight: 800; font-family: "Liberation Mono", ui-monospace, monospace; min-width: 30px; color: #1e293b; font-size: 13.5px; }
+  .honesty-note { margin-top: 10px; padding: 9px 12px; background: #fffbeb; border: 1px solid #fcd34d; border-radius: 8px; font-size: 12.5px; color: #78350f; }
+  .dag-wrap { margin: 10px 0 6px; padding: 8px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; overflow-x: auto; }
   .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; }
-  .cur-card { background: #0b1220; border: 1px solid #1e293b; border-radius: 10px; padding: 10px 12px; font-size: 12.5px; }
-  .stats { font-family: ui-monospace, monospace; font-size: 12px; color: #cbd5e1; margin: 8px 0 4px; }
+  .cur-card { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px 12px; font-size: 12.5px; }
+  .stats { font-family: "Liberation Mono", ui-monospace, monospace; font-size: 12px; color: #334155; margin: 6px 0 4px; }
+  .query-card { margin-top: 10px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px 14px; }
+  code { font-family: "Liberation Mono", ui-monospace, monospace; font-size: 12px; background: #f1f5f9; padding: 1px 4px; border-radius: 4px; color: #0f172a; }
 </style>
 </head>
 <body>
 <nav>
   <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-    <span class="brand">Archipelago F2 v5</span>
-    <span id="healthPill" class="pill">Loading v5 runtime…</span>
+    <span class="brand">Archipelago F2</span>
+    <span id="healthPill" class="pill">Loading runtime…</span>
   </div>
   <div class="nav-links">
     <a href="/chat">Chat &amp; Snapshots</a>
     <a href="/graph?mode=f2">Graph Explorer</a>
-    <a href="/v2" class="active">BYOS /v2</a>
+    <a href="/v2" class="active">Syllabus Audit /v2</a>
     <a href="https://github.com/prataykarali/Archipelago-F2-" target="_blank" rel="noopener">GitHub ↗</a>
   </div>
 </nav>
 <main>
   <div class="disclosure">
-    <strong>Transparent Review Semantics &amp; Screening Modes (v5):</strong>
-    Dual-channel extraction combines <code>EXPLICIT_PROSE</code> and <code>SYLLABUS_SEQUENCE</code> edges across 35 <code>INDEXED_REF</code> and <code>OPEN_DISCOVERED</code> concepts.
+    <strong>Transparent Review Semantics (CPU-Only, 0 LLM Tokens):</strong>
+    Dual-channel extraction separates <code>EXPLICIT_PROSE</code> and <code>SYLLABUS_SEQUENCE</code> links across 35 <code>INDEXED_REF</code> and <code>OPEN_DISCOVERED</code> concepts.
     Single-source automated edges enter <strong>NEEDS_CURATOR_CHECK</strong> (never <code>VERIFIED</code>); exact curated corroborations enter <strong>SCREENED_ACTIVE</strong>; curated or syllabus-order reversals enter <strong>CONTESTED_ACTIVE</strong>; human reinstatements emit <strong>CURATOR_REINSTATED</strong>.
   </div>
 
-  <section class="panel">
+  <section class="panel" id="step1Panel">
     <h2>1. Bring Your Own Syllabus (Outline + Prose Extraction &amp; 3-Mode Screening Trade-Off)</h2>
-    <p class="sub">Uses the exact frozen cross-platform guard artifact (<code>v2_endpoint_guard_artifact.json</code>, τ<sub>ep_cos</sub> = 0.353781, 34 × 192-D). Non-injected preservation and injected blocking are reported separately (13/13 live preset injections blocked and 26/27 non-injected edges preserved in Domain-Aware Hybrid; 0 LLM tokens).</p>
+    <p class="sub">Uses frozen cross-platform artifact <code>v2_endpoint_guard_artifact.json</code> (τ<sub>ep_cos</sub> = 0.353781, 34 × 192-D). Non-injected preservation and injected blocking are reported separately (13/13 live preset injections blocked and 26/27 non-injected edges preserved in Domain-Aware Hybrid; 0 LLM tokens).</p>
     <div class="row">
       <select id="presetSelect" onchange="loadPreset()">
         <option value="transformers_nlp">CS 224N / IR-ML: Transformers, Sequence Modeling &amp; Neural Retrieval</option>
@@ -1079,7 +1657,7 @@ V2_PAGE_HTML = """<!DOCTYPE html>
         <option value="hybrid_cpu">Strict Global Cosine (τ=0.354 Hard Quarantine)</option>
         <option value="structural_only">Structural-Only (Cycle + Burst + Taint Ablation)</option>
       </select>
-      <label style="font-size:12.5px;display:flex;align-items:center;gap:6px;cursor:pointer;">
+      <label style="font-size:13px;display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:600;">
         <input id="injectChk" type="checkbox" /> Inject Live Poison / Cycle Attack
       </label>
       <button onclick="analyze()">Analyze Syllabus (0 LLM Tokens)</button>
@@ -1088,9 +1666,25 @@ V2_PAGE_HTML = """<!DOCTYPE html>
     <div id="syllabusOut"></div>
   </section>
 
-  <section class="panel">
+  <section class="panel" id="step1bPanel">
+    <h2>1b. Proposed Study Order Diff &amp; Audited Graph Export (Topological Sort, 0 LLM Tokens)</h2>
+    <p class="sub">Deterministic Kahn topological sort over active oriented dependency edges reaching the selected target concept. Compare any revision against the previous revision or the unscreened graph, and export the audited graph JSON.</p>
+    <div class="row">
+      <label for="studyTargetSelect" style="font-size:13px;font-weight:700;">Target Topic:</label>
+      <select id="studyTargetSelect" onchange="refreshStudyOrder(false)"></select>
+      <label for="studyCompareSelect" style="font-size:13px;font-weight:700;">Compare Against:</label>
+      <select id="studyCompareSelect" onchange="renderStudyOrder()">
+        <option value="previous_rev">Previous Revision (Quarantine/Reinstate Diff)</option>
+        <option value="unscreened">Unscreened Graph (Before F2 Guard)</option>
+      </select>
+      <button id="exportGraphBtn" class="sec" onclick="exportAuditedGraph()">Export Audited Graph JSON</button>
+    </div>
+    <div id="studyOrderOut" class="sub">Run Step 1 to compute a deterministic Proposed Study Order (0 LLM tokens).</div>
+  </section>
+
+  <section class="panel" id="step2Panel">
     <h2>2. Session-Coupled GraphRAG Context &amp; Sufficiency Pre-Flight (CPU, 0 LLM Tokens)</h2>
-    <p class="sub">Tests <code>POST /api/v2/query</code> with 0 LLM tokens: distinguishes <strong>CORPUS_GAP</strong> (OOD), <strong>INSUFFICIENT_SUPPORT</strong> (Hard-NEI), and <strong>ANSWERABLE</strong>, binding active non-quarantined session edges from Step 1 (13/13 live preset injections blocked and 26/27 non-injected edges preserved in Domain-Aware Hybrid; 0 LLM tokens).</p>
+    <p class="sub">Tests <code>POST /api/v2/query</code> with 0 LLM tokens: distinguishes <strong>CORPUS_GAP</strong> (OOD), <strong>INSUFFICIENT_SUPPORT</strong> (Hard-NEI), and <strong>ANSWERABLE</strong>, binding active non-quarantined session edges from Step 1.</p>
     <div class="row">
       <input id="queryInput" type="text" style="flex:1;min-width:260px;" value="How does B-Tree Indexing organize storage pages?" />
       <button onclick="runV2Query()">Check Sufficiency &amp; Active Graph Context</button>
@@ -1109,13 +1703,15 @@ V2_PAGE_HTML = """<!DOCTYPE html>
       <h2 style="margin:0;">3. Curated Snapshot v2 (13 Strictly Quote-Valid Edges)</h2>
       <span class="badge CURATOR_AUDITED">CURATOR AUDITED</span>
     </div>
-    <p class="sub">Loaded from <code>curated_snapshot_manifest_v2.json</code> (23 total v2 edges → <strong>13 active / 10 quarantined</strong>; reinstates <strong>B-Tree Indexing ↔ LSM-Tree Storage</strong>). Provenance: <em>Human-Reviewed AI-Assisted Dual Audit</em> (v2-only κ = 0.9125).</p>
+    <p class="sub">Loaded from <code>curated_snapshot_manifest_v2.json</code> (23 total edges → <strong>13 active / 10 quarantined</strong>; reinstates <strong>B-Tree Indexing ↔ LSM-Tree Storage</strong>). Provenance: <em>Human-Reviewed AI-Assisted Dual Audit</em> (κ = 0.9125).</p>
     <div id="curatedGrid" class="grid2"></div>
   </section>
 </main>
 <script>
 let PRESETS = [];
 let CURRENT = null;
+let CURRENT_STUDY = null;
+let PREV_STUDY_ORDER = null;
 let LAST_QUERY_RUN = false;
 const PRESET_DEFAULT_QUERIES = {
   transformers_nlp: "Why is Attention Mechanism a prerequisite for Transformer Architecture?",
@@ -1123,25 +1719,34 @@ const PRESET_DEFAULT_QUERIES = {
   distributed_consensus: "How does Raft Consensus contrast with Paxos Consensus?",
   db_6week_outline: "How does B-Tree Indexing relate to Query Optimization?"
 };
+const PRESET_DEFAULT_TARGETS = {
+  database_internals: "Query Optimization",
+  db_6week_outline: "Query Optimization",
+  transformers_nlp: "Transformer Architecture",
+  distributed_consensus: "Distributed Consensus"
+};
+function esc(s) {
+  return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
 async function init() {
   const [h, ps, cur] = await Promise.all([
-    fetch('/api/v2/health?v=sigir2027_v5').then(r => r.json()),
-    fetch('/api/v2/syllabus/presets?v=sigir2027_v5').then(r => r.json()),
-    fetch('/api/v2/curated?v=sigir2027_v5').then(r => r.json()),
+    fetch('/api/v2/health?v=sigir2027_v6').then(r => r.json()),
+    fetch('/api/v2/syllabus/presets?v=sigir2027_v6').then(r => r.json()),
+    fetch('/api/v2/curated?v=sigir2027_v6').then(r => r.json()),
   ]);
-  document.getElementById('healthPill').textContent = `v5 (${h.version}) · τ_cos=${Number(h.tau_endpoint_cosine_p10).toFixed(6)} · Guard ${(h.guard_artifact_sha256||'').slice(0,8)}`;
+  document.getElementById('healthPill').textContent = `CPU · ${h.version} · τ=${Number(h.tau_endpoint_cosine_p10).toFixed(4)} · Guard ${(h.guard_artifact_sha256||'').slice(0,8)}`;
   PRESETS = ps;
   const sel = document.getElementById('presetSelect');
-  sel.innerHTML = ps.map(p => `<option value="${p.preset_id}">${p.title}</option>`).join('');
+  sel.innerHTML = ps.map(p => `<option value="${esc(p.preset_id)}">${esc(p.title)}</option>`).join('');
   loadPreset();
   document.getElementById('curatedGrid').innerHTML = (cur.kept_active_edges || []).map(e => `
     <div class="cur-card">
       <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:4px;">
-        <strong>${e.head}</strong>
+        <strong>${esc(e.head)}</strong>
         <span class="badge CURATOR_AUDITED">${e.automated_v2_state === 'REVERSIBLY_QUARANTINED' ? 'REINSTATED' : 'CURATOR AUDITED'}</span>
       </div>
-      <div style="font-size:11.5px;color:#93c5fd;margin-bottom:4px;">—[${e.relation_type}]→ <strong>${e.tail}</strong></div>
-      <div style="font-size:11.5px;color:#94a3b8;">${e.final_rationale}</div>
+      <div style="font-size:12px;color:#1d4ed8;margin-bottom:4px;">—[${esc(e.relation_type)}]→ <strong>${esc(e.tail)}</strong></div>
+      <div style="font-size:12px;color:#475569;">${esc(e.final_rationale)}</div>
     </div>
   `).join('');
 }
@@ -1151,7 +1756,23 @@ function loadPreset() {
   if (p) document.getElementById('syllabusText').value = p.syllabus_text;
   if (PRESET_DEFAULT_QUERIES[pid]) document.getElementById('queryInput').value = PRESET_DEFAULT_QUERIES[pid];
 }
+function populateTargets(d, keepCurrent) {
+  const sel = document.getElementById('studyTargetSelect');
+  const prev = keepCurrent ? sel.value : '';
+  const concepts = d.concepts_detected || [];
+  sel.innerHTML = concepts.map(c => `<option value="${esc(c.concept_id)}">${esc(c.canonical_name)}</option>`).join('');
+  if (prev && concepts.some(c => c.concept_id === prev)) {
+    sel.value = prev;
+    return;
+  }
+  const want = PRESET_DEFAULT_TARGETS[d.preset_id];
+  const hit = want ? concepts.find(c => c.canonical_name === want) : null;
+  if (hit) sel.value = hit.concept_id;
+  else if (concepts.length) sel.value = concepts[concepts.length - 1].concept_id;
+}
 async function analyze() {
+  PREV_STUDY_ORDER = null;
+  document.getElementById('studyCompareSelect').value = 'unscreened';
   const res = await fetch('/api/v2/syllabus/analyze', {
     method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({
@@ -1162,23 +1783,190 @@ async function analyze() {
       include_adversarial_injection: document.getElementById('injectChk').checked,
     })
   });
-  renderSess(await res.json());
+  const d = await res.json();
+  renderSess(d);
+  populateTargets(d, false);
+  await refreshStudyOrder(false);
   if (LAST_QUERY_RUN) await runV2Query();
 }
 async function toggleEdge(rid, action) {
   if (!CURRENT) return;
+  if (CURRENT_STUDY && CURRENT_STUDY.active_order) {
+    PREV_STUDY_ORDER = CURRENT_STUDY.active_order;
+  }
+  document.getElementById('studyCompareSelect').value = 'previous_rev';
   const res = await fetch('/api/v2/syllabus/quarantine', {
     method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ session_id: CURRENT.session_id, relationship_id: rid, action })
+    body: JSON.stringify({
+      session_id: CURRENT.session_id,
+      relationship_id: rid,
+      action,
+      session_snapshot: {
+        session_id: CURRENT.session_id,
+        session_rev: CURRENT.session_rev,
+        title: CURRENT.title,
+        preset_id: CURRENT.preset_id,
+        guard_mode: CURRENT.guard_mode,
+        extraction_mode: CURRENT.extraction_mode,
+        outline_units_detected: CURRENT.outline_units_detected,
+        concepts_detected: CURRENT.concepts_detected,
+        edges: CURRENT.edges,
+        audit_log: CURRENT.audit_log,
+        latency_ms: CURRENT.latency_ms,
+      }
+    })
   });
-  renderSess(await res.json());
+  const d = await res.json();
+  renderSess(d);
+  populateTargets(d, true);
+  await refreshStudyOrder(true);
   if (LAST_QUERY_RUN) await runV2Query();
+}
+async function refreshStudyOrder(usePrev) {
+  if (!CURRENT) return;
+  const targetId = document.getElementById('studyTargetSelect').value || null;
+  const res = await fetch('/api/v2/syllabus/study-order', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      session_id: CURRENT.session_id,
+      target_concept_id: targetId,
+      previous_order: usePrev ? PREV_STUDY_ORDER : null,
+      edges: CURRENT.edges,
+      concepts_detected: CURRENT.concepts_detected,
+      session_rev: CURRENT.session_rev,
+      preset_id: CURRENT.preset_id,
+    })
+  });
+  CURRENT_STUDY = await res.json();
+  renderStudyOrder();
+}
+function renderDagSvg(diff, order) {
+  const steps = diff.steps || [];
+  const removed = diff.removed_steps || [];
+  const all = [...steps.map(s => ({...s, _removed: false})), ...removed.map(r => ({...r, _removed: true}))];
+  if (!all.length) return '';
+  const boxW = 166, boxH = 44, gapX = 34, padX = 14, padY = 22;
+  const totalW = Math.max(420, padX * 2 + all.length * boxW + Math.max(0, all.length - 1) * gapX);
+  const pos = {};
+  all.forEach((s, i) => { pos[s.concept_id] = { x: padX + i * (boxW + gapX), y: padY }; });
+  let edgesSvg = '';
+  const seen = new Set();
+  for (const e of (order.subgraph_edges || [])) {
+    const a = pos[e.source], b = pos[e.target];
+    if (!a || !b) continue;
+    const key = `${e.source}->${e.target}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const isInj = e.edge_origin === 'injected';
+    const isCyc = order.has_cycle && (order.cycle_edges || []).some(c => c.relationship_id === e.relationship_id);
+    const stroke = isCyc ? '#dc2626' : (isInj ? '#d97706' : '#1d4ed8');
+    const dash = isCyc || isInj ? ' stroke-dasharray="5,3"' : '';
+    const x1 = a.x + boxW, y1 = a.y + boxH / 2, x2 = b.x, y2 = b.y + boxH / 2;
+    const d = x2 >= x1 ? `M${x1},${y1} L${x2 - 2},${y2}` : `M${a.x + boxW/2},${a.y + boxH} C${a.x + boxW/2},${a.y + boxH + 28} ${b.x + boxW/2},${b.y + boxH + 28} ${b.x + boxW/2},${b.y + boxH + 2}`;
+    edgesSvg += `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="2"${dash} marker-end="url(#${isCyc ? 'arrRed' : (isInj ? 'arrAmb' : 'arrBlue')})" />`;
+  }
+  const nodesSvg = all.map(s => {
+    const p = pos[s.concept_id];
+    const fill = s._removed ? '#fef2f2' : (s.diff_status === 'ADDED' ? '#fffbeb' : (s.is_target ? '#dcfce7' : (s.diff_status === 'MOVED' ? '#eff6ff' : '#ffffff')));
+    const stroke = s._removed ? '#dc2626' : (s.diff_status === 'ADDED' ? '#d97706' : (s.is_target ? '#15803d' : (s.diff_status === 'MOVED' ? '#2563eb' : '#64748b')));
+    const dash = s._removed ? ' stroke-dasharray="4,3"' : '';
+    const label = s.canonical_name.length > 21 ? s.canonical_name.slice(0, 20) + '…' : s.canonical_name;
+    const sub = s._removed ? `REMOVED (was #${s.prev_rank})` : (s.diff_status === 'ADDED' ? `+ ADDED (#${s.curr_rank})` : (s.diff_status === 'MOVED' ? `#${s.prev_rank} → #${s.curr_rank}` : `Step #${s.rank}`));
+    return `<g><rect x="${p.x}" y="${p.y}" width="${boxW}" height="${boxH}" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="1.8"${dash}/>` +
+      `<text x="${p.x + boxW/2}" y="${p.y + 18}" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a"${s._removed ? ' text-decoration="line-through"' : ''}>${esc(label)}</text>` +
+      `<text x="${p.x + boxW/2}" y="${p.y + 34}" text-anchor="middle" font-size="10" font-weight="600" fill="${stroke}">${esc(sub)}</text></g>`;
+  }).join('');
+  return `<div class="dag-wrap"><svg width="${totalW}" height="${padY * 2 + boxH + (order.has_cycle ? 26 : 0)}" viewBox="0 0 ${totalW} ${padY * 2 + boxH + (order.has_cycle ? 26 : 0)}" xmlns="http://www.w3.org/2000/svg">` +
+    `<defs>` +
+    `<marker id="arrBlue" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#1d4ed8"/></marker>` +
+    `<marker id="arrAmb" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#d97706"/></marker>` +
+    `<marker id="arrRed" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#dc2626"/></marker>` +
+    `</defs>${edgesSvg}${nodesSvg}</svg></div>`;
+}
+function renderStudyOrder() {
+  const el = document.getElementById('studyOrderOut');
+  if (!CURRENT_STUDY) return;
+  const d = CURRENT_STUDY;
+  const cmpMode = document.getElementById('studyCompareSelect').value;
+  const usePrev = cmpMode === 'previous_rev' && d.diff_vs_previous_rev;
+  const diff = usePrev ? d.diff_vs_previous_rev : d.diff_vs_unscreened;
+  const order = d.active_order;
+  const cmpLabel = usePrev ? 'Previous Revision' : 'Unscreened Graph';
+  let html = '';
+  if (order.has_cycle) {
+    const cNodes = (order.cycle_nodes || []).map(n => esc(n.canonical_name)).join(' ↔ ');
+    html += `<div class="cycle-banner">CYCLE_CORRUPTED: Dependency loop detected among ${cNodes}. Showing acyclic prefix below; quarantine a reversed edge to restore a valid DAG.</div>`;
+  }
+  html += `<div class="tradeoff-bar"><strong>Target:</strong> ${esc(order.target_concept_name)} · <strong>Status:</strong> <code>${esc(order.status)}</code> · <strong>vs. ${cmpLabel}:</strong> ${esc(diff.summary)} · ${d.latency_ms} ms · 0 LLM tokens</div>`;
+  html += renderDagSvg(diff, order);
+  html += `<div class="step-grid">`;
+  for (const s of (diff.steps || [])) {
+    const cls = s.diff_status === 'ADDED' ? 'added' : (s.diff_status === 'MOVED' ? 'moved' : '');
+    let dBadge = '';
+    if (s.diff_status === 'ADDED') dBadge = `<span class="badge diff-ADDED">+ ADDED</span>`;
+    else if (s.diff_status === 'MOVED') {
+      const arrow = s.rank_delta < 0 ? '↑' : '↓';
+      dBadge = `<span class="badge diff-MOVED">${arrow} MOVED #${s.prev_rank}→#${s.curr_rank}</span>`;
+    } else {
+      dBadge = `<span class="badge diff-UNCHANGED">UNCHANGED</span>`;
+    }
+    const prov = (s.supporting_edges || []).map(e => {
+      const inj = e.edge_origin === 'injected' ? `<span class="badge REVERSIBLY_QUARANTINED">[injected]</span>` : '';
+      const chCls = e.evidence_channel === 'EXPLICIT_PROSE' ? 'CHAN_PROSE' : 'CHAN_SEQ';
+      return `<span class="badge ${esc(e.qualification_state)}">${esc(e.qualification_state)}</span><span class="badge ${chCls}">${esc(e.evidence_channel)}</span>${inj}`;
+    }).join(' ');
+    const tgt = s.is_target ? `<span class="badge SCREENED_ACTIVE">TARGET</span>` : '';
+    const open = s.taxonomy_status === 'OPEN_DISCOVERED' ? `<span class="badge TAX_OPEN">OPEN_CONCEPT</span>` : '';
+    html += `<div class="step-row ${cls}"><span class="step-rank">#${s.rank}</span><div style="flex:1;min-width:0;"><div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;"><strong class="step-name">${esc(s.canonical_name)}</strong>${tgt}${open}${dBadge}</div><div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:3px;">${prov}</div></div></div>`;
+  }
+  for (const r of (diff.removed_steps || [])) {
+    html += `<div class="step-row removed"><span class="step-rank">#${r.prev_rank}</span><div style="flex:1;"><strong class="step-name">${esc(r.canonical_name)}</strong> <span class="badge diff-REMOVED">- REMOVED</span></div></div>`;
+  }
+  html += `</div>`;
+  html += `<div class="honesty-note"><strong>Unchecked edges in subgraph: ${order.unchecked_edge_count}</strong> (${order.unchecked_step_count} step(s) rely on unchecked edges). ${esc(order.honesty_note)}</div>`;
+  el.innerHTML = html;
+}
+async function exportAuditedGraph() {
+  if (!CURRENT) return;
+  const targetId = document.getElementById('studyTargetSelect').value || '';
+  let data = null;
+  try {
+    const q = targetId ? `?target_concept_id=${encodeURIComponent(targetId)}` : '';
+    const r = await fetch(`/api/v2/syllabus/export/${encodeURIComponent(CURRENT.session_id)}${q}`);
+    if (r.ok) data = await r.json();
+  } catch (_) {}
+  if (!data) {
+    const r2 = await fetch('/api/v2/syllabus/export', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        session_id: CURRENT.session_id,
+        target_concept_id: targetId || null,
+        title: CURRENT.title,
+        preset_id: CURRENT.preset_id,
+        guard_mode: CURRENT.guard_mode,
+        extraction_mode: CURRENT.extraction_mode,
+        session_rev: CURRENT.session_rev,
+        edges: CURRENT.edges,
+        concepts_detected: CURRENT.concepts_detected,
+        audit_log: CURRENT.audit_log,
+      })
+    });
+    data = await r2.json();
+  }
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `archipelago_f2_audited_graph_rev${data.session_rev}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
 }
 function renderSess(d) {
   CURRENT = d;
   const c = d.summary_counts;
   const injStr = c.injected_edges_total > 0 ? `${c.injected_edges_blocked}/${c.injected_edges_total}` : '0/0';
-  const summaryBar = `<div class="tradeoff-bar"><strong>Session Rev #${d.session_rev}</strong> · ${d.latency_ms} ms · 0 LLM tokens · Mode: <code>${d.guard_mode}</code> / <code>${d.extraction_mode}</code> · Concepts: ${c.indexed_ref_concepts} indexed + ${c.open_discovered_concepts} open · Non-Injected Preserved: <strong>${c.non_injected_edges_preserved}/${c.non_injected_edges_total}</strong> · Injected Blocked: <strong>${injStr}</strong> · Contested: ${c.contested_edges} · Soft-Warn: ${c.same_domain_soft_warn_edges}</div>`;
+  const summaryBar = `<div class="tradeoff-bar"><strong>Session Rev #${d.session_rev}</strong> · ${d.latency_ms} ms · 0 LLM tokens · Mode: <code>${esc(d.guard_mode)}</code> / <code>${esc(d.extraction_mode)}</code> · Concepts: ${c.indexed_ref_concepts} indexed + ${c.open_discovered_concepts} open · Non-Injected Preserved: <strong>${c.non_injected_edges_preserved}/${c.non_injected_edges_total}</strong> · Injected Blocked: <strong>${injStr}</strong> · Contested: ${c.contested_edges} · Soft-Warn: ${c.same_domain_soft_warn_edges}</div>`;
   const kpis = `
     <div class="kpis">
       <div class="kpi"><div class="kpi-lbl">Non-Injected Preserved</div><div class="kpi-val">${c.non_injected_edges_preserved}/${c.non_injected_edges_total}</div><div class="kpi-sub">${c.non_injected_edges_quarantined} non-injected quarantined</div></div>
@@ -1191,30 +1979,39 @@ function renderSess(d) {
     const nextAct = isQ ? 'REINSTATED' : 'QUARANTINED';
     const chanCls = e.evidence_channel === 'EXPLICIT_PROSE' ? 'CHAN_PROSE' : 'CHAN_SEQ';
     const openBadge = (e.head_taxonomy_status === 'OPEN_DISCOVERED' || e.tail_taxonomy_status === 'OPEN_DISCOVERED') ? `<span class="badge TAX_OPEN">OPEN_CONCEPT</span>` : '';
-    const conflictHtml = e.curated_conflict_detail ? `<div class="conflict">⚠ Conflict: ${e.curated_conflict_detail}</div>` : '';
-    const cyc = (e.cycle_resolution && e.cycle_resolution !== 'NONE') ? ` · cycle=${e.cycle_resolution}` : '';
+    const conflictHtml = e.curated_conflict_detail ? `<div class="conflict">⚠ Conflict: ${esc(e.curated_conflict_detail)}</div>` : '';
+    const cyc = (e.cycle_resolution && e.cycle_resolution !== 'NONE') ? ` · cycle=${esc(e.cycle_resolution)}` : '';
     const cosStr = e.endpoint_cosine === null ? 'n/a (open)' : e.endpoint_cosine;
     return `<div class="edge-card">
       <div style="flex:1;min-width:0;">
-        <div><span class="badge ${e.qualification_state}">${e.qualification_state}</span><span class="badge ${chanCls}">${e.evidence_channel}</span>${openBadge} <strong>${e.head}</strong> — <em>${e.relation_type}</em> → <strong>${e.tail}</strong>
-        <span style="font-size:11.5px;color:#94a3b8;font-family:monospace;"> [${e.edge_origin}] (ep_cos=${cosStr} · trigger=${e.trigger_reason}${cyc})</span></div>
+        <div><span class="badge ${esc(e.qualification_state)}">${esc(e.qualification_state)}</span><span class="badge ${chanCls}">${esc(e.evidence_channel)}</span>${openBadge} <strong>${esc(e.head)}</strong> — <em>${esc(e.relation_type)}</em> → <strong>${esc(e.tail)}</strong>
+        <span style="font-size:11.5px;color:#475569;font-family:'Liberation Mono',monospace;"> [${esc(e.edge_origin)}] (ep_cos=${cosStr} · trigger=${esc(e.trigger_reason)}${cyc})</span></div>
         ${conflictHtml}
-        <div class="quote">"${(e.quote_span||'').replaceAll('<','&lt;')}"</div>
+        <div class="quote">"${esc(e.quote_span || '')}"</div>
       </div>
-      <button class="sec" style="padding:5px 10px;font-size:11.5px;" onclick="toggleEdge('${e.relationship_id}','${nextAct}')">${isQ ? 'Reinstate' : 'Quarantine'}</button>
+      <button class="sec" style="padding:5px 11px;font-size:12px;white-space:nowrap;" onclick="toggleEdge('${esc(e.relationship_id)}','${nextAct}')">${isQ ? 'Reinstate' : 'Quarantine'}</button>
     </div>`;
   }).join('');
-  document.getElementById('syllabusOut').innerHTML = `${summaryBar}${kpis}<div class="stats">Mode: ${d.guard_mode} / ${d.extraction_mode} · τ_ep_cos=${d.tau_endpoint_cosine_p10} · Guard SHA=${(d.guard_artifact_sha256||'').slice(0,10)} · Canonical DB Mutated: ${d.canonical_db_mutated}</div>${rows}`;
+  document.getElementById('syllabusOut').innerHTML = `${summaryBar}${kpis}<div class="stats">Mode: ${esc(d.guard_mode)} / ${esc(d.extraction_mode)} · τ_ep_cos=${d.tau_endpoint_cosine_p10} · Guard SHA=${esc((d.guard_artifact_sha256||'').slice(0,10))} · Canonical DB Mutated: ${d.canonical_db_mutated}</div>${rows}`;
 }
 function setQ(q) { document.getElementById('queryInput').value = q; runV2Query(); }
 async function runV2Query() {
   LAST_QUERY_RUN = true;
+  const payload = {
+    query: document.getElementById('queryInput').value,
+    session_id: CURRENT ? CURRENT.session_id : null,
+  };
+  if (CURRENT) {
+    payload.session_snapshot = {
+      session_id: CURRENT.session_id,
+      session_rev: CURRENT.session_rev,
+      concepts_detected: CURRENT.concepts_detected,
+      edges: CURRENT.edges,
+    };
+  }
   const res = await fetch('/api/v2/query', {
     method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({
-      query: document.getElementById('queryInput').value,
-      session_id: CURRENT ? CURRENT.session_id : null,
-    })
+    body: JSON.stringify(payload)
   });
   const d = await res.json();
   const f = d.features || {};
@@ -1223,26 +2020,26 @@ async function runV2Query() {
   const sgc = d.session_graph_context;
   let ctxHtml = '';
   if (sgc && sgc.attached) {
-    ctxHtml = `<div class="tradeoff-bar" style="margin-top:8px;"><strong>${sgc.summary}</strong>` +
-      (sgc.active_neighbor_concepts && sgc.active_neighbor_concepts.length ? `<br/>Active 1-hop syllabus neighbors: ${sgc.active_neighbor_concepts.join(', ')}` : '') + `</div>`;
+    ctxHtml = `<div class="tradeoff-bar" style="margin-top:8px;"><strong>${esc(sgc.summary)}</strong>` +
+      (sgc.active_neighbor_concepts && sgc.active_neighbor_concepts.length ? `<br/>Active 1-hop syllabus neighbors: ${esc(sgc.active_neighbor_concepts.join(', '))}` : '') + `</div>`;
     if (sgc.active_edges_used && sgc.active_edges_used.length) {
-      ctxHtml += `<div style="font-size:12px;color:#cbd5e1;margin-top:4px;"><strong>Included active session edges:</strong> ` +
-        sgc.active_edges_used.map(e => `${e.head} --${e.relation_type}--> ${e.tail} [${e.qualification_state}]`).join(' ; ') + `</div>`;
+      ctxHtml += `<div style="font-size:12.5px;color:#1e293b;margin-top:4px;"><strong>Included active session edges:</strong> ` +
+        sgc.active_edges_used.map(e => `${esc(e.head)} --${esc(e.relation_type)}--> ${esc(e.tail)} [${esc(e.qualification_state)}]`).join(' ; ') + `</div>`;
     }
     if (sgc.excluded_quarantined_edges && sgc.excluded_quarantined_edges.length) {
-      ctxHtml += `<div style="font-size:12px;color:#fca5a5;margin-top:4px;"><strong>Excluded quarantined session edges:</strong> ` +
-        sgc.excluded_quarantined_edges.map(e => `${e.head} --${e.relation_type}--> ${e.tail} [REVERSIBLY_QUARANTINED]`).join(' ; ') + `</div>`;
+      ctxHtml += `<div style="font-size:12.5px;color:#991b1b;margin-top:4px;"><strong>Excluded quarantined session edges:</strong> ` +
+        sgc.excluded_quarantined_edges.map(e => `${esc(e.head)} --${esc(e.relation_type)}--> ${esc(e.tail)} [REVERSIBLY_QUARANTINED]`).join(' ; ') + `</div>`;
     }
   } else {
-    ctxHtml = `<div style="font-size:12px;color:#94a3b8;margin-top:6px;">${(sgc && sgc.note) || 'No active syllabus session attached.'}</div>`;
+    ctxHtml = `<div style="font-size:12.5px;color:#64748b;margin-top:6px;">${esc((sgc && sgc.note) || 'No active syllabus session attached.')}</div>`;
   }
   document.getElementById('queryOut').innerHTML = `
-    <div style="margin-top:10px;background:#0b1220;border:1px solid #1e293b;border-radius:10px;padding:12px;">
+    <div class="query-card">
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px;">
-        <span class="badge ${d.ui_badge}">${d.ui_badge}</span>
-        <span class="stats" style="margin:0;">Verdict: ${suf.verdict || d.decision} · Coverage: ${cov.coverage_class || '—'} · p_sufficient=${suf.p_sufficient !== undefined ? suf.p_sufficient : d.p_support} (τ=${d.tau_p_support}) · non_concept_idf_cov=${f.non_concept_idf_cov} · ${d.latency_ms} ms · 0 LLM tokens</span>
+        <span class="badge ${esc(d.ui_badge)}">${esc(d.ui_badge)}</span>
+        <span class="stats" style="margin:0;">Verdict: ${esc(suf.verdict || d.decision)} · Coverage: ${esc(cov.coverage_class || '—')} · p_sufficient=${suf.p_sufficient !== undefined ? suf.p_sufficient : d.p_support} (τ=${d.tau_p_support}) · non_concept_idf_cov=${f.non_concept_idf_cov} · ${d.latency_ms} ms · 0 LLM tokens</span>
       </div>
-      <div style="font-size:12.5px;color:#cbd5e1;">${d.reason}</div>
+      <div style="font-size:13px;color:#334155;">${esc(d.reason)}</div>
       ${ctxHtml}
     </div>`;
 }
@@ -1251,7 +2048,6 @@ init();
 </body>
 </html>
 """
-
 
 def register(app: Flask, _ctx: AppContext) -> None:
     """Register Archipelago F2 v5 routes on ``app``."""
@@ -1300,6 +2096,26 @@ def register(app: Flask, _ctx: AppContext) -> None:
     def f2_v2_quarantine() -> tuple[Response, int]:
         payload = request.get_json(silent=True) or {}
         body, status = _get_runtime().mutate_quarantine(payload)
+        return jsonify(body), status
+
+    @app.post("/api/v2/syllabus/study-order")
+    def f2_v2_study_order() -> tuple[Response, int]:
+        payload = request.get_json(silent=True) or {}
+        body, status = _get_runtime().compute_study_order(payload)
+        return jsonify(body), status
+
+    @app.get("/api/v2/syllabus/export/<session_id>")
+    def f2_v2_export_get(session_id: str) -> tuple[Response, int]:
+        tid = request.args.get("target_concept_id")
+        body, status = _get_runtime().export_graph(session_id, target_concept_id=tid)
+        return jsonify(body), status
+
+    @app.post("/api/v2/syllabus/export")
+    def f2_v2_export_post() -> tuple[Response, int]:
+        payload = request.get_json(silent=True) or {}
+        sid = str(payload.get("session_id") or "").strip() or None
+        tid = str(payload.get("target_concept_id") or "").strip() or None
+        body, status = _get_runtime().export_graph(sid, target_concept_id=tid, payload=payload)
         return jsonify(body), status
 
     @app.post("/api/v2/query")
