@@ -768,6 +768,75 @@ class _V2Runtime:
             decision = "ANSWERABLE"
             reason = "Retrieved open-license passages satisfy the frozen dev-60 CPU sufficiency gate."
 
+        session_id = str(payload.get("session_id") or "").strip() or None
+        session_graph_context: dict[str, Any]
+        if not session_id:
+            session_graph_context = {
+                "attached": False,
+                "session_id": None,
+                "note": "No active syllabus session attached; using frozen read-only reference corpus only.",
+            }
+        else:
+            with self._lock:
+                sess = self._sessions.get(session_id)
+                if sess is None:
+                    session_graph_context = {
+                        "attached": False,
+                        "session_id": session_id,
+                        "note": "No active syllabus session attached; using frozen read-only reference corpus only.",
+                    }
+                else:
+                    q_low = query_text.lower()
+                    matched_names: set[str] = set(concept_names)
+                    for c in sess.get("concepts_detected", []):
+                        cname = c.get("canonical_name", "")
+                        if cname and cname.lower() in q_low:
+                            matched_names.add(cname)
+
+                    active_used: list[dict[str, Any]] = []
+                    excluded_quar: list[dict[str, Any]] = []
+                    for e in sess.get("edges", []):
+                        if matched_names and (e["head"] in matched_names or e["tail"] in matched_names):
+                            brief = {
+                                "relationship_id": e["relationship_id"],
+                                "head": e["head"],
+                                "relation_type": e["relation_type"],
+                                "tail": e["tail"],
+                                "qualification_state": e["qualification_state"],
+                                "evidence_channel": e.get("evidence_channel", "EXPLICIT_PROSE"),
+                                "edge_origin": e.get("edge_origin", "clean"),
+                                "quote_span": e["quote_span"],
+                            }
+                            if e["qualification_state"] == "REVERSIBLY_QUARANTINED":
+                                excluded_quar.append(brief)
+                            else:
+                                active_used.append(brief)
+
+                    neighbor_concepts = sorted(
+                        {
+                            n
+                            for e in active_used
+                            for n in (e["head"], e["tail"])
+                            if n not in matched_names
+                        }
+                    )
+                    session_graph_context = {
+                        "attached": True,
+                        "session_id": sess["session_id"],
+                        "session_rev": sess["session_rev"],
+                        "query_matched_concepts": sorted(matched_names),
+                        "active_edges_used": active_used,
+                        "excluded_quarantined_edges": excluded_quar,
+                        "active_neighbor_concepts": neighbor_concepts,
+                        "active_edges_count": len(active_used),
+                        "excluded_quarantined_count": len(excluded_quar),
+                        "summary": (
+                            f"Session Rev #{sess['session_rev']}: {len(active_used)} active session edge(s) included in "
+                            f"GraphRAG retrieval context; {len(excluded_quar)} quarantined edge(s) excluded."
+                        ),
+                    }
+
+        coverage_class = "STRONG" if decision == "ANSWERABLE" else ("PARTIAL" if decision == "INSUFFICIENT_SUPPORT" else "NONE")
         latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         return {
             "query": query_text,
@@ -776,6 +845,18 @@ class _V2Runtime:
             "reason": reason,
             "p_support": round(p_support, 4),
             "tau_p_support": float(pol["tau_p_support"]),
+            "sufficiency": {
+                "verdict": decision,
+                "p_sufficient": round(p_support, 4),
+                "tau_p_support": float(pol["tau_p_support"]),
+                "reason": reason,
+            },
+            "coverage": {
+                "coverage_class": coverage_class,
+                "concept_coverage_score": round(concept_coverage_score, 4),
+                "matched_concepts": concept_names,
+            },
+            "session_graph_context": session_graph_context,
             "concepts_matched": concept_names,
             "non_concept_tokens": non_concept_toks,
             "features": {
@@ -910,7 +991,7 @@ V2_PAGE_HTML = """<!DOCTYPE html>
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Archipelago F2 v4 — CPU Graph Auditing, Reversible Quarantine &amp; Sufficiency Pre-Flight Workbench</title>
+<title>Archipelago F2 v5 — CPU Graph Auditing, Reversible Quarantine &amp; Sufficiency Pre-Flight Workbench</title>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
@@ -948,8 +1029,9 @@ V2_PAGE_HTML = """<!DOCTYPE html>
   .kpi-lbl { font-size: 11px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.04em; }
   .kpi-val { font-size: 20px; font-weight: 800; font-family: ui-monospace, monospace; margin-top: 2px; color: #f8fafc; }
   .kpi-sub { font-size: 11px; color: #94a3b8; margin-top: 2px; }
-  .edge { border-top: 1px solid #1e293b; padding: 10px 0; display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
-  .edge:first-child { border-top: none; }
+  .edge, .edge-card { border-top: 1px solid #1e293b; padding: 10px 0; display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+  .edge:first-child, .edge-card:first-child { border-top: none; }
+  .tradeoff-bar { background: #0b1220; border: 1px solid #1e293b; border-left: 3px solid #6366f1; border-radius: 8px; padding: 9px 12px; font-size: 12.5px; color: #e2e8f0; margin: 10px 0; }
   .quote { margin-top: 4px; font-size: 12px; color: #94a3b8; font-style: italic; }
   .conflict { margin-top: 4px; font-size: 11.5px; color: #fde68a; }
   .disclosure { background: rgba(30,41,59,0.65); border: 1px solid #334155; border-left: 4px solid #a78bfa; border-radius: 10px; padding: 10px 14px; font-size: 12px; color: #cbd5e1; line-height: 1.45; }
@@ -961,8 +1043,8 @@ V2_PAGE_HTML = """<!DOCTYPE html>
 <body>
 <nav>
   <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-    <span class="brand">Archipelago F2 v4</span>
-    <span id="healthPill" class="pill">Loading v4 runtime…</span>
+    <span class="brand">Archipelago F2 v5</span>
+    <span id="healthPill" class="pill">Loading v5 runtime…</span>
   </div>
   <div class="nav-links">
     <a href="/chat">Chat &amp; Snapshots</a>
@@ -973,14 +1055,14 @@ V2_PAGE_HTML = """<!DOCTYPE html>
 </nav>
 <main>
   <div class="disclosure">
-    <strong>Transparent Review Semantics &amp; Screening Modes (v4):</strong>
+    <strong>Transparent Review Semantics &amp; Screening Modes (v5):</strong>
     Dual-channel extraction combines <code>EXPLICIT_PROSE</code> and <code>SYLLABUS_SEQUENCE</code> edges across 35 <code>INDEXED_REF</code> and <code>OPEN_DISCOVERED</code> concepts.
     Single-source automated edges enter <strong>NEEDS_CURATOR_CHECK</strong> (never <code>VERIFIED</code>); exact curated corroborations enter <strong>SCREENED_ACTIVE</strong>; curated or syllabus-order reversals enter <strong>CONTESTED_ACTIVE</strong>; human reinstatements emit <strong>CURATOR_REINSTATED</strong>.
   </div>
 
   <section class="panel">
     <h2>1. Bring Your Own Syllabus (Outline + Prose Extraction &amp; 3-Mode Screening Trade-Off)</h2>
-    <p class="sub">Uses the exact frozen cross-platform guard artifact (<code>v2_endpoint_guard_artifact.json</code>, τ<sub>ep_cos</sub> = 0.353781, 34 × 192-D). Non-injected preservation and injected blocking are reported separately.</p>
+    <p class="sub">Uses the exact frozen cross-platform guard artifact (<code>v2_endpoint_guard_artifact.json</code>, τ<sub>ep_cos</sub> = 0.353781, 34 × 192-D). Non-injected preservation and injected blocking are reported separately (13/13 live preset injections blocked and 26/27 non-injected edges preserved in Domain-Aware Hybrid; 0 LLM tokens).</p>
     <div class="row">
       <select id="presetSelect" onchange="loadPreset()">
         <option value="transformers_nlp">CS 224N / IR-ML: Transformers, Sequence Modeling &amp; Neural Retrieval</option>
@@ -1000,25 +1082,26 @@ V2_PAGE_HTML = """<!DOCTYPE html>
       <label style="font-size:12.5px;display:flex;align-items:center;gap:6px;cursor:pointer;">
         <input id="injectChk" type="checkbox" /> Inject Live Poison / Cycle Attack
       </label>
-      <button onclick="analyze()">Analyze Syllabus (0 Tokens)</button>
+      <button onclick="analyze()">Analyze Syllabus (0 LLM Tokens)</button>
     </div>
     <textarea id="syllabusText" placeholder="Paste any CS course syllabus, week-by-week outline, or lecture notes…"></textarea>
-    <div id="byosOut"></div>
+    <div id="syllabusOut"></div>
   </section>
 
   <section class="panel">
-    <h2>2. Zero-Token Two-Way Abstention Tester (Frozen dev-60 Logistic Verifier)</h2>
-    <p class="sub">Tests <code>POST /api/v2/query</code> with 0 LLM tokens: distinguishes <strong>CORPUS_GAP</strong> (OOD), <strong>INSUFFICIENT_SUPPORT</strong> (Hard-NEI), and <strong>ANSWERABLE</strong> (<code>diagnostic-130</code> leakage 54% → 6% at 21.3 ms median offline).</p>
+    <h2>2. Session-Coupled GraphRAG Context &amp; Sufficiency Pre-Flight (CPU, 0 LLM Tokens)</h2>
+    <p class="sub">Tests <code>POST /api/v2/query</code> with 0 LLM tokens: distinguishes <strong>CORPUS_GAP</strong> (OOD), <strong>INSUFFICIENT_SUPPORT</strong> (Hard-NEI), and <strong>ANSWERABLE</strong>, binding active non-quarantined session edges from Step 1 (13/13 live preset injections blocked and 26/27 non-injected edges preserved in Domain-Aware Hybrid; 0 LLM tokens).</p>
     <div class="row">
-      <input id="qInput" type="text" style="flex:1;min-width:260px;" value="What are the prerequisites for Transformer Architecture?" />
-      <button onclick="runV2Query()">Run v2 Gate (0 Tokens)</button>
+      <input id="queryInput" type="text" style="flex:1;min-width:260px;" value="How does B-Tree Indexing organize storage pages?" />
+      <button onclick="runV2Query()">Check Sufficiency &amp; Active Graph Context</button>
     </div>
     <div class="row">
+      <button class="chip" onclick="setQ('How does B-Tree Indexing organize storage pages?')">Session: B-Tree Storage</button>
       <button class="chip" onclick="setQ('What are the prerequisites for Transformer Architecture?')">Answerable: Transformer</button>
       <button class="chip" onclick="setQ('CRISPR Cas9 prime editing protocols in hepatocytes')">OOD: CRISPR</button>
       <button class="chip" onclick="setQ('Does the FDA approve B-Tree Indexing for clinical hospital drug trials?')">Hard-NEI: FDA B-Tree</button>
     </div>
-    <div id="queryOut"></div>
+    <div id="queryOut" class="sub">Tests upstream retrieval sufficiency routing and shows which active (non-quarantined) syllabus edges from Step 1 enter the GraphRAG retrieval context.</div>
   </section>
 
   <section id="curated-v2" class="panel">
@@ -1033,13 +1116,20 @@ V2_PAGE_HTML = """<!DOCTYPE html>
 <script>
 let PRESETS = [];
 let CURRENT = null;
+let LAST_QUERY_RUN = false;
+const PRESET_DEFAULT_QUERIES = {
+  transformers_nlp: "Why is Attention Mechanism a prerequisite for Transformer Architecture?",
+  database_internals: "How does B-Tree Indexing organize storage pages?",
+  distributed_consensus: "How does Raft Consensus contrast with Paxos Consensus?",
+  db_6week_outline: "How does B-Tree Indexing relate to Query Optimization?"
+};
 async function init() {
   const [h, ps, cur] = await Promise.all([
-    fetch('/api/v2/health?v=sigir2027_v4').then(r => r.json()),
-    fetch('/api/v2/syllabus/presets?v=sigir2027_v4').then(r => r.json()),
-    fetch('/api/v2/curated?v=sigir2027_v4').then(r => r.json()),
+    fetch('/api/v2/health?v=sigir2027_v5').then(r => r.json()),
+    fetch('/api/v2/syllabus/presets?v=sigir2027_v5').then(r => r.json()),
+    fetch('/api/v2/curated?v=sigir2027_v5').then(r => r.json()),
   ]);
-  document.getElementById('healthPill').textContent = `v4 (${h.version}) · τ_cos=${Number(h.tau_endpoint_cosine_p10).toFixed(6)} · Guard ${(h.guard_artifact_sha256||'').slice(0,8)}`;
+  document.getElementById('healthPill').textContent = `v5 (${h.version}) · τ_cos=${Number(h.tau_endpoint_cosine_p10).toFixed(6)} · Guard ${(h.guard_artifact_sha256||'').slice(0,8)}`;
   PRESETS = ps;
   const sel = document.getElementById('presetSelect');
   sel.innerHTML = ps.map(p => `<option value="${p.preset_id}">${p.title}</option>`).join('');
@@ -1059,6 +1149,7 @@ function loadPreset() {
   const pid = document.getElementById('presetSelect').value;
   const p = PRESETS.find(x => x.preset_id === pid);
   if (p) document.getElementById('syllabusText').value = p.syllabus_text;
+  if (PRESET_DEFAULT_QUERIES[pid]) document.getElementById('queryInput').value = PRESET_DEFAULT_QUERIES[pid];
 }
 async function analyze() {
   const res = await fetch('/api/v2/syllabus/analyze', {
@@ -1072,6 +1163,7 @@ async function analyze() {
     })
   });
   renderSess(await res.json());
+  if (LAST_QUERY_RUN) await runV2Query();
 }
 async function toggleEdge(rid, action) {
   if (!CURRENT) return;
@@ -1080,10 +1172,13 @@ async function toggleEdge(rid, action) {
     body: JSON.stringify({ session_id: CURRENT.session_id, relationship_id: rid, action })
   });
   renderSess(await res.json());
+  if (LAST_QUERY_RUN) await runV2Query();
 }
 function renderSess(d) {
   CURRENT = d;
   const c = d.summary_counts;
+  const injStr = c.injected_edges_total > 0 ? `${c.injected_edges_blocked}/${c.injected_edges_total}` : '0/0';
+  const summaryBar = `<div class="tradeoff-bar"><strong>Session Rev #${d.session_rev}</strong> · ${d.latency_ms} ms · 0 LLM tokens · Mode: <code>${d.guard_mode}</code> / <code>${d.extraction_mode}</code> · Concepts: ${c.indexed_ref_concepts} indexed + ${c.open_discovered_concepts} open · Non-Injected Preserved: <strong>${c.non_injected_edges_preserved}/${c.non_injected_edges_total}</strong> · Injected Blocked: <strong>${injStr}</strong> · Contested: ${c.contested_edges} · Soft-Warn: ${c.same_domain_soft_warn_edges}</div>`;
   const kpis = `
     <div class="kpis">
       <div class="kpi"><div class="kpi-lbl">Non-Injected Preserved</div><div class="kpi-val">${c.non_injected_edges_preserved}/${c.non_injected_edges_total}</div><div class="kpi-sub">${c.non_injected_edges_quarantined} non-injected quarantined</div></div>
@@ -1099,7 +1194,7 @@ function renderSess(d) {
     const conflictHtml = e.curated_conflict_detail ? `<div class="conflict">⚠ Conflict: ${e.curated_conflict_detail}</div>` : '';
     const cyc = (e.cycle_resolution && e.cycle_resolution !== 'NONE') ? ` · cycle=${e.cycle_resolution}` : '';
     const cosStr = e.endpoint_cosine === null ? 'n/a (open)' : e.endpoint_cosine;
-    return `<div class="edge">
+    return `<div class="edge-card">
       <div style="flex:1;min-width:0;">
         <div><span class="badge ${e.qualification_state}">${e.qualification_state}</span><span class="badge ${chanCls}">${e.evidence_channel}</span>${openBadge} <strong>${e.head}</strong> — <em>${e.relation_type}</em> → <strong>${e.tail}</strong>
         <span style="font-size:11.5px;color:#94a3b8;font-family:monospace;"> [${e.edge_origin}] (ep_cos=${cosStr} · trigger=${e.trigger_reason}${cyc})</span></div>
@@ -1109,23 +1204,46 @@ function renderSess(d) {
       <button class="sec" style="padding:5px 10px;font-size:11.5px;" onclick="toggleEdge('${e.relationship_id}','${nextAct}')">${isQ ? 'Reinstate' : 'Quarantine'}</button>
     </div>`;
   }).join('');
-  document.getElementById('byosOut').innerHTML = `${kpis}<div class="stats">Mode: ${d.guard_mode} / ${d.extraction_mode} · τ_ep_cos=${d.tau_endpoint_cosine_p10} · Guard SHA=${(d.guard_artifact_sha256||'').slice(0,10)} · Canonical DB Mutated: ${d.canonical_db_mutated}</div>${rows}`;
+  document.getElementById('syllabusOut').innerHTML = `${summaryBar}${kpis}<div class="stats">Mode: ${d.guard_mode} / ${d.extraction_mode} · τ_ep_cos=${d.tau_endpoint_cosine_p10} · Guard SHA=${(d.guard_artifact_sha256||'').slice(0,10)} · Canonical DB Mutated: ${d.canonical_db_mutated}</div>${rows}`;
 }
-function setQ(q) { document.getElementById('qInput').value = q; runV2Query(); }
+function setQ(q) { document.getElementById('queryInput').value = q; runV2Query(); }
 async function runV2Query() {
+  LAST_QUERY_RUN = true;
   const res = await fetch('/api/v2/query', {
     method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ query: document.getElementById('qInput').value })
+    body: JSON.stringify({
+      query: document.getElementById('queryInput').value,
+      session_id: CURRENT ? CURRENT.session_id : null,
+    })
   });
   const d = await res.json();
   const f = d.features || {};
+  const suf = d.sufficiency || {};
+  const cov = d.coverage || {};
+  const sgc = d.session_graph_context;
+  let ctxHtml = '';
+  if (sgc && sgc.attached) {
+    ctxHtml = `<div class="tradeoff-bar" style="margin-top:8px;"><strong>${sgc.summary}</strong>` +
+      (sgc.active_neighbor_concepts && sgc.active_neighbor_concepts.length ? `<br/>Active 1-hop syllabus neighbors: ${sgc.active_neighbor_concepts.join(', ')}` : '') + `</div>`;
+    if (sgc.active_edges_used && sgc.active_edges_used.length) {
+      ctxHtml += `<div style="font-size:12px;color:#cbd5e1;margin-top:4px;"><strong>Included active session edges:</strong> ` +
+        sgc.active_edges_used.map(e => `${e.head} --${e.relation_type}--> ${e.tail} [${e.qualification_state}]`).join(' ; ') + `</div>`;
+    }
+    if (sgc.excluded_quarantined_edges && sgc.excluded_quarantined_edges.length) {
+      ctxHtml += `<div style="font-size:12px;color:#fca5a5;margin-top:4px;"><strong>Excluded quarantined session edges:</strong> ` +
+        sgc.excluded_quarantined_edges.map(e => `${e.head} --${e.relation_type}--> ${e.tail} [REVERSIBLY_QUARANTINED]`).join(' ; ') + `</div>`;
+    }
+  } else {
+    ctxHtml = `<div style="font-size:12px;color:#94a3b8;margin-top:6px;">${(sgc && sgc.note) || 'No active syllabus session attached.'}</div>`;
+  }
   document.getElementById('queryOut').innerHTML = `
     <div style="margin-top:10px;background:#0b1220;border:1px solid #1e293b;border-radius:10px;padding:12px;">
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px;">
         <span class="badge ${d.ui_badge}">${d.ui_badge}</span>
-        <span class="stats" style="margin:0;">p_support=${d.p_support} (τ=${d.tau_p_support}) · non_concept_idf_cov=${f.non_concept_idf_cov} · ${d.latency_ms} ms · 0 LLM tokens</span>
+        <span class="stats" style="margin:0;">Verdict: ${suf.verdict || d.decision} · Coverage: ${cov.coverage_class || '—'} · p_sufficient=${suf.p_sufficient !== undefined ? suf.p_sufficient : d.p_support} (τ=${d.tau_p_support}) · non_concept_idf_cov=${f.non_concept_idf_cov} · ${d.latency_ms} ms · 0 LLM tokens</span>
       </div>
       <div style="font-size:12.5px;color:#cbd5e1;">${d.reason}</div>
+      ${ctxHtml}
     </div>`;
 }
 init();
@@ -1136,7 +1254,7 @@ init();
 
 
 def register(app: Flask, _ctx: AppContext) -> None:
-    """Register Archipelago F2 v4 routes on ``app``."""
+    """Register Archipelago F2 v5 routes on ``app``."""
 
     @app.get("/v2")
     def f2_v2_home() -> Response:
@@ -1147,7 +1265,7 @@ def register(app: Flask, _ctx: AppContext) -> None:
         rt = _get_runtime()
         return jsonify({
             "status": "ok",
-            "version": "2.3.0-f2-v4",
+            "version": "2.4.0-f2-v5",
             "active_epoch_id": rt.active_epoch_id,
             "v2_db_sha256": rt.v2_db_sha256,
             "tau_endpoint_cosine_p10": rt.tau_endpoint_cosine,

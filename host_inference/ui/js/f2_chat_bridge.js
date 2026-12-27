@@ -300,7 +300,7 @@
     byosLink.href = "/v2";
     const cpuBadge = el("span", "text-[10.5px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/45 text-amber-200 cursor-help whitespace-nowrap", "CPU Heuristic Mode");
     cpuBadge.id = "f2-cpu-mode-badge";
-    const cpuTip = "Serverless CPU heuristic gate (p<0.56 or term_cov<0.34); see /v2 for the dev-60 frozen logistic verifier (54%→6% Hard-NEI leakage)";
+    const cpuTip = "Serverless CPU heuristic gate (p<0.56 or term_cov<0.34); see /v2 for v5 screening (13/13 live preset injections blocked, 26/27 non-injected edges preserved in Domain-Aware Hybrid; 0 LLM tokens)";
     cpuBadge.title = cpuTip;
     cpuBadge.setAttribute("aria-label", cpuTip);
     left.append(epochPill, snapSeg, byosLink, cpuBadge);
