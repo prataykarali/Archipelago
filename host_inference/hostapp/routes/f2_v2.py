@@ -1628,6 +1628,8 @@ V2_PAGE_HTML = """<!DOCTYPE html>
     <a href="/chat">Chat &amp; Snapshots</a>
     <a href="/graph?mode=f2">Graph Explorer</a>
     <a href="/v2" class="active">Syllabus Audit /v2</a>
+    <a href="https://github.com/prataykarali/Archipelago-F2-/blob/main/sigir2027_v2/main.pdf" target="_blank" rel="noopener">Paper PDF ↗</a>
+    <a href="https://github.com/prataykarali/Archipelago-F2-/releases/tag/v4.0-sigir2027" target="_blank" rel="noopener">Demo Video ↗</a>
     <a href="https://github.com/prataykarali/Archipelago-F2-" target="_blank" rel="noopener">GitHub ↗</a>
   </div>
 </nav>
