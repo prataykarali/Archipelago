@@ -5,7 +5,7 @@
 <!-- Inspector Header -->
 <div class="flex items-center justify-between px-4 pt-4 pb-2">
 <h3 class="text-sm font-bold text-gray-300 uppercase tracking-wider flex items-center gap-2">
-<i class="fa-solid fa-microscope text-accentPurple"></i>
+<i class="fa-solid fa-layer-group text-zinc-400"></i>
 Inspector
 </h3>
 <button type="button" onclick="togglePipeline()" class="text-gray-400 hover:text-white transition-colors" aria-label="Close inspector">
@@ -129,9 +129,9 @@ Inspector
 <div id="inspector-pane-books" class="flex-1 flex flex-col gap-3 px-4 py-3 overflow-y-auto" role="tabpanel">
     <div class="flex flex-col gap-3 flex-1 min-h-0">
         <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-bold text-gray-300 uppercase tracking-wider flex items-center gap-2">
-                <i class="fa-solid fa-book-open text-amber-400 text-sm"></i>
-                Stack of Books
+            <span class="text-[10.5px] font-mono font-semibold text-zinc-400 uppercase tracking-wider flex items-center gap-2">
+                <i class="fa-solid fa-book-open text-zinc-400 text-xs"></i>
+                Library Corpus
             </span>
             <div class="flex items-center gap-2">
                 <button type="button" id="all-domains-toggle-btn"
@@ -168,7 +168,7 @@ Inspector
         </div>
         <div id="type-filter" class="flex gap-1.5 p-1 bg-white/5 border border-white/10 rounded-lg text-[11px] font-bold mt-1">
             <button type="button" data-type-filter="all" class="flex-1 px-2 py-1 rounded bg-accentCyan/30 text-accentCyan border border-accentCyan/35 transition-all text-center">All Docs</button>
-            <button type="button" data-type-filter="open_source" class="flex-1 px-2 py-1 rounded bg-white/5 text-gray-400 hover:text-gray-200 transition-all text-center" title="Peer-reviewed arXiv papers and open-access textbooks">🌐 Open Access</button>
+            <button type="button" data-type-filter="open_source" class="flex-1 px-2 py-1 rounded bg-white/5 text-gray-400 hover:text-gray-200 transition-all text-center" title="Peer-reviewed arXiv papers and open-access textbooks">Open Access</button>
         </div>
         <div id="books-list" class="flex-1 flex flex-col gap-2 overflow-y-auto pr-1"></div>
     </div>
@@ -225,7 +225,7 @@ Inspector
 <h3 id="reading-title" class="text-base font-bold text-white truncate max-w-xl" tabindex="-1">Book Title</h3>
 </div>
 <div class="flex items-center gap-2 shrink-0">
-<button type="button" id="reading-copy-bibtex" onclick="copyBibtex()" class="hidden items-center gap-2 px-3 py-1.5 rounded-lg bg-accentPink/15 border border-accentPink/30 hover:bg-accentPink/25 hover:border-accentPink/50 text-accentPink text-[10px] font-bold transition-all shadow-[0_0_10px_rgba(236,72,153,0.15)] hover:shadow-[0_0_15px_rgba(236,72,153,0.3)]">
+<button type="button" id="reading-copy-bibtex" onclick="copyBibtex()" class="hidden items-center gap-2 px-3 py-1.5 rounded-lg bg-white/5 border border-white/15 hover:bg-white/10 hover:border-white/25 text-zinc-200 text-[10px] font-semibold transition-all">
 <img src="/ui/assets/cite_btn.png" class="w-5 h-5 object-contain shrink-0" alt="Cite">
 Copy BibTeX
 </button>

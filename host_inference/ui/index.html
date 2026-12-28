@@ -44,6 +44,10 @@
     <link rel="stylesheet" href="/styles/12c-workspace-inspector.css">
     <link rel="stylesheet" href="/styles/13-d11-b-ux-readability.css?v=sigir2027_r3">
     <link rel="stylesheet" href="/styles/14-d12-ui-3d.css?v=sigir2027_r3">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/styles/15-taste-obsidian-system.css?v=sigir2027_v7">
     <link rel="icon" type="image/svg+xml" href="/assets/v2/favicon.svg">
     <link rel="preconnect" href="https://cdn.tailwindcss.com">
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
@@ -101,11 +105,11 @@
                     <img id="header-graph-btn-img" src="/ui/assets/graph_btn.png" class="w-full h-full object-contain transition-all duration-200" alt="Graph toggle">
                     <span id="graph-toggle-label" class="sr-only">Graph: ON</span>
                 </button>
-                <button type="button" id="toggle-left-sidebar-btn" onclick="toggleLeftSidebar()" class="w-10 h-10 flex items-center justify-center transition-all duration-200 hover:scale-105 cursor-pointer" title="Navigation menu" aria-label="Toggle menu">
-                    <img src="/ui/assets/library_btn.png" class="w-full h-full object-contain" alt="Navigation menu">
+                <button type="button" id="toggle-left-sidebar-btn" onclick="toggleLeftSidebar()" class="hdr-icon-btn cursor-pointer" title="Navigation menu" aria-label="Toggle menu">
+                    <i class="fa-solid fa-bars-staggered text-xs" aria-hidden="true"></i>
                 </button>
-                <button type="button" id="toggle-pipeline-btn" onclick="togglePipeline()" class="w-10 h-10 flex items-center justify-center transition-all duration-200 hover:scale-105 cursor-pointer" title="Pipeline breakdown" aria-label="Toggle pipeline breakdown">
-                    <img src="/ui/assets/brain_btn.png" class="w-full h-full object-contain" alt="Pipeline breakdown">
+                <button type="button" id="toggle-pipeline-btn" onclick="togglePipeline()" class="hdr-icon-btn cursor-pointer" title="Inspector panel" aria-label="Toggle inspector panel">
+                    <i class="fa-solid fa-sliders text-xs" aria-hidden="true"></i>
                 </button>
             </div>
         </header>
@@ -134,8 +138,8 @@
     </button>
 </div>
 
-<button id="new-chat-btn" onclick="startNewChat()" class="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-accentPink/25 to-accentPurple/25 border border-accentPink/50 text-white text-xs font-bold hover:border-accentPink/80 hover:shadow-[0_0_24px_rgba(236,72,153,0.35)] transition-all flex items-center justify-center gap-2 group">
-<img src="/ui/assets/note_btn2.png" class="w-5 h-5 object-contain group-hover:rotate-6 transition-transform duration-300" alt="New Chat">
+<button id="new-chat-btn" onclick="startNewChat()" class="w-full flex items-center justify-center gap-2 cursor-pointer">
+<i class="fa-solid fa-plus text-[11px]" aria-hidden="true"></i>
 <span>New Chat</span>
 </button>
 <div class="flex items-center justify-between">
@@ -278,8 +282,8 @@
 
 <!-- JS Logic -->
     <script type="module" src="/js/index.js?v=sigir2027_r8"></script>
-    <script defer src="/js/f2_inspector_bridge.js?v=sigir2027_v6"></script>
-    <script defer src="/js/f2_chat_bridge.js?v=sigir2027_v6"></script>
+    <script defer src="/js/f2_inspector_bridge.js?v=sigir2027_v7"></script>
+    <script defer src="/js/f2_chat_bridge.js?v=sigir2027_v7"></script>
     <script defer src="/js/f2_personalized_quiz.js?v=sigir2027_r8"></script>
 </body>
 </html>

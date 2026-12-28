@@ -161,8 +161,8 @@ function displayBooks() {
                 <div class="flex flex-wrap items-center gap-1.5 pt-1 text-[10px]">
                     ${actionHtml}
                     ${isPearson ? `
-                        <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-semibold">
-                            🏛️ Pearson (${escapeHTML(cite.book_type || 'catalogue')})
+                        <span class="px-2 py-0.5 rounded bg-zinc-800 text-zinc-200 border border-white/10 font-medium">
+                            Pearson (${escapeHTML(cite.book_type || 'catalogue')})
                         </span>
                     ` : ''}
                     ${shelfLoc ? `
@@ -224,25 +224,26 @@ function displayBooks() {
             
             const col = getDocCollection(doc);
             const colBadge = col === 'library_pearson'
-                ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/35 font-semibold shrink-0" title="Pearson eLibrary & Central Library Holding">🏛️ Pearson / Library</span>`
-                : `<span class="text-[9px] px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/35 font-semibold shrink-0" title="Peer-reviewed Open-Source Paper & Open Textbook">${doc.cat === 'paper' ? '🌐 Open Paper' : '🌐 Open Access'}</span>`;
+                ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-zinc-800/90 text-zinc-300 border border-white/10 font-mono font-medium shrink-0" title="Pearson eLibrary & Central Library Holding">Pearson</span>`
+                : `<span class="text-[9px] px-1.5 py-0.5 rounded bg-teal-500/10 text-teal-300 border border-teal-400/25 font-mono font-medium shrink-0" title="Peer-reviewed Open-Source Paper & Open Textbook">${doc.cat === 'paper' ? 'Open Paper' : 'Open Book'}</span>`;
+            const iconCls = doc.cat === 'textbook' ? 'fa-book' : doc.cat === 'syllabus' ? 'fa-list-check' : 'fa-file-lines';
 
             const tlist = doc.topics ? doc.topics.slice(0, 2).map(escapeHTML).join(', ') : '';
             btn.innerHTML = `
-                <div class="w-9 h-9 flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-110">
-                    <img src="${typeImg}" class="w-full h-full object-contain" alt="${escapeHTML(doc.cat)}">
+                <div class="book-icon-tile">
+                    <i class="fa-solid ${iconCls}" aria-hidden="true"></i>
                 </div>
                 <div class="min-w-0 flex-1">
                     <div class="flex items-center gap-1.5 mb-0.5">
-                        <p class="text-sm font-bold text-gray-100 truncate group-hover:text-white transition-colors flex-1">${escapeHTML(doc.title)}</p>
+                        <p class="text-[12.5px] font-semibold text-zinc-100 truncate group-hover:text-white transition-colors flex-1">${escapeHTML(doc.title)}</p>
                         ${colBadge}
                     </div>
-                    <div class="flex items-center justify-between text-[11px] text-gray-400 mt-0.5 gap-2">
-                        <span class="truncate max-w-[55%]">${escapeHTML(doc.authors || 'Corpus')}${doc.year ? ' (' + escapeHTML(doc.year) + ')' : ''}</span>
-                        ${tlist ? `<span class="text-accentCyan font-semibold truncate max-w-[40%]">${tlist}</span>` : ''}
+                    <div class="flex items-center justify-between text-[11px] text-zinc-500 mt-0.5 gap-2">
+                        <span class="truncate max-w-[58%]">${escapeHTML(doc.authors || 'Corpus')}${doc.year ? ' (' + escapeHTML(doc.year) + ')' : ''}</span>
+                        ${tlist ? `<span class="text-zinc-400 font-mono text-[10px] truncate max-w-[38%]">${tlist}</span>` : ''}
                     </div>
                 </div>
-                <i class="fa-solid fa-chevron-right text-[9px] text-gray-600 group-hover:text-white transition-all shrink-0"></i>
+                <i class="fa-solid fa-chevron-right text-[9px] text-zinc-600 group-hover:text-zinc-200 transition-all shrink-0"></i>
             `;
             listDiv.appendChild(btn);
         });

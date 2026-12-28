@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="h-full bg-black">
+<html lang="en" class="h-full bg-[#09090b]">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,23 +11,31 @@
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://archipelago-sigir.vercel.app/">
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;500;600;700&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
   </style>
   <script src="https://cdn.tailwindcss.com"></script>
   <script defer src="https://unpkg.com/lucide@1.79.0"></script>
   <script type="module" src="/auth_bridge.js"></script>
   <style>
     body {
-      font-family: 'Inter', sans-serif;
-      background-color: #000000;
-      color: #ffffff;
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      background-color: #09090b;
+      color: #f4f4f5;
       margin: 0;
       padding: 0;
       overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
     }
 
     .font-serif-title {
       font-family: 'Instrument Serif', serif !important;
+    }
+    .font-display {
+      font-family: 'Outfit', sans-serif !important;
+      letter-spacing: -0.025em;
+    }
+    .font-mono {
+      font-family: 'JetBrains Mono', ui-monospace, monospace !important;
     }
 
     /* Liquid Glass CSS */
@@ -64,12 +72,12 @@
     }
   </style>
 </head>
-<body class="min-h-screen bg-black text-white relative overflow-x-hidden flex flex-col justify-between">
+<body class="min-h-screen bg-[#09090b] text-[#f4f4f5] relative overflow-x-hidden flex flex-col justify-between">
 
-  <!-- The original full-screen animation stays behind the landing content. -->
+  <!-- Monochrome-toned atmospheric motion background -->
   <div class="fixed inset-0 z-0 overflow-hidden pointer-events-none" aria-hidden="true">
-    <video id="bg-hero-video" src="/ui/assets/landing_vortex.mp4" poster="/ui/assets/landing_vortex_poster.jpg" autoplay loop muted playsinline preload="metadata" class="absolute inset-0 w-full h-full object-cover" style="left:4%;transform:translateY(3%);opacity:1;filter:brightness(.95) contrast(1.1)"></video>
-    <div class="absolute inset-0" style="background:linear-gradient(to bottom,rgba(0,0,0,.56),rgba(0,0,0,.1) 48%,rgba(0,0,0,.68))"></div>
+    <video id="bg-hero-video" src="/ui/assets/landing_vortex.mp4" poster="/ui/assets/landing_vortex_poster.jpg" autoplay loop muted playsinline preload="metadata" class="absolute inset-0 w-full h-full object-cover" style="left:2%;transform:translateY(2%);opacity:0.48;filter:grayscale(0.75) brightness(0.72) contrast(1.08)"></video>
+    <div class="absolute inset-0" style="background:linear-gradient(to bottom,rgba(9,9,11,0.72),rgba(9,9,11,0.34) 48%,rgba(9,9,11,0.88))"></div>
   </div>
 
   <!-- Header: Archipelago Wordmark left, nav links & Sign In right -->
@@ -154,25 +162,33 @@
           });
         })();
       </script>
-      <div class="mt-7 flex flex-wrap items-center justify-center gap-4">
+      <div class="mt-7 flex flex-wrap items-center justify-center gap-3">
+        <a
+          id="open-v2-link"
+          href="/v2"
+          class="rounded-full bg-[#f4f4f5] px-7 py-3 text-sm font-semibold text-[#09090b] no-underline transition-all hover:bg-white hover:scale-[1.02]"
+        >
+          Open /v2 Syllabus Audit &rarr;
+        </a>
         <a
           id="enter-chat-link"
           href="/chat"
-          class="liquid-glass rounded-full px-7 py-3 text-sm font-semibold text-white no-underline transition-all hover:bg-white/15 hover:scale-105 shadow-xl"
+          class="liquid-glass rounded-full px-7 py-3 text-sm font-medium text-[#f4f4f5] no-underline transition-all hover:bg-white/10"
         >
-          Enter the chat &rarr;
+          Enter Chat &rarr;
         </a>
         <a
-          id="library-details-link"
-          href="/library"
-          class="liquid-glass rounded-full px-7 py-3 text-sm font-semibold text-amber-300 no-underline transition-all hover:bg-white/15 hover:scale-105 shadow-xl"
+          id="graph-atlas-link"
+          href="/graph?mode=f2"
+          class="liquid-glass rounded-full px-7 py-3 text-sm font-medium text-teal-300 no-underline transition-all hover:bg-white/10"
         >
-          Library details &rarr;
+          Graph Atlas &rarr;
         </a>
       </div>
-      <div class="mt-4 flex flex-wrap items-center justify-center gap-4 text-xs font-semibold">
-        <a href="/librarian" class="text-emerald-200 hover:text-white">Librarian Space ↗</a>
-        <a href="/research" class="text-violet-200 hover:text-white">Research ↗</a>
+      <div class="mt-4 flex flex-wrap items-center justify-center gap-5 text-xs font-medium text-zinc-400">
+        <a href="/library" class="hover:text-white transition-colors">Library &rarr;</a>
+        <a href="/librarian" class="hover:text-white transition-colors">Librarian Space &rarr;</a>
+        <a href="/research" class="hover:text-white transition-colors">Research &rarr;</a>
       </div>
     </section>
 
@@ -246,8 +262,8 @@
 
         <div id="modal-auth-msg" class="text-xs text-rose-400 min-h-[16px]"></div>
 
-        <button type="submit" id="modal-submit-btn" class="w-full py-2.5 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white font-semibold text-xs rounded-xl cursor-pointer transition-all shadow-md">
-          Sign In & Access &rarr;
+        <button type="submit" id="modal-submit-btn" class="w-full py-2.5 bg-[#f4f4f5] hover:bg-white text-[#09090b] font-semibold text-xs rounded-xl cursor-pointer transition-all">
+          Sign In &amp; Access &rarr;
         </button>
       </form>
 

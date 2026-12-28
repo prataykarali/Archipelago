@@ -1,0 +1,370 @@
+/* Archipelago Taste-Skill Obsidian Design System (Final Authority Layer)
+ * Strict palette: #09090b canvas, #111114 surface, hairline rgba(255,255,255,0.08),
+ * alabaster #f4f4f5 CTAs, restrained mineral-teal #2dd4bf signature accent.
+ * Typography: Outfit (display), Plus Jakarta Sans (UI), JetBrains Mono (telemetry).
+ * Zero purple/pink neon slop, zero medieval display fonts.
+ */
+
+:root {
+  --bg-primary: #09090b !important;
+  --bg-surface: #111114 !important;
+  --bg-surface-elevated: #18181c !important;
+  --border-subtle: rgba(255, 255, 255, 0.08) !important;
+  --border-hover: rgba(255, 255, 255, 0.16) !important;
+  --border-focus: rgba(45, 212, 191, 0.55) !important;
+  --accent-primary: #2dd4bf !important;
+  --accent-cyan: #2dd4bf !important;
+  --accent-teal: #14b8a6 !important;
+  --accent-purple: #2dd4bf !important;
+  --accent-pink: #a1a1aa !important;
+  --text-primary: #f4f4f5 !important;
+  --text-secondary: #a1a1aa !important;
+  --text-muted: #71717a !important;
+  --font-display: 'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif !important;
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif !important;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace !important;
+}
+
+/* Kill Aurellis / Brigend / Warfield / Inter across entire chat & side panels */
+html, body, aside, main, header, section, div, span, p, a, button, input, textarea, select, label, li, td, th,
+.user-bubble, .assistant-bubble, .welcome-title, .avatar-label {
+  font-family: var(--font-sans) !important;
+}
+h1, h2, h3, h4, .welcome-title, .header-brand, .brand {
+  font-family: var(--font-display) !important;
+  letter-spacing: -0.02em !important;
+}
+code, pre, .font-mono, .f2-mono, #books-count, #f2-epoch-pill {
+  font-family: var(--font-mono) !important;
+}
+
+/* Obsidian charcoal canvas + tame loud dotted background waves */
+html, body {
+  background: #09090b !important;
+  color: #f4f4f5 !important;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+canvas, #chromatic-waves-canvas, .chromatic-waves-bg {
+  opacity: 0.16 !important;
+  filter: grayscale(1) contrast(0.85) !important;
+}
+body > .absolute.rounded-full {
+  display: none !important;
+}
+
+/* Top header — clean architectural hairline bar */
+#app-header {
+  background: rgba(9, 9, 11, 0.88) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  backdrop-filter: blur(20px) !important;
+  -webkit-backdrop-filter: blur(20px) !important;
+  box-shadow: none !important;
+  height: 56px !important;
+  min-height: 56px !important;
+}
+#app-header .header-orb, #app-header #header-bg-video {
+  display: none !important;
+}
+.header-title-divider {
+  background: rgba(255, 255, 255, 0.14) !important;
+}
+.header-institution-tag {
+  color: #a1a1aa !important;
+  font-family: var(--font-mono) !important;
+  font-size: 10.5px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.08em !important;
+}
+#connection-status {
+  background: rgba(255, 255, 255, 0.04) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  padding: 4px 10px !important;
+  font-family: var(--font-mono) !important;
+  font-size: 10.5px !important;
+}
+#status-dot.bg-green-500, #status-dot.bg-emerald-500 {
+  background-color: #2dd4bf !important;
+  box-shadow: 0 0 8px rgba(45, 212, 191, 0.65) !important;
+}
+.hdr-icon-btn {
+  width: 34px !important;
+  height: 34px !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  color: #d4d4d8 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease !important;
+}
+.hdr-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+  color: #f4f4f5 !important;
+}
+
+/* Left sidebar & right inspector — refined matte obsidian */
+#left-sidebar, #pipeline-panel {
+  background: #0c0c0f !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+}
+.sidebar-ambient {
+  display: none !important;
+}
+#left-sidebar .glass-neon-card {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+#new-chat-btn {
+  background: #f4f4f5 !important;
+  color: #09090b !important;
+  border: 1px solid #f4f4f5 !important;
+  border-radius: 10px !important;
+  padding: 9px 14px !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+  transition: background 0.15s ease, transform 0.12s ease !important;
+}
+#new-chat-btn:hover {
+  background: #ffffff !important;
+  transform: translateY(-1px) !important;
+  box-shadow: none !important;
+}
+#left-sidebar h3 {
+  font-family: var(--font-mono) !important;
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.10em !important;
+  color: #71717a !important;
+}
+#left-sidebar a {
+  background: #111114 !important;
+  border: 1px solid rgba(255, 255, 255, 0.07) !important;
+  border-radius: 10px !important;
+  box-shadow: none !important;
+}
+#left-sidebar a:hover {
+  background: #17171c !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+}
+#left-sidebar a p.font-bold {
+  color: #f4f4f5 !important;
+  font-weight: 600 !important;
+}
+#left-sidebar a p.text-\[10px\] {
+  color: #71717a !important;
+}
+#left-sidebar i {
+  color: #a1a1aa !important;
+}
+
+/* Edge collapse toggles — subtle hairline pills */
+.edge-toggle {
+  background: #141418 !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  color: #a1a1aa !important;
+  box-shadow: none !important;
+}
+.edge-toggle:hover {
+  background: #1d1d22 !important;
+  border-color: rgba(255, 255, 255, 0.25) !important;
+  color: #f4f4f5 !important;
+}
+
+/* Right Inspector — clean architectural monochrome tabs & list */
+#pipeline-panel h3 {
+  font-family: var(--font-mono) !important;
+  font-size: 10.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.12em !important;
+  color: #a1a1aa !important;
+}
+#pipeline-panel h3 i, #retrieval-mode-indicator {
+  color: #a1a1aa !important;
+}
+#pipeline-panel [role="tablist"] {
+  background: #111114;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 10px;
+  padding: 3px !important;
+  margin: 0 16px 12px !important;
+  gap: 2px !important;
+}
+#pipeline-panel [role="tab"] {
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  color: #71717a !important;
+  border-radius: 7px !important;
+  font-weight: 600 !important;
+  font-size: 11px !important;
+  padding: 6px 8px !important;
+}
+#pipeline-panel [role="tab"]:hover {
+  color: #e4e4e7 !important;
+}
+#pipeline-panel [role="tab"][aria-selected="true"] {
+  background: #f4f4f5 !important;
+  color: #09090b !important;
+  border-color: #f4f4f5 !important;
+}
+#pipeline-panel [role="tab"][aria-selected="true"] i {
+  color: #09090b !important;
+}
+#books-filter {
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+  gap: 4px !important;
+}
+#books-filter button {
+  background: #121216 !important;
+  border: 1px solid rgba(255, 255, 255, 0.07) !important;
+  color: #a1a1aa !important;
+  border-radius: 999px !important;
+  padding: 4px 10px !important;
+  font-size: 10.5px !important;
+  font-weight: 500 !important;
+}
+#books-filter button:hover {
+  border-color: rgba(255, 255, 255, 0.20) !important;
+  color: #f4f4f5 !important;
+}
+#books-filter button.bg-accentPurple\/30,
+#books-filter button.is-active {
+  background: rgba(45, 212, 191, 0.14) !important;
+  border-color: rgba(45, 212, 191, 0.45) !important;
+  color: #5eead4 !important;
+}
+#type-filter {
+  background: #111114 !important;
+  border: 1px solid rgba(255, 255, 255, 0.07) !important;
+  border-radius: 8px !important;
+  padding: 2px !important;
+}
+#type-filter button {
+  background: transparent !important;
+  border: 0 !important;
+  color: #a1a1aa !important;
+  border-radius: 6px !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+}
+#type-filter button.bg-accentCyan\/30,
+#type-filter button.is-active {
+  background: #1f1f26 !important;
+  color: #f4f4f5 !important;
+}
+#all-domains-toggle-btn {
+  background: #121216 !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  color: #d4d4d8 !important;
+}
+.book-card {
+  background: #111114 !important;
+  border: 1px solid rgba(255, 255, 255, 0.06) !important;
+  border-radius: 10px !important;
+  box-shadow: none !important;
+}
+.book-card:hover {
+  background: #17171c !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+}
+.book-icon-tile {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  background: #18181d;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #a1a1aa;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+/* AI Librarian avatar — crisp thin smoked-glass ring, ZERO neon purple */
+.welcome-avatar-label,
+#sticky-avatar-dock .avatar-label {
+  font-family: var(--font-mono) !important;
+  font-size: 9.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.16em !important;
+  color: #a1a1aa !important;
+  text-shadow: none !important;
+}
+#welcome-avatar.welcome-avatar,
+#sticky-avatar-dock .avatar-shell {
+  border: 1.5px solid rgba(255, 255, 255, 0.24) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55) !important;
+}
+#sticky-avatar-dock .avatar-shell.is-thinking,
+#welcome-avatar.welcome-avatar.is-thinking {
+  border-color: rgba(45, 212, 191, 0.78) !important;
+  box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.16), 0 12px 32px rgba(0, 0, 0, 0.55) !important;
+}
+
+/* Center chat stage & welcome card */
+#chat-main {
+  background: #09090b !important;
+}
+.welcome-title {
+  color: #f4f4f5 !important;
+  background: none !important;
+  -webkit-text-fill-color: #f4f4f5 !important;
+  font-weight: 600 !important;
+  font-size: clamp(1.6rem, 2.6vw, 2.1rem) !important;
+}
+#welcome-subtitle {
+  color: #a1a1aa !important;
+  font-size: 0.9rem !important;
+}
+.welcome-suggestions-card {
+  background: #111114 !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45) !important;
+  border-radius: 16px !important;
+}
+
+/* Composer bar — crisp obsidian + alabaster send button */
+#chat-main > div:last-child {
+  background: rgba(9, 9, 11, 0.92) !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+  backdrop-filter: blur(16px);
+}
+#chat-main > div:last-child .relative.flex {
+  background: #121216 !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 12px !important;
+}
+#chat-main > div:last-child .relative.flex:focus-within {
+  border-color: rgba(45, 212, 191, 0.55) !important;
+  box-shadow: 0 0 0 2px rgba(45, 212, 191, 0.14) !important;
+}
+#send-btn {
+  background: #f4f4f5 !important;
+  color: #09090b !important;
+  border: 0 !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+  width: 36px !important;
+  height: 36px !important;
+}
+#send-btn:hover {
+  background: #ffffff !important;
+  box-shadow: none !important;
+}
+
+/* Scrollbar refinement */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.24); }

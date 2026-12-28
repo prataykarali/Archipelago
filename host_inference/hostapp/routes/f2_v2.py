@@ -1606,319 +1606,400 @@ V2_PAGE_HTML = """<!DOCTYPE html>
 <link rel="icon" type="image/svg+xml" href="/assets/v2/favicon.svg" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
 <style>
   :root {
     color-scheme: dark;
-    --bg: #060913;
-    --surface: rgba(11, 16, 30, 0.86);
-    --surface-solid: #0a0f1f;
-    --surface-elev: rgba(17, 24, 44, 0.90);
-    --line: rgba(148, 163, 184, 0.16);
-    --line-strong: rgba(167, 139, 250, 0.34);
-    --ink: #f8fafc;
-    --ink-soft: #cbd5e1;
-    --ink-muted: #8b9bb4;
-    --accent: #8b5cf6;
-    --accent-2: #22d3ee;
+    --bg: #09090b;
+    --surface: #111114;
+    --surface-elev: #16161a;
+    --surface-inset: #0c0c0f;
+    --line: rgba(255, 255, 255, 0.08);
+    --line-hover: rgba(255, 255, 255, 0.16);
+    --line-teal: rgba(45, 212, 191, 0.34);
+    --ink: #f4f4f5;
+    --ink-soft: #a1a1aa;
+    --ink-muted: #71717a;
+    --accent: #2dd4bf;
+    --accent-soft: #5eead4;
     --ok: #34d399;
-    --warn: #fbbf24;
-    --danger: #f87171;
+    --warn: #e5a93c;
+    --danger: #e86f7c;
+    --font-display: "Outfit", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+    --font-ui: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
   }
   * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
+  html { scroll-behavior: smooth; background: var(--bg); }
   body {
     margin: 0;
-    font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
-    background:
-      radial-gradient(ellipse 80% 50% at 15% -5%, rgba(109, 40, 217, 0.14), transparent 60%),
-      radial-gradient(ellipse 65% 45% at 88% 105%, rgba(34, 211, 238, 0.08), transparent 60%),
-      var(--bg);
-    background-attachment: fixed;
+    font-family: var(--font-ui);
+    background: var(--bg);
     color: var(--ink);
-    line-height: 1.52;
+    line-height: 1.55;
     font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  .scroll-progress {
+    position: fixed; top: 0; left: 0; right: 0; height: 2px; z-index: 60;
+    background: transparent; pointer-events: none;
+  }
+  .scroll-progress > span {
+    display: block; height: 100%; width: 100%;
+    background: var(--accent);
+    transform-origin: 0 50%;
+    transform: scaleX(0);
+    will-change: transform;
   }
   nav {
     position: sticky; top: 0; z-index: 40;
-    background: rgba(6, 9, 19, 0.84);
-    backdrop-filter: blur(20px) saturate(1.2);
-    -webkit-backdrop-filter: blur(20px) saturate(1.2);
+    background: rgba(9, 9, 11, 0.84);
+    backdrop-filter: blur(18px) saturate(1.1);
+    -webkit-backdrop-filter: blur(18px) saturate(1.1);
     border-bottom: 1px solid var(--line);
-    padding: 12px 28px;
+    padding: 13px 32px;
     display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center;
   }
-  .nav-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-  .nav-brand-link { display: flex; align-items: center; gap: 10px; text-decoration: none; }
-  .nav-sep { width: 1px; height: 18px; background: rgba(148, 163, 184, 0.28); }
-  .nav-links { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .nav-left { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .nav-brand-link { display: flex; align-items: center; gap: 11px; text-decoration: none; }
+  .nav-sep { width: 1px; height: 18px; background: var(--line-hover); }
+  .nav-links { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
   .nav-links a {
-    color: var(--ink-soft); text-decoration: none; font-size: 12.5px; font-weight: 600;
+    color: var(--ink-soft); text-decoration: none; font-size: 12.5px; font-weight: 500;
     padding: 6px 13px; border-radius: 999px;
     border: 1px solid transparent; background: transparent;
-    transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: color 0.16s ease, border-color 0.16s ease, background 0.16s ease;
   }
-  .nav-links a:hover { color: var(--ink); border-color: var(--line); background: rgba(255, 255, 255, 0.05); }
-  .nav-links a.active { color: #ede9fe; border-color: rgba(139, 92, 246, 0.55); background: rgba(139, 92, 246, 0.18); }
-  .brand { font-family: "Space Grotesk", sans-serif; font-size: 15.5px; font-weight: 700; color: var(--ink); letter-spacing: -0.01em; }
+  .nav-links a:hover { color: var(--ink); border-color: var(--line-hover); background: rgba(255, 255, 255, 0.04); }
+  .nav-links a.active { color: var(--ink); border-color: var(--line-hover); background: var(--surface-elev); }
+  .brand { font-family: var(--font-display); font-size: 15.5px; font-weight: 600; color: var(--ink); letter-spacing: -0.02em; }
   .pill {
-    font-size: 11px; font-family: "JetBrains Mono", ui-monospace, monospace; font-weight: 500;
+    font-size: 11px; font-family: var(--font-mono); font-weight: 500;
     padding: 4px 11px; border-radius: 999px;
-    background: rgba(16, 185, 129, 0.12); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.36);
+    background: rgba(45, 212, 191, 0.08); color: var(--accent-soft); border: 1px solid rgba(45, 212, 191, 0.24);
+    letter-spacing: -0.01em;
   }
-  .shell { max-width: 1240px; margin: 0 auto; padding: 24px 24px 56px; display: grid; gap: 22px; }
+  .shell { max-width: 1320px; margin: 0 auto; padding: 36px 32px 84px; display: grid; gap: 36px; }
+
+  /* Asymmetric 60/40 MotionSites 3D Scroll Hero */
   .hero {
-    position: relative; overflow: hidden;
-    border-radius: 20px;
-    border: 1px solid var(--line-strong);
-    background:
-      linear-gradient(96deg, rgba(6, 9, 19, 0.96) 0%, rgba(6, 9, 19, 0.84) 48%, rgba(6, 9, 19, 0.32) 100%),
-      url('/assets/v2/v2_workbench_hero.png') right center / cover no-repeat;
-    padding: 28px 34px 26px;
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-    transform: perspective(1200px) translateZ(0);
+    display: grid;
+    grid-template-columns: minmax(0, 1.32fr) minmax(300px, 0.88fr);
+    gap: 44px;
+    align-items: center;
+    padding: 18px 0 36px;
+    border-bottom: 1px solid var(--line);
   }
+  .hero-copy { min-width: 0; }
   .hero-eyebrow {
-    display: inline-flex; align-items: center; gap: 8px;
-    font-family: "JetBrains Mono", monospace; font-size: 11px; font-weight: 600;
+    display: inline-flex; align-items: center; gap: 9px;
+    font-family: var(--font-mono); font-size: 11px; font-weight: 500;
     letter-spacing: 0.08em; text-transform: uppercase;
-    color: #c4b5fd; margin-bottom: 10px;
+    color: var(--ink-soft); margin-bottom: 18px;
   }
-  .hero-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+  .hero-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
   .hero h1 {
-    margin: 0; max-width: 680px;
-    font-family: "Space Grotesk", sans-serif;
-    font-size: clamp(24px, 3vw, 34px);
-    font-weight: 700; letter-spacing: -0.025em; line-height: 1.14;
+    margin: 0; max-width: 640px;
+    font-family: var(--font-display);
+    font-size: clamp(32px, 4.1vw, 52px);
+    font-weight: 600; letter-spacing: -0.035em; line-height: 1.05;
     color: var(--ink);
   }
   .hero p {
-    margin: 10px 0 18px; max-width: 640px;
-    font-size: 13.5px; color: var(--ink-soft); line-height: 1.56;
+    margin: 18px 0 26px; max-width: 580px;
+    font-size: 15px; color: var(--ink-soft); line-height: 1.62; font-weight: 400;
   }
   .hero-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .anchor-pill {
-    text-decoration: none; font-size: 12px; font-weight: 600; color: #e2e8f0;
-    padding: 6px 13px; border-radius: 999px;
-    background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(148, 163, 184, 0.24);
-    backdrop-filter: blur(8px);
-    transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+    text-decoration: none; font-size: 12.5px; font-weight: 500; color: var(--ink-soft);
+    padding: 8px 15px; border-radius: 999px;
+    background: var(--surface); border: 1px solid var(--line);
+    transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease, transform 0.16s ease;
   }
-  .anchor-pill:hover { transform: translateY(-1px); border-color: rgba(167, 139, 250, 0.65); background: rgba(79, 70, 229, 0.24); color: #fff; }
-  .disclosure {
-    display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; justify-content: space-between;
-    padding: 12px 18px; border-radius: 14px;
-    background: rgba(11, 16, 30, 0.78);
-    border: 1px solid rgba(139, 92, 246, 0.26);
-    border-left: 3px solid var(--accent);
-    font-size: 12.5px; color: var(--ink-soft);
+  .anchor-pill.primary {
+    background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600;
   }
-  .panel {
-    background: var(--surface);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    border: 1px solid var(--line);
+  .anchor-pill.primary:hover { background: #e4e4e7; color: var(--bg); border-color: #e4e4e7; transform: translateY(-1px); }
+  .anchor-pill:hover { border-color: var(--line-hover); color: var(--ink); background: var(--surface-elev); transform: translateY(-1px); }
+  .hero-visual {
+    position: relative;
     border-radius: 18px;
-    padding: 24px 26px;
-    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-    transition: border-color 0.2s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    background: var(--surface-inset);
+    aspect-ratio: 16 / 10;
+    transform: perspective(1200px) rotateX(var(--rx, 0deg)) translate3d(0, var(--sy, 0px), 0);
+    will-change: transform;
   }
-  .panel:hover { border-color: rgba(148, 163, 184, 0.26); }
-  .reveal { opacity: 0; transform: translateY(14px); }
+  .hero-visual img {
+    display: block; width: 100%; height: 100%; object-fit: cover;
+    transform: scale(1.03);
+  }
+  .hero-visual::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(180deg, rgba(9, 9, 11, 0) 58%, rgba(9, 9, 11, 0.72) 100%);
+  }
+  .hero-visual-cap {
+    position: absolute; left: 16px; right: 16px; bottom: 13px; z-index: 2;
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-soft);
+    letter-spacing: 0.04em; text-transform: uppercase;
+  }
+  .hero-visual-cap strong { color: var(--ink); font-weight: 500; }
+
+  /* Hairline Review Semantics Strip */
+  .disclosure {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 32px;
+    padding: 18px 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    font-size: 12.5px; color: var(--ink-soft); line-height: 1.55;
+  }
+  .disclosure strong { color: var(--ink); font-weight: 600; }
+  .state-strip { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; align-content: center; justify-content: flex-end; }
+
+  /* Sections (open hairline editorial rhythm, no nested card soup) */
+  .panel {
+    padding: 28px 0 36px;
+    border-bottom: 1px solid var(--line);
+    transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.5s ease;
+  }
+  .panel:last-of-type { border-bottom: none; }
+  .reveal { opacity: 0; transform: translateY(18px); }
   .reveal.is-in { opacity: 1; transform: translateY(0); }
-  .section-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+  .section-head {
+    display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+    gap: 16px; margin-bottom: 22px;
+  }
   .step-kicker {
-    font-family: "JetBrains Mono", monospace; font-size: 10.5px; font-weight: 700;
-    letter-spacing: 0.1em; text-transform: uppercase; color: #a78bfa; margin-bottom: 4px;
+    font-family: var(--font-mono); font-size: 11px; font-weight: 500;
+    letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); margin-bottom: 6px;
   }
   h2 {
     margin: 0;
-    font-family: "Space Grotesk", sans-serif;
-    font-size: 20px; font-weight: 700; letter-spacing: -0.015em; color: var(--ink);
+    font-family: var(--font-display);
+    font-size: clamp(22px, 2.3vw, 28px); font-weight: 600; letter-spacing: -0.028em; color: var(--ink); line-height: 1.15;
   }
-  .sub { margin: 5px 0 0; font-size: 13px; color: var(--ink-muted); max-width: 820px; }
-  .controls-grid {
+  .sub { margin: 7px 0 0; font-size: 13.5px; color: var(--ink-soft); max-width: 760px; line-height: 1.58; }
+
+  /* Step 01 Asymmetric 12-Col Workbench */
+  .wb-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 12px;
-    margin-bottom: 12px;
+    grid-template-columns: minmax(270px, 4fr) minmax(0, 8fr);
+    gap: 28px;
+    align-items: start;
   }
-  .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .wb-rail {
+    position: sticky; top: 76px;
+    display: grid; gap: 16px;
+    padding: 20px;
+    border-radius: 14px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+  }
+  .wb-main { min-width: 0; display: grid; gap: 16px; }
+  .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
   .field-label {
-    font-family: "JetBrains Mono", monospace; font-size: 10px; font-weight: 600;
+    font-family: var(--font-mono); font-size: 10px; font-weight: 600;
     letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-muted);
   }
-  .action-bar {
-    display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
-    margin-bottom: 12px;
-  }
   .toggle-pill {
-    display: inline-flex; align-items: center; gap: 8px;
-    padding: 8px 13px; border-radius: 10px; cursor: pointer;
-    background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(148, 163, 184, 0.24);
-    font-size: 12.5px; font-weight: 600; color: var(--ink-soft);
-    transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+    display: flex; align-items: center; gap: 9px;
+    padding: 10px 12px; border-radius: 10px; cursor: pointer;
+    background: var(--surface-inset); border: 1px solid var(--line);
+    font-size: 12.5px; font-weight: 500; color: var(--ink-soft);
+    transition: border-color 0.15s ease, color 0.15s ease;
   }
-  .toggle-pill:hover { border-color: rgba(251, 191, 36, 0.55); color: var(--ink); }
-  .toggle-pill input { accent-color: #f59e0b; width: 15px; height: 15px; margin: 0; }
+  .toggle-pill:hover { border-color: rgba(229, 169, 60, 0.45); color: var(--ink); }
+  .toggle-pill input { accent-color: var(--warn); width: 14px; height: 14px; margin: 0; flex-shrink: 0; }
   .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+
   textarea, input[type=text], select {
-    background: #060a14; color: var(--ink);
-    border: 1px solid rgba(148, 163, 184, 0.24);
-    border-radius: 10px; padding: 9px 12px; font-size: 13px; font-family: inherit;
+    background: var(--surface-inset); color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 10px; padding: 10px 12px; font-size: 13px; font-family: inherit;
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
-  select { width: 100%; max-width: 100%; cursor: pointer; padding-right: 30px; text-overflow: ellipsis; }
-  #studyTargetSelect, #studyCompareSelect { width: auto; min-width: 190px; max-width: 100%; }
-  button:focus-visible, nav a:focus-visible, .anchor-pill:focus-visible, .toggle-pill input:focus-visible { outline: 2px solid #a78bfa; outline-offset: 2px; }
+  select { width: 100%; max-width: 100%; cursor: pointer; padding-right: 28px; text-overflow: ellipsis; }
+  #studyTargetSelect, #studyCompareSelect { width: auto; min-width: 210px; max-width: 100%; }
+  button:focus-visible, nav a:focus-visible, .anchor-pill:focus-visible, .toggle-pill input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   textarea:focus, input[type=text]:focus, select:focus {
-    outline: none; border-color: var(--accent);
-    box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.20);
+    outline: none; border-color: var(--line-teal);
+    box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.12);
   }
   textarea {
-    width: 100%; min-height: 118px; resize: vertical; line-height: 1.54;
-    font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 12px; color: #e2e8f0;
+    width: 100%; min-height: 158px; resize: vertical; line-height: 1.62;
+    font-family: var(--font-mono); font-size: 12px; color: #d4d4d8;
+    padding: 14px 16px; border-radius: 14px; background: var(--surface);
   }
+
   button {
-    background: linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%);
-    color: #ffffff; border: 1px solid rgba(167, 139, 250, 0.55); border-radius: 10px;
-    padding: 9px 18px; font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit;
-    box-shadow: 0 6px 20px rgba(79, 70, 229, 0.30);
-    transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+    background: var(--ink);
+    color: var(--bg); border: 1px solid var(--ink); border-radius: 10px;
+    padding: 10px 18px; font-size: 13px; font-weight: 600; cursor: pointer; font-family: var(--font-ui);
+    letter-spacing: -0.01em;
+    transition: background 0.14s ease, border-color 0.14s ease, transform 0.14s ease, color 0.14s ease;
   }
-  button:hover { filter: brightness(1.08); transform: translateY(-1px); box-shadow: 0 10px 26px rgba(99, 102, 241, 0.38); }
+  button:hover { background: #e4e4e7; border-color: #e4e4e7; transform: translateY(-1px); }
   button:active { transform: translateY(0); }
+  .wb-rail > button { width: 100%; }
   button.sec {
-    background: rgba(15, 23, 42, 0.90); border: 1px solid rgba(148, 163, 184, 0.30);
-    color: #f1f5f9; box-shadow: none;
+    background: var(--surface); border: 1px solid var(--line);
+    color: var(--ink); font-weight: 500;
   }
-  button.sec:hover { background: rgba(30, 41, 59, 0.95); border-color: rgba(167, 139, 250, 0.55); box-shadow: none; }
+  button.sec:hover { background: var(--surface-elev); border-color: var(--line-hover); color: #ffffff; }
   button.promote-btn {
-    background: rgba(99, 102, 241, 0.14); border: 1px solid rgba(129, 140, 248, 0.45);
-    color: #c7d2fe; box-shadow: none;
+    background: rgba(45, 212, 191, 0.08); border: 1px solid rgba(45, 212, 191, 0.28);
+    color: var(--accent-soft); font-weight: 500;
   }
-  button.promote-btn:hover { background: rgba(99, 102, 241, 0.28); color: #fff; }
+  button.promote-btn:hover { background: rgba(45, 212, 191, 0.16); border-color: rgba(45, 212, 191, 0.48); color: #ccfbf1; }
   button.chip {
-    padding: 6px 13px; font-size: 12px; border-radius: 999px;
-    background: rgba(10, 15, 31, 0.90); border: 1px solid rgba(148, 163, 184, 0.24);
-    color: #cbd5e1; font-weight: 600; box-shadow: none;
+    padding: 7px 14px; font-size: 12px; border-radius: 999px;
+    background: var(--surface); border: 1px solid var(--line);
+    color: var(--ink-soft); font-weight: 500;
   }
-  button.chip:hover { background: rgba(124, 58, 237, 0.20); border-color: rgba(167, 139, 250, 0.55); color: #fff; transform: translateY(-1px); }
+  button.chip:hover { background: var(--surface-elev); border-color: var(--line-hover); color: var(--ink); transform: translateY(-1px); }
+
+  /* Semantic Badges — Muted Mineral & Status Tokens */
   .badge {
     display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px;
-    font-family: "JetBrains Mono", monospace;
-    font-size: 10px; font-weight: 700; letter-spacing: 0.03em;
+    font-family: var(--font-mono);
+    font-size: 10px; font-weight: 600; letter-spacing: 0.025em;
     margin-right: 4px; border: 1px solid transparent; vertical-align: middle;
   }
-  .SCREENED_ACTIVE, .SCREENED, .SUPPORTED { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; border-color: rgba(52, 211, 153, 0.45); }
-  .NEEDS_CURATOR_CHECK { background: rgba(56, 189, 248, 0.16); color: #bae6fd; border-color: rgba(56, 189, 248, 0.42); }
-  .CURATOR_REINSTATED, .CURATOR_AUDITED { background: rgba(139, 92, 246, 0.22); color: #ddd6fe; border-color: rgba(167, 139, 250, 0.5); }
-  .CONTESTED_ACTIVE, .CORPUS_GAP { background: rgba(245, 158, 11, 0.20); color: #fde68a; border-color: rgba(251, 191, 36, 0.48); }
-  .REVERSIBLY_QUARANTINED, .QUARANTINED, .INSUFFICIENT_ABSTAIN { background: rgba(239, 68, 68, 0.20); color: #fca5a5; border-color: rgba(248, 113, 113, 0.48); }
-  .CHAN_PROSE { background: rgba(168, 85, 247, 0.20); color: #e9d5ff; border-color: rgba(192, 132, 252, 0.42); }
-  .CHAN_SEQ { background: rgba(148, 163, 184, 0.15); color: #cbd5e1; border-color: rgba(148, 163, 184, 0.34); }
-  .TAX_OPEN { background: rgba(234, 179, 8, 0.18); color: #fef08a; border-color: rgba(250, 204, 21, 0.42); }
-  .diff-ADDED { background: rgba(245, 158, 11, 0.22); color: #fde68a; border-color: #f59e0b; }
-  .diff-REMOVED { background: rgba(239, 68, 68, 0.22); color: #fca5a5; border-color: #f87171; }
-  .diff-MOVED { background: rgba(59, 130, 246, 0.22); color: #93c5fd; border-color: #60a5fa; }
-  .diff-UNCHANGED { background: rgba(148, 163, 184, 0.14); color: #cbd5e1; border-color: #475569; }
-  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 14px 0; }
-  .kpi {
-    background: rgba(6, 10, 20, 0.85);
-    border: 1px solid rgba(148, 163, 184, 0.18);
-    border-radius: 12px; padding: 13px 15px;
+  .SCREENED_ACTIVE, .SCREENED, .SUPPORTED { background: rgba(52, 211, 153, 0.12); color: #6ee7b7; border-color: rgba(52, 211, 153, 0.30); }
+  .NEEDS_CURATOR_CHECK { background: rgba(161, 161, 170, 0.10); color: #d4d4d8; border-color: rgba(255, 255, 255, 0.16); }
+  .CURATOR_REINSTATED, .CURATOR_AUDITED { background: rgba(45, 212, 191, 0.12); color: var(--accent-soft); border-color: rgba(45, 212, 191, 0.34); }
+  .CONTESTED_ACTIVE, .CORPUS_GAP { background: rgba(229, 169, 60, 0.12); color: #f0c975; border-color: rgba(229, 169, 60, 0.34); }
+  .REVERSIBLY_QUARANTINED, .QUARANTINED, .INSUFFICIENT_ABSTAIN { background: rgba(232, 111, 124, 0.12); color: #f3a6ae; border-color: rgba(232, 111, 124, 0.34); }
+  .CHAN_PROSE { background: rgba(244, 244, 245, 0.07); color: #e4e4e7; border-color: rgba(255, 255, 255, 0.14); }
+  .CHAN_SEQ { background: rgba(255, 255, 255, 0.03); color: var(--ink-soft); border-color: var(--line); }
+  .TAX_OPEN { background: rgba(229, 169, 60, 0.08); color: #e9c46a; border-color: rgba(229, 169, 60, 0.24); }
+  .diff-ADDED { background: rgba(229, 169, 60, 0.14); color: #f0c975; border-color: rgba(229, 169, 60, 0.45); }
+  .diff-REMOVED { background: rgba(232, 111, 124, 0.14); color: #f3a6ae; border-color: rgba(232, 111, 124, 0.45); }
+  .diff-MOVED { background: rgba(45, 212, 191, 0.14); color: var(--accent-soft); border-color: rgba(45, 212, 191, 0.45); }
+  .diff-UNCHANGED { background: rgba(255, 255, 255, 0.04); color: var(--ink-soft); border-color: var(--line); }
+
+  /* Hairline KPI Strip (zero cards-in-cards) */
+  .kpis {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+    border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+    margin: 6px 0 10px;
   }
-  .kpi-lbl { font-family: "JetBrains Mono", monospace; font-size: 10px; color: var(--ink-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; }
-  .kpi-val { font-family: "Space Grotesk", "JetBrains Mono", monospace; font-size: 24px; font-weight: 700; margin-top: 4px; color: var(--ink); letter-spacing: -0.02em; }
-  .kpi-sub { font-size: 11.5px; color: var(--ink-muted); margin-top: 2px; }
+  .kpi { padding: 16px 18px 16px 0; border-right: 1px solid var(--line); }
+  .kpi:not(:first-child) { padding-left: 18px; }
+  .kpi:last-child { border-right: none; padding-right: 0; }
+  .kpi-lbl { font-family: var(--font-mono); font-size: 10px; color: var(--ink-muted); font-weight: 500; text-transform: uppercase; letter-spacing: 0.08em; }
+  .kpi-val { font-family: var(--font-display); font-size: 28px; font-weight: 600; margin-top: 4px; color: var(--ink); letter-spacing: -0.03em; line-height: 1.1; }
+  .kpi-sub { font-size: 11.5px; color: var(--ink-muted); margin-top: 4px; }
+
+  /* Audit Ledger (divide-y flat rows) */
   .edge, .edge-card {
-    border-top: 1px solid rgba(148, 163, 184, 0.14);
-    padding: 13px 4px;
-    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 14px; align-items: flex-start;
-    font-size: 13.5px; color: #f1f5f9;
+    border-top: 1px solid var(--line);
+    padding: 15px 6px;
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 16px; align-items: flex-start;
+    font-size: 13.5px; color: var(--ink);
     transition: background 0.14s ease;
   }
   .edge-card:hover { background: rgba(255, 255, 255, 0.02); }
-  .edge:first-child, .edge-card:first-child { border-top: none; }
+  .edge-card:last-child { border-bottom: 1px solid var(--line); }
   .tradeoff-bar {
-    background: rgba(15, 23, 42, 0.78);
-    border: 1px solid rgba(148, 163, 184, 0.22);
-    border-left: 3px solid var(--accent-2);
-    border-radius: 10px; padding: 10px 14px;
-    font-size: 12.5px; color: var(--ink); margin: 12px 0;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-left: 2px solid var(--accent);
+    border-radius: 10px; padding: 11px 15px;
+    font-size: 12.5px; color: var(--ink-soft); margin: 4px 0 12px;
   }
+  .tradeoff-bar strong { color: var(--ink); font-weight: 600; }
   .cycle-banner {
-    background: rgba(127, 29, 29, 0.34); border: 1px solid rgba(248, 113, 113, 0.55);
-    border-left: 3px solid #ef4444; border-radius: 10px;
-    padding: 10px 14px; color: #fecaca; font-size: 13px; margin: 10px 0; font-weight: 600;
+    background: rgba(232, 111, 124, 0.08); border: 1px solid rgba(232, 111, 124, 0.34);
+    border-left: 2px solid var(--danger); border-radius: 10px;
+    padding: 11px 15px; color: #f7b8bf; font-size: 13px; margin: 10px 0; font-weight: 500;
   }
-  .quote { margin-top: 5px; font-size: 12.5px; color: #94a3b8; font-style: italic; }
-  .conflict { margin-top: 4px; font-size: 12px; color: #fde68a; font-weight: 600; }
-  .step-grid { display: grid; gap: 8px; margin-top: 10px; }
+  .quote { margin-top: 6px; font-size: 12.5px; color: var(--ink-soft); font-style: italic; line-height: 1.5; }
+  .conflict { margin-top: 5px; font-family: var(--font-mono); font-size: 11.5px; color: #f0c975; font-weight: 500; }
+
+  /* Step 01b Study Order */
+  .step-grid { display: grid; gap: 0; margin-top: 12px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
   .step-row {
-    display: flex; align-items: flex-start; gap: 12px;
-    padding: 10px 14px;
-    border: 1px solid rgba(148, 163, 184, 0.18);
-    border-radius: 10px; background: rgba(6, 10, 20, 0.85); color: #f1f5f9; font-size: 13.5px;
+    display: flex; align-items: flex-start; gap: 14px;
+    padding: 13px 10px;
+    border-bottom: 1px solid var(--line);
+    background: transparent; color: var(--ink); font-size: 13.5px;
   }
-  .step-row.added { border-color: rgba(245, 158, 11, 0.7); background: rgba(120, 53, 15, 0.24); }
-  .step-row.removed { border-color: rgba(248, 113, 113, 0.7); background: rgba(127, 29, 29, 0.26); color: #fecaca; }
+  .step-row:last-child { border-bottom: none; }
+  .step-row.added { background: rgba(229, 169, 60, 0.06); box-shadow: inset 2px 0 0 var(--warn); }
+  .step-row.removed { background: rgba(232, 111, 124, 0.06); box-shadow: inset 2px 0 0 var(--danger); color: #f7b8bf; }
   .step-row.removed .step-name { text-decoration: line-through; }
-  .step-row.moved { border-color: rgba(96, 165, 250, 0.7); background: rgba(30, 58, 138, 0.26); }
-  .step-rank { font-weight: 700; font-family: "JetBrains Mono", monospace; min-width: 34px; color: #93c5fd; font-size: 13px; }
+  .step-row.moved { background: rgba(45, 212, 191, 0.06); box-shadow: inset 2px 0 0 var(--accent); }
+  .step-rank { font-weight: 600; font-family: var(--font-mono); min-width: 36px; color: var(--accent-soft); font-size: 12.5px; padding-top: 2px; }
   .honesty-note {
-    margin-top: 12px; padding: 11px 14px;
-    background: rgba(120, 53, 15, 0.22);
-    border: 1px solid rgba(251, 191, 36, 0.42);
-    border-radius: 10px; font-size: 12.5px; color: #fde68a;
+    margin-top: 14px; padding: 12px 16px;
+    background: rgba(229, 169, 60, 0.06);
+    border: 1px solid rgba(229, 169, 60, 0.24);
+    border-radius: 10px; font-size: 12.5px; color: #edd08c;
   }
   .dag-wrap {
-    margin: 12px 0 8px; padding: 12px;
-    background: #050811; border: 1px solid rgba(148, 163, 184, 0.18);
+    margin: 12px 0 10px; padding: 16px;
+    background: var(--surface-inset); border: 1px solid var(--line);
     border-radius: 12px; overflow-x: auto;
   }
   .export-preview {
-    margin-top: 12px; border-radius: 12px;
-    border: 1px solid rgba(52, 211, 153, 0.35);
-    background: #050811; overflow: hidden;
+    margin-top: 14px; border-radius: 12px;
+    border: 1px solid rgba(52, 211, 153, 0.26);
+    background: var(--surface-inset); overflow: hidden;
   }
   .export-preview-head {
-    display: flex; justify-content: space-between; align-items: center; gap: 10px;
-    padding: 9px 14px; border-bottom: 1px solid rgba(148, 163, 184, 0.16);
-    background: rgba(16, 185, 129, 0.08);
-    font-family: "JetBrains Mono", monospace; font-size: 11.5px; color: #6ee7b7;
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+    padding: 10px 14px; border-bottom: 1px solid var(--line);
+    background: rgba(52, 211, 153, 0.05);
+    font-family: var(--font-mono); font-size: 11px; color: #6ee7b7;
   }
   .export-preview pre {
-    margin: 0; padding: 12px 14px; max-height: 220px; overflow: auto;
-    font-family: "JetBrains Mono", monospace; font-size: 11.5px; color: #cbd5e1; line-height: 1.5;
+    margin: 0; padding: 14px 16px; max-height: 230px; overflow: auto;
+    font-family: var(--font-mono); font-size: 11.5px; color: #d4d4d8; line-height: 1.55;
   }
-  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; margin-top: 12px; }
+
+  /* Step 03 Curated Ledger */
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 0 36px; margin-top: 12px; border-top: 1px solid var(--line); }
   .cur-card {
-    background: rgba(6, 10, 20, 0.85);
-    border: 1px solid rgba(148, 163, 184, 0.16);
-    border-radius: 12px; padding: 13px 15px; font-size: 12.5px; color: #f1f5f9;
+    padding: 16px 2px; font-size: 12.5px; color: var(--ink);
+    border-bottom: 1px solid var(--line);
     transition: border-color 0.16s ease;
   }
-  .cur-card:hover { border-color: rgba(167, 139, 250, 0.42); }
-  .stats { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 11.5px; color: var(--ink-muted); margin: 8px 0 6px; }
+  .cur-card:hover { border-bottom-color: var(--line-hover); }
+  .stats { font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-muted); margin: 10px 0 8px; }
   .query-card {
-    margin-top: 12px; background: rgba(6, 10, 20, 0.88);
-    border: 1px solid rgba(148, 163, 184, 0.22); border-radius: 12px; padding: 16px 18px; color: #f1f5f9;
+    margin-top: 14px; background: var(--surface);
+    border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; color: var(--ink);
   }
-  .ctx-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; margin-top: 10px; }
-  .ctx-col { padding: 11px 13px; border-radius: 10px; font-size: 12px; border: 1px solid rgba(148, 163, 184, 0.16); background: rgba(15, 23, 42, 0.65); }
-  .ctx-col.ok { border-color: rgba(52, 211, 153, 0.30); }
-  .ctx-col.excl { border-color: rgba(248, 113, 113, 0.35); background: rgba(69, 10, 10, 0.22); color: #fecaca; }
-  code { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 11.5px; background: rgba(30, 41, 59, 0.78); padding: 1px 6px; border-radius: 5px; color: #c4b5fd; }
-  label { color: #e2e8f0; }
-  @media (max-width: 900px) {
-    .controls-grid { grid-template-columns: 1fr; }
+  .ctx-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-top: 12px; }
+  .ctx-col { padding: 13px 15px; border-radius: 10px; font-size: 12px; border: 1px solid var(--line); background: var(--surface-inset); line-height: 1.65; }
+  .ctx-col.ok { border-color: rgba(52, 211, 153, 0.28); }
+  .ctx-col.excl { border-color: rgba(232, 111, 124, 0.30); background: rgba(232, 111, 124, 0.05); color: #f7b8bf; }
+  code { font-family: var(--font-mono); font-size: 11.5px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.07); padding: 1px 6px; border-radius: 5px; color: #e4e4e7; }
+  label { color: var(--ink-soft); }
+  @media (max-width: 980px) {
+    .hero { grid-template-columns: 1fr; gap: 26px; }
+    .disclosure { grid-template-columns: 1fr; }
+    .state-strip { justify-content: flex-start; }
+    .wb-grid { grid-template-columns: 1fr; }
+    .wb-rail { position: static; }
     .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .hero { padding: 22px 20px; }
+    .kpi:nth-child(2) { border-right: none; padding-right: 0; }
+    .kpi:nth-child(3) { padding-left: 0; border-top: 1px solid var(--line); }
+    .kpi:nth-child(4) { border-top: 1px solid var(--line); }
+  }
+  @media (max-width: 640px) {
+    nav { padding: 12px 18px; }
+    .shell { padding: 24px 18px 60px; }
+    .grid2 { grid-template-columns: 1fr; }
   }
   @media (prefers-reduced-motion: reduce) {
     .reveal { opacity: 1 !important; transform: none !important; transition: none !important; }
+    .hero-visual { transform: none !important; }
+    .scroll-progress { display: none; }
     *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
     button:hover, .anchor-pill:hover { transform: none !important; }
     * { scroll-behavior: auto !important; }
@@ -1926,10 +2007,11 @@ V2_PAGE_HTML = """<!DOCTYPE html>
 </style>
 </head>
 <body>
+<div class="scroll-progress" aria-hidden="true"><span id="scrollProg"></span></div>
 <nav>
   <div class="nav-left">
     <a href="/v2" class="nav-brand-link">
-      <img src="/assets/v2/archipelago_header_logo.svg" alt="Archipelago" style="height:26px;width:auto;" />
+      <img src="/assets/v2/archipelago_header_logo.svg" alt="Archipelago" style="height:24px;width:auto;" />
       <span class="nav-sep"></span>
       <span class="brand">F2 Syllabus Audit</span>
     </a>
@@ -1937,27 +2019,42 @@ V2_PAGE_HTML = """<!DOCTYPE html>
   </div>
   <div class="nav-links">
     <a href="/v2" class="active">Syllabus Audit /v2</a>
-    <a href="https://github.com/prataykarali/Archipelago-F2-/blob/main/sigir2027_v2/main.pdf" target="_blank" rel="noopener">Paper PDF ↗</a>
-    <a href="https://github.com/prataykarali/Archipelago-F2-/releases/tag/v4.0-sigir2027" target="_blank" rel="noopener">Demo Video ↗</a>
-    <a href="https://github.com/prataykarali/Archipelago-F2-" target="_blank" rel="noopener">GitHub ↗</a>
+    <a href="https://github.com/prataykarali/Archipelago-F2-/blob/main/sigir2027_v2/main.pdf" target="_blank" rel="noopener">Paper PDF</a>
+    <a href="https://github.com/prataykarali/Archipelago-F2-/releases/tag/v4.0-sigir2027" target="_blank" rel="noopener">Demo Video</a>
+    <a href="https://github.com/prataykarali/Archipelago-F2-" target="_blank" rel="noopener">GitHub</a>
   </div>
 </nav>
 <main class="shell">
   <header class="hero">
-    <div class="hero-eyebrow"><span class="hero-dot"></span> SIGIR 2027 Demonstration Workbench · Zero LLM Tokens · CPU-Only</div>
-    <h1>Audit syllabus graphs before they enter GraphRAG.</h1>
-    <p>Paste any course syllabus or weekly outline, inspect verbatim source quotes with honest review states, reversibly quarantine or promote edges in one click, and inspect the live Proposed Study Order diff and retrieval context — without mutating the read-only reference snapshot or generating LLM answers.</p>
-    <div class="hero-meta">
-      <a class="anchor-pill" href="#step1Panel">1 · Audit &amp; Triage</a>
-      <a class="anchor-pill" href="#step1bPanel">1b · Study-Order Diff &amp; Export</a>
-      <a class="anchor-pill" href="#step2Panel">2 · Retrieval Pre-Flight</a>
-      <a class="anchor-pill" href="#curated-v2">3 · Curated Reference (13)</a>
+    <div class="hero-copy">
+      <div class="hero-eyebrow"><span class="hero-dot"></span> SIGIR 2027 Demonstration Workbench · 0 LLM Tokens · CPU-Only</div>
+      <h1>Audit syllabus graphs before they enter GraphRAG.</h1>
+      <p>Paste any course syllabus or weekly outline, inspect verbatim source quotes with transparent review states, reversibly quarantine or promote edges in one click, and verify the live Proposed Study Order diff and retrieval context — without mutating the read-only snapshot or generating LLM answers.</p>
+      <div class="hero-meta">
+        <a class="anchor-pill primary" href="#step1Panel">Run Audit Workbench →</a>
+        <a class="anchor-pill" href="#step1bPanel">1b · Study-Order Diff</a>
+        <a class="anchor-pill" href="#step2Panel">2 · Retrieval Pre-Flight</a>
+        <a class="anchor-pill" href="#curated-v2">3 · Reference (13)</a>
+      </div>
     </div>
+    <figure class="hero-visual" id="heroVisual" style="margin:0;">
+      <img src="/assets/v2/v2_workbench_hero.png" alt="Obsidian prism representing deterministic CPU syllabus auditing" />
+      <figcaption class="hero-visual-cap">
+        <strong>Deterministic Gate · τ = 0.3538</strong>
+        <span>35 Ref + Open Discovery</span>
+      </figcaption>
+    </figure>
   </header>
 
   <div class="disclosure">
-    <span><strong>Honest Review Semantics (0 LLM Tokens, No Answer Generation):</strong> Separates <code>EXPLICIT_PROSE</code> (<code>prerequisite_of</code>) from <code>SYLLABUS_SEQUENCE</code> (<code>precedes_in_syllabus</code>) across 35 <code>INDEXED_REF</code> + <code>OPEN_DISCOVERED</code> concepts.</span>
-    <span>Single-source edges enter <strong>NEEDS_CURATOR_CHECK</strong> · curated matches <strong>SCREENED_ACTIVE</strong> · reversals <strong>CONTESTED_ACTIVE</strong> · blocked anomalies <strong>REVERSIBLY_QUARANTINED</strong> · overrides <strong>CURATOR_REINSTATED</strong>.</span>
+    <div><strong>Honest Review Semantics (0 LLM Tokens, No Answer Generation):</strong> Separates <code>EXPLICIT_PROSE</code> (<code>prerequisite_of</code>) from <code>SYLLABUS_SEQUENCE</code> (<code>precedes_in_syllabus</code>) across 35 <code>INDEXED_REF</code> + <code>OPEN_DISCOVERED</code> concepts.</div>
+    <div class="state-strip">
+      <span class="badge NEEDS_CURATOR_CHECK">NEEDS_CURATOR_CHECK</span>
+      <span class="badge SCREENED_ACTIVE">SCREENED_ACTIVE</span>
+      <span class="badge CONTESTED_ACTIVE">CONTESTED_ACTIVE</span>
+      <span class="badge REVERSIBLY_QUARANTINED">REVERSIBLY_QUARANTINED</span>
+      <span class="badge CURATOR_REINSTATED">CURATOR_REINSTATED</span>
+    </div>
   </div>
 
   <section class="panel reveal" id="step1Panel">
@@ -1968,40 +2065,45 @@ V2_PAGE_HTML = """<!DOCTYPE html>
         <p class="sub">Frozen guard artifact <code>v2_endpoint_guard_artifact.json</code> (τ<sub>ep_cos</sub> = 0.353781, 34 × 192-D). Non-injected preservation and injected blocking are reported separately (13/13 live preset injections blocked, 26/27 non-injected preserved in Domain-Aware Hybrid; 0 LLM tokens).</p>
       </div>
     </div>
-    <div class="controls-grid">
-      <div class="field">
-        <label for="presetSelect" class="field-label">Syllabus Preset</label>
-        <select id="presetSelect" onchange="loadPreset()">
-          <option value="transformers_nlp">CS 224N / IR-ML: Transformers, Sequence Modeling &amp; Neural Retrieval</option>
-          <option value="database_internals">CS 186 / 15-445: Database Storage Engines, Indexing &amp; Transactions</option>
-          <option value="distributed_consensus">CS 6.824: Distributed Systems, Fault Tolerance &amp; Consensus Protocols</option>
-          <option value="db_6week_outline">Plain 6-Week Database Outline (Hybrid Schedule + Open Concepts)</option>
-        </select>
-      </div>
-      <div class="field">
-        <label for="extractSelect" class="field-label">Extraction Channel</label>
-        <select id="extractSelect">
-          <option value="hybrid_outline_and_prose">Hybrid Outline + Prose (Open Discovery)</option>
-          <option value="prose_only">Prose-Only Ablation (35-Concept Indexed)</option>
-        </select>
-      </div>
-      <div class="field">
-        <label for="guardSelect" class="field-label">Screening Guard Mode</label>
-        <select id="guardSelect">
-          <option value="domain_aware_hybrid">Domain-Aware Hybrid (Cross-Domain Quarantine + Soft Warn)</option>
-          <option value="hybrid_cpu">Strict Global Cosine (τ=0.354 Hard Quarantine)</option>
-          <option value="structural_only">Structural-Only (Cycle + Burst + Taint Ablation)</option>
-        </select>
+    <div class="wb-grid">
+      <aside class="wb-rail">
+        <div class="field">
+          <label for="presetSelect" class="field-label">Syllabus Preset</label>
+          <select id="presetSelect" onchange="loadPreset()">
+            <option value="transformers_nlp">CS 224N / IR-ML: Transformers, Sequence Modeling &amp; Neural Retrieval</option>
+            <option value="database_internals">CS 186 / 15-445: Database Storage Engines, Indexing &amp; Transactions</option>
+            <option value="distributed_consensus">CS 6.824: Distributed Systems, Fault Tolerance &amp; Consensus Protocols</option>
+            <option value="db_6week_outline">Plain 6-Week Database Outline (Hybrid Schedule + Open Concepts)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="extractSelect" class="field-label">Extraction Channel</label>
+          <select id="extractSelect">
+            <option value="hybrid_outline_and_prose">Hybrid Outline + Prose (Open Discovery)</option>
+            <option value="prose_only">Prose-Only Ablation (35-Concept Indexed)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="guardSelect" class="field-label">Screening Guard Mode</label>
+          <select id="guardSelect">
+            <option value="domain_aware_hybrid">Domain-Aware Hybrid (Cross-Domain Quarantine + Soft Warn)</option>
+            <option value="hybrid_cpu">Strict Global Cosine (τ=0.354 Hard Quarantine)</option>
+            <option value="structural_only">Structural-Only (Cycle + Burst + Taint Ablation)</option>
+          </select>
+        </div>
+        <label class="toggle-pill">
+          <input id="injectChk" type="checkbox" /> Inject Live Poison / Cycle Attack
+        </label>
+        <button onclick="analyze()">Analyze Syllabus (0 LLM Tokens)</button>
+      </aside>
+      <div class="wb-main">
+        <div class="field">
+          <label for="syllabusText" class="field-label">Source Syllabus Text (Read-Only Session Sandbox)</label>
+          <textarea id="syllabusText" placeholder="Paste any CS course syllabus, week-by-week outline, or lecture notes…"></textarea>
+        </div>
+        <div id="syllabusOut"></div>
       </div>
     </div>
-    <div class="action-bar">
-      <label class="toggle-pill">
-        <input id="injectChk" type="checkbox" /> Inject Live Poison / Cycle Attack
-      </label>
-      <button onclick="analyze()">Analyze Syllabus (0 LLM Tokens)</button>
-    </div>
-    <textarea id="syllabusText" placeholder="Paste any CS course syllabus, week-by-week outline, or lecture notes…"></textarea>
-    <div id="syllabusOut"></div>
   </section>
 
   <section class="panel reveal" id="step1bPanel">
@@ -2016,7 +2118,7 @@ V2_PAGE_HTML = """<!DOCTYPE html>
     <div class="row">
       <label for="studyTargetSelect" class="field-label" style="margin:0;">Target Topic</label>
       <select id="studyTargetSelect" onchange="refreshStudyOrder(false)"></select>
-      <label for="studyCompareSelect" class="field-label" style="margin:0;margin-left:6px;">Compare Against</label>
+      <label for="studyCompareSelect" class="field-label" style="margin:0;margin-left:8px;">Compare Against</label>
       <select id="studyCompareSelect" onchange="renderStudyOrder()">
         <option value="previous_rev">Previous Revision (Quarantine/Reinstate Diff)</option>
         <option value="unscreened">Unscreened Graph (Before F2 Guard)</option>
@@ -2048,7 +2150,7 @@ V2_PAGE_HTML = """<!DOCTYPE html>
   </section>
 
   <section id="curated-v2" class="panel reveal">
-    <div class="section-head" style="margin-bottom:6px;">
+    <div class="section-head" style="margin-bottom:8px;">
       <div>
         <div class="step-kicker">Step 03 · Read-Only Reference Snapshot</div>
         <h2>Curated Snapshot v2 (13 Strictly Quote-Valid Edges)</h2>
@@ -2088,9 +2190,9 @@ function esc(s) {
 async function init() {
   try {
     const [h, ps, cur] = await Promise.all([
-      fetch('/api/v2/health?v=sigir2027_v9').then(r => { if (!r.ok) throw new Error('health ' + r.status); return r.json(); }),
-      fetch('/api/v2/syllabus/presets?v=sigir2027_v9').then(r => { if (!r.ok) throw new Error('presets ' + r.status); return r.json(); }),
-      fetch('/api/v2/curated?v=sigir2027_v9').then(r => { if (!r.ok) throw new Error('curated ' + r.status); return r.json(); }),
+      fetch('/api/v2/health?v=sigir2027_v10').then(r => { if (!r.ok) throw new Error('health ' + r.status); return r.json(); }),
+      fetch('/api/v2/syllabus/presets?v=sigir2027_v10').then(r => { if (!r.ok) throw new Error('presets ' + r.status); return r.json(); }),
+      fetch('/api/v2/curated?v=sigir2027_v10').then(r => { if (!r.ok) throw new Error('curated ' + r.status); return r.json(); }),
     ]);
     document.getElementById('healthPill').textContent = `CPU · ${h.version} · τ=${Number(h.tau_endpoint_cosine_p10).toFixed(4)} · Guard ${(h.guard_artifact_sha256||'').slice(0,8)}`;
     PRESETS = ps;
@@ -2099,12 +2201,12 @@ async function init() {
     loadPreset();
     document.getElementById('curatedGrid').innerHTML = (cur.kept_active_edges || []).map(e => `
       <div class="cur-card">
-        <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:4px;">
-          <strong>${esc(e.head)}</strong>
+        <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:5px;">
+          <strong style="font-family:var(--font-display);font-size:14px;font-weight:600;letter-spacing:-0.01em;">${esc(e.head)}</strong>
           <span class="badge CURATOR_AUDITED">${e.automated_v2_state === 'REVERSIBLY_QUARANTINED' ? 'REINSTATED' : 'CURATOR AUDITED'}</span>
         </div>
-        <div style="font-size:12px;color:#93c5fd;margin-bottom:4px;">—[${esc(e.relation_type)}]→ <strong>${esc(e.tail)}</strong></div>
-        <div style="font-size:12px;color:#cbd5e1;">${esc(e.final_rationale)}</div>
+        <div style="font-size:12px;font-family:var(--font-mono);color:var(--accent-soft);margin-bottom:5px;">—[${esc(e.relation_type)}]→ <strong style="color:var(--ink);">${esc(e.tail)}</strong></div>
+        <div style="font-size:12.5px;color:var(--ink-soft);line-height:1.5;">${esc(e.final_rationale)}</div>
       </div>
     `).join('');
   } catch (err) {
@@ -2213,7 +2315,7 @@ function renderDagSvg(diff, order) {
   const removed = diff.removed_steps || [];
   const all = [...steps.map(s => ({...s, _removed: false})), ...removed.map(r => ({...r, _removed: true}))];
   if (!all.length) return '';
-  const boxW = 166, boxH = 44, gapX = 34, padX = 14, padY = 22;
+  const boxW = 168, boxH = 46, gapX = 34, padX = 14, padY = 22;
   const totalW = Math.max(420, padX * 2 + all.length * boxW + Math.max(0, all.length - 1) * gapX);
   const pos = {};
   all.forEach((s, i) => { pos[s.concept_id] = { x: padX + i * (boxW + gapX), y: padY }; });
@@ -2228,31 +2330,31 @@ function renderDagSvg(diff, order) {
     const isInj = e.edge_origin === 'injected';
     const isSeq = e.relation_type === 'precedes_in_syllabus';
     const isCyc = order.has_cycle && (order.cycle_edges || []).some(c => c.relationship_id === e.relationship_id);
-    const stroke = isCyc ? '#f87171' : (isInj ? '#fbbf24' : (isSeq ? '#94a3b8' : '#60a5fa'));
+    const stroke = isCyc ? '#e86f7c' : (isInj ? '#e5a93c' : (isSeq ? '#71717a' : '#2dd4bf'));
     const dash = isCyc || isInj ? ' stroke-dasharray="5,3"' : (isSeq ? ' stroke-dasharray="4,3"' : '');
-    const arrId = isCyc ? 'arrRed' : (isInj ? 'arrAmb' : (isSeq ? 'arrSeq' : 'arrBlue'));
+    const arrId = isCyc ? 'arrRed' : (isInj ? 'arrAmb' : (isSeq ? 'arrSeq' : 'arrTeal'));
     const x1 = a.x + boxW, y1 = a.y + boxH / 2, x2 = b.x, y2 = b.y + boxH / 2;
     const d = x2 >= x1 ? `M${x1},${y1} L${x2 - 2},${y2}` : `M${a.x + boxW/2},${a.y + boxH} C${a.x + boxW/2},${a.y + boxH + 28} ${b.x + boxW/2},${b.y + boxH + 28} ${b.x + boxW/2},${b.y + boxH + 2}`;
-    edgesSvg += `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="2"${dash} marker-end="url(#${arrId})" />`;
+    edgesSvg += `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="1.8"${dash} marker-end="url(#${arrId})" />`;
   }
   const nodesSvg = all.map(s => {
     const p = pos[s.concept_id];
-    const fill = s._removed ? '#450a0a' : (s.diff_status === 'ADDED' ? '#451a03' : (s.is_target ? '#064e3b' : (s.diff_status === 'MOVED' ? '#172554' : '#111827')));
-    const stroke = s._removed ? '#f87171' : (s.diff_status === 'ADDED' ? '#fbbf24' : (s.is_target ? '#34d399' : (s.diff_status === 'MOVED' ? '#60a5fa' : '#64748b')));
-    const subColor = (s._removed || s.diff_status === 'ADDED' || s.is_target || s.diff_status === 'MOVED') ? stroke : '#94a3b8';
+    const fill = s._removed ? '#261215' : (s.diff_status === 'ADDED' ? '#241c0d' : (s.is_target ? '#0f2421' : (s.diff_status === 'MOVED' ? '#102124' : '#141418')));
+    const stroke = s._removed ? '#e86f7c' : (s.diff_status === 'ADDED' ? '#e5a93c' : (s.is_target ? '#34d399' : (s.diff_status === 'MOVED' ? '#2dd4bf' : '#3f3f46')));
+    const subColor = (s._removed || s.diff_status === 'ADDED' || s.is_target || s.diff_status === 'MOVED') ? stroke : '#a1a1aa';
     const dash = s._removed ? ' stroke-dasharray="4,3"' : '';
     const label = s.canonical_name.length > 21 ? s.canonical_name.slice(0, 20) + '…' : s.canonical_name;
     const sub = s._removed ? `REMOVED (was #${s.prev_rank})` : (s.diff_status === 'ADDED' ? `+ ADDED (#${s.curr_rank})` : (s.diff_status === 'MOVED' ? `#${s.prev_rank} → #${s.curr_rank}` : `Step #${s.rank}`));
-    return `<g><rect x="${p.x}" y="${p.y}" width="${boxW}" height="${boxH}" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="1.8"${dash}/>` +
-      `<text x="${p.x + boxW/2}" y="${p.y + 18}" text-anchor="middle" font-size="11.5" font-weight="700" fill="#f8fafc"${s._removed ? ' text-decoration="line-through"' : ''}>${esc(label)}</text>` +
-      `<text x="${p.x + boxW/2}" y="${p.y + 34}" text-anchor="middle" font-size="10" font-weight="600" fill="${subColor}">${esc(sub)}</text></g>`;
+    return `<g><rect x="${p.x}" y="${p.y}" width="${boxW}" height="${boxH}" rx="9" fill="${fill}" stroke="${stroke}" stroke-width="1.5"${dash}/>` +
+      `<text x="${p.x + boxW/2}" y="${p.y + 19}" text-anchor="middle" font-size="11.5" font-weight="600" fill="#f4f4f5"${s._removed ? ' text-decoration="line-through"' : ''}>${esc(label)}</text>` +
+      `<text x="${p.x + boxW/2}" y="${p.y + 35}" text-anchor="middle" font-size="10" font-weight="600" fill="${subColor}">${esc(sub)}</text></g>`;
   }).join('');
   return `<div class="dag-wrap"><svg width="${totalW}" height="${padY * 2 + boxH + (order.has_cycle ? 26 : 0)}" viewBox="0 0 ${totalW} ${padY * 2 + boxH + (order.has_cycle ? 26 : 0)}" xmlns="http://www.w3.org/2000/svg">` +
     `<defs>` +
-    `<marker id="arrBlue" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#60a5fa"/></marker>` +
-    `<marker id="arrSeq" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#94a3b8"/></marker>` +
-    `<marker id="arrAmb" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#fbbf24"/></marker>` +
-    `<marker id="arrRed" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#f87171"/></marker>` +
+    `<marker id="arrTeal" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#2dd4bf"/></marker>` +
+    `<marker id="arrSeq" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#71717a"/></marker>` +
+    `<marker id="arrAmb" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#e5a93c"/></marker>` +
+    `<marker id="arrRed" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#e86f7c"/></marker>` +
     `</defs>${edgesSvg}${nodesSvg}</svg></div>`;
 }
 function renderStudyOrder() {
@@ -2291,7 +2393,7 @@ function renderStudyOrder() {
     }).join(' ');
     const tgt = s.is_target ? `<span class="badge SCREENED_ACTIVE">TARGET</span>` : '';
     const open = s.taxonomy_status === 'OPEN_DISCOVERED' ? `<span class="badge TAX_OPEN">OPEN_CONCEPT</span>` : '';
-    html += `<div class="step-row ${cls}"><span class="step-rank">#${s.rank}</span><div style="flex:1;min-width:0;"><div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;"><strong class="step-name">${esc(s.canonical_name)}</strong>${tgt}${open}${dBadge}</div><div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:3px;">${prov}</div></div></div>`;
+    html += `<div class="step-row ${cls}"><span class="step-rank">#${s.rank}</span><div style="flex:1;min-width:0;"><div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;"><strong class="step-name">${esc(s.canonical_name)}</strong>${tgt}${open}${dBadge}</div><div style="margin-top:5px;display:flex;flex-wrap:wrap;gap:3px;">${prov}</div></div></div>`;
   }
   for (const r of (diff.removed_steps || [])) {
     html += `<div class="step-row removed"><span class="step-rank">#${r.prev_rank}</span><div style="flex:1;"><strong class="step-name">${esc(r.canonical_name)}</strong> <span class="badge diff-REMOVED">- REMOVED</span></div></div>`;
@@ -2369,13 +2471,13 @@ function renderSess(d) {
     } else if (e.promoted_by_curator) {
       promoteBtn = `<button class="promote-btn" style="padding:5px 10px;font-size:12px;white-space:nowrap;" onclick="toggleEdge('${esc(e.relationship_id)}','DEMOTE_TO_SEQUENCE')">Demote → Sequence</button>`;
     }
-    const conflictHtml = e.curated_conflict_detail ? `<div class="conflict">⚠ Conflict: ${esc(e.curated_conflict_detail)}</div>` : '';
+    const conflictHtml = e.curated_conflict_detail ? `<div class="conflict">CONFLICT · ${esc(e.curated_conflict_detail)}</div>` : '';
     const cyc = (e.cycle_resolution && e.cycle_resolution !== 'NONE') ? ` · cycle=${esc(e.cycle_resolution)}` : '';
     const cosStr = e.endpoint_cosine === null ? 'n/a (open)' : e.endpoint_cosine;
     return `<div class="edge-card">
       <div style="flex:1;min-width:0;">
-        <div><span class="badge ${esc(e.qualification_state)}">${esc(e.qualification_state)}</span><span class="badge ${chanCls}">${esc(e.evidence_channel)}</span>${promotedBadge}${openBadge} <strong>${esc(e.head)}</strong> — <em>${esc(e.relation_type)}</em> → <strong>${esc(e.tail)}</strong>
-        <span style="font-size:11.5px;color:#94a3b8;font-family:'JetBrains Mono',monospace;"> [${esc(e.edge_origin)}] (ep_cos=${cosStr} · trigger=${esc(e.trigger_reason)}${cyc})</span></div>
+        <div><span class="badge ${esc(e.qualification_state)}">${esc(e.qualification_state)}</span><span class="badge ${chanCls}">${esc(e.evidence_channel)}</span>${promotedBadge}${openBadge} <strong style="font-weight:600;">${esc(e.head)}</strong> — <em style="color:var(--ink-soft);font-style:normal;font-family:var(--font-mono);font-size:12px;">${esc(e.relation_type)}</em> → <strong style="font-weight:600;">${esc(e.tail)}</strong>
+        <span style="font-size:11px;color:var(--ink-muted);font-family:var(--font-mono);"> [${esc(e.edge_origin)}] (ep_cos=${cosStr} · trigger=${esc(e.trigger_reason)}${cyc})</span></div>
         ${conflictHtml}
         <div class="quote">"${esc(e.quote_span || '')}"</div>
       </div>
@@ -2410,7 +2512,7 @@ async function runV2Query() {
   const sgc = d.session_graph_context;
   let ctxHtml = '';
   if (sgc && sgc.attached) {
-    ctxHtml = `<div class="tradeoff-bar" style="margin-top:10px;"><strong>${esc(sgc.summary)}</strong>` +
+    ctxHtml = `<div class="tradeoff-bar" style="margin-top:12px;"><strong>${esc(sgc.summary)}</strong>` +
       (sgc.active_neighbor_concepts && sgc.active_neighbor_concepts.length ? `<br/>Active 1-hop syllabus neighbors: <strong>${esc(sgc.active_neighbor_concepts.join(', '))}</strong>` : '') + `</div>`;
     const activeHtml = (sgc.active_edges_used && sgc.active_edges_used.length)
       ? `<div class="ctx-col ok"><strong>Included Active Session Edges (${sgc.active_edges_used.length})</strong><br/>` + sgc.active_edges_used.map(e => `${esc(e.head)} —<em>${esc(e.relation_type)}</em>→ ${esc(e.tail)} <code>${esc(e.qualification_state)}</code>`).join('<br/>') + `</div>`
@@ -2420,19 +2522,19 @@ async function runV2Query() {
       : `<div class="ctx-col"><strong>Excluded Quarantined Edges (0)</strong><br/>No quarantined edges matched this query.</div>`;
     ctxHtml += `<div class="ctx-grid">${activeHtml}${exclHtml}</div>`;
   } else {
-    ctxHtml = `<div style="font-size:12.5px;color:#94a3b8;margin-top:8px;">${esc((sgc && sgc.note) || 'No active syllabus session attached.')}</div>`;
+    ctxHtml = `<div style="font-size:12.5px;color:var(--ink-muted);margin-top:10px;">${esc((sgc && sgc.note) || 'No active syllabus session attached.')}</div>`;
   }
   document.getElementById('queryOut').innerHTML = `
     <div class="query-card">
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px;">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
         <span class="badge ${esc(d.ui_badge)}">${esc(d.ui_badge)}</span>
         <span class="stats" style="margin:0;">Verdict: ${esc(suf.verdict || d.decision)} · Coverage: ${esc(cov.coverage_class || '—')} · p_sufficient=${suf.p_sufficient !== undefined ? suf.p_sufficient : d.p_support} (τ=${d.tau_p_support}) · non_concept_idf_cov=${f.non_concept_idf_cov} · ${d.latency_ms} ms · 0 LLM tokens</span>
       </div>
-      <div style="font-size:13px;color:#e2e8f0;">${esc(d.reason)}</div>
+      <div style="font-size:13.5px;color:var(--ink);line-height:1.55;">${esc(d.reason)}</div>
       ${ctxHtml}
     </div>`;
 }
-// Subtle scroll-reveal respecting prefers-reduced-motion
+// MotionSites 3D Scroll Parallax + 2px Progress Bar (respecting prefers-reduced-motion)
 const _prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const _revealEls = document.querySelectorAll('.reveal');
 if (_prefersReduced || !('IntersectionObserver' in window)) {
@@ -2442,6 +2544,29 @@ if (_prefersReduced || !('IntersectionObserver' in window)) {
     entries.forEach(en => { if (en.isIntersecting) { en.target.classList.add('is-in'); _io.unobserve(en.target); } });
   }, { threshold: 0.05 });
   _revealEls.forEach(el => _io.observe(el));
+}
+if (!_prefersReduced) {
+  const _prog = document.getElementById('scrollProg');
+  const _heroVis = document.getElementById('heroVisual');
+  let _ticking = false;
+  const _onScroll = () => {
+    if (_ticking) return;
+    _ticking = true;
+    requestAnimationFrame(() => {
+      const sy = window.scrollY || 0;
+      const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      if (_prog) _prog.style.transform = `scaleX(${Math.min(1, Math.max(0, sy / max)).toFixed(4)})`;
+      if (_heroVis && sy < 900) {
+        const yOff = Math.min(28, sy * 0.055);
+        const rx = Math.min(4.5, sy * 0.008);
+        _heroVis.style.setProperty('--sy', `${yOff.toFixed(2)}px`);
+        _heroVis.style.setProperty('--rx', `${rx.toFixed(2)}deg`);
+      }
+      _ticking = false;
+    });
+  };
+  window.addEventListener('scroll', _onScroll, { passive: true });
+  _onScroll();
 }
 init();
 </script>
