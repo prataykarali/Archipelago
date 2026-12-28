@@ -86,7 +86,10 @@
         <p class="mt-3 max-w-lg text-sm leading-relaxed text-zinc-400 sm:text-[15px]">Explore the canonical Archipelago F2 OKF knowledge graph, inspect verbatim source provenance, and toggle reversible quarantine.</p>
       </div>
       <div class="atlas-art-wrap" id="atlasArt">
-        <img src="/assets/v2/graph_atlas_hero.png" alt="Obsidian titanium orbital knowledge constellation" />
+        <picture>
+          <source srcset="/assets/v2/graph_atlas_hero.webp" type="image/webp" />
+          <img src="/assets/v2/graph_atlas_hero.png" alt="Obsidian titanium orbital knowledge constellation" fetchpriority="high" decoding="async" />
+        </picture>
       </div>
     </section>
     <div class="graph-stage">
@@ -686,6 +689,6 @@
       }
     });
   </script>
-  <script defer src="/js/f2_graph_mode.js?v=sigir2027_v8"></script>
+  <script defer src="/js/f2_graph_mode.js?v=sigir2027_v9"></script>
 </body>
 </html>

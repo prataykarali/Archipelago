@@ -1766,8 +1766,9 @@ V2_PAGE_HTML = """<!DOCTYPE html>
     transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.5s ease;
   }
   .panel:last-of-type { border-bottom: none; }
-  .reveal { opacity: 0; transform: translateY(18px); }
-  .reveal.is-in { opacity: 1; transform: translateY(0); }
+  .reveal { opacity: 1; transform: none; }
+  .reveal.is-in { opacity: 1; transform: none; }
+  button:disabled { opacity: 0.62; cursor: wait; transform: none !important; }
   .section-head {
     display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
     gap: 16px; margin-bottom: 22px;
@@ -2038,7 +2039,10 @@ V2_PAGE_HTML = """<!DOCTYPE html>
       </div>
     </div>
     <figure class="hero-visual" id="heroVisual" style="margin:0;">
-      <img src="/assets/v2/v2_workbench_hero.png" alt="Obsidian prism representing deterministic CPU syllabus auditing" />
+      <picture>
+        <source srcset="/assets/v2/v2_workbench_hero.webp" type="image/webp" />
+        <img src="/assets/v2/v2_workbench_hero.png" alt="Obsidian prism representing deterministic CPU syllabus auditing" fetchpriority="high" decoding="async" />
+      </picture>
       <figcaption class="hero-visual-cap">
         <strong>Deterministic Gate · τ = 0.3538</strong>
         <span>35 Ref + Open Discovery</span>
@@ -2094,7 +2098,7 @@ V2_PAGE_HTML = """<!DOCTYPE html>
         <label class="toggle-pill">
           <input id="injectChk" type="checkbox" /> Inject Live Poison / Cycle Attack
         </label>
-        <button onclick="analyze()">Analyze Syllabus (0 LLM Tokens)</button>
+        <button id="analyzeBtn" onclick="analyze()">Analyze Syllabus (0 LLM Tokens)</button>
       </aside>
       <div class="wb-main">
         <div class="field">
@@ -2138,7 +2142,7 @@ V2_PAGE_HTML = """<!DOCTYPE html>
     </div>
     <div class="row">
       <input id="queryInput" type="text" style="flex:1;min-width:260px;" value="How does B-Tree Indexing organize storage pages?" />
-      <button onclick="runV2Query()">Check Sufficiency &amp; Active Graph Context</button>
+      <button id="queryBtn" onclick="runV2Query()">Check Sufficiency &amp; Active Graph Context</button>
     </div>
     <div class="row">
       <button class="chip" onclick="setQ('How does B-Tree Indexing organize storage pages?')">Session: B-Tree Storage</button>
@@ -2187,14 +2191,47 @@ function esc(s) {
     .replace(/"/g,'&quot;')
     .replace(/'/g,'&#39;');
 }
+async function fetchJsonWithRetry(url, opts, retries = 2) {
+  let lastErr = null;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 15000) : null;
+    try {
+      const res = await fetch(url, ctrl ? { ...(opts || {}), signal: ctrl.signal } : (opts || {}));
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const err = new Error(data.error || ('HTTP ' + res.status));
+        if (res.status >= 500 && attempt < retries) {
+          lastErr = err;
+          await new Promise(r => setTimeout(r, 450 * (attempt + 1)));
+          continue;
+        }
+        throw err;
+      }
+      return data;
+    } catch (err) {
+      lastErr = err && err.name === 'AbortError' ? new Error('Request timed out (15s)') : err;
+      if (attempt < retries) {
+        await new Promise(r => setTimeout(r, 450 * (attempt + 1)));
+        continue;
+      }
+      throw lastErr;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+  throw lastErr || new Error('Request failed');
+}
 async function init() {
+  const pill = document.getElementById('healthPill');
+  pill.textContent = 'Connecting runtime…';
   try {
     const [h, ps, cur] = await Promise.all([
-      fetch('/api/v2/health?v=sigir2027_v10').then(r => { if (!r.ok) throw new Error('health ' + r.status); return r.json(); }),
-      fetch('/api/v2/syllabus/presets?v=sigir2027_v10').then(r => { if (!r.ok) throw new Error('presets ' + r.status); return r.json(); }),
-      fetch('/api/v2/curated?v=sigir2027_v10').then(r => { if (!r.ok) throw new Error('curated ' + r.status); return r.json(); }),
+      fetchJsonWithRetry('/api/v2/health?v=sigir2027_v11', {}, 2),
+      fetchJsonWithRetry('/api/v2/syllabus/presets?v=sigir2027_v11', {}, 2),
+      fetchJsonWithRetry('/api/v2/curated?v=sigir2027_v11', {}, 2),
     ]);
-    document.getElementById('healthPill').textContent = `CPU · ${h.version} · τ=${Number(h.tau_endpoint_cosine_p10).toFixed(4)} · Guard ${(h.guard_artifact_sha256||'').slice(0,8)}`;
+    pill.textContent = `CPU · ${h.version} · τ=${Number(h.tau_endpoint_cosine_p10).toFixed(4)} · Guard ${(h.guard_artifact_sha256||'').slice(0,8)}`;
     PRESETS = ps;
     const sel = document.getElementById('presetSelect');
     sel.innerHTML = ps.map(p => `<option value="${esc(p.preset_id)}">${esc(p.title)}</option>`).join('');
@@ -2210,7 +2247,7 @@ async function init() {
       </div>
     `).join('');
   } catch (err) {
-    document.getElementById('healthPill').textContent = 'Runtime check failed — refresh page';
+    pill.innerHTML = 'Runtime check failed · <a href="#" onclick="init();return false;" style="color:var(--accent-soft);text-decoration:underline;">Retry</a>';
     console.error('v2 init error:', err);
   }
 }
@@ -2238,8 +2275,11 @@ async function analyze() {
   PREV_STUDY_ORDER = null;
   document.getElementById('studyCompareSelect').value = 'unscreened';
   const out = document.getElementById('syllabusOut');
+  const btn = document.getElementById('analyzeBtn');
+  const origTxt = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'Analyzing…'; }
   try {
-    const res = await fetch('/api/v2/syllabus/analyze', {
+    const d = await fetchJsonWithRetry('/api/v2/syllabus/analyze', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({
         preset_id: document.getElementById('presetSelect').value,
@@ -2248,15 +2288,15 @@ async function analyze() {
         guard_mode: document.getElementById('guardSelect').value,
         include_adversarial_injection: document.getElementById('injectChk').checked,
       })
-    });
-    const d = await res.json();
-    if (!res.ok) throw new Error(d.error || ('HTTP ' + res.status));
+    }, 1);
     renderSess(d);
     populateTargets(d, false);
     await refreshStudyOrder(false);
     if (LAST_QUERY_RUN) await runV2Query();
   } catch (err) {
     out.innerHTML = `<div class="cycle-banner">Analysis failed: ${esc(err.message || err)}. Please retry.</div>`;
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = origTxt; }
   }
 }
 async function toggleEdge(rid, action) {
@@ -2265,50 +2305,56 @@ async function toggleEdge(rid, action) {
     PREV_STUDY_ORDER = CURRENT_STUDY.active_order;
   }
   document.getElementById('studyCompareSelect').value = 'previous_rev';
-  const res = await fetch('/api/v2/syllabus/quarantine', {
-    method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({
-      session_id: CURRENT.session_id,
-      relationship_id: rid,
-      action,
-      session_snapshot: {
+  try {
+    const d = await fetchJsonWithRetry('/api/v2/syllabus/quarantine', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
         session_id: CURRENT.session_id,
-        session_rev: CURRENT.session_rev,
-        title: CURRENT.title,
-        preset_id: CURRENT.preset_id,
-        guard_mode: CURRENT.guard_mode,
-        extraction_mode: CURRENT.extraction_mode,
-        outline_units_detected: CURRENT.outline_units_detected,
-        concepts_detected: CURRENT.concepts_detected,
-        edges: CURRENT.edges,
-        audit_log: CURRENT.audit_log,
-        latency_ms: CURRENT.latency_ms,
-      }
-    })
-  });
-  const d = await res.json();
-  renderSess(d);
-  populateTargets(d, true);
-  await refreshStudyOrder(true);
-  if (LAST_QUERY_RUN) await runV2Query();
+        relationship_id: rid,
+        action,
+        session_snapshot: {
+          session_id: CURRENT.session_id,
+          session_rev: CURRENT.session_rev,
+          title: CURRENT.title,
+          preset_id: CURRENT.preset_id,
+          guard_mode: CURRENT.guard_mode,
+          extraction_mode: CURRENT.extraction_mode,
+          outline_units_detected: CURRENT.outline_units_detected,
+          concepts_detected: CURRENT.concepts_detected,
+          edges: CURRENT.edges,
+          audit_log: CURRENT.audit_log,
+          latency_ms: CURRENT.latency_ms,
+        }
+      })
+    }, 1);
+    renderSess(d);
+    populateTargets(d, true);
+    await refreshStudyOrder(true);
+    if (LAST_QUERY_RUN) await runV2Query();
+  } catch (err) {
+    document.getElementById('syllabusOut').insertAdjacentHTML('afterbegin', `<div class="cycle-banner">Action failed: ${esc(err.message || err)}. Please retry.</div>`);
+  }
 }
 async function refreshStudyOrder(usePrev) {
   if (!CURRENT) return;
   const targetId = document.getElementById('studyTargetSelect').value || null;
-  const res = await fetch('/api/v2/syllabus/study-order', {
-    method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({
-      session_id: CURRENT.session_id,
-      target_concept_id: targetId,
-      previous_order: usePrev ? PREV_STUDY_ORDER : null,
-      edges: CURRENT.edges,
-      concepts_detected: CURRENT.concepts_detected,
-      session_rev: CURRENT.session_rev,
-      preset_id: CURRENT.preset_id,
-    })
-  });
-  CURRENT_STUDY = await res.json();
-  renderStudyOrder();
+  try {
+    CURRENT_STUDY = await fetchJsonWithRetry('/api/v2/syllabus/study-order', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        session_id: CURRENT.session_id,
+        target_concept_id: targetId,
+        previous_order: usePrev ? PREV_STUDY_ORDER : null,
+        edges: CURRENT.edges,
+        concepts_detected: CURRENT.concepts_detected,
+        session_rev: CURRENT.session_rev,
+        preset_id: CURRENT.preset_id,
+      })
+    }, 1);
+    renderStudyOrder();
+  } catch (err) {
+    document.getElementById('studyOrderOut').innerHTML = `<div class="cycle-banner">Study order failed: ${esc(err.message || err)}.</div>`;
+  }
 }
 function renderDagSvg(diff, order) {
   const steps = diff.steps || [];
@@ -2404,30 +2450,39 @@ function renderStudyOrder() {
 }
 async function exportAuditedGraph() {
   if (!CURRENT) return;
+  const btn = document.getElementById('exportGraphBtn');
+  const origTxt = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'Exporting…'; }
   const targetId = document.getElementById('studyTargetSelect').value || '';
   let data = null;
   try {
-    const q = targetId ? `?target_concept_id=${encodeURIComponent(targetId)}` : '';
-    const r = await fetch(`/api/v2/syllabus/export/${encodeURIComponent(CURRENT.session_id)}${q}`);
-    if (r.ok) data = await r.json();
-  } catch (_) {}
-  if (!data) {
-    const r2 = await fetch('/api/v2/syllabus/export', {
-      method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({
-        session_id: CURRENT.session_id,
-        target_concept_id: targetId || null,
-        title: CURRENT.title,
-        preset_id: CURRENT.preset_id,
-        guard_mode: CURRENT.guard_mode,
-        extraction_mode: CURRENT.extraction_mode,
-        session_rev: CURRENT.session_rev,
-        edges: CURRENT.edges,
-        concepts_detected: CURRENT.concepts_detected,
-        audit_log: CURRENT.audit_log,
-      })
-    });
-    data = await r2.json();
+    try {
+      const q = targetId ? `?target_concept_id=${encodeURIComponent(targetId)}` : '';
+      data = await fetchJsonWithRetry(`/api/v2/syllabus/export/${encodeURIComponent(CURRENT.session_id)}${q}`, {}, 0);
+    } catch (_) {}
+    if (!data) {
+      data = await fetchJsonWithRetry('/api/v2/syllabus/export', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          session_id: CURRENT.session_id,
+          target_concept_id: targetId || null,
+          title: CURRENT.title,
+          preset_id: CURRENT.preset_id,
+          guard_mode: CURRENT.guard_mode,
+          extraction_mode: CURRENT.extraction_mode,
+          session_rev: CURRENT.session_rev,
+          edges: CURRENT.edges,
+          concepts_detected: CURRENT.concepts_detected,
+          audit_log: CURRENT.audit_log,
+        })
+      }, 1);
+    }
+  } catch (err) {
+    const pb = document.getElementById('exportJsonPreview');
+    if (pb) pb.innerHTML = `<div class="cycle-banner">Export failed: ${esc(err.message || err)}. Please retry.</div>`;
+    return;
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = origTxt; }
   }
   const previewBox = document.getElementById('exportJsonPreview');
   if (previewBox) {
@@ -2489,6 +2544,9 @@ function renderSess(d) {
 function setQ(q) { document.getElementById('queryInput').value = q; runV2Query(); }
 async function runV2Query() {
   LAST_QUERY_RUN = true;
+  const btn = document.getElementById('queryBtn');
+  const origTxt = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'Checking…'; }
   const payload = {
     query: document.getElementById('queryInput').value,
     session_id: CURRENT ? CURRENT.session_id : null,
@@ -2501,11 +2559,18 @@ async function runV2Query() {
       edges: CURRENT.edges,
     };
   }
-  const res = await fetch('/api/v2/query', {
-    method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify(payload)
-  });
-  const d = await res.json();
+  let d = null;
+  try {
+    d = await fetchJsonWithRetry('/api/v2/query', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload)
+    }, 1);
+  } catch (err) {
+    document.getElementById('queryOut').innerHTML = `<div class="cycle-banner">Query check failed: ${esc(err.message || err)}. Please retry.</div>`;
+    return;
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = origTxt; }
+  }
   const f = d.features || {};
   const suf = d.sufficiency || {};
   const cov = d.coverage || {};
@@ -2605,11 +2670,17 @@ def register(app: Flask, _ctx: AppContext) -> None:
     @app.get("/api/v2/curated")
     def f2_v2_curated() -> tuple[Response, int]:
         rt = _get_runtime()
-        return jsonify(rt.curated_manifest), 200
+        resp = jsonify(rt.curated_manifest)
+        resp.headers["Cache-Control"] = "public, max-age=120, stale-while-revalidate=3600"
+        resp.headers["CDN-Cache-Control"] = "public, s-maxage=300, stale-while-revalidate=3600"
+        return resp, 200
 
     @app.get("/api/v2/syllabus/presets")
     def f2_v2_presets() -> tuple[Response, int]:
-        return jsonify(_get_runtime().list_presets()), 200
+        resp = jsonify(_get_runtime().list_presets())
+        resp.headers["Cache-Control"] = "public, max-age=120, stale-while-revalidate=3600"
+        resp.headers["CDN-Cache-Control"] = "public, s-maxage=300, stale-while-revalidate=3600"
+        return resp, 200
 
     @app.post("/api/v2/syllabus/analyze")
     def f2_v2_analyze() -> tuple[Response, int]:

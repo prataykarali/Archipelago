@@ -9,7 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from engine.access_profile import is_open_access_profile
-from flask import Flask, jsonify, make_response, redirect, send_from_directory
+from flask import Flask, jsonify, make_response, redirect, request, send_from_directory
 
 from ..config import ASSET, AUTH_GATED_PAGES, UI
 from ..context import AppContext
@@ -55,6 +55,10 @@ _NO_CACHE_ASSET_SUFFIXES = (
 
 
 def _apply_public_asset_cache(resp, filename: str = "") -> None:
+    if request.args.get("v"):
+        resp.headers["Cache-Control"] = f"public, max-age={STATIC_CACHE_MAX_AGE}, stale-while-revalidate=86400"
+        resp.headers["CDN-Cache-Control"] = f"public, s-maxage={CDN_CACHE_MAX_AGE}, stale-while-revalidate=604800"
+        return
     if filename.lower().endswith(_NO_CACHE_ASSET_SUFFIXES):
         resp.headers["Cache-Control"] = "no-cache, must-revalidate"
         resp.headers["CDN-Cache-Control"] = "no-cache, must-revalidate"

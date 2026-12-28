@@ -177,11 +177,14 @@ def register(app: Flask, _ctx: AppContext) -> None:
                 })
         except Exception:
             return jsonify({"documents": [], "total": 0, "error": "catalog_unavailable"}), 500
-        return _json_no_store({
+        resp = jsonify({
             "documents": docs,
             "total": len(docs),
             "corpus_profile": "open_access_f2",
         })
+        resp.headers["Cache-Control"] = "public, max-age=120, stale-while-revalidate=3600"
+        resp.headers["CDN-Cache-Control"] = "public, s-maxage=300, stale-while-revalidate=3600"
+        return resp, 200
 
     @app.get("/api/v1/epoch")
     def f2_epoch() -> tuple[Response, int]:

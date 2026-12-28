@@ -6,6 +6,7 @@
   <title>Archipelago — Built for the Curious</title>
   <meta name="description" content="Islands of insight, connected — ask the corpus, follow citations, explore the graph.">
   <link rel="canonical" href="https://archipelago-sigir.vercel.app/">
+  <link rel="icon" type="image/svg+xml" href="/assets/v2/favicon.svg" />
   <meta property="og:title" content="Archipelago — SIGIR 2027 Evidence-Grounded Academic IR Demo">
   <meta property="og:description" content="Evidence-grounded academic search, exact PDF page provenance, and concept graph navigation.">
   <meta property="og:type" content="website">
@@ -36,6 +37,25 @@
     }
     .font-mono {
       font-family: 'JetBrains Mono', ui-monospace, monospace !important;
+    }
+
+    @keyframes heroFadeUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .hero-enter {
+      animation: heroFadeUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .hero-enter-d1 { animation-delay: 0.08s; }
+    .hero-enter-d2 { animation-delay: 0.16s; }
+    .hero-enter-d3 { animation-delay: 0.24s; }
+    body.page-leaving {
+      opacity: 0;
+      transition: opacity 0.16s ease;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .hero-enter { animation: none !important; opacity: 1 !important; transform: none !important; }
+      body.page-leaving { opacity: 1 !important; transition: none !important; }
     }
 
     /* Liquid Glass CSS */
@@ -116,49 +136,30 @@
       >
         KNOWLEDGE
       </h1>
-      <p id="landing-hero-tagline" class="mx-auto mt-4 max-w-md text-sm leading-relaxed text-white/75 md:text-base" style="text-shadow: 0 2px 10px rgba(0,0,0,0.95); min-height: 2.5rem;">
+      <p id="landing-hero-tagline" class="hero-enter hero-enter-d1 mx-auto mt-4 max-w-md text-sm leading-relaxed text-white/75 md:text-base" style="text-shadow: 0 2px 10px rgba(0,0,0,0.95); min-height: 2.5rem;">
         Islands of insight, connected — ask the corpus, follow citations, explore the graph.
       </p>
     </section>
 
     <!-- Serif promise + direct CTAs -->
     <section class="relative mt-8 flex w-full max-w-3xl flex-col items-center md:mt-12" aria-label="Archipelago introduction">
-      <h2 id="landing-promise-title" class="font-serif-title text-center text-4xl sm:text-5xl md:text-6xl text-white font-normal" style="text-shadow: 0 4px 24px rgba(0,0,0,0.9); min-height: 1.2em;">
+      <h2 id="landing-promise-title" class="hero-enter hero-enter-d2 font-serif-title text-center text-4xl sm:text-5xl md:text-6xl text-white font-normal" style="text-shadow: 0 4px 24px rgba(0,0,0,0.9); min-height: 1.2em;">
         Built for the curious
       </h2>
-      <p id="landing-promise-sub" class="mx-auto mt-3 max-w-md text-center text-xs leading-relaxed text-white/85 sm:text-sm" style="text-shadow: 0 2px 8px rgba(0,0,0,0.95); min-height: 2.2rem;">
+      <p id="landing-promise-sub" class="hero-enter hero-enter-d3 mx-auto mt-3 max-w-md text-center text-xs leading-relaxed text-white/85 sm:text-sm" style="text-shadow: 0 2px 8px rgba(0,0,0,0.95); min-height: 2.2rem;">
         An evidence-grounded academic IR and knowledge-navigation research system.
       </p>
       <script>
         (function () {
           if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-          function typeLoop(el, speed, loop) {
-            if (!el) return;
-            var full = (el.textContent || '').trim();
-            if (!full) return;
-            el.textContent = '';
-            var i = 0, erasing = false;
-            function tick() {
-              if (!erasing) {
-                i += 1;
-                el.textContent = full.slice(0, i);
-                if (i < full.length) setTimeout(tick, speed);
-                else if (loop) setTimeout(function () { erasing = true; tick(); }, 2800);
-              } else {
-                i -= 1;
-                el.textContent = full.slice(0, Math.max(0, i));
-                if (i > 0) setTimeout(tick, Math.max(10, Math.floor(speed / 2)));
-                else { erasing = false; setTimeout(tick, 450); }
-              }
-            }
-            tick();
-          }
-          window.addEventListener('DOMContentLoaded', function () {
-            typeLoop(document.getElementById('landing-promise-title'), 48, false);
-            setTimeout(function () {
-              typeLoop(document.getElementById('landing-hero-tagline'), 24, true);
-              typeLoop(document.getElementById('landing-promise-sub'), 26, true);
-            }, 350);
+          document.addEventListener('click', function (ev) {
+            var a = ev.target && ev.target.closest ? ev.target.closest('#open-v2-link, #enter-chat-link, #graph-atlas-link') : null;
+            if (!a || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+            var href = a.getAttribute('href');
+            if (!href) return;
+            ev.preventDefault();
+            document.body.classList.add('page-leaving');
+            setTimeout(function () { window.location.assign(href); }, 155);
           });
         })();
       </script>
@@ -230,7 +231,7 @@
     <div class="liquid-glass rounded-3xl p-8 max-w-md w-full bg-zinc-950/95 text-left border border-white/20 shadow-2xl relative">
       <div class="flex items-center justify-between border-b border-white/10 pb-4 mb-4">
         <h3 id="auth-modal-title" class="text-xl font-bold text-white flex items-center gap-2">
-          <i data-lucide="shield-check" class="w-5 h-5 text-purple-400"></i>
+          <i data-lucide="shield-check" class="w-5 h-5 text-teal-400"></i>
           <span>Sign In to Archipelago</span>
         </h3>
         <button type="button" onclick="closeAuthModal()" class="text-white/60 hover:text-white bg-transparent border-0 cursor-pointer text-lg">
@@ -241,7 +242,7 @@
       <form id="landing-auth-form" onsubmit="handleLandingAuthSubmit(event)" class="space-y-3">
         <div>
           <label class="block text-[11px] font-mono text-white/60 mb-1 uppercase">Account Type</label>
-          <select id="modal-role" class="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-white/20 text-white text-xs focus:outline-none focus:border-purple-400">
+          <select id="modal-role" class="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-white/20 text-white text-xs focus:outline-none focus:border-teal-400">
             <option value="student">Student (Chat & Library)</option>
             <option value="faculty">Faculty (Chat & Library)</option>
             <option value="librarian">Librarian (Full Access)</option>
@@ -252,12 +253,12 @@
 
         <div>
           <label class="block text-[11px] font-mono text-white/60 mb-1 uppercase">Username or Email</label>
-          <input type="text" id="modal-username" required placeholder="student, faculty, librarian, admin, or sigirguest" class="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-white/20 text-white text-xs focus:outline-none focus:border-purple-400 placeholder-white/30" />
+          <input type="text" id="modal-username" required placeholder="student, faculty, librarian, admin, or sigirguest" class="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-white/20 text-white text-xs focus:outline-none focus:border-teal-400 placeholder-white/30" />
         </div>
 
         <div>
           <label class="block text-[11px] font-mono text-white/60 mb-1 uppercase">Password</label>
-          <input type="password" id="modal-password" required placeholder="••••••••" class="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-white/20 text-white text-xs focus:outline-none focus:border-purple-400 placeholder-white/30" />
+          <input type="password" id="modal-password" required placeholder="••••••••" class="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-white/20 text-white text-xs focus:outline-none focus:border-teal-400 placeholder-white/30" />
         </div>
 
         <div id="modal-auth-msg" class="text-xs text-rose-400 min-h-[16px]"></div>
@@ -287,7 +288,7 @@
     (function keepHeroPlaying() {
       const video = document.getElementById('bg-hero-video');
       if (!video) return;
-      video.style.opacity = '1';
+      video.style.opacity = '0.48';
       video.loop = true;
       video.muted = true;
       const play = () => video.play().catch(() => {});
