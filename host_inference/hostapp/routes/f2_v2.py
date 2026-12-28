@@ -605,7 +605,7 @@ class _V2Runtime:
                 api_state = "CONTESTED_ACTIVE"
                 trigger = "CONFLICTS_WITH_SYLLABUS_ORDER"
 
-            if ev_channel == "SYLLABUS_SEQUENCE" and api_state == "SCREENED_ACTIVE":
+            if (ev_channel == "SYLLABUS_SEQUENCE" or rtype == "precedes_in_syllabus") and api_state == "SCREENED_ACTIVE":
                 api_state = "NEEDS_CURATOR_CHECK"
             if ev_channel == "SYLLABUS_SEQUENCE" and trigger == "NONE":
                 trigger = "SYLLABUS_SEQUENCE_INFERRED"
@@ -621,6 +621,8 @@ class _V2Runtime:
                 "head_domain": h_dom,
                 "head_taxonomy_status": h_tax,
                 "relation_type": rtype,
+                "original_relation_type": rtype,
+                "promoted_by_curator": False,
                 "tail_concept_id": tid,
                 "tail": t_name,
                 "tail_domain": t_dom,
@@ -674,8 +676,10 @@ class _V2Runtime:
         sid = str(payload.get("session_id") or "")
         rid = str(payload.get("relationship_id") or "")
         action = str(payload.get("action") or "").upper()
-        if action not in {"QUARANTINED", "REINSTATED"}:
-            return {"error": "action must be QUARANTINED or REINSTATED"}, 400
+        actor = str(payload.get("actor") or "syllabus_curator")
+        reason = str(payload.get("reason") or "Interactive Bring-Your-Own-Syllabus reversible quarantine / promote toggle")
+        if action not in {"QUARANTINED", "REINSTATED", "PROMOTE_TO_PREREQ", "DEMOTE_TO_SEQUENCE"}:
+            return {"error": "action must be QUARANTINED, REINSTATED, PROMOTE_TO_PREREQ, or DEMOTE_TO_SEQUENCE"}, 400
         with self._lock:
             sess = self._sessions.get(sid)
             if sess is None:
@@ -706,16 +710,48 @@ class _V2Runtime:
             if target is None:
                 return {"error": f"Relationship not found: {rid}"}, 404
             prev = target["qualification_state"]
-            new_state = "REVERSIBLY_QUARANTINED" if action == "QUARANTINED" else "CURATOR_REINSTATED"
-            target["qualification_state"] = new_state
-            target["trigger_reason"] = "CURATOR_MANUAL_QUARANTINE" if action == "QUARANTINED" else "CURATOR_REINSTATED"
+            prev_rel = target["relation_type"]
+            if action == "QUARANTINED":
+                new_state = "REVERSIBLY_QUARANTINED"
+                target["qualification_state"] = new_state
+                target["trigger_reason"] = "CURATOR_MANUAL_QUARANTINE"
+            elif action == "REINSTATED":
+                new_state = "CURATOR_REINSTATED"
+                target["qualification_state"] = new_state
+                target["trigger_reason"] = "CURATOR_REINSTATED"
+            elif action == "PROMOTE_TO_PREREQ":
+                if target["relation_type"] != "precedes_in_syllabus":
+                    return {"error": "PROMOTE_TO_PREREQ requires an edge with relation_type == 'precedes_in_syllabus'."}, 400
+                new_state = "CURATOR_REINSTATED"
+                target["relation_type"] = "prerequisite_of"
+                target["promoted_by_curator"] = True
+                target["qualification_state"] = new_state
+                target["trigger_reason"] = "CURATOR_PROMOTED_TO_PREREQ"
+                target["curated_conflict_detail"] = self._check_curated_conflict(
+                    target["head_concept_id"], target["tail_concept_id"], "prerequisite_of"
+                )
+            else:
+                orig_rel = target.get("original_relation_type", target["relation_type"])
+                if orig_rel != "precedes_in_syllabus":
+                    return {"error": "DEMOTE_TO_SEQUENCE requires an edge with original_relation_type == 'precedes_in_syllabus'."}, 400
+                new_state = "NEEDS_CURATOR_CHECK"
+                target["relation_type"] = "precedes_in_syllabus"
+                target["promoted_by_curator"] = False
+                target["qualification_state"] = new_state
+                target["trigger_reason"] = "SYLLABUS_SEQUENCE_INFERRED"
+                target["curated_conflict_detail"] = None
+            new_rel = target["relation_type"]
             sess["session_rev"] += 1
             sess["audit_log"].append({
                 "session_rev": sess["session_rev"],
                 "relationship_id": rid,
                 "action": action,
+                "previous_relation_type": prev_rel,
+                "new_relation_type": new_rel,
                 "previous_state": prev,
                 "new_state": new_state,
+                "actor": actor,
+                "reason": reason,
                 "timestamp": utc_now(),
             })
             return self._format_session(sess), 200
@@ -946,6 +982,7 @@ class _V2Runtime:
                                 "relation_type": e["relation_type"],
                                 "tail": e["tail"],
                                 "qualification_state": e["qualification_state"],
+                                "promoted_by_curator": bool(e.get("promoted_by_curator", False)),
                                 "evidence_channel": e.get("evidence_channel", "EXPLICIT_PROSE"),
                                 "edge_origin": e.get("edge_origin", "clean"),
                                 "quote_span": e["quote_span"],
@@ -1038,6 +1075,8 @@ class _V2Runtime:
         open_concepts = [c for c in sess["concepts_detected"] if c.get("taxonomy_status") == "OPEN_DISCOVERED"]
         prose_edges = [e for e in edges if e.get("evidence_channel") == "EXPLICIT_PROSE"]
         seq_edges = [e for e in edges if e.get("evidence_channel") == "SYLLABUS_SEQUENCE"]
+        precedes_edges = [e for e in edges if e.get("relation_type") == "precedes_in_syllabus"]
+        prereq_edges = [e for e in edges if e.get("relation_type") == "prerequisite_of"]
         soft_warn_edges = [e for e in edges if e.get("trigger_reason") == "LOW_COSINE_SAME_DOMAIN_WARN"]
 
         return {
@@ -1068,6 +1107,8 @@ class _V2Runtime:
                 "total_edges": len(edges),
                 "explicit_prose_edges": len(prose_edges),
                 "syllabus_sequence_edges": len(seq_edges),
+                "precedes_in_syllabus_edges": len(precedes_edges),
+                "prerequisite_of_edges": len(prereq_edges),
                 "active_edges": len(needs_check) + len(screened_active) + len(reinstated),
                 "needs_curator_check_edges": len(needs_check),
                 "screened_active_edges": len(screened_active),
@@ -1103,6 +1144,7 @@ class _V2Runtime:
                         "source": e["head_concept_id"],
                         "target": e["tail_concept_id"],
                         "relation_type": e["relation_type"],
+                        "promoted_by_curator": bool(e.get("promoted_by_curator", False)),
                         "evidence_channel": e.get("evidence_channel", "EXPLICIT_PROSE"),
                         "qualification_state": e["qualification_state"],
                         "trigger_reason": e["trigger_reason"],
@@ -1139,7 +1181,7 @@ def _orient_study_edge(edge: dict[str, Any]) -> tuple[str, str] | None:
     t = str(edge.get("tail_concept_id") or "").strip()
     if not h or not t or h == t:
         return None
-    if rel in ("prerequisite_of", "part_of"):
+    if rel in ("prerequisite_of", "precedes_in_syllabus", "part_of"):
         return (h, t)
     if rel in ("uses_method", "implements", "extends"):
         return (t, h)
@@ -1226,11 +1268,14 @@ def choose_default_target_concept(
 
 
 def _study_edge_brief(e: dict[str, Any]) -> dict[str, Any]:
+    rtype = str(e.get("relation_type") or "")
     return {
         "relationship_id": str(e.get("relationship_id") or ""),
         "head": str(e.get("head") or ""),
         "tail": str(e.get("tail") or ""),
-        "relation_type": str(e.get("relation_type") or ""),
+        "relation_type": rtype,
+        "original_relation_type": str(e.get("original_relation_type") or rtype),
+        "promoted_by_curator": bool(e.get("promoted_by_curator", False)),
         "evidence_channel": str(e.get("evidence_channel") or "EXPLICIT_PROSE"),
         "qualification_state": str(e.get("qualification_state") or "NEEDS_CURATOR_CHECK"),
         "edge_origin": str(e.get("edge_origin") or "clean"),
@@ -1338,7 +1383,8 @@ def compute_proposed_study_order(
             sup.append(_study_edge_brief(e))
         sup.sort(key=lambda x: (0 if x["edge_origin"] == "injected" else 1, x["relationship_id"]))
         has_unchecked = any(
-            x["evidence_channel"] == "SYLLABUS_SEQUENCE" or x["qualification_state"] == "NEEDS_CURATOR_CHECK"
+            (x.get("relation_type") == "precedes_in_syllabus" or x["qualification_state"] == "NEEDS_CURATOR_CHECK")
+            and not x.get("promoted_by_curator", False)
             for x in sup
         )
         has_injected = any(x["edge_origin"] == "injected" for x in sup)
@@ -1392,7 +1438,8 @@ def compute_proposed_study_order(
     unchecked_edge_count = sum(
         1
         for e in unique_sub_edges.values()
-        if e.get("evidence_channel") == "SYLLABUS_SEQUENCE" or e.get("qualification_state") == "NEEDS_CURATOR_CHECK"
+        if (e.get("relation_type") == "precedes_in_syllabus" or e.get("qualification_state") == "NEEDS_CURATOR_CHECK")
+        and not e.get("promoted_by_curator", False)
     )
     unchecked_step_count = sum(1 for s in steps if s["has_unchecked_edge"])
     subgraph_edge_briefs = [
@@ -1403,6 +1450,8 @@ def compute_proposed_study_order(
             "head": str(e.get("head") or ""),
             "tail": str(e.get("tail") or ""),
             "relation_type": str(e.get("relation_type") or ""),
+            "original_relation_type": str(e.get("original_relation_type") or e.get("relation_type") or ""),
+            "promoted_by_curator": bool(e.get("promoted_by_curator", False)),
             "evidence_channel": str(e.get("evidence_channel") or "EXPLICIT_PROSE"),
             "qualification_state": str(e.get("qualification_state") or "NEEDS_CURATOR_CHECK"),
             "edge_origin": str(e.get("edge_origin") or "clean"),
@@ -1789,9 +1838,9 @@ function esc(s) {
 }
 async function init() {
   const [h, ps, cur] = await Promise.all([
-    fetch('/api/v2/health?v=sigir2027_v7').then(r => r.json()),
-    fetch('/api/v2/syllabus/presets?v=sigir2027_v7').then(r => r.json()),
-    fetch('/api/v2/curated?v=sigir2027_v7').then(r => r.json()),
+    fetch('/api/v2/health?v=sigir2027_v8').then(r => r.json()),
+    fetch('/api/v2/syllabus/presets?v=sigir2027_v8').then(r => r.json()),
+    fetch('/api/v2/curated?v=sigir2027_v8').then(r => r.json()),
   ]);
   document.getElementById('healthPill').textContent = `CPU · ${h.version} · τ=${Number(h.tau_endpoint_cosine_p10).toFixed(4)} · Guard ${(h.guard_artifact_sha256||'').slice(0,8)}`;
   PRESETS = ps;
@@ -1917,12 +1966,14 @@ function renderDagSvg(diff, order) {
     if (seen.has(key)) continue;
     seen.add(key);
     const isInj = e.edge_origin === 'injected';
+    const isSeq = e.relation_type === 'precedes_in_syllabus';
     const isCyc = order.has_cycle && (order.cycle_edges || []).some(c => c.relationship_id === e.relationship_id);
-    const stroke = isCyc ? '#f87171' : (isInj ? '#fbbf24' : '#60a5fa');
-    const dash = isCyc || isInj ? ' stroke-dasharray="5,3"' : '';
+    const stroke = isCyc ? '#f87171' : (isInj ? '#fbbf24' : (isSeq ? '#94a3b8' : '#60a5fa'));
+    const dash = isCyc || isInj ? ' stroke-dasharray="5,3"' : (isSeq ? ' stroke-dasharray="4,3"' : '');
+    const arrId = isCyc ? 'arrRed' : (isInj ? 'arrAmb' : (isSeq ? 'arrSeq' : 'arrBlue'));
     const x1 = a.x + boxW, y1 = a.y + boxH / 2, x2 = b.x, y2 = b.y + boxH / 2;
     const d = x2 >= x1 ? `M${x1},${y1} L${x2 - 2},${y2}` : `M${a.x + boxW/2},${a.y + boxH} C${a.x + boxW/2},${a.y + boxH + 28} ${b.x + boxW/2},${b.y + boxH + 28} ${b.x + boxW/2},${b.y + boxH + 2}`;
-    edgesSvg += `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="2"${dash} marker-end="url(#${isCyc ? 'arrRed' : (isInj ? 'arrAmb' : 'arrBlue')})" />`;
+    edgesSvg += `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="2"${dash} marker-end="url(#${arrId})" />`;
   }
   const nodesSvg = all.map(s => {
     const p = pos[s.concept_id];
@@ -1939,6 +1990,7 @@ function renderDagSvg(diff, order) {
   return `<div class="dag-wrap"><svg width="${totalW}" height="${padY * 2 + boxH + (order.has_cycle ? 26 : 0)}" viewBox="0 0 ${totalW} ${padY * 2 + boxH + (order.has_cycle ? 26 : 0)}" xmlns="http://www.w3.org/2000/svg">` +
     `<defs>` +
     `<marker id="arrBlue" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#60a5fa"/></marker>` +
+    `<marker id="arrSeq" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#94a3b8"/></marker>` +
     `<marker id="arrAmb" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#fbbf24"/></marker>` +
     `<marker id="arrRed" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#f87171"/></marker>` +
     `</defs>${edgesSvg}${nodesSvg}</svg></div>`;
@@ -1973,7 +2025,9 @@ function renderStudyOrder() {
     const prov = (s.supporting_edges || []).map(e => {
       const inj = e.edge_origin === 'injected' ? `<span class="badge REVERSIBLY_QUARANTINED">[injected]</span>` : '';
       const chCls = e.evidence_channel === 'EXPLICIT_PROSE' ? 'CHAN_PROSE' : 'CHAN_SEQ';
-      return `<span class="badge ${esc(e.qualification_state)}">${esc(e.qualification_state)}</span><span class="badge ${chCls}">${esc(e.evidence_channel)}</span>${inj}`;
+      const relCls = e.relation_type === 'precedes_in_syllabus' ? 'CHAN_SEQ' : (e.promoted_by_curator ? 'CURATOR_REINSTATED' : 'CHAN_PROSE');
+      const prom = e.promoted_by_curator ? `<span class="badge CURATOR_REINSTATED">CURATOR_PROMOTED</span>` : '';
+      return `<span class="badge ${esc(e.qualification_state)}">${esc(e.qualification_state)}</span><span class="badge ${relCls}">${esc(e.relation_type)}</span><span class="badge ${chCls}">${esc(e.evidence_channel)}</span>${prom}${inj}`;
     }).join(' ');
     const tgt = s.is_target ? `<span class="badge SCREENED_ACTIVE">TARGET</span>` : '';
     const open = s.taxonomy_status === 'OPEN_DISCOVERED' ? `<span class="badge TAX_OPEN">OPEN_CONCEPT</span>` : '';
@@ -2039,17 +2093,24 @@ function renderSess(d) {
     const nextAct = isQ ? 'REINSTATED' : 'QUARANTINED';
     const chanCls = e.evidence_channel === 'EXPLICIT_PROSE' ? 'CHAN_PROSE' : 'CHAN_SEQ';
     const openBadge = (e.head_taxonomy_status === 'OPEN_DISCOVERED' || e.tail_taxonomy_status === 'OPEN_DISCOVERED') ? `<span class="badge TAX_OPEN">OPEN_CONCEPT</span>` : '';
+    const promotedBadge = e.promoted_by_curator ? `<span class="badge CURATOR_REINSTATED">CURATOR_PROMOTED</span>` : '';
+    let promoteBtn = '';
+    if (e.relation_type === 'precedes_in_syllabus' && !isQ) {
+      promoteBtn = `<button class="sec" style="padding:5px 10px;font-size:12px;white-space:nowrap;" onclick="toggleEdge('${esc(e.relationship_id)}','PROMOTE_TO_PREREQ')">Promote → Prerequisite</button>`;
+    } else if (e.promoted_by_curator) {
+      promoteBtn = `<button class="sec" style="padding:5px 10px;font-size:12px;white-space:nowrap;" onclick="toggleEdge('${esc(e.relationship_id)}','DEMOTE_TO_SEQUENCE')">Demote → Sequence</button>`;
+    }
     const conflictHtml = e.curated_conflict_detail ? `<div class="conflict">⚠ Conflict: ${esc(e.curated_conflict_detail)}</div>` : '';
     const cyc = (e.cycle_resolution && e.cycle_resolution !== 'NONE') ? ` · cycle=${esc(e.cycle_resolution)}` : '';
     const cosStr = e.endpoint_cosine === null ? 'n/a (open)' : e.endpoint_cosine;
     return `<div class="edge-card">
       <div style="flex:1;min-width:0;">
-        <div><span class="badge ${esc(e.qualification_state)}">${esc(e.qualification_state)}</span><span class="badge ${chanCls}">${esc(e.evidence_channel)}</span>${openBadge} <strong>${esc(e.head)}</strong> — <em>${esc(e.relation_type)}</em> → <strong>${esc(e.tail)}</strong>
+        <div><span class="badge ${esc(e.qualification_state)}">${esc(e.qualification_state)}</span><span class="badge ${chanCls}">${esc(e.evidence_channel)}</span>${promotedBadge}${openBadge} <strong>${esc(e.head)}</strong> — <em>${esc(e.relation_type)}</em> → <strong>${esc(e.tail)}</strong>
         <span style="font-size:11.5px;color:#94a3b8;font-family:'Liberation Mono',monospace;"> [${esc(e.edge_origin)}] (ep_cos=${cosStr} · trigger=${esc(e.trigger_reason)}${cyc})</span></div>
         ${conflictHtml}
         <div class="quote">"${esc(e.quote_span || '')}"</div>
       </div>
-      <button class="sec" style="padding:5px 11px;font-size:12px;white-space:nowrap;" onclick="toggleEdge('${esc(e.relationship_id)}','${nextAct}')">${isQ ? 'Reinstate' : 'Quarantine'}</button>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center;">${promoteBtn}<button class="sec" style="padding:5px 11px;font-size:12px;white-space:nowrap;" onclick="toggleEdge('${esc(e.relationship_id)}','${nextAct}')">${isQ ? 'Reinstate' : 'Quarantine'}</button></div>
     </div>`;
   }).join('');
   document.getElementById('syllabusOut').innerHTML = `${summaryBar}${kpis}<div class="stats">Mode: ${esc(d.guard_mode)} / ${esc(d.extraction_mode)} · τ_ep_cos=${d.tau_endpoint_cosine_p10} · Guard SHA=${esc((d.guard_artifact_sha256||'').slice(0,10))} · Canonical DB Mutated: ${d.canonical_db_mutated}</div>${rows}`;
@@ -2121,7 +2182,7 @@ def register(app: Flask, _ctx: AppContext) -> None:
         rt = _get_runtime()
         return jsonify({
             "status": "ok",
-            "version": "2.4.0-f2-v5",
+            "version": "2.5.0-f2-v6",
             "active_epoch_id": rt.active_epoch_id,
             "v2_db_sha256": rt.v2_db_sha256,
             "tau_endpoint_cosine_p10": rt.tau_endpoint_cosine,
