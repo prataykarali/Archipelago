@@ -368,3 +368,71 @@ body > .absolute.rounded-full {
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); border-radius: 999px; }
 ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.24); }
+
+/* Neutralize residual Tailwind purple/indigo utility classes inside /chat & Inspector */
+#pipeline-panel [role="tab"] i,
+#pipeline-panel [role="tab"] {
+  color: #a1a1aa !important;
+}
+#pipeline-panel [role="tab"][aria-selected="true"],
+#pipeline-panel [role="tab"][aria-selected="true"] i {
+  color: #09090b !important;
+}
+#pipeline-panel .text-accentPurple,
+#pipeline-panel .text-accentPurple\/80,
+#pipeline-panel .text-accentPink,
+#pipeline-panel .text-purple-200,
+#pipeline-panel .text-purple-300,
+#pipeline-panel .text-indigo-300,
+#pipeline-panel .text-violet-200,
+#pipeline-panel .text-violet-300 {
+  color: #d4d4d8 !important;
+}
+#pipeline-panel .bg-accentPurple\/10,
+#pipeline-panel .bg-accentPurple\/20,
+#pipeline-panel .bg-accentPurple\/25,
+#pipeline-panel .bg-accentPurple\/30,
+#pipeline-panel .bg-accentPink\/15,
+#pipeline-panel .bg-indigo-500\/20,
+#pipeline-panel .bg-violet-500\/20 {
+  background-color: rgba(255, 255, 255, 0.05) !important;
+}
+#pipeline-panel .border-accentPurple\/20,
+#pipeline-panel .border-accentPurple\/30,
+#pipeline-panel .border-accentPurple\/35,
+#pipeline-panel .border-accentPurple\/40,
+#pipeline-panel .border-accentPurple\/50,
+#pipeline-panel .border-accentPink\/30,
+#pipeline-panel .border-violet-400\/35,
+#pipeline-panel .border-indigo-400\/40 {
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+.book-card,
+#books-list .group,
+#books-list > div > div {
+  border-left-color: rgba(255, 255, 255, 0.12) !important;
+}
+#books-list [class*="border-l-"] {
+  border-left-color: rgba(255, 255, 255, 0.16) !important;
+}
+#books-list [class*="border-purple"],
+#books-list [class*="border-indigo"],
+#books-list [class*="border-violet"] {
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+/* Center chat citation & provenance pills — mineral teal / zinc */
+#chat-main .f2-prov-pill,
+#chat-main [class*="bg-indigo-"],
+#chat-main [class*="bg-purple-"],
+#chat-main [class*="bg-violet-"] {
+  background-color: rgba(255, 255, 255, 0.05) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  color: #e4e4e7 !important;
+}
+#chat-main .f2-source-link,
+#chat-main a[href*="arxiv.org"],
+#chat-main a[href*="d2l.ai"] {
+  background: rgba(45, 212, 191, 0.07) !important;
+  border-color: rgba(45, 212, 191, 0.24) !important;
+  color: #99f6e4 !important;
+}

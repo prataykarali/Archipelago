@@ -8,12 +8,12 @@
   const ALLOWED_OVERRIDE_STATES = new Set(["VERIFIED_ACTIVE", "REVERSIBLY_QUARANTINED"]);
   const SAFE_REL_ID_RE = /^rel_[a-f0-9]{8,32}$/;
   const JEWEL_PALETTE = [
-    { bg: "#065F46", border: "#34D399" },
-    { bg: "#1E3A8A", border: "#60A5FA" },
-    { bg: "#4C1D95", border: "#A78BFA" },
-    { bg: "#831843", border: "#F472B6" },
-    { bg: "#78350F", border: "#FBBF24" },
-    { bg: "#134E4A", border: "#2DD4BF" },
+    { bg: "#0f2421", border: "#2dd4bf" },
+    { bg: "#141d26", border: "#60a5fa" },
+    { bg: "#18181c", border: "#a1a1aa" },
+    { bg: "#24181b", border: "#e86f7c" },
+    { bg: "#241d11", border: "#e5a93c" },
+    { bg: "#102122", border: "#5eead4" },
   ];
 
   function getSid() {
@@ -183,8 +183,8 @@
       facts.replaceChildren();
       for (const [k, v] of [["Type", d.node_type], ["Domain", d.domain], ["Modality", d.modality], ["SPDX", d.license_spdx]]) {
         if (!v) continue;
-        const wrap = el("div", "rounded-lg border border-violet-300/20 bg-violet-500/10 p-2");
-        wrap.append(el("dt", "text-white/50", k), el("dd", "mt-1 font-semibold text-violet-100", v));
+        const wrap = el("div", "rounded-lg border border-white/10 bg-white/[0.03] p-2");
+        wrap.append(el("dt", "text-zinc-500", k), el("dd", "mt-1 font-semibold text-zinc-100", v));
         facts.appendChild(wrap);
       }
       facts.hidden = false;
@@ -210,14 +210,14 @@
       edgeBox.appendChild(el("div", "mt-0.5 text-[10.5px] font-mono text-cyan-200 break-all", d.id));
     }
     if (d.entailment_score !== undefined) {
-      edgeBox.appendChild(el("div", "mt-1 text-[11px] font-mono text-violet-200", `Entailment ${d.entailment_score} · Contra ${d.contradiction_score} · Sources ${d.supporting_source_count}`));
+      edgeBox.appendChild(el("div", "mt-1 text-[11px] font-mono text-teal-300", `Entailment ${d.entailment_score} · Contra ${d.contradiction_score} · Sources ${d.supporting_source_count}`));
     }
     if (d.quarantine_label || d.quarantine_reason) {
       const qLabel = d.quarantine_label ? `${d.quarantine_label}` : "";
       edgeBox.appendChild(el("div", "mt-1 text-[11px] text-rose-200", `Trigger: ${qLabel}${qLabel && d.quarantine_reason ? " — " : ""}${d.quarantine_reason || ""}`));
     }
     if (d.evidence_quote) {
-      edgeBox.appendChild(el("blockquote", "mt-1.5 border-l-2 border-violet-300 pl-2 italic text-slate-200", `"${d.evidence_quote}"`));
+      edgeBox.appendChild(el("blockquote", "mt-1.5 border-l-2 border-teal-400/70 pl-2 italic text-zinc-300", `"${d.evidence_quote}"`));
     }
     appendSourceEl(edgeBox, d.canonical_locator, d.resource_id, d.source_title || "Open source ↗", "mt-1.5");
     if (d.qualification_state !== "RESOURCE_LINK" && d.id) {
@@ -347,7 +347,7 @@
       maxZoom: 2.5,
       style: [
         { selector: "node", style: { shape: "round-rectangle", "background-color": "data(node_bg)", "border-width": 2.2, "border-color": "data(node_border)", label: "data(label)", color: "#F8FAFC", "font-size": 13, "font-weight": 700, "text-wrap": "wrap", "text-max-width": 152, "text-valign": "center", "text-halign": "center", width: "label", height: "label", padding: "13px", "underlay-color": "data(node_border)", "underlay-opacity": 0.2, "underlay-padding": 6, "underlay-shape": "roundrectangle" } },
-        { selector: "node.target-node", style: { "background-color": "#4F46E5", "border-color": "#C4B5FD", "border-width": 3, "font-size": 15, padding: "18px", "underlay-color": "#818CF8", "underlay-padding": 12, "underlay-opacity": 0.48 } },
+        { selector: "node.target-node", style: { "background-color": "#102124", "border-color": "#2dd4bf", "border-width": 2.6, "font-size": 14, padding: "16px", "underlay-color": "#2dd4bf", "underlay-padding": 10, "underlay-opacity": 0.24 } },
         { selector: "edge", style: { width: 2, "line-color": "#34D399", "target-arrow-color": "#34D399", "target-arrow-shape": "triangle", "curve-style": "bezier", label: "" } },
         { selector: "edge[qualification_state = 'CONTESTED_ACTIVE']", style: { "line-color": "#FBBF24", "target-arrow-color": "#FBBF24", "line-style": "dashed" } },
         { selector: "edge[qualification_state = 'REVERSIBLY_QUARANTINED']", style: { "line-color": "#F87171", "target-arrow-color": "#F87171", "line-style": "dashed", "line-dash-pattern": [6, 5], width: 2.2 } },
@@ -388,7 +388,7 @@
     const bCur = document.getElementById("f2-graph-snap-curated");
     if (bBase && bCur) {
       bBase.className = `flex-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold cursor-pointer border ${!isCur ? "bg-emerald-600/30 border-emerald-400/70 text-emerald-100" : "bg-slate-900/80 border-slate-700 text-slate-300"}`;
-      bCur.className = `flex-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold cursor-pointer border ${isCur ? "bg-violet-600/35 border-violet-400/70 text-violet-100" : "bg-slate-900/80 border-slate-700 text-slate-300"}`;
+      bCur.className = `flex-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold cursor-pointer border ${isCur ? "bg-teal-500/15 border-teal-400/60 text-teal-200" : "bg-zinc-900/80 border-white/10 text-zinc-300"}`;
     }
     const legend = document.querySelector('[aria-label="Relationship colors"]');
     if (legend) {
@@ -431,7 +431,7 @@
       const r = await fetch("/api/v1/snapshot", { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "curated_r6", session_id: SID }) });
       if (r.ok) { const res = await r.json(); if (res.state) writeEphemeralState(res.state); await loadF2Graph(currentFocus); }
     });
-    const snapV2 = el("a", "rounded-lg px-2 py-1.5 text-[11px] font-semibold border bg-indigo-600/25 border-indigo-400/60 text-indigo-100 no-underline text-center whitespace-nowrap", "v2 (13) / BYOS ↗");
+    const snapV2 = el("a", "rounded-lg px-2 py-1.5 text-[11px] font-semibold border bg-zinc-100 border-zinc-100 text-zinc-950 no-underline text-center whitespace-nowrap", "v2 (13) / BYOS ↗");
     snapV2.id = "f2-graph-snap-v2";
     snapV2.href = "/v2";
     snapV2.title = "Open Bring Your Own Syllabus (/v2) & Curated Snapshot v2 (13 active / 10 quar, Human-Reviewed AI-Assisted Dual Audit)";
@@ -450,7 +450,7 @@
     });
     lbl.append(cb, el("span", "", "Show quarantined edges — all reasons (red dashed)"));
 
-    const refreshBtn = el("button", "shrink-0 rounded-md border border-violet-300/35 bg-violet-500/15 px-2 py-1 text-[11px] font-semibold text-violet-100 hover:bg-violet-500/30 cursor-pointer", "Refresh");
+    const refreshBtn = el("button", "shrink-0 rounded-md border border-white/15 bg-white/5 px-2 py-1 text-[11px] font-semibold text-zinc-200 hover:bg-white/10 cursor-pointer", "Refresh");
     refreshBtn.type = "button";
     refreshBtn.id = "f2-graph-refresh-btn";
     refreshBtn.addEventListener("click", () => loadF2Graph(currentFocus));

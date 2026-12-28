@@ -104,7 +104,7 @@
       a.rel = "noopener noreferrer";
       parent.appendChild(a);
       if (links.kind === "lookup" && links.scholarUrl) {
-        const sa = el("a", `${txtSize} text-violet-300 underline`, "Google Scholar ↗");
+        const sa = el("a", `${txtSize} text-teal-300 underline`, "Google Scholar ↗");
         sa.href = links.scholarUrl;
         sa.target = "_blank";
         sa.rel = "noopener noreferrer";
@@ -186,14 +186,14 @@
     const live = _openRightInspectorGraphPane();
     if (!live || !data) return;
 
-    const card = el("div", "rounded-xl bg-slate-900/90 border border-violet-400/35 p-3.5 space-y-2.5 text-xs text-slate-100");
+    const card = el("div", "rounded-xl bg-zinc-950/90 border border-white/12 p-3.5 space-y-2.5 text-xs text-zinc-100");
     card.id = "f2-inspector-card";
 
     if (kind === "node") {
       const isRes = data.node_type === "resource";
       const badgeCls = isRes
         ? "bg-sky-500/20 text-sky-200 border-sky-400/40"
-        : "bg-indigo-500/20 text-indigo-200 border-indigo-400/40";
+        : "bg-teal-500/15 text-teal-200 border-teal-400/35";
       const head = el("div", "flex items-center justify-between gap-2");
       head.appendChild(el("span", `px-2 py-0.5 rounded-full text-[9.5px] font-bold uppercase border ${badgeCls}`, isRes ? "Open Resource" : "Concept Node"));
       head.appendChild(el("span", "text-[10px] font-mono text-slate-400", data.domain || "OPEN"));
@@ -216,7 +216,7 @@
         appendSourceBadgeOrLink(lWrap, links, data.license_spdx || "", false);
         card.appendChild(lWrap);
       }
-      const explore = el("a", "inline-flex items-center gap-1.5 mt-1 px-2.5 py-1.5 rounded-lg bg-violet-500/20 hover:bg-violet-500/35 border border-violet-400/40 text-[10.5px] font-semibold text-violet-100 no-underline", "Open in Full OKF Graph ↗");
+      const explore = el("a", "inline-flex items-center gap-1.5 mt-1 px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-[10.5px] font-semibold text-zinc-100 no-underline", "Open in Full OKF Graph ↗");
       explore.href = `/graph?mode=f2&q=${encodeURIComponent(data.full_title || data.label || "Transformer")}`;
       explore.target = "_blank";
       explore.rel = "noopener noreferrer";
@@ -252,11 +252,11 @@
       }
       if (data.entailment_score !== undefined && !isLink) {
         card.appendChild(
-          el("div", "text-[10.5px] font-mono text-violet-200", `NLI ${data.entailment_score} · Contra ${data.contradiction_score ?? 0} · Sources ${data.supporting_source_count ?? 0}`)
+          el("div", "text-[10.5px] font-mono text-teal-300", `NLI ${data.entailment_score} · Contra ${data.contradiction_score ?? 0} · Sources ${data.supporting_source_count ?? 0}`)
         );
       }
       if (data.evidence_quote) {
-        const bq = el("blockquote", "border-l-2 border-violet-400 pl-2.5 py-0.5 italic text-[11.5px] text-slate-200 leading-relaxed", `"${data.evidence_quote}"`);
+        const bq = el("blockquote", "border-l-2 border-teal-400/70 pl-2.5 py-0.5 italic text-[11.5px] text-zinc-300 leading-relaxed", `"${data.evidence_quote}"`);
         card.appendChild(bq);
       }
       const links = resolveCardLinks(data.canonical_locator, data.source_title || "", data.resource_id || "");
