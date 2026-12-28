@@ -1769,7 +1769,7 @@ V2_PAGE_HTML = """<!DOCTYPE html>
     border-radius: 10px; padding: 9px 12px; font-size: 13px; font-family: inherit;
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
-  select { width: 100%; max-width: 100%; cursor: pointer; }
+  select { width: 100%; max-width: 100%; cursor: pointer; padding-right: 30px; text-overflow: ellipsis; }
   #studyTargetSelect, #studyCompareSelect { width: auto; min-width: 190px; max-width: 100%; }
   button:focus-visible, nav a:focus-visible, .anchor-pill:focus-visible, .toggle-pill input:focus-visible { outline: 2px solid #a78bfa; outline-offset: 2px; }
   textarea:focus, input[type=text]:focus, select:focus {
@@ -2333,7 +2333,7 @@ async function exportAuditedGraph() {
     const contestedEdges = Array.isArray(data.contested_edges) ? data.contested_edges.length : 0;
     const quarEdges = Array.isArray(data.quarantined_edges) ? data.quarantined_edges.length : 0;
     const jsonStr = JSON.stringify(data, null, 2);
-    const snippet = jsonStr.length > 2600 ? jsonStr.slice(0, 2600) + '\n  … (full payload downloaded)' : jsonStr;
+    const snippet = jsonStr.length > 2600 ? jsonStr.slice(0, 2600) + '\\n  … (full payload downloaded)' : jsonStr;
     previewBox.innerHTML = `<div class="export-preview"><div class="export-preview-head"><span>Exported: archipelago_f2_audited_graph_rev${esc(data.session_rev)}.json · ${esc(data.schema_version || 'archipelago-f2-audited-graph-v1')}</span><span>${activeEdges} active · ${contestedEdges} contested · ${quarEdges} quarantined · canonical_db_mutated=${esc(data.canonical_db_mutated)} · llm_tokens=${esc(data.llm_tokens)}</span></div><pre>${esc(snippet)}</pre></div>`;
   }
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
