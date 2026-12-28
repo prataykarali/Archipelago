@@ -7,6 +7,7 @@ private `Library_books`.
 
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 import secrets
@@ -22,7 +23,7 @@ from f2.ephemeral_state import (
 )
 from f2.inference.live_llm import get_llm_status, synthesize_f2_answer
 from f2.inference.personalized_quiz import evaluate_personalized_quiz, generate_personalized_quiz
-from f2.session_runtime import get_f2_runtime, sanitize_session_id
+from f2.session_runtime import CANONICAL_DB_PATH, get_f2_runtime, sanitize_session_id
 from f2.storage.schema import stable_id
 from flask import Flask, Response, jsonify, request
 
@@ -91,8 +92,96 @@ def _json_no_store(
     return resp, status
 
 
+SYNTHETIC_CATALOG_IDS = frozenset(
+    {
+        "res_dc00b90b3c516f1e",
+        "res_f83d39ef6dfc380c",
+        "res_679fd9a7cd21b34a",
+        "res_0ced4525811e0a5c",
+    }
+)
+DOMAIN_MAP_PUBLIC = {
+    "IR_ML": "ai_ml",
+    "AI_ML": "ai_ml",
+    "ML": "ai_ml",
+    "NLP": "ai_ml",
+    "DB": "dbms",
+    "DBMS": "dbms",
+    "DS": "distributed_systems",
+    "DISTRIBUTED_SYSTEMS": "distributed_systems",
+    "OS": "os",
+    "DSA": "dsa",
+    "NETWORKS": "networks",
+    "MATH": "math",
+    "PROB": "prob",
+    "COMPILERS": "compilers",
+    "SECURITY": "security",
+    "SE": "se",
+}
+D2L_RAW_MD_RE = re.compile(
+    r"^https?://raw\.githubusercontent\.com/d2l-ai/d2l-en/(?:master|main)/(.+)\.md$", re.I
+)
+
+
+def _normalize_catalog_url(loc: str) -> str:
+    raw = str(loc or "").strip()
+    m = D2L_RAW_MD_RE.match(raw)
+    if m:
+        return f"https://d2l.ai/{m.group(1)}.html"
+    return raw if raw.startswith(("http://", "https://")) else ""
+
+
 def register(app: Flask, _ctx: AppContext) -> None:
     """Register Archipelago F2 API routes on ``app``."""
+
+    @app.get("/api/v1/catalog")
+    def f2_public_catalog() -> tuple[Response, int]:
+        docs: list[dict[str, Any]] = []
+        try:
+            with contextlib.closing(
+                sqlite3.connect(f"file:{CANONICAL_DB_PATH}?mode=ro", uri=True)
+            ) as con:
+                con.row_factory = sqlite3.Row
+                rows = con.execute(
+                    "SELECT r.resource_id, r.source_id, r.resource_type, r.title, "
+                    "r.canonical_locator, s.domain, s.spdx_license "
+                    "FROM resources r JOIN sources s ON r.source_id = s.source_id "
+                    "ORDER BY s.domain, r.title"
+                ).fetchall()
+            for row in rows:
+                rid = str(row["resource_id"] or "")
+                sid = str(row["source_id"] or "")
+                if rid in SYNTHETIC_CATALOG_IDS or sid.startswith(("adv:", "poison:")):
+                    continue
+                loc = str(row["canonical_locator"] or "")
+                if "/adv-" in loc or "arxiv.org/abs/2601.99999" in loc:
+                    continue
+                rtype = str(row["resource_type"] or "")
+                raw_dom = str(row["domain"] or "").upper()
+                open_url = _normalize_catalog_url(loc)
+                docs.append({
+                    "id": rid,
+                    "book_id": rid,
+                    "title": str(row["title"] or rid),
+                    "authors": f"Open-License ({row['spdx_license'] or 'OPEN'})",
+                    "year": 2025,
+                    "cat": "textbook" if rtype == "OPEN_TEXTBOOK" else "paper",
+                    "dom": DOMAIN_MAP_PUBLIC.get(raw_dom, "ai_ml"),
+                    "collection": "open_source",
+                    "is_pearson": False,
+                    "book_type": "html" if open_url else "record",
+                    "page_verified": True,
+                    "open_url": open_url,
+                    "canonical_locator": loc,
+                    "topics": [raw_dom or "OPEN"],
+                })
+        except Exception:
+            return jsonify({"documents": [], "total": 0, "error": "catalog_unavailable"}), 500
+        return _json_no_store({
+            "documents": docs,
+            "total": len(docs),
+            "corpus_profile": "open_access_f2",
+        })
 
     @app.get("/api/v1/epoch")
     def f2_epoch() -> tuple[Response, int]:

@@ -33,7 +33,7 @@ F2_SYNTHESIS_SYSTEM_PROMPT = (
     "quarantined edges as valid prerequisites. If evidence is partial or contested, state so."
 )
 
-SYNTHESIS_TIMEOUT_SECONDS = 13.0
+SYNTHESIS_TIMEOUT_SECONDS = 4.5
 SYNTHESIS_MAX_TOKENS = 850
 SYNTHESIS_TEMPERATURE = 0.2
 MAX_OUTPUT_CHARS = 3200

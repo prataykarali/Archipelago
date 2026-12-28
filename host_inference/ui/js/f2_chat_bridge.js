@@ -156,13 +156,13 @@
     style.textContent = `
       .f2-shell, .f2-shell * { font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif !important; letter-spacing: normal !important; }
       .f2-shell .font-mono, .f2-shell .f2-mono, .f2-shell code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important; }
-      .f2-shell { background: rgba(15, 23, 42, 0.86); border: 1px solid rgba(167, 139, 250, 0.28); border-radius: 16px; backdrop-filter: blur(16px); box-shadow: 0 12px 36px rgba(2, 6, 23, 0.42); }
+      .f2-shell { background: rgba(11, 16, 32, 0.88); border: 1px solid rgba(167, 139, 250, 0.30); border-radius: 16px; backdrop-filter: blur(18px) saturate(1.15); -webkit-backdrop-filter: blur(18px) saturate(1.15); box-shadow: 0 14px 40px rgba(2, 6, 23, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.06); }
       #f2-dock { position: relative; z-index: 50; }
       #f2-live-card { position: relative; z-index: 1; }
-      .f2-pill { padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; border: 1px solid rgba(148, 163, 184, 0.28); background: rgba(30, 41, 59, 0.65); color: #cbd5e1; cursor: pointer; transition: all .15s ease; white-space: nowrap; }
-      .f2-pill:hover { border-color: rgba(167, 139, 250, 0.7); color: #f8fafc; background: rgba(79, 70, 229, 0.28); }
-      .f2-pill.is-active { background: rgba(124, 58, 237, 0.4); border-color: rgba(196, 181, 253, 0.8); color: #fff; }
-      .f2-seg { display: inline-flex; align-items: center; padding: 2px; border-radius: 999px; background: rgba(2, 6, 23, 0.65); border: 1px solid rgba(148, 163, 184, 0.24); gap: 2px; }
+      .f2-pill { padding: 4px 11px; border-radius: 999px; font-size: 11px; font-weight: 600; border: 1px solid rgba(148, 163, 184, 0.28); background: rgba(20, 28, 48, 0.72); color: #cbd5e1; cursor: pointer; transition: all .15s ease; white-space: nowrap; }
+      .f2-pill:hover { border-color: rgba(167, 139, 250, 0.75); color: #f8fafc; background: rgba(79, 70, 229, 0.30); }
+      .f2-pill.is-active { background: rgba(124, 58, 237, 0.44); border-color: rgba(196, 181, 253, 0.85); color: #fff; }
+      .f2-seg { display: inline-flex; align-items: center; padding: 2px; border-radius: 999px; background: rgba(6, 9, 19, 0.72); border: 1px solid rgba(148, 163, 184, 0.26); gap: 2px; }
       .f2-seg button { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; color: #cbd5e1; cursor: pointer; white-space: nowrap; border: 0; background: transparent; transition: all .15s ease; }
       .f2-seg button:hover { color: #fff; }
       .f2-seg button.is-active { background: #6d28d9; color: #fff; box-shadow: 0 0 12px rgba(109, 40, 217, 0.45); }
@@ -182,7 +182,9 @@
       .f2-badge-REVERSIBLY_QUARANTINED { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.45); }
       .f2-mini-cy { width: 100%; height: 420px; border-radius: 12px; background: radial-gradient(circle at 50% 48%, #1e1b4b, #0f172a 72%); border: 1px solid rgba(148, 163, 184, 0.24); }
       .f2-pulse { animation: f2Pulse 1.4s ease-in-out infinite; }
+      .f2-pill:focus-visible, .f2-seg button:focus-visible, .f2-menu > summary:focus-visible { outline: 2px solid #a78bfa; outline-offset: 2px; }
       @keyframes f2Pulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+      @media (prefers-reduced-motion: reduce) { .f2-pulse { animation: none; opacity: 1; } .f2-pill, .f2-seg button { transition: none; } }
     `;
     document.head.appendChild(style);
   }
@@ -210,8 +212,10 @@
     const bBase = document.getElementById("f2-snap-base3");
     const bCur = document.getElementById("f2-snap-curated");
     if (bBase && bCur) {
-      bBase.classList.toggle("active", !isCur);
-      bCur.classList.toggle("active", isCur);
+      bBase.classList.toggle("is-active", !isCur);
+      bBase.setAttribute("aria-pressed", String(!isCur));
+      bCur.classList.toggle("is-active", isCur);
+      bCur.setAttribute("aria-pressed", String(isCur));
     }
   }
 
@@ -232,12 +236,57 @@
     }
   }
 
+  async function fetchWithTimeout(url, opts = {}, timeoutMs = 12000) {
+    const controller = new AbortController();
+    const outerSignal = opts.signal;
+    const onOuterAbort = () => controller.abort(outerSignal.reason);
+    if (outerSignal) {
+      if (outerSignal.aborted) controller.abort(outerSignal.reason);
+      else outerSignal.addEventListener("abort", onOuterAbort, { once: true });
+    }
+    const timer = setTimeout(() => controller.abort(new DOMException("Request timed out", "TimeoutError")), timeoutMs);
+    try {
+      return await fetch(url, { ...opts, signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+      if (outerSignal) outerSignal.removeEventListener("abort", onOuterAbort);
+    }
+  }
+
+  function renderErrorCard(query, msg, opts = {}) {
+    const container = document.getElementById("chat-messages");
+    if (!container) return;
+    document.getElementById("welcome-container")?.classList.add("hidden");
+    document.getElementById("f2-live-card")?.remove();
+    const card = el("article", "f2-shell max-w-4xl mx-auto p-4 space-y-3 text-slate-100 border-rose-500/40");
+    card.id = "f2-live-card";
+    card.appendChild(el("div", "text-sm font-semibold text-white", query));
+    card.appendChild(el("div", "text-xs font-mono text-rose-300", msg));
+    const btnRow = el("div", "flex flex-wrap items-center gap-2 pt-1");
+    const retryBtn = el("button", "px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold cursor-pointer", "Retry Query");
+    retryBtn.type = "button";
+    retryBtn.addEventListener("click", () => runF2Query(query, opts));
+    const fastBtn = el("button", "px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 text-xs font-semibold cursor-pointer", "Fast CPU Fallback");
+    fastBtn.type = "button";
+    fastBtn.addEventListener("click", () => runF2Query(query, { ...opts, synthesize: false }));
+    btnRow.append(retryBtn, fastBtn);
+    card.appendChild(btnRow);
+    renderCompactExampleStrip(card);
+    container.appendChild(card);
+    window.showStickyAvatar?.(false);
+    card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
   async function refreshEpoch() {
-    const r = await fetch(`/api/v1/epoch?session_id=${encodeURIComponent(SID)}`, {
-      cache: "no-store",
-      headers: ephemeralHeaders(),
-    });
-    if (r.ok) updateEpochPill(await r.json());
+    try {
+      const r = await fetchWithTimeout(`/api/v1/epoch?session_id=${encodeURIComponent(SID)}`, {
+        cache: "no-store",
+        headers: ephemeralHeaders(),
+      }, 5000);
+      if (r.ok) updateEpochPill(await r.json());
+    } catch {
+      // Keep last known epoch pill; never block chat rendering.
+    }
   }
 
   function renderWelcomeStarters() {
@@ -413,6 +462,7 @@
     const container = document.getElementById("chat-messages");
     if (!container) return;
     document.getElementById("welcome-container")?.classList.add("hidden");
+    window.showStickyAvatar?.(true);
     document.getElementById("f2-live-card")?.remove();
     const card = el("article", "f2-shell max-w-4xl mx-auto p-4 space-y-2 text-slate-100");
     card.id = "f2-live-card";
@@ -647,6 +697,7 @@
     const container = document.getElementById("chat-messages");
     if (!container) return;
     document.getElementById("welcome-container")?.classList.add("hidden");
+    window.showStickyAvatar?.(false);
     document.getElementById("f2-live-card")?.remove();
 
     const isArmB = state.uiArm === "HYBRID_RRF_UI";
@@ -839,9 +890,11 @@
     if (state.abortCtrl) state.abortCtrl.abort();
     state.abortCtrl = new AbortController();
     const signal = state.abortCtrl.signal;
+    const allowSynthesize = opts.synthesize !== false;
     renderLoadingCard(query);
-    try {
-      const qRes = await fetch("/api/v1/query", {
+
+    const postQuery = (useSynth, timeoutMs) =>
+      fetchWithTimeout("/api/v1/query", {
         method: "POST",
         cache: "no-store",
         headers: ephemeralHeaders({ "Content-Type": "application/json" }),
@@ -852,37 +905,59 @@
           architecture_mode: state.uiArm === "HYBRID_RRF_UI" ? "Hybrid_RRF_Rerank" : "R-B+G1..G4",
           ablation_profile_id: state.ablation,
           top_k: 10,
+          synthesize: useSynth,
           session_id: SID,
         }),
-      });
-      if (!qRes.ok) {
-        const msg = qRes.status === 429 ? "Rate limited (HTTP 429) — wait a moment and retry." : `Query failed (HTTP ${qRes.status}).`;
-        const notice = document.getElementById("f2-risk-strip") || document.getElementById("f2-dock");
-        if (notice) {
-          let errEl = document.getElementById("f2-inline-error");
-          if (!errEl) { errEl = el("div", "text-[11px] font-semibold text-rose-300 mt-1", msg); errEl.id = "f2-inline-error"; notice.appendChild(errEl); }
-          else errEl.textContent = msg;
-        }
+      }, timeoutMs);
+
+    try {
+      let qRes = null;
+      let shouldRetryFast = false;
+      try {
+        qRes = await postQuery(allowSynthesize, 12000);
+        if (qRes.status >= 500 && allowSynthesize) shouldRetryFast = true;
+      } catch (firstErr) {
+        if (signal.aborted) return;
+        if (allowSynthesize) shouldRetryFast = true;
+        else throw firstErr;
+      }
+      if (shouldRetryFast) {
+        qRes = await postQuery(false, 8000);
+      }
+      if (signal.aborted) return;
+      if (!qRes || !qRes.ok) {
+        const status = qRes ? qRes.status : "network";
+        const msg = status === 429
+          ? "Rate limited (HTTP 429) — wait a moment and retry."
+          : `Query failed (HTTP ${status}). The server did not return evidence in time.`;
+        renderErrorCard(query, msg, opts);
         return;
       }
       document.getElementById("f2-inline-error")?.remove();
       const qData = await qRes.json();
+      if (signal.aborted) return;
       let gData = null;
       const conceptNames = qData.query_analysis?.concept_names || [];
       if (state.uiArm !== "HYBRID_RRF_UI" && qData.ui_badge !== "CORPUS_GAP" && conceptNames.length > 0) {
         const focus = conceptNames[0];
-        const gRes = await fetch(`/api/v1/graph/okf?focus=${encodeURIComponent(focus)}&include_quarantined=1&session_id=${encodeURIComponent(SID)}`, {
-          cache: "no-store",
-          headers: ephemeralHeaders(),
-          signal,
-        });
-        if (gRes.ok) gData = await gRes.json();
+        try {
+          const gRes = await fetchWithTimeout(`/api/v1/graph/okf?focus=${encodeURIComponent(focus)}&include_quarantined=1&session_id=${encodeURIComponent(SID)}`, {
+            cache: "no-store",
+            headers: ephemeralHeaders(),
+            signal,
+          }, 5000);
+          if (gRes.ok) gData = await gRes.json();
+        } catch {
+          // Secondary graph slice timed out; still render main answer card cleanly.
+        }
       }
-      await refreshEpoch();
+      if (signal.aborted) return;
       renderF2Card(qData, gData, opts);
+      refreshEpoch();
     } catch (err) {
-      if (err && err.name === "AbortError") return;
+      if (signal.aborted) return;
       console.warn("F2 query error:", err);
+      renderErrorCard(query, "Unable to complete live evidence retrieval (timeout or network error). Retry or use Fast CPU Fallback.", opts);
     }
   }
 

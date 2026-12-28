@@ -160,7 +160,13 @@
     height: 5.75rem !important;
   }
   #sticky-avatar-dock {
-    display: none !important;
+    margin: 0.4rem auto 0.15rem !important;
+    gap: 0.25rem !important;
+  }
+  #sticky-avatar-dock .avatar-shell {
+    --avatar-size: 4.5rem !important;
+    width: 4.5rem !important;
+    height: 4.5rem !important;
   }
 }
 

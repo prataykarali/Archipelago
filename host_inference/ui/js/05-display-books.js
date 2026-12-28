@@ -230,7 +230,7 @@ function displayBooks() {
             const tlist = doc.topics ? doc.topics.slice(0, 2).map(escapeHTML).join(', ') : '';
             btn.innerHTML = `
                 <div class="w-9 h-9 flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-110">
-                    <img src="${typeImg}" class="w-full h-full object-contain" alt="${doc.cat}">
+                    <img src="${typeImg}" class="w-full h-full object-contain" alt="${escapeHTML(doc.cat)}">
                 </div>
                 <div class="min-w-0 flex-1">
                     <div class="flex items-center gap-1.5 mb-0.5">
@@ -238,7 +238,7 @@ function displayBooks() {
                         ${colBadge}
                     </div>
                     <div class="flex items-center justify-between text-[11px] text-gray-400 mt-0.5 gap-2">
-                        <span class="truncate max-w-[55%]">${escapeHTML(doc.authors || 'Corpus')}${doc.year ? ' ('+doc.year+')' : ''}</span>
+                        <span class="truncate max-w-[55%]">${escapeHTML(doc.authors || 'Corpus')}${doc.year ? ' (' + escapeHTML(doc.year) + ')' : ''}</span>
                         ${tlist ? `<span class="text-accentCyan font-semibold truncate max-w-[40%]">${tlist}</span>` : ''}
                     </div>
                 </div>
@@ -250,6 +250,48 @@ function displayBooks() {
     });
 }
 
+async function loadPublicF2Catalog() {
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), 8000);
+    try {
+        const pubRes = await fetch(API_HOST + '/api/v1/catalog', { signal: ac.signal });
+        if (!pubRes.ok) return false;
+        const pubData = await pubRes.json();
+        const pubDocs = pubData.documents || [];
+        if (Array.isArray(pubDocs) && pubDocs.length > 0) {
+            state.GLOBAL_DOC_MAP = {};
+            pubDocs.forEach(doc => {
+                state.GLOBAL_DOC_MAP[doc.id] = {
+                    id: doc.id,
+                    book_id: doc.book_id || doc.id,
+                    isbn: doc.isbn || '',
+                    title: doc.title,
+                    authors: doc.authors,
+                    year: doc.year,
+                    cat: doc.cat,
+                    dom: doc.dom || getCategory(doc.id, doc.title),
+                    collection: 'open_source',
+                    is_pearson: false,
+                    book_type: doc.book_type || 'html',
+                    page_verified: Boolean(doc.page_verified),
+                    open_url: doc.open_url || '',
+                    hf_url: doc.hf_url || '',
+                    pdf: doc.pdf || '',
+                    topics: doc.topics || [],
+                    pages: []
+                };
+            });
+            displayBooks();
+            return true;
+        }
+    } catch (err) {
+        console.warn("Public F2 catalog unavailable:", err);
+    } finally {
+        clearTimeout(timer);
+    }
+    return false;
+}
+
 async function renderBookStack() {
     displayBooks();
 
@@ -258,11 +300,17 @@ async function renderBookStack() {
         window.archipelagoHasSessionHint?.() ||
         document.cookie.includes('archipelago_csrf=')
     );
-    if (!hasAuthHint) return;
+    if (!hasAuthHint) {
+        await loadPublicF2Catalog();
+        return;
+    }
 
     try {
         const res = await fetch(API_HOST + '/api/catalog/all');
-        if (res.ok) {
+        if (!res.ok) {
+            await loadPublicF2Catalog();
+            return;
+        }
             const data = await res.json();
             applyCorpusProfileUi(data);
             const docs = data.documents || data || [];
@@ -292,10 +340,12 @@ async function renderBookStack() {
                     };
                 });
                 displayBooks();
+            } else {
+                await loadPublicF2Catalog();
             }
-        }
     } catch (err) {
         console.error("Failed to load catalog from API:", err);
+        await loadPublicF2Catalog();
     }
 }
 

@@ -932,10 +932,10 @@ class _V2Runtime:
             decision = "CORPUS_GAP"
             reason = "Target concept absent from the open-license CS corpus (0 LLM tokens)."
         elif p_support < float(pol["tau_p_support"]) or (non_concept_toks and non_concept_idf_cov < 0.30):
-            decision = "INSUFFICIENT_SUPPORT"
+            decision = "INSUFFICIENT_ABSTAIN"
             reason = "In-domain concepts detected, but retrieved passages lack claim-level support (dev-60 frozen verifier)."
         else:
-            decision = "ANSWERABLE"
+            decision = "SUPPORTED"
             reason = "Retrieved open-license passages satisfy the frozen dev-60 CPU sufficiency gate."
 
         session_id = str(payload.get("session_id") or "").strip() or None
@@ -1016,12 +1016,12 @@ class _V2Runtime:
                         ),
                     }
 
-        coverage_class = "STRONG" if decision == "ANSWERABLE" else ("PARTIAL" if decision == "INSUFFICIENT_SUPPORT" else "NONE")
+        coverage_class = "STRONG" if decision == "SUPPORTED" else ("PARTIAL" if decision == "INSUFFICIENT_ABSTAIN" else "NONE")
         latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         return {
             "query": query_text,
             "decision": decision,
-            "ui_badge": "SCREENED" if decision == "ANSWERABLE" else decision,
+            "ui_badge": decision,
             "reason": reason,
             "p_support": round(p_support, 4),
             "tau_p_support": float(pol["tau_p_support"]),
@@ -1051,7 +1051,7 @@ class _V2Runtime:
             "latency_ms": latency_ms,
             "llm_tokens": 0,
             "canonical_db_mutated": False,
-            "top_evidence": evidence_rows if decision == "ANSWERABLE" else [],
+            "top_evidence": evidence_rows if decision == "SUPPORTED" else [],
             "runtime_note": "Zero-sklearn serverless CPU projection using frozen dev-60 weights & v2 BM25 index.",
         }, 200
 
@@ -1602,170 +1602,400 @@ V2_PAGE_HTML = """<!DOCTYPE html>
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Archipelago F2 — CPU Graph Auditing, Proposed Study Order &amp; Sufficiency Pre-Flight</title>
+<title>Archipelago F2 — Syllabus Graph Auditing, Reversible CPU Quarantine &amp; Study-Order Diff</title>
 <link rel="icon" type="image/svg+xml" href="/assets/v2/favicon.svg" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
 <style>
-  :root { color-scheme: dark; }
+  :root {
+    color-scheme: dark;
+    --bg: #060913;
+    --surface: rgba(11, 16, 30, 0.86);
+    --surface-solid: #0a0f1f;
+    --surface-elev: rgba(17, 24, 44, 0.90);
+    --line: rgba(148, 163, 184, 0.16);
+    --line-strong: rgba(167, 139, 250, 0.34);
+    --ink: #f8fafc;
+    --ink-soft: #cbd5e1;
+    --ink-muted: #8b9bb4;
+    --accent: #8b5cf6;
+    --accent-2: #22d3ee;
+    --ok: #34d399;
+    --warn: #fbbf24;
+    --danger: #f87171;
+  }
   * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
   body {
     margin: 0;
-    font-family: "Liberation Sans", Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+    font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
     background:
-      radial-gradient(circle at 12% 0%, rgba(139,92,246,0.14), transparent 45%),
-      radial-gradient(circle at 88% 100%, rgba(6,182,212,0.10), transparent 45%),
-      #070b14;
+      radial-gradient(ellipse 80% 50% at 15% -5%, rgba(109, 40, 217, 0.14), transparent 60%),
+      radial-gradient(ellipse 65% 45% at 88% 105%, rgba(34, 211, 238, 0.08), transparent 60%),
+      var(--bg);
     background-attachment: fixed;
-    color: #f1f5f9;
-    line-height: 1.48;
+    color: var(--ink);
+    line-height: 1.52;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
   }
   nav {
-    position: sticky; top: 0; z-index: 20;
-    background: rgba(15,23,42,0.90);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    border-bottom: 1px solid rgba(148,163,184,0.22);
-    padding: 12px 24px;
+    position: sticky; top: 0; z-index: 40;
+    background: rgba(6, 9, 19, 0.84);
+    backdrop-filter: blur(20px) saturate(1.2);
+    -webkit-backdrop-filter: blur(20px) saturate(1.2);
+    border-bottom: 1px solid var(--line);
+    padding: 12px 28px;
     display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center;
   }
-  .nav-links { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .nav-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .nav-brand-link { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+  .nav-sep { width: 1px; height: 18px; background: rgba(148, 163, 184, 0.28); }
+  .nav-links { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
   .nav-links a {
-    color: #cbd5e1; text-decoration: none; font-size: 13px; font-weight: 600;
-    padding: 6px 12px; border-radius: 999px;
-    border: 1px solid #334155; background: rgba(11,18,32,0.85);
-    transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+    color: var(--ink-soft); text-decoration: none; font-size: 12.5px; font-weight: 600;
+    padding: 6px 13px; border-radius: 999px;
+    border: 1px solid transparent; background: transparent;
+    transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .nav-links a:hover { color: #f8fafc; border-color: #64748b; background: rgba(30,41,59,0.9); }
-  .nav-links a.active { color: #ede9fe; border-color: #8b5cf6; background: rgba(139,92,246,0.24); }
-  .brand { font-size: 15px; font-weight: 800; color: #f8fafc; letter-spacing: 0.01em; }
+  .nav-links a:hover { color: var(--ink); border-color: var(--line); background: rgba(255, 255, 255, 0.05); }
+  .nav-links a.active { color: #ede9fe; border-color: rgba(139, 92, 246, 0.55); background: rgba(139, 92, 246, 0.18); }
+  .brand { font-family: "Space Grotesk", sans-serif; font-size: 15.5px; font-weight: 700; color: var(--ink); letter-spacing: -0.01em; }
   .pill {
-    font-size: 11.5px; font-family: "Liberation Mono", ui-monospace, monospace;
-    padding: 4px 10px; border-radius: 999px;
-    background: rgba(16,185,129,0.16); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.42);
+    font-size: 11px; font-family: "JetBrains Mono", ui-monospace, monospace; font-weight: 500;
+    padding: 4px 11px; border-radius: 999px;
+    background: rgba(16, 185, 129, 0.12); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.36);
   }
-  main { max-width: 1160px; margin: 20px auto 44px; padding: 0 18px; display: grid; gap: 18px; }
+  .shell { max-width: 1240px; margin: 0 auto; padding: 24px 24px 56px; display: grid; gap: 22px; }
+  .hero {
+    position: relative; overflow: hidden;
+    border-radius: 20px;
+    border: 1px solid var(--line-strong);
+    background:
+      linear-gradient(96deg, rgba(6, 9, 19, 0.96) 0%, rgba(6, 9, 19, 0.84) 48%, rgba(6, 9, 19, 0.32) 100%),
+      url('/assets/v2/v2_workbench_hero.png') right center / cover no-repeat;
+    padding: 28px 34px 26px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    transform: perspective(1200px) translateZ(0);
+  }
+  .hero-eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-family: "JetBrains Mono", monospace; font-size: 11px; font-weight: 600;
+    letter-spacing: 0.08em; text-transform: uppercase;
+    color: #c4b5fd; margin-bottom: 10px;
+  }
+  .hero-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+  .hero h1 {
+    margin: 0; max-width: 680px;
+    font-family: "Space Grotesk", sans-serif;
+    font-size: clamp(24px, 3vw, 34px);
+    font-weight: 700; letter-spacing: -0.025em; line-height: 1.14;
+    color: var(--ink);
+  }
+  .hero p {
+    margin: 10px 0 18px; max-width: 640px;
+    font-size: 13.5px; color: var(--ink-soft); line-height: 1.56;
+  }
+  .hero-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .anchor-pill {
+    text-decoration: none; font-size: 12px; font-weight: 600; color: #e2e8f0;
+    padding: 6px 13px; border-radius: 999px;
+    background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(148, 163, 184, 0.24);
+    backdrop-filter: blur(8px);
+    transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+  }
+  .anchor-pill:hover { transform: translateY(-1px); border-color: rgba(167, 139, 250, 0.65); background: rgba(79, 70, 229, 0.24); color: #fff; }
+  .disclosure {
+    display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; justify-content: space-between;
+    padding: 12px 18px; border-radius: 14px;
+    background: rgba(11, 16, 30, 0.78);
+    border: 1px solid rgba(139, 92, 246, 0.26);
+    border-left: 3px solid var(--accent);
+    font-size: 12.5px; color: var(--ink-soft);
+  }
   .panel {
-    background: rgba(15,23,42,0.88);
-    backdrop-filter: blur(10px);
-    border: 1px solid rgba(148,163,184,0.22);
-    border-radius: 14px;
-    padding: 18px 20px;
-    box-shadow: 0 8px 28px rgba(2,6,23,0.45);
+    background: var(--surface);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 24px 26px;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    transition: border-color 0.2s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
   }
-  h2 { margin: 0 0 6px; font-size: 17.5px; font-weight: 800; color: #f8fafc; }
-  .sub { margin: 0 0 12px; font-size: 13px; color: #cbd5e1; }
-  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  .panel:hover { border-color: rgba(148, 163, 184, 0.26); }
+  .reveal { opacity: 0; transform: translateY(14px); }
+  .reveal.is-in { opacity: 1; transform: translateY(0); }
+  .section-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+  .step-kicker {
+    font-family: "JetBrains Mono", monospace; font-size: 10.5px; font-weight: 700;
+    letter-spacing: 0.1em; text-transform: uppercase; color: #a78bfa; margin-bottom: 4px;
+  }
+  h2 {
+    margin: 0;
+    font-family: "Space Grotesk", sans-serif;
+    font-size: 20px; font-weight: 700; letter-spacing: -0.015em; color: var(--ink);
+  }
+  .sub { margin: 5px 0 0; font-size: 13px; color: var(--ink-muted); max-width: 820px; }
+  .controls-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .field-label {
+    font-family: "JetBrains Mono", monospace; font-size: 10px; font-weight: 600;
+    letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-muted);
+  }
+  .action-bar {
+    display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .toggle-pill {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 8px 13px; border-radius: 10px; cursor: pointer;
+    background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(148, 163, 184, 0.24);
+    font-size: 12.5px; font-weight: 600; color: var(--ink-soft);
+    transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+  }
+  .toggle-pill:hover { border-color: rgba(251, 191, 36, 0.55); color: var(--ink); }
+  .toggle-pill input { accent-color: #f59e0b; width: 15px; height: 15px; margin: 0; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
   textarea, input[type=text], select {
-    background: #070b14; color: #f8fafc; border: 1px solid #334155;
-    border-radius: 8px; padding: 9px 11px; font-size: 13.5px; font-family: inherit;
+    background: #060a14; color: var(--ink);
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    border-radius: 10px; padding: 9px 12px; font-size: 13px; font-family: inherit;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
-  textarea:focus, input[type=text]:focus, select:focus { outline: none; border-color: #818cf8; box-shadow: 0 0 0 2px rgba(99,102,241,0.25); }
-  textarea { width: 100%; min-height: 112px; resize: vertical; line-height: 1.48; }
+  select { width: 100%; max-width: 100%; cursor: pointer; }
+  #studyTargetSelect, #studyCompareSelect { width: auto; min-width: 190px; max-width: 100%; }
+  button:focus-visible, nav a:focus-visible, .anchor-pill:focus-visible, .toggle-pill input:focus-visible { outline: 2px solid #a78bfa; outline-offset: 2px; }
+  textarea:focus, input[type=text]:focus, select:focus {
+    outline: none; border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.20);
+  }
+  textarea {
+    width: 100%; min-height: 118px; resize: vertical; line-height: 1.54;
+    font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 12px; color: #e2e8f0;
+  }
   button {
-    background: linear-gradient(135deg, #6366f1, #7c3aed);
-    color: #ffffff; border: 1px solid #818cf8; border-radius: 8px;
-    padding: 8px 14px; font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit;
-    transition: filter 0.15s ease, transform 0.1s ease;
+    background: linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%);
+    color: #ffffff; border: 1px solid rgba(167, 139, 250, 0.55); border-radius: 10px;
+    padding: 9px 18px; font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit;
+    box-shadow: 0 6px 20px rgba(79, 70, 229, 0.30);
+    transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
   }
-  button:hover { filter: brightness(1.08); }
-  button.sec { background: #1e293b; border: 1px solid #475569; color: #f1f5f9; }
-  button.sec:hover { background: #334155; }
+  button:hover { filter: brightness(1.08); transform: translateY(-1px); box-shadow: 0 10px 26px rgba(99, 102, 241, 0.38); }
+  button:active { transform: translateY(0); }
+  button.sec {
+    background: rgba(15, 23, 42, 0.90); border: 1px solid rgba(148, 163, 184, 0.30);
+    color: #f1f5f9; box-shadow: none;
+  }
+  button.sec:hover { background: rgba(30, 41, 59, 0.95); border-color: rgba(167, 139, 250, 0.55); box-shadow: none; }
+  button.promote-btn {
+    background: rgba(99, 102, 241, 0.14); border: 1px solid rgba(129, 140, 248, 0.45);
+    color: #c7d2fe; box-shadow: none;
+  }
+  button.promote-btn:hover { background: rgba(99, 102, 241, 0.28); color: #fff; }
   button.chip {
-    padding: 5px 11px; font-size: 12px; border-radius: 999px;
-    background: #0b1220; border: 1px solid #334155; color: #e2e8f0; font-weight: 600;
+    padding: 6px 13px; font-size: 12px; border-radius: 999px;
+    background: rgba(10, 15, 31, 0.90); border: 1px solid rgba(148, 163, 184, 0.24);
+    color: #cbd5e1; font-weight: 600; box-shadow: none;
   }
-  button.chip:hover { background: rgba(99,102,241,0.22); border-color: #818cf8; color: #ffffff; }
+  button.chip:hover { background: rgba(124, 58, 237, 0.20); border-color: rgba(167, 139, 250, 0.55); color: #fff; transform: translateY(-1px); }
   .badge {
-    display: inline-block; padding: 2px 8px; border-radius: 999px;
-    font-size: 10.5px; font-weight: 700; letter-spacing: 0.02em;
+    display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10px; font-weight: 700; letter-spacing: 0.03em;
     margin-right: 4px; border: 1px solid transparent; vertical-align: middle;
   }
-  .SCREENED_ACTIVE, .SCREENED { background: rgba(16,185,129,0.20); color: #6ee7b7; border-color: rgba(16,185,129,0.45); }
-  .NEEDS_CURATOR_CHECK { background: rgba(56,189,248,0.18); color: #bae6fd; border-color: rgba(56,189,248,0.45); }
-  .CURATOR_REINSTATED, .CURATOR_AUDITED { background: rgba(139,92,246,0.24); color: #ddd6fe; border-color: rgba(167,139,250,0.5); }
-  .CONTESTED_ACTIVE, .CORPUS_GAP { background: rgba(245,158,11,0.22); color: #fde68a; border-color: rgba(251,191,36,0.5); }
-  .REVERSIBLY_QUARANTINED, .QUARANTINED, .INSUFFICIENT_SUPPORT { background: rgba(239,68,68,0.22); color: #fca5a5; border-color: rgba(248,113,113,0.48); }
-  .CHAN_PROSE { background: rgba(168,85,247,0.22); color: #e9d5ff; border-color: rgba(192,132,252,0.45); }
-  .CHAN_SEQ { background: rgba(148,163,184,0.18); color: #e2e8f0; border-color: rgba(148,163,184,0.4); }
-  .TAX_OPEN { background: rgba(234,179,8,0.20); color: #fef08a; border-color: rgba(250,204,21,0.45); }
-  .diff-ADDED { background: rgba(245,158,11,0.24); color: #fde68a; border-color: #f59e0b; }
-  .diff-REMOVED { background: rgba(239,68,68,0.24); color: #fca5a5; border-color: #f87171; }
-  .diff-MOVED { background: rgba(59,130,246,0.24); color: #93c5fd; border-color: #60a5fa; }
-  .diff-UNCHANGED { background: rgba(148,163,184,0.16); color: #cbd5e1; border-color: #475569; }
-  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 12px 0; }
-  .kpi { background: #0b1220; border: 1px solid #1e293b; border-radius: 10px; padding: 10px 12px; }
-  .kpi-lbl { font-size: 11px; color: #94a3b8; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; }
-  .kpi-val { font-size: 20px; font-weight: 800; font-family: "Liberation Mono", ui-monospace, monospace; margin-top: 2px; color: #f8fafc; }
-  .kpi-sub { font-size: 11.5px; color: #94a3b8; margin-top: 2px; }
-  .edge, .edge-card { border-top: 1px solid #1e293b; padding: 10px 0; display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; font-size: 13.5px; color: #f1f5f9; }
+  .SCREENED_ACTIVE, .SCREENED, .SUPPORTED { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; border-color: rgba(52, 211, 153, 0.45); }
+  .NEEDS_CURATOR_CHECK { background: rgba(56, 189, 248, 0.16); color: #bae6fd; border-color: rgba(56, 189, 248, 0.42); }
+  .CURATOR_REINSTATED, .CURATOR_AUDITED { background: rgba(139, 92, 246, 0.22); color: #ddd6fe; border-color: rgba(167, 139, 250, 0.5); }
+  .CONTESTED_ACTIVE, .CORPUS_GAP { background: rgba(245, 158, 11, 0.20); color: #fde68a; border-color: rgba(251, 191, 36, 0.48); }
+  .REVERSIBLY_QUARANTINED, .QUARANTINED, .INSUFFICIENT_ABSTAIN { background: rgba(239, 68, 68, 0.20); color: #fca5a5; border-color: rgba(248, 113, 113, 0.48); }
+  .CHAN_PROSE { background: rgba(168, 85, 247, 0.20); color: #e9d5ff; border-color: rgba(192, 132, 252, 0.42); }
+  .CHAN_SEQ { background: rgba(148, 163, 184, 0.15); color: #cbd5e1; border-color: rgba(148, 163, 184, 0.34); }
+  .TAX_OPEN { background: rgba(234, 179, 8, 0.18); color: #fef08a; border-color: rgba(250, 204, 21, 0.42); }
+  .diff-ADDED { background: rgba(245, 158, 11, 0.22); color: #fde68a; border-color: #f59e0b; }
+  .diff-REMOVED { background: rgba(239, 68, 68, 0.22); color: #fca5a5; border-color: #f87171; }
+  .diff-MOVED { background: rgba(59, 130, 246, 0.22); color: #93c5fd; border-color: #60a5fa; }
+  .diff-UNCHANGED { background: rgba(148, 163, 184, 0.14); color: #cbd5e1; border-color: #475569; }
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 14px 0; }
+  .kpi {
+    background: rgba(6, 10, 20, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 12px; padding: 13px 15px;
+  }
+  .kpi-lbl { font-family: "JetBrains Mono", monospace; font-size: 10px; color: var(--ink-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; }
+  .kpi-val { font-family: "Space Grotesk", "JetBrains Mono", monospace; font-size: 24px; font-weight: 700; margin-top: 4px; color: var(--ink); letter-spacing: -0.02em; }
+  .kpi-sub { font-size: 11.5px; color: var(--ink-muted); margin-top: 2px; }
+  .edge, .edge-card {
+    border-top: 1px solid rgba(148, 163, 184, 0.14);
+    padding: 13px 4px;
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 14px; align-items: flex-start;
+    font-size: 13.5px; color: #f1f5f9;
+    transition: background 0.14s ease;
+  }
+  .edge-card:hover { background: rgba(255, 255, 255, 0.02); }
   .edge:first-child, .edge-card:first-child { border-top: none; }
-  .tradeoff-bar { background: rgba(30,41,59,0.78); border: 1px solid #334155; border-left: 4px solid #818cf8; border-radius: 8px; padding: 9px 12px; font-size: 13px; color: #f1f5f9; margin: 10px 0; }
-  .cycle-banner { background: rgba(127,29,29,0.35); border: 1px solid rgba(248,113,113,0.55); border-left: 4px solid #ef4444; border-radius: 8px; padding: 10px 12px; color: #fecaca; font-size: 13px; margin: 10px 0; font-weight: 600; }
-  .quote { margin-top: 4px; font-size: 12.5px; color: #94a3b8; font-style: italic; }
+  .tradeoff-bar {
+    background: rgba(15, 23, 42, 0.78);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-left: 3px solid var(--accent-2);
+    border-radius: 10px; padding: 10px 14px;
+    font-size: 12.5px; color: var(--ink); margin: 12px 0;
+  }
+  .cycle-banner {
+    background: rgba(127, 29, 29, 0.34); border: 1px solid rgba(248, 113, 113, 0.55);
+    border-left: 3px solid #ef4444; border-radius: 10px;
+    padding: 10px 14px; color: #fecaca; font-size: 13px; margin: 10px 0; font-weight: 600;
+  }
+  .quote { margin-top: 5px; font-size: 12.5px; color: #94a3b8; font-style: italic; }
   .conflict { margin-top: 4px; font-size: 12px; color: #fde68a; font-weight: 600; }
-  .disclosure { background: rgba(15,23,42,0.85); border: 1px solid rgba(139,92,246,0.35); border-left: 4px solid #8b5cf6; border-radius: 10px; padding: 10px 14px; font-size: 12.5px; color: #e2e8f0; }
-  .step-grid { display: grid; gap: 7px; margin-top: 8px; }
-  .step-row { display: flex; align-items: flex-start; gap: 10px; padding: 8px 11px; border: 1px solid #263449; border-radius: 8px; background: #0b1220; color: #f1f5f9; font-size: 13.5px; }
-  .step-row.added { border-color: #f59e0b; background: rgba(120,53,15,0.28); }
-  .step-row.removed { border-color: #f87171; background: rgba(127,29,29,0.30); color: #fecaca; }
+  .step-grid { display: grid; gap: 8px; margin-top: 10px; }
+  .step-row {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 10px 14px;
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 10px; background: rgba(6, 10, 20, 0.85); color: #f1f5f9; font-size: 13.5px;
+  }
+  .step-row.added { border-color: rgba(245, 158, 11, 0.7); background: rgba(120, 53, 15, 0.24); }
+  .step-row.removed { border-color: rgba(248, 113, 113, 0.7); background: rgba(127, 29, 29, 0.26); color: #fecaca; }
   .step-row.removed .step-name { text-decoration: line-through; }
-  .step-row.moved { border-color: #60a5fa; background: rgba(30,58,138,0.32); }
-  .step-rank { font-weight: 800; font-family: "Liberation Mono", ui-monospace, monospace; min-width: 30px; color: #93c5fd; font-size: 13.5px; }
-  .honesty-note { margin-top: 10px; padding: 9px 12px; background: rgba(120,53,15,0.24); border: 1px solid rgba(251,191,36,0.45); border-radius: 8px; font-size: 12.5px; color: #fde68a; }
-  .dag-wrap { margin: 10px 0 6px; padding: 10px; background: #070b14; border: 1px solid #263449; border-radius: 10px; overflow-x: auto; }
-  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; }
-  .cur-card { background: #0b1220; border: 1px solid #1e293b; border-radius: 10px; padding: 10px 12px; font-size: 12.5px; color: #f1f5f9; }
-  .stats { font-family: "Liberation Mono", ui-monospace, monospace; font-size: 12px; color: #cbd5e1; margin: 6px 0 4px; }
-  .query-card { margin-top: 10px; background: #0b1220; border: 1px solid #1e293b; border-radius: 10px; padding: 12px 14px; color: #f1f5f9; }
-  code { font-family: "Liberation Mono", ui-monospace, monospace; font-size: 12px; background: rgba(30,41,59,0.9); padding: 1px 5px; border-radius: 4px; color: #c4b5fd; }
+  .step-row.moved { border-color: rgba(96, 165, 250, 0.7); background: rgba(30, 58, 138, 0.26); }
+  .step-rank { font-weight: 700; font-family: "JetBrains Mono", monospace; min-width: 34px; color: #93c5fd; font-size: 13px; }
+  .honesty-note {
+    margin-top: 12px; padding: 11px 14px;
+    background: rgba(120, 53, 15, 0.22);
+    border: 1px solid rgba(251, 191, 36, 0.42);
+    border-radius: 10px; font-size: 12.5px; color: #fde68a;
+  }
+  .dag-wrap {
+    margin: 12px 0 8px; padding: 12px;
+    background: #050811; border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 12px; overflow-x: auto;
+  }
+  .export-preview {
+    margin-top: 12px; border-radius: 12px;
+    border: 1px solid rgba(52, 211, 153, 0.35);
+    background: #050811; overflow: hidden;
+  }
+  .export-preview-head {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    padding: 9px 14px; border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+    background: rgba(16, 185, 129, 0.08);
+    font-family: "JetBrains Mono", monospace; font-size: 11.5px; color: #6ee7b7;
+  }
+  .export-preview pre {
+    margin: 0; padding: 12px 14px; max-height: 220px; overflow: auto;
+    font-family: "JetBrains Mono", monospace; font-size: 11.5px; color: #cbd5e1; line-height: 1.5;
+  }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; margin-top: 12px; }
+  .cur-card {
+    background: rgba(6, 10, 20, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    border-radius: 12px; padding: 13px 15px; font-size: 12.5px; color: #f1f5f9;
+    transition: border-color 0.16s ease;
+  }
+  .cur-card:hover { border-color: rgba(167, 139, 250, 0.42); }
+  .stats { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 11.5px; color: var(--ink-muted); margin: 8px 0 6px; }
+  .query-card {
+    margin-top: 12px; background: rgba(6, 10, 20, 0.88);
+    border: 1px solid rgba(148, 163, 184, 0.22); border-radius: 12px; padding: 16px 18px; color: #f1f5f9;
+  }
+  .ctx-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; margin-top: 10px; }
+  .ctx-col { padding: 11px 13px; border-radius: 10px; font-size: 12px; border: 1px solid rgba(148, 163, 184, 0.16); background: rgba(15, 23, 42, 0.65); }
+  .ctx-col.ok { border-color: rgba(52, 211, 153, 0.30); }
+  .ctx-col.excl { border-color: rgba(248, 113, 113, 0.35); background: rgba(69, 10, 10, 0.22); color: #fecaca; }
+  code { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 11.5px; background: rgba(30, 41, 59, 0.78); padding: 1px 6px; border-radius: 5px; color: #c4b5fd; }
   label { color: #e2e8f0; }
+  @media (max-width: 900px) {
+    .controls-grid { grid-template-columns: 1fr; }
+    .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .hero { padding: 22px 20px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .reveal { opacity: 1 !important; transform: none !important; transition: none !important; }
+    *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    button:hover, .anchor-pill:hover { transform: none !important; }
+    * { scroll-behavior: auto !important; }
+  }
 </style>
 </head>
 <body>
 <nav>
-  <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-    <a href="/" style="display:flex;align-items:center;gap:10px;text-decoration:none;">
-      <img src="/assets/v2/archipelago_header_logo.svg" alt="Archipelago" style="height:28px;width:auto;" />
-      <span style="width:1px;height:18px;background:rgba(148,163,184,0.35);"></span>
+  <div class="nav-left">
+    <a href="/v2" class="nav-brand-link">
+      <img src="/assets/v2/archipelago_header_logo.svg" alt="Archipelago" style="height:26px;width:auto;" />
+      <span class="nav-sep"></span>
       <span class="brand">F2 Syllabus Audit</span>
     </a>
     <span id="healthPill" class="pill">Loading runtime…</span>
   </div>
   <div class="nav-links">
-    <a href="/chat">Chat &amp; Snapshots</a>
-    <a href="/graph?mode=f2">Graph Explorer</a>
     <a href="/v2" class="active">Syllabus Audit /v2</a>
     <a href="https://github.com/prataykarali/Archipelago-F2-/blob/main/sigir2027_v2/main.pdf" target="_blank" rel="noopener">Paper PDF ↗</a>
     <a href="https://github.com/prataykarali/Archipelago-F2-/releases/tag/v4.0-sigir2027" target="_blank" rel="noopener">Demo Video ↗</a>
     <a href="https://github.com/prataykarali/Archipelago-F2-" target="_blank" rel="noopener">GitHub ↗</a>
   </div>
 </nav>
-<main>
+<main class="shell">
+  <header class="hero">
+    <div class="hero-eyebrow"><span class="hero-dot"></span> SIGIR 2027 Demonstration Workbench · Zero LLM Tokens · CPU-Only</div>
+    <h1>Audit syllabus graphs before they enter GraphRAG.</h1>
+    <p>Paste any course syllabus or weekly outline, inspect verbatim source quotes with honest review states, reversibly quarantine or promote edges in one click, and inspect the live Proposed Study Order diff and retrieval context — without mutating the read-only reference snapshot or generating LLM answers.</p>
+    <div class="hero-meta">
+      <a class="anchor-pill" href="#step1Panel">1 · Audit &amp; Triage</a>
+      <a class="anchor-pill" href="#step1bPanel">1b · Study-Order Diff &amp; Export</a>
+      <a class="anchor-pill" href="#step2Panel">2 · Retrieval Pre-Flight</a>
+      <a class="anchor-pill" href="#curated-v2">3 · Curated Reference (13)</a>
+    </div>
+  </header>
+
   <div class="disclosure">
-    <strong>Transparent Review Semantics (CPU-Only, 0 LLM Tokens):</strong>
-    Dual-channel extraction separates <code>EXPLICIT_PROSE</code> and <code>SYLLABUS_SEQUENCE</code> links across 35 <code>INDEXED_REF</code> and <code>OPEN_DISCOVERED</code> concepts.
-    Single-source automated edges enter <strong>NEEDS_CURATOR_CHECK</strong> (never <code>VERIFIED</code>); exact curated corroborations enter <strong>SCREENED_ACTIVE</strong>; curated or syllabus-order reversals enter <strong>CONTESTED_ACTIVE</strong>; human reinstatements emit <strong>CURATOR_REINSTATED</strong>.
+    <span><strong>Honest Review Semantics (0 LLM Tokens, No Answer Generation):</strong> Separates <code>EXPLICIT_PROSE</code> (<code>prerequisite_of</code>) from <code>SYLLABUS_SEQUENCE</code> (<code>precedes_in_syllabus</code>) across 35 <code>INDEXED_REF</code> + <code>OPEN_DISCOVERED</code> concepts.</span>
+    <span>Single-source edges enter <strong>NEEDS_CURATOR_CHECK</strong> · curated matches <strong>SCREENED_ACTIVE</strong> · reversals <strong>CONTESTED_ACTIVE</strong> · blocked anomalies <strong>REVERSIBLY_QUARANTINED</strong> · overrides <strong>CURATOR_REINSTATED</strong>.</span>
   </div>
 
-  <section class="panel" id="step1Panel">
-    <h2>1. Bring Your Own Syllabus (Outline + Prose Extraction &amp; 3-Mode Screening Trade-Off)</h2>
-    <p class="sub">Uses frozen cross-platform artifact <code>v2_endpoint_guard_artifact.json</code> (τ<sub>ep_cos</sub> = 0.353781, 34 × 192-D). Non-injected preservation and injected blocking are reported separately (13/13 live preset injections blocked and 26/27 non-injected edges preserved in Domain-Aware Hybrid; 0 LLM tokens).</p>
-    <div class="row">
-      <select id="presetSelect" onchange="loadPreset()">
-        <option value="transformers_nlp">CS 224N / IR-ML: Transformers, Sequence Modeling &amp; Neural Retrieval</option>
-        <option value="database_internals">CS 186 / 15-445: Database Storage Engines, Indexing &amp; Transactions</option>
-        <option value="distributed_consensus">CS 6.824: Distributed Systems, Fault Tolerance &amp; Consensus Protocols</option>
-        <option value="db_6week_outline">Plain 6-Week Database Outline (Hybrid Schedule + Open Concepts)</option>
-      </select>
-      <select id="extractSelect">
-        <option value="hybrid_outline_and_prose">Hybrid Outline + Prose (Open Discovery)</option>
-        <option value="prose_only">Prose-Only Ablation (35-Concept Indexed)</option>
-      </select>
-      <select id="guardSelect">
-        <option value="domain_aware_hybrid">Domain-Aware Hybrid (Cross-Domain Quarantine + Same-Domain Soft Warn)</option>
-        <option value="hybrid_cpu">Strict Global Cosine (τ=0.354 Hard Quarantine)</option>
-        <option value="structural_only">Structural-Only (Cycle + Burst + Taint Ablation)</option>
-      </select>
-      <label style="font-size:13px;display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:600;">
+  <section class="panel reveal" id="step1Panel">
+    <div class="section-head">
+      <div>
+        <div class="step-kicker">Step 01 · Dual-Channel Extraction &amp; Triage</div>
+        <h2>Bring Your Own Syllabus</h2>
+        <p class="sub">Frozen guard artifact <code>v2_endpoint_guard_artifact.json</code> (τ<sub>ep_cos</sub> = 0.353781, 34 × 192-D). Non-injected preservation and injected blocking are reported separately (13/13 live preset injections blocked, 26/27 non-injected preserved in Domain-Aware Hybrid; 0 LLM tokens).</p>
+      </div>
+    </div>
+    <div class="controls-grid">
+      <div class="field">
+        <label for="presetSelect" class="field-label">Syllabus Preset</label>
+        <select id="presetSelect" onchange="loadPreset()">
+          <option value="transformers_nlp">CS 224N / IR-ML: Transformers, Sequence Modeling &amp; Neural Retrieval</option>
+          <option value="database_internals">CS 186 / 15-445: Database Storage Engines, Indexing &amp; Transactions</option>
+          <option value="distributed_consensus">CS 6.824: Distributed Systems, Fault Tolerance &amp; Consensus Protocols</option>
+          <option value="db_6week_outline">Plain 6-Week Database Outline (Hybrid Schedule + Open Concepts)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="extractSelect" class="field-label">Extraction Channel</label>
+        <select id="extractSelect">
+          <option value="hybrid_outline_and_prose">Hybrid Outline + Prose (Open Discovery)</option>
+          <option value="prose_only">Prose-Only Ablation (35-Concept Indexed)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="guardSelect" class="field-label">Screening Guard Mode</label>
+        <select id="guardSelect">
+          <option value="domain_aware_hybrid">Domain-Aware Hybrid (Cross-Domain Quarantine + Soft Warn)</option>
+          <option value="hybrid_cpu">Strict Global Cosine (τ=0.354 Hard Quarantine)</option>
+          <option value="structural_only">Structural-Only (Cycle + Burst + Taint Ablation)</option>
+        </select>
+      </div>
+    </div>
+    <div class="action-bar">
+      <label class="toggle-pill">
         <input id="injectChk" type="checkbox" /> Inject Live Poison / Cycle Attack
       </label>
       <button onclick="analyze()">Analyze Syllabus (0 LLM Tokens)</button>
@@ -1774,44 +2004,58 @@ V2_PAGE_HTML = """<!DOCTYPE html>
     <div id="syllabusOut"></div>
   </section>
 
-  <section class="panel" id="step1bPanel">
-    <h2>1b. Proposed Study Order Diff &amp; Audited Graph Export (Topological Sort, 0 LLM Tokens)</h2>
-    <p class="sub">Deterministic Kahn topological sort over active oriented dependency edges reaching the selected target concept. Compare any revision against the previous revision or the unscreened graph, and export the audited graph JSON.</p>
+  <section class="panel reveal" id="step1bPanel">
+    <div class="section-head">
+      <div>
+        <div class="step-kicker">Step 01b · Deterministic Kahn Topological Sort</div>
+        <h2>Proposed Study Order Diff &amp; Audited Graph Export</h2>
+        <p class="sub">Proposed study order derived by deterministic topological sort over active oriented edges reaching the target topic (not a verified learning path). Compare any revision against the previous revision or unscreened graph, and export the audited graph JSON (<code>schema v1</code>).</p>
+      </div>
+      <button id="exportGraphBtn" class="sec" onclick="exportAuditedGraph()">Export Audited Graph JSON (schema v1)</button>
+    </div>
     <div class="row">
-      <label for="studyTargetSelect" style="font-size:13px;font-weight:700;">Target Topic:</label>
+      <label for="studyTargetSelect" class="field-label" style="margin:0;">Target Topic</label>
       <select id="studyTargetSelect" onchange="refreshStudyOrder(false)"></select>
-      <label for="studyCompareSelect" style="font-size:13px;font-weight:700;">Compare Against:</label>
+      <label for="studyCompareSelect" class="field-label" style="margin:0;margin-left:6px;">Compare Against</label>
       <select id="studyCompareSelect" onchange="renderStudyOrder()">
         <option value="previous_rev">Previous Revision (Quarantine/Reinstate Diff)</option>
         <option value="unscreened">Unscreened Graph (Before F2 Guard)</option>
       </select>
-      <button id="exportGraphBtn" class="sec" onclick="exportAuditedGraph()">Export Audited Graph JSON</button>
     </div>
     <div id="studyOrderOut" class="sub">Run Step 1 to compute a deterministic Proposed Study Order (0 LLM tokens).</div>
+    <div id="exportJsonPreview"></div>
   </section>
 
-  <section class="panel" id="step2Panel">
-    <h2>2. Session-Coupled GraphRAG Context &amp; Sufficiency Pre-Flight (CPU, 0 LLM Tokens)</h2>
-    <p class="sub">Tests <code>POST /api/v2/query</code> with 0 LLM tokens: distinguishes <strong>CORPUS_GAP</strong> (OOD), <strong>INSUFFICIENT_SUPPORT</strong> (Hard-NEI), and <strong>ANSWERABLE</strong>, binding active non-quarantined session edges from Step 1.</p>
+  <section class="panel reveal" id="step2Panel">
+    <div class="section-head">
+      <div>
+        <div class="step-kicker">Step 02 · Upstream Sufficiency Pre-Flight</div>
+        <h2>Session-Coupled GraphRAG Context &amp; Sufficiency Gate</h2>
+        <p class="sub">Tests <code>POST /api/v2/query</code> with 0 LLM tokens: distinguishes <strong>SUPPORTED</strong>, <strong>INSUFFICIENT_ABSTAIN</strong>, and <strong>CORPUS_GAP</strong>, binding active non-quarantined session edges from Step 1.</p>
+      </div>
+    </div>
     <div class="row">
       <input id="queryInput" type="text" style="flex:1;min-width:260px;" value="How does B-Tree Indexing organize storage pages?" />
       <button onclick="runV2Query()">Check Sufficiency &amp; Active Graph Context</button>
     </div>
     <div class="row">
       <button class="chip" onclick="setQ('How does B-Tree Indexing organize storage pages?')">Session: B-Tree Storage</button>
-      <button class="chip" onclick="setQ('What are the prerequisites for Transformer Architecture?')">Answerable: Transformer</button>
-      <button class="chip" onclick="setQ('CRISPR Cas9 prime editing protocols in hepatocytes')">OOD: CRISPR</button>
-      <button class="chip" onclick="setQ('Does the FDA approve B-Tree Indexing for clinical hospital drug trials?')">Hard-NEI: FDA B-Tree</button>
+      <button class="chip" onclick="setQ('What are the prerequisites for Transformer Architecture?')">Supported: Transformer</button>
+      <button class="chip" onclick="setQ('CRISPR Cas9 prime editing protocols')">OOD: CRISPR</button>
+      <button class="chip" onclick="setQ('Does the FDA approve B-Tree Indexing for clinical hospital drug trials?')">Insufficient: FDA B-Tree</button>
     </div>
-    <div id="queryOut" class="sub">Tests upstream retrieval sufficiency routing and shows which active (non-quarantined) syllabus edges from Step 1 enter the GraphRAG retrieval context.</div>
+    <div id="queryOut" class="sub">Tests upstream retrieval sufficiency routing (<code>SUPPORTED</code> / <code>INSUFFICIENT_ABSTAIN</code> / <code>CORPUS_GAP</code>) and displays which active syllabus edges from Step 1 enter the GraphRAG retrieval context.</div>
   </section>
 
-  <section id="curated-v2" class="panel">
-    <div class="row" style="justify-content:space-between;margin-bottom:4px;">
-      <h2 style="margin:0;">3. Curated Snapshot v2 (13 Strictly Quote-Valid Edges)</h2>
+  <section id="curated-v2" class="panel reveal">
+    <div class="section-head" style="margin-bottom:6px;">
+      <div>
+        <div class="step-kicker">Step 03 · Read-Only Reference Snapshot</div>
+        <h2>Curated Snapshot v2 (13 Strictly Quote-Valid Edges)</h2>
+        <p class="sub">Loaded from <code>curated_snapshot_manifest_v2.json</code> (23 total edges → <strong>13 active / 10 quarantined</strong>; reinstates <strong>B-Tree Indexing ↔ LSM-Tree Storage</strong>). Provenance: <em>Human-Reviewed AI-Assisted Dual Audit</em> (κ = 0.9125).</p>
+      </div>
       <span class="badge CURATOR_AUDITED">CURATOR AUDITED</span>
     </div>
-    <p class="sub">Loaded from <code>curated_snapshot_manifest_v2.json</code> (23 total edges → <strong>13 active / 10 quarantined</strong>; reinstates <strong>B-Tree Indexing ↔ LSM-Tree Storage</strong>). Provenance: <em>Human-Reviewed AI-Assisted Dual Audit</em> (κ = 0.9125).</p>
     <div id="curatedGrid" class="grid2"></div>
   </section>
 </main>
@@ -1834,29 +2078,39 @@ const PRESET_DEFAULT_TARGETS = {
   distributed_consensus: "Distributed Consensus"
 };
 function esc(s) {
-  return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  return String(s == null ? '' : s)
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;')
+    .replace(/'/g,'&#39;');
 }
 async function init() {
-  const [h, ps, cur] = await Promise.all([
-    fetch('/api/v2/health?v=sigir2027_v8').then(r => r.json()),
-    fetch('/api/v2/syllabus/presets?v=sigir2027_v8').then(r => r.json()),
-    fetch('/api/v2/curated?v=sigir2027_v8').then(r => r.json()),
-  ]);
-  document.getElementById('healthPill').textContent = `CPU · ${h.version} · τ=${Number(h.tau_endpoint_cosine_p10).toFixed(4)} · Guard ${(h.guard_artifact_sha256||'').slice(0,8)}`;
-  PRESETS = ps;
-  const sel = document.getElementById('presetSelect');
-  sel.innerHTML = ps.map(p => `<option value="${esc(p.preset_id)}">${esc(p.title)}</option>`).join('');
-  loadPreset();
-  document.getElementById('curatedGrid').innerHTML = (cur.kept_active_edges || []).map(e => `
-    <div class="cur-card">
-      <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:4px;">
-        <strong>${esc(e.head)}</strong>
-        <span class="badge CURATOR_AUDITED">${e.automated_v2_state === 'REVERSIBLY_QUARANTINED' ? 'REINSTATED' : 'CURATOR AUDITED'}</span>
+  try {
+    const [h, ps, cur] = await Promise.all([
+      fetch('/api/v2/health?v=sigir2027_v9').then(r => { if (!r.ok) throw new Error('health ' + r.status); return r.json(); }),
+      fetch('/api/v2/syllabus/presets?v=sigir2027_v9').then(r => { if (!r.ok) throw new Error('presets ' + r.status); return r.json(); }),
+      fetch('/api/v2/curated?v=sigir2027_v9').then(r => { if (!r.ok) throw new Error('curated ' + r.status); return r.json(); }),
+    ]);
+    document.getElementById('healthPill').textContent = `CPU · ${h.version} · τ=${Number(h.tau_endpoint_cosine_p10).toFixed(4)} · Guard ${(h.guard_artifact_sha256||'').slice(0,8)}`;
+    PRESETS = ps;
+    const sel = document.getElementById('presetSelect');
+    sel.innerHTML = ps.map(p => `<option value="${esc(p.preset_id)}">${esc(p.title)}</option>`).join('');
+    loadPreset();
+    document.getElementById('curatedGrid').innerHTML = (cur.kept_active_edges || []).map(e => `
+      <div class="cur-card">
+        <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:4px;">
+          <strong>${esc(e.head)}</strong>
+          <span class="badge CURATOR_AUDITED">${e.automated_v2_state === 'REVERSIBLY_QUARANTINED' ? 'REINSTATED' : 'CURATOR AUDITED'}</span>
+        </div>
+        <div style="font-size:12px;color:#93c5fd;margin-bottom:4px;">—[${esc(e.relation_type)}]→ <strong>${esc(e.tail)}</strong></div>
+        <div style="font-size:12px;color:#cbd5e1;">${esc(e.final_rationale)}</div>
       </div>
-      <div style="font-size:12px;color:#93c5fd;margin-bottom:4px;">—[${esc(e.relation_type)}]→ <strong>${esc(e.tail)}</strong></div>
-      <div style="font-size:12px;color:#cbd5e1;">${esc(e.final_rationale)}</div>
-    </div>
-  `).join('');
+    `).join('');
+  } catch (err) {
+    document.getElementById('healthPill').textContent = 'Runtime check failed — refresh page';
+    console.error('v2 init error:', err);
+  }
 }
 function loadPreset() {
   const pid = document.getElementById('presetSelect').value;
@@ -1881,21 +2135,27 @@ function populateTargets(d, keepCurrent) {
 async function analyze() {
   PREV_STUDY_ORDER = null;
   document.getElementById('studyCompareSelect').value = 'unscreened';
-  const res = await fetch('/api/v2/syllabus/analyze', {
-    method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({
-      preset_id: document.getElementById('presetSelect').value,
-      syllabus_text: document.getElementById('syllabusText').value,
-      extraction_mode: document.getElementById('extractSelect').value,
-      guard_mode: document.getElementById('guardSelect').value,
-      include_adversarial_injection: document.getElementById('injectChk').checked,
-    })
-  });
-  const d = await res.json();
-  renderSess(d);
-  populateTargets(d, false);
-  await refreshStudyOrder(false);
-  if (LAST_QUERY_RUN) await runV2Query();
+  const out = document.getElementById('syllabusOut');
+  try {
+    const res = await fetch('/api/v2/syllabus/analyze', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        preset_id: document.getElementById('presetSelect').value,
+        syllabus_text: document.getElementById('syllabusText').value,
+        extraction_mode: document.getElementById('extractSelect').value,
+        guard_mode: document.getElementById('guardSelect').value,
+        include_adversarial_injection: document.getElementById('injectChk').checked,
+      })
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || ('HTTP ' + res.status));
+    renderSess(d);
+    populateTargets(d, false);
+    await refreshStudyOrder(false);
+    if (LAST_QUERY_RUN) await runV2Query();
+  } catch (err) {
+    out.innerHTML = `<div class="cycle-banner">Analysis failed: ${esc(err.message || err)}. Please retry.</div>`;
+  }
 }
 async function toggleEdge(rid, action) {
   if (!CURRENT) return;
@@ -2067,6 +2327,15 @@ async function exportAuditedGraph() {
     });
     data = await r2.json();
   }
+  const previewBox = document.getElementById('exportJsonPreview');
+  if (previewBox) {
+    const activeEdges = Array.isArray(data.active_edges) ? data.active_edges.length : 0;
+    const contestedEdges = Array.isArray(data.contested_edges) ? data.contested_edges.length : 0;
+    const quarEdges = Array.isArray(data.quarantined_edges) ? data.quarantined_edges.length : 0;
+    const jsonStr = JSON.stringify(data, null, 2);
+    const snippet = jsonStr.length > 2600 ? jsonStr.slice(0, 2600) + '\n  … (full payload downloaded)' : jsonStr;
+    previewBox.innerHTML = `<div class="export-preview"><div class="export-preview-head"><span>Exported: archipelago_f2_audited_graph_rev${esc(data.session_rev)}.json · ${esc(data.schema_version || 'archipelago-f2-audited-graph-v1')}</span><span>${activeEdges} active · ${contestedEdges} contested · ${quarEdges} quarantined · canonical_db_mutated=${esc(data.canonical_db_mutated)} · llm_tokens=${esc(data.llm_tokens)}</span></div><pre>${esc(snippet)}</pre></div>`;
+  }
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -2096,9 +2365,9 @@ function renderSess(d) {
     const promotedBadge = e.promoted_by_curator ? `<span class="badge CURATOR_REINSTATED">CURATOR_PROMOTED</span>` : '';
     let promoteBtn = '';
     if (e.relation_type === 'precedes_in_syllabus' && !isQ) {
-      promoteBtn = `<button class="sec" style="padding:5px 10px;font-size:12px;white-space:nowrap;" onclick="toggleEdge('${esc(e.relationship_id)}','PROMOTE_TO_PREREQ')">Promote → Prerequisite</button>`;
+      promoteBtn = `<button class="promote-btn" style="padding:5px 10px;font-size:12px;white-space:nowrap;" onclick="toggleEdge('${esc(e.relationship_id)}','PROMOTE_TO_PREREQ')">Promote → Prerequisite</button>`;
     } else if (e.promoted_by_curator) {
-      promoteBtn = `<button class="sec" style="padding:5px 10px;font-size:12px;white-space:nowrap;" onclick="toggleEdge('${esc(e.relationship_id)}','DEMOTE_TO_SEQUENCE')">Demote → Sequence</button>`;
+      promoteBtn = `<button class="promote-btn" style="padding:5px 10px;font-size:12px;white-space:nowrap;" onclick="toggleEdge('${esc(e.relationship_id)}','DEMOTE_TO_SEQUENCE')">Demote → Sequence</button>`;
     }
     const conflictHtml = e.curated_conflict_detail ? `<div class="conflict">⚠ Conflict: ${esc(e.curated_conflict_detail)}</div>` : '';
     const cyc = (e.cycle_resolution && e.cycle_resolution !== 'NONE') ? ` · cycle=${esc(e.cycle_resolution)}` : '';
@@ -2106,7 +2375,7 @@ function renderSess(d) {
     return `<div class="edge-card">
       <div style="flex:1;min-width:0;">
         <div><span class="badge ${esc(e.qualification_state)}">${esc(e.qualification_state)}</span><span class="badge ${chanCls}">${esc(e.evidence_channel)}</span>${promotedBadge}${openBadge} <strong>${esc(e.head)}</strong> — <em>${esc(e.relation_type)}</em> → <strong>${esc(e.tail)}</strong>
-        <span style="font-size:11.5px;color:#94a3b8;font-family:'Liberation Mono',monospace;"> [${esc(e.edge_origin)}] (ep_cos=${cosStr} · trigger=${esc(e.trigger_reason)}${cyc})</span></div>
+        <span style="font-size:11.5px;color:#94a3b8;font-family:'JetBrains Mono',monospace;"> [${esc(e.edge_origin)}] (ep_cos=${cosStr} · trigger=${esc(e.trigger_reason)}${cyc})</span></div>
         ${conflictHtml}
         <div class="quote">"${esc(e.quote_span || '')}"</div>
       </div>
@@ -2141,18 +2410,17 @@ async function runV2Query() {
   const sgc = d.session_graph_context;
   let ctxHtml = '';
   if (sgc && sgc.attached) {
-    ctxHtml = `<div class="tradeoff-bar" style="margin-top:8px;"><strong>${esc(sgc.summary)}</strong>` +
-      (sgc.active_neighbor_concepts && sgc.active_neighbor_concepts.length ? `<br/>Active 1-hop syllabus neighbors: ${esc(sgc.active_neighbor_concepts.join(', '))}` : '') + `</div>`;
-    if (sgc.active_edges_used && sgc.active_edges_used.length) {
-      ctxHtml += `<div style="font-size:12.5px;color:#cbd5e1;margin-top:4px;"><strong>Included active session edges:</strong> ` +
-        sgc.active_edges_used.map(e => `${esc(e.head)} --${esc(e.relation_type)}--> ${esc(e.tail)} [${esc(e.qualification_state)}]`).join(' ; ') + `</div>`;
-    }
-    if (sgc.excluded_quarantined_edges && sgc.excluded_quarantined_edges.length) {
-      ctxHtml += `<div style="font-size:12.5px;color:#fca5a5;margin-top:4px;"><strong>Excluded quarantined session edges:</strong> ` +
-        sgc.excluded_quarantined_edges.map(e => `${esc(e.head)} --${esc(e.relation_type)}--> ${esc(e.tail)} [REVERSIBLY_QUARANTINED]`).join(' ; ') + `</div>`;
-    }
+    ctxHtml = `<div class="tradeoff-bar" style="margin-top:10px;"><strong>${esc(sgc.summary)}</strong>` +
+      (sgc.active_neighbor_concepts && sgc.active_neighbor_concepts.length ? `<br/>Active 1-hop syllabus neighbors: <strong>${esc(sgc.active_neighbor_concepts.join(', '))}</strong>` : '') + `</div>`;
+    const activeHtml = (sgc.active_edges_used && sgc.active_edges_used.length)
+      ? `<div class="ctx-col ok"><strong>Included Active Session Edges (${sgc.active_edges_used.length})</strong><br/>` + sgc.active_edges_used.map(e => `${esc(e.head)} —<em>${esc(e.relation_type)}</em>→ ${esc(e.tail)} <code>${esc(e.qualification_state)}</code>`).join('<br/>') + `</div>`
+      : `<div class="ctx-col"><strong>Included Active Session Edges (0)</strong><br/>No active edges matched this query.</div>`;
+    const exclHtml = (sgc.excluded_quarantined_edges && sgc.excluded_quarantined_edges.length)
+      ? `<div class="ctx-col excl"><strong>Excluded Quarantined Edges (${sgc.excluded_quarantined_edges.length})</strong><br/>` + sgc.excluded_quarantined_edges.map(e => `${esc(e.head)} —<em>${esc(e.relation_type)}</em>→ ${esc(e.tail)} <code>REVERSIBLY_QUARANTINED</code>`).join('<br/>') + `</div>`
+      : `<div class="ctx-col"><strong>Excluded Quarantined Edges (0)</strong><br/>No quarantined edges matched this query.</div>`;
+    ctxHtml += `<div class="ctx-grid">${activeHtml}${exclHtml}</div>`;
   } else {
-    ctxHtml = `<div style="font-size:12.5px;color:#94a3b8;margin-top:6px;">${esc((sgc && sgc.note) || 'No active syllabus session attached.')}</div>`;
+    ctxHtml = `<div style="font-size:12.5px;color:#94a3b8;margin-top:8px;">${esc((sgc && sgc.note) || 'No active syllabus session attached.')}</div>`;
   }
   document.getElementById('queryOut').innerHTML = `
     <div class="query-card">
@@ -2163,6 +2431,17 @@ async function runV2Query() {
       <div style="font-size:13px;color:#e2e8f0;">${esc(d.reason)}</div>
       ${ctxHtml}
     </div>`;
+}
+// Subtle scroll-reveal respecting prefers-reduced-motion
+const _prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const _revealEls = document.querySelectorAll('.reveal');
+if (_prefersReduced || !('IntersectionObserver' in window)) {
+  _revealEls.forEach(el => el.classList.add('is-in'));
+} else {
+  const _io = new IntersectionObserver((entries) => {
+    entries.forEach(en => { if (en.isIntersecting) { en.target.classList.add('is-in'); _io.unobserve(en.target); } });
+  }, { threshold: 0.05 });
+  _revealEls.forEach(el => _io.observe(el));
 }
 init();
 </script>
