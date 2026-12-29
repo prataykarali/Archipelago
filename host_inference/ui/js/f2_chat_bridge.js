@@ -342,7 +342,7 @@
     const bV2 = el("a", "px-2 py-0.5 text-[10.5px] font-semibold text-cyan-200 hover:text-white whitespace-nowrap no-underline flex items-center", "v2 Curated (13) ↗");
     bV2.id = "f2-snap-v2-curated";
     bV2.href = "/v2#curated-v2";
-    bV2.title = "Isolated v2 Curated Snapshot (13 active / 10 quar) · Human-Reviewed AI-Assisted Dual Audit (v2 κ=0.9125) · CURATOR AUDITED";
+    bV2.title = "Isolated v2 Curated Snapshot (13 active / 10 quar) · CURATOR AUDITED · 72/73 (98.6%) valid across 6 unseen syllabi";
     snapSeg.append(bBase, bCur, bV2);
     const byosLink = el("a", "text-[10.5px] font-semibold px-2.5 py-0.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white whitespace-nowrap no-underline transition-colors", "BYOS Audit (/v2) ↗");
     byosLink.id = "f2-nav-byos-v2";

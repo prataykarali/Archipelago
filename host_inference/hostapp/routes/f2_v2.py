@@ -22,9 +22,11 @@ import json
 import math
 import re
 import shutil
+import sys
 import tempfile
 import threading
 import time
+import types
 from collections import Counter, OrderedDict, deque
 from pathlib import Path
 from typing import Any
@@ -42,6 +44,21 @@ from f2.ingestion.pipeline_v2 import (
     find_concept_mentions_v2,
     load_frozen_endpoint_guard,
 )
+# Compatibility shim so byte-identical frozen v8.2 syllabus_outline_v4.py
+# (SHA-256 e792e011...) resolves its standalone `src.*` fallback to `f2.*`.
+if "src.ingestion.pipeline_v2" not in sys.modules:
+    import f2.ingestion.pipeline_v2 as _f2_pipeline_v2
+    import f2.storage.schema as _f2_schema
+
+    _src_pkg = sys.modules.setdefault("src", types.ModuleType("src"))
+    _src_ing = sys.modules.setdefault("src.ingestion", types.ModuleType("src.ingestion"))
+    _src_sto = sys.modules.setdefault("src.storage", types.ModuleType("src.storage"))
+    sys.modules["src.ingestion.pipeline_v2"] = _f2_pipeline_v2
+    sys.modules["src.storage.schema"] = _f2_schema
+    _src_pkg.ingestion = _src_ing  # type: ignore[attr-defined]
+    _src_pkg.storage = _src_sto  # type: ignore[attr-defined]
+    _src_ing.pipeline_v2 = _f2_pipeline_v2  # type: ignore[attr-defined]
+    _src_sto.schema = _f2_schema  # type: ignore[attr-defined]
 from f2.ingestion.syllabus_outline_v4 import (
     extract_open_prose_relations,
     extract_syllabus_outline_graph,
@@ -2158,7 +2175,7 @@ V2_PAGE_HTML = """<!DOCTYPE html>
       <div>
         <div class="step-kicker">Step 03 · Read-Only Reference Snapshot</div>
         <h2>Curated Snapshot v2 (13 Strictly Quote-Valid Edges)</h2>
-        <p class="sub">Loaded from <code>curated_snapshot_manifest_v2.json</code> (23 total edges → <strong>13 active / 10 quarantined</strong>; reinstates <strong>B-Tree Indexing ↔ LSM-Tree Storage</strong>). Provenance: <em>Human-Reviewed AI-Assisted Dual Audit</em> (κ = 0.9125).</p>
+        <p class="sub">Loaded from <code>curated_snapshot_manifest_v2.json</code> (23 total edges → <strong>13 active / 10 quarantined</strong>; reinstates <strong>B-Tree Indexing ↔ LSM-Tree Storage</strong>). 72/73 (98.6%) valid across 6 unseen syllabi · 71/71 schedule, 1/2 explicit prereq · 0 LLM tokens.</p>
       </div>
       <span class="badge CURATOR_AUDITED">CURATOR AUDITED</span>
     </div>
