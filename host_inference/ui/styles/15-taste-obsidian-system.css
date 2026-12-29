@@ -438,6 +438,20 @@ body > .absolute.rounded-full {
 }
 
 /* Final Obsidian Contrast & Focus-Visible Polish */
+#f2-dock .f2-pill.is-active,
+#f2-dock .f2-seg button.is-active,
+.f2-pill.is-active,
+.f2-seg button.is-active {
+  background: #f4f4f5 !important;
+  color: #09090b !important;
+  border-color: #f4f4f5 !important;
+}
+#chat-main canvas,
+#bg-canvas,
+.particle-canvas,
+#chromatic-waves-canvas {
+  opacity: 0.14 !important;
+}
 #chat-messages,
 #chat-messages .assistant-bubble,
 #chat-messages .user-bubble,
