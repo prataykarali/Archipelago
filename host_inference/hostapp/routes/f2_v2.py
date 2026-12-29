@@ -2103,7 +2103,7 @@ V2_PAGE_HTML = """<!DOCTYPE html>
 <nav>
   <div class="nav-left">
     <a href="/v2" class="nav-brand-link">
-      <img src="/assets/v2/archipelago_header_logo.svg" alt="Archipelago" style="height:24px;width:auto;" />
+      <img src="/assets/v2/archipelago_header_logo_light.svg" alt="Archipelago" style="height:24px;width:auto;" />
       <span class="nav-sep"></span>
       <span class="brand">F2 Syllabus Audit</span>
     </a>

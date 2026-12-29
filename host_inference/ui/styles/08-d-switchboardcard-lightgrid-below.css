@@ -282,35 +282,42 @@
     }
     .chat-bubble, .user-bubble,
     .chat-bubble *, .user-bubble * {
-        font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+        font-family: 'Warfield', sans-serif !important;
     }
 
-    /* Daylight Studio override: neutralizes legacy light-on-dark chat text */
     .chat-bubble,
+    .user-bubble,
     #chat-messages .prose,
+    #chat-messages p,
+    #chat-messages li,
+    #chat-messages span:not([class*="fa-"]),
+    #chat-messages div:not([class*="fa-"]),
     .ai-response-text,
     .chat-message-text,
     .chat-msg-content,
     .message-content,
     .response-text {
-        font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
-        font-weight: 400;
-        font-size: 0.96rem;
-        line-height: 1.6;
-        color: #0F172A;
-        -webkit-text-stroke: 0;
-        text-shadow: none;
+        font-family: 'Warfield', sans-serif !important;
+        font-weight: 400 !important;
+        font-size: 1.05rem !important;
+        letter-spacing: 0.01em !important;
+        line-height: 1.65 !important;
+        color: #f0eeff !important;
+        -webkit-text-stroke: 0 !important;
+        text-shadow: none !important;
+        word-spacing: 0.02em !important;
+        font-feature-settings: normal !important;
+        font-variant-numeric: normal !important;
     }
 
-    .user-bubble {
-        color: #FFFFFF;
-    }
-
-    /* Bold chat content */
+    /* Bold chat content (e.g. **concept** markers) */
     #chat-messages strong,
     #chat-messages b,
     .chat-bubble strong,
     .chat-bubble b {
-        font-weight: 700;
-        -webkit-text-stroke: 0;
+        font-family: 'Warfield', sans-serif !important;
+        font-weight: 700 !important;
+        letter-spacing: 0.07em !important;
+        color: #e8e0ff !important;
+        -webkit-text-stroke: 0.35px rgba(220, 210, 255, 0.8) !important;
     }

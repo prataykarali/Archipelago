@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="h-full bg-[#F6F8FC]">
+<html lang="en" class="h-full bg-[#0F172A]">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -13,43 +13,33 @@
   <script type="module" src="/auth_bridge.js"></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; }
-    html, body { overflow-x: hidden; max-width: 100%; background: #F6F8FC; color: #0F172A; }
-    body {
-      font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-      background:
-        radial-gradient(ellipse 68% 46% at 92% 4%, rgba(37,99,235,0.08), transparent 70%),
-        radial-gradient(ellipse 56% 44% at 6% 90%, rgba(13,148,136,0.07), transparent 72%),
-        #F6F8FC;
-      font-variant-numeric: tabular-nums;
-      -webkit-font-smoothing: antialiased;
-    }
+    html, body { overflow-x: hidden; max-width: 100%; background: #09090b; color: #f4f4f5; }
+    body { font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
     h1, h2, .atlas-brand { font-family: "Outfit", sans-serif; letter-spacing: -0.02em; }
     .font-mono { font-family: "JetBrains Mono", ui-monospace, monospace !important; }
-    #graph { position: relative; min-height: 640px; height: calc(100vh - 58px); background: radial-gradient(circle at 46% 48%, #FFFFFF 0%, #F4F7FC 62%, #ECF1F9 100%); outline: none; }
-    #graph:focus-visible { box-shadow: inset 0 0 0 2px #2563EB; }
+    #graph { position: relative; min-height: 640px; height: calc(100vh - 58px); background: radial-gradient(circle at 46% 48%, #141418 0%, #0b0b0e 60%, #09090b 100%); outline: none; }
+    #graph:focus-visible { box-shadow: inset 0 0 0 2px #2dd4bf; }
     #graph canvas { filter: none; }
-    #graph::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .55; background-image: radial-gradient(rgba(15, 23, 42, 0.085) 1px, transparent 1px); background-size: 30px 30px; }
-    .graph-frame { background: #F6F8FC; box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.08); border-radius: 0; border: 0; }
-    .graph-panel { background: rgba(255, 255, 255, 0.94); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid rgba(15, 23, 42, 0.10); color: #0F172A; position: absolute; right: 20px; top: 88px; width: min(375px, 32vw); max-height: calc(100% - 108px); overflow-y: auto; overflow-x: hidden; z-index: 2; box-shadow: 0 24px 60px -22px rgba(15, 23, 42, 0.22); }
-    .graph-stage { position: relative; border-top: 1px solid rgba(15, 23, 42, 0.09); margin-top: 22px; }
+    #graph::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .16; background-image: radial-gradient(rgba(255, 255, 255, 0.35) 1px, transparent 1px); background-size: 32px 32px; }
+    .graph-frame { background: #09090b; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); border-radius: 0; border: 0; }
+    .graph-panel { background: rgba(12, 12, 15, 0.90); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); border: 1px solid rgba(255, 255, 255, 0.09); color: #f4f4f5; position: absolute; right: 20px; top: 88px; width: min(370px, 32vw); max-height: calc(100% - 108px); overflow-y: auto; overflow-x: hidden; z-index: 2; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65); }
+    .graph-stage { position: relative; border-top: 1px solid rgba(255, 255, 255, 0.08); margin-top: 22px; }
     .graph-toolbar { position: absolute; z-index: 3; left: 24px; top: 24px; width: min(600px, calc(100% - 420px)); }
-    .graph-toolbar input { background: rgba(255, 255, 255, 0.96); color: #0F172A; border: 1px solid rgba(15, 23, 42, 0.14); backdrop-filter: blur(16px); box-shadow: 0 6px 20px -10px rgba(15,23,42,0.14); }
-    .graph-toolbar input:focus { border-color: #2563EB; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14); }
-    .graph-toolbar input::placeholder { color: #64748B; }
+    .graph-toolbar input { background: rgba(14, 14, 18, 0.92); color: #f4f4f5; border: 1px solid rgba(255, 255, 255, 0.14); backdrop-filter: blur(16px); }
+    .graph-toolbar input:focus { border-color: rgba(45, 212, 191, 0.6); box-shadow: 0 0 0 2px rgba(45, 212, 191, 0.14); }
+    .graph-toolbar input::placeholder { color: #71717a; }
     main { max-width: none !important; padding: 0 !important; }
     .academic-hero {
-      min-height: 185px; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr); gap: 24px; align-items: center;
-      margin: 14px 24px 0; padding: clamp(18px, 2.4vw, 28px);
-      background: #FFFFFF;
-      border: 1px solid rgba(15, 23, 42, 0.09); border-radius: 22px;
-      box-shadow: 0 18px 46px -26px rgba(15, 23, 42, 0.16);
+      min-height: 240px; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: 24px; align-items: center;
+      margin: 20px 24px 0; padding: clamp(24px, 3.6vw, 44px);
+      background: #0c0c0f;
+      border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 18px;
       position: relative; overflow: hidden;
       perspective: 1200px;
     }
     .atlas-art-wrap {
-      border-radius: 16px; overflow: hidden; border: 1px solid rgba(15, 23, 42, 0.09);
-      aspect-ratio: 16 / 9; background: #F5F8FD;
-      box-shadow: 0 18px 40px -22px rgba(15, 23, 42, 0.18);
+      border-radius: 12px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.08);
+      aspect-ratio: 16 / 9; background: #09090b;
       transform: translate3d(0, var(--sy, 0px), 0) rotateX(var(--rx, 0deg));
       transition: transform 0.12s linear;
     }
@@ -64,7 +54,7 @@
       #graph { height: calc(100vh - 70px); min-height: 580px; }
     }
     .graph-panel [hidden] { display: none !important; }
-    .graph-panel button:focus-visible, .graph-panel a:focus-visible, .graph-panel select:focus-visible, #query:focus-visible, .graph-toolbar button:focus-visible { outline: 2px solid #2563EB; outline-offset: 2px; }
+    .graph-panel button:focus-visible, .graph-panel a:focus-visible, .graph-panel select:focus-visible, #query:focus-visible, .graph-toolbar button:focus-visible { outline: 2px solid #2dd4bf; outline-offset: 2px; }
     .touch-target { min-height: 40px; min-width: 40px; }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
@@ -72,41 +62,41 @@
     }
   </style>
 </head>
-<body class="min-h-full bg-[#F6F8FC] text-[#0F172A]">
-  <header class="sticky top-0 z-20 border-b border-slate-900/[0.08] bg-white/88 backdrop-blur-xl">
+<body class="min-h-full bg-[#09090b] text-[#f4f4f5]">
+  <header class="sticky top-0 z-20 border-b border-white/[0.08] bg-[#09090b]/88 backdrop-blur-xl">
     <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 sm:py-3.5">
-      <a href="/chat" class="atlas-brand flex items-center gap-2.5 text-[15px] font-semibold tracking-tight text-slate-900 no-underline">
-        <img src="/assets/v2/archipelago_header_logo.svg" alt="Archipelago" class="h-6 w-auto">
-        <span class="h-4 w-px bg-slate-300"></span>
-        <span class="text-slate-600 font-medium">Knowledge Graph Atlas</span>
+      <a href="/chat" class="atlas-brand flex items-center gap-2.5 text-[15px] font-semibold tracking-tight text-[#f4f4f5]">
+        <img src="/assets/v2/archipelago_header_logo.svg" alt="Archipelago" class="h-5 w-auto opacity-90">
+        <span class="h-4 w-px bg-white/15"></span>
+        <span class="text-zinc-300">Knowledge Graph Atlas</span>
       </a>
-      <nav class="flex flex-wrap gap-1.5 text-xs font-semibold text-slate-600 sm:gap-2">
-        <a href="/chat" class="rounded-full border border-transparent px-3 py-1.5 transition hover:border-slate-200 hover:bg-slate-100 hover:text-slate-900 no-underline">Chat</a>
-        <a href="/v2" class="rounded-full bg-blue-600 px-3.5 py-1.5 font-semibold text-white transition hover:bg-blue-700 no-underline shadow-sm">Syllabus Audit /v2</a>
-        <a href="/graph?mode=f2" class="rounded-full border border-teal-300 bg-teal-50 px-3 py-1.5 text-teal-800 no-underline">Atlas</a>
-        <a href="https://github.com/prataykarali/Archipelago-F2-" target="_blank" rel="noopener noreferrer" class="rounded-full border border-transparent px-3 py-1.5 transition hover:border-slate-200 hover:bg-slate-100 hover:text-slate-900 no-underline">GitHub ↗</a>
+      <nav class="flex flex-wrap gap-1.5 text-xs font-medium text-zinc-400 sm:gap-2">
+        <a href="/chat" class="rounded-full border border-transparent px-3 py-1.5 transition hover:border-white/15 hover:bg-white/5 hover:text-[#f4f4f5]">Chat</a>
+        <a href="/v2" class="rounded-full border border-white/15 bg-[#f4f4f5] px-3.5 py-1.5 font-semibold text-[#09090b] transition hover:bg-white">Syllabus Audit /v2</a>
+        <a href="/graph?mode=f2" class="rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5 text-[#f4f4f5]">Atlas</a>
+        <a href="https://github.com/prataykarali/Archipelago-F2-" target="_blank" rel="noopener noreferrer" class="rounded-full border border-transparent px-3 py-1.5 transition hover:border-white/15 hover:bg-white/5 hover:text-[#f4f4f5]">GitHub ↗</a>
       </nav>
     </div>
   </header>
   <main class="mx-auto max-w-7xl px-5 py-8">
     <section class="academic-hero" aria-labelledby="academic-hero-title">
       <div class="academic-hero-copy">
-        <p class="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-teal-50 px-3 py-1 font-mono text-[10.5px] font-semibold uppercase tracking-[.14em] text-teal-800">Archipelago F2 · Academic Atlas</p>
-        <h1 id="academic-hero-title" class="mt-3 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">A constellation of audited concepts</h1>
-        <p class="mt-3 max-w-lg text-sm leading-relaxed text-slate-600 sm:text-[15px]">Explore the canonical Archipelago F2 Open Knowledge Framework (OKF) graph, inspect verbatim source provenance, and toggle reversible quarantine.</p>
+        <p class="font-mono text-[10.5px] font-medium uppercase tracking-[.18em] text-teal-300">Archipelago F2 · Academic Atlas</p>
+        <h1 id="academic-hero-title" class="mt-3 text-3xl font-semibold tracking-tight text-[#f4f4f5] sm:text-4xl">A constellation of audited concepts</h1>
+        <p class="mt-3 max-w-lg text-sm leading-relaxed text-zinc-400 sm:text-[15px]">Explore the canonical Archipelago F2 OKF knowledge graph, inspect verbatim source provenance, and toggle reversible quarantine.</p>
       </div>
       <div class="atlas-art-wrap" id="atlasArt">
         <picture>
           <source srcset="/assets/v2/graph_atlas_hero.webp" type="image/webp" />
-          <img src="/assets/v2/graph_atlas_hero.png" alt="Sunlit brushed-brass and glass orbital knowledge constellation" fetchpriority="high" decoding="async" />
+          <img src="/assets/v2/graph_atlas_hero.png" alt="Obsidian titanium orbital knowledge constellation" fetchpriority="high" decoding="async" />
         </picture>
       </div>
     </section>
     <div class="graph-stage">
-      <div class="graph-toolbar"><p class="mb-2 inline-block rounded-full bg-white/90 border border-slate-200 px-3 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[.16em] text-slate-600 shadow-sm">Academic atlas · select a concept or edge to inspect</p><form id="search-form" class="flex w-full gap-2">
+      <div class="graph-toolbar"><p class="mb-2 font-mono text-[10px] font-medium uppercase tracking-[.18em] text-zinc-400">Academic atlas · select a concept or edge to inspect</p><form id="search-form" class="flex w-full gap-2">
         <label for="query" class="sr-only">Search a concept</label>
         <input id="query" required minlength="2" maxlength="160" placeholder="Explore a concept" class="touch-target min-w-0 flex-1 rounded-xl px-4 py-2 text-sm outline-none">
-        <button type="submit" class="touch-target cursor-pointer rounded-xl bg-blue-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-blue-700 shadow-md shadow-blue-600/20 border-0">Explore</button>
+        <button type="submit" class="touch-target cursor-pointer rounded-xl bg-[#f4f4f5] px-5 py-2 text-sm font-semibold text-[#09090b] transition hover:bg-white">Explore</button>
       </form></div>
       <section class="graph-frame overflow-hidden"><div id="graph" tabindex="0" aria-label="Interactive full-screen academic knowledge graph"></div></section>
       <script>
@@ -124,45 +114,45 @@
           window.addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(upd); } }, { passive: true });
         })();
       </script>
-      <aside class="graph-panel rounded-2xl border border-slate-200 p-4 sm:p-5" aria-live="polite">
+      <aside class="graph-panel rounded-2xl border border-slate-700 p-4 sm:p-5" aria-live="polite">
         <div class="mb-3 flex flex-wrap gap-2">
-          <button id="nav-back" type="button" hidden class="touch-target cursor-pointer rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50">← Back</button>
-          <button id="show-core" type="button" class="touch-target flex-1 cursor-pointer rounded-xl border border-slate-200 bg-white px-3 py-2 text-left text-xs font-semibold text-slate-800 hover:bg-blue-50 hover:border-blue-300">Main concepts</button>
-          <button id="show-global" type="button" class="touch-target flex-1 cursor-pointer rounded-xl border border-slate-200 bg-white px-3 py-2 text-left text-xs font-semibold text-slate-800 hover:bg-blue-50 hover:border-blue-300">Global graph</button>
+          <button id="nav-back" type="button" hidden class="touch-target cursor-pointer rounded-xl border border-slate-600 bg-[#0F172A] px-3 py-2 text-xs font-semibold text-[#F1F5F9] hover:bg-slate-800">← Back</button>
+          <button id="show-core" type="button" class="touch-target flex-1 cursor-pointer rounded-xl border border-slate-600 bg-[#0F172A] px-3 py-2 text-left text-xs font-semibold text-[#F1F5F9] hover:bg-slate-800">Main concepts</button>
+          <button id="show-global" type="button" class="touch-target flex-1 cursor-pointer rounded-xl border border-slate-600 bg-[#0F172A] px-3 py-2 text-left text-xs font-semibold text-[#F1F5F9] hover:bg-slate-800">Global graph</button>
         </div>
-        <div class="mb-3 flex gap-2"><button id="page-prev" type="button" class="touch-target cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800" hidden>Previous</button><button id="page-next" type="button" class="touch-target cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800" hidden>Next</button></div>
-        <label for="relation-filter" class="text-xs font-semibold text-slate-700">Relationship filter</label>
-        <select id="relation-filter" class="touch-target mb-3 mt-1 w-full cursor-pointer rounded-lg border border-slate-200 bg-slate-50 p-2 text-xs text-slate-900"><option value="">All stored types</option><option value="REQUIRES">Requires</option><option value="UNLOCKS">Unlocks</option><option value="RELATED">Related</option></select>
+        <div class="mb-3 flex gap-2"><button id="page-prev" type="button" class="touch-target cursor-pointer rounded-lg border border-slate-600 bg-[#0F172A] px-3 py-2 text-xs text-[#F1F5F9]" hidden>Previous</button><button id="page-next" type="button" class="touch-target cursor-pointer rounded-lg border border-slate-600 bg-[#0F172A] px-3 py-2 text-xs text-[#F1F5F9]" hidden>Next</button></div>
+        <label for="relation-filter" class="text-xs font-medium text-[#CBD5E1]">Relationship filter</label>
+        <select id="relation-filter" class="touch-target mb-3 mt-1 w-full cursor-pointer rounded-lg border border-slate-600 bg-[#0F172A] p-2 text-xs text-[#F1F5F9]"><option value="">All stored types</option><option value="REQUIRES">Requires</option><option value="UNLOCKS">Unlocks</option><option value="RELATED">Related</option></select>
         <div class="mb-3 flex flex-wrap gap-3" aria-label="Relationship colors">
-          <span class="text-xs font-medium text-slate-700"><span class="text-blue-600">◆</span> Requires</span>
-          <span class="text-xs font-medium text-slate-700"><span class="text-amber-600">◆</span> Unlocks</span>
-          <span class="text-xs font-medium text-slate-700"><span class="text-slate-500">◆</span> Related</span>
-          <span class="text-xs font-medium text-slate-700"><span class="text-teal-600">◆</span> Sourced from</span>
+          <span class="text-xs text-[#CBD5E1]"><span class="text-[#60A5FA]">◆</span> Requires</span>
+          <span class="text-xs text-[#CBD5E1]"><span class="text-[#F472B6]">◆</span> Unlocks</span>
+          <span class="text-xs text-[#a1a1aa]"><span class="text-[#a1a1aa]">◆</span> Related</span>
+          <span class="text-xs text-[#CBD5E1]"><span class="text-[#2DD4BF]">◆</span> Sourced from</span>
         </div>
         <div class="mb-3 flex flex-wrap gap-2" aria-label="Graph controls">
-          <button id="zoom-in" type="button" class="touch-target cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50" aria-label="Zoom in">+</button>
-          <button id="zoom-out" type="button" class="touch-target cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50" aria-label="Zoom out">−</button>
-          <button id="zoom-fit" type="button" class="touch-target cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50">Fit</button>
-          <button id="graph-reset" type="button" class="touch-target cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50">Reset</button>
-          <button id="expand-neighborhood" type="button" hidden class="touch-target cursor-pointer rounded-lg border border-blue-300 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-800 hover:bg-blue-100">Expand +15</button>
+          <button id="zoom-in" type="button" class="touch-target cursor-pointer rounded-lg border border-slate-600 bg-[#0F172A] px-3 py-2 text-xs font-semibold text-[#F1F5F9] hover:bg-slate-800" aria-label="Zoom in">+</button>
+          <button id="zoom-out" type="button" class="touch-target cursor-pointer rounded-lg border border-slate-600 bg-[#0F172A] px-3 py-2 text-xs font-semibold text-[#F1F5F9] hover:bg-slate-800" aria-label="Zoom out">−</button>
+          <button id="zoom-fit" type="button" class="touch-target cursor-pointer rounded-lg border border-slate-600 bg-[#0F172A] px-3 py-2 text-xs font-semibold text-[#F1F5F9] hover:bg-slate-800">Fit</button>
+          <button id="graph-reset" type="button" class="touch-target cursor-pointer rounded-lg border border-slate-600 bg-[#0F172A] px-3 py-2 text-xs font-semibold text-[#F1F5F9] hover:bg-slate-800">Reset</button>
+          <button id="expand-neighborhood" type="button" hidden class="touch-target cursor-pointer rounded-lg border border-teal-400/50 bg-[#09090b] px-3 py-2 text-xs font-semibold text-[#f4f4f5] hover:bg-zinc-900">Expand +15</button>
         </div>
-        <p id="graph-status" role="status" class="text-xs font-medium text-slate-600">Loading graph…</p>
-        <p id="graph-version" class="mt-1 text-xs text-slate-500"></p>
-        <div id="node-inspector" class="mt-4 border-t border-slate-200 pt-4">
-          <h2 id="node-title" class="text-lg font-bold text-slate-950">Select a node</h2>
-          <p id="node-summary" class="mt-2 text-sm leading-6 text-slate-600">Select a concept to inspect its source-grounded description, candidate prerequisites, unlocks, and source documents.</p>
+        <p id="graph-status" role="status" class="text-xs text-[#CBD5E1]">Loading graph…</p>
+        <p id="graph-version" class="mt-1 text-xs text-[#CBD5E1]"></p>
+        <div id="node-inspector" class="mt-4 border-t border-slate-700 pt-4">
+          <h2 id="node-title" class="text-lg font-semibold text-[#F1F5F9]">Select a node</h2>
+          <p id="node-summary" class="mt-2 text-sm leading-6 text-[#CBD5E1]">Select a concept to inspect its verified description, prerequisites, unlocks, and source documents.</p>
           <dl id="node-facts" class="mt-4 grid grid-cols-2 gap-2 text-xs" hidden></dl>
           <div id="node-actions" class="mt-4 flex flex-wrap gap-2" hidden>
-            <button id="explore-node" type="button" class="touch-target cursor-pointer rounded-xl border border-blue-300 bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700">Explore Concept ↗</button>
-            <a id="ask-archipelago" href="/chat" class="touch-target inline-flex items-center rounded-xl border border-teal-300 bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-100 no-underline">Ask Archipelago</a>
-            <a id="view-sources" href="#" hidden class="touch-target inline-flex items-center rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 no-underline">View Sources</a>
-            <a id="take-quiz" href="/chat" hidden class="touch-target inline-flex items-center rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 no-underline">Take Quiz</a>
+            <button id="explore-node" type="button" class="touch-target cursor-pointer rounded-xl border border-teal-400/50 bg-teal-500/15 px-3 py-2 text-xs font-semibold text-teal-100 hover:bg-teal-500/25">Explore Concept ↗</button>
+            <a id="ask-archipelago" href="/chat" class="touch-target inline-flex items-center rounded-xl border border-white/20 bg-white/[0.06] px-3 py-2 text-xs font-semibold text-[#f4f4f5] hover:bg-white/15">Ask Archipelago</a>
+            <a id="view-sources" href="#" hidden class="touch-target inline-flex items-center rounded-xl border border-white/20 bg-white/5 px-3 py-2 text-xs font-semibold text-white/90 hover:bg-white/10">View Sources</a>
+            <a id="take-quiz" href="/chat" hidden class="touch-target inline-flex items-center rounded-xl border border-emerald-300/40 bg-emerald-500/20 px-3 py-2 text-xs font-semibold text-emerald-100 hover:bg-emerald-500/30">Take Quiz</a>
           </div>
-          <div id="node-relationships" class="mt-4 space-y-3 text-xs text-slate-700"></div>
-          <div id="node-sources" class="mt-4 space-y-1 text-xs leading-5 text-blue-700"></div>
+          <div id="node-relationships" class="mt-4 space-y-3 text-xs"></div>
+          <div id="node-sources" class="mt-4 space-y-1 text-xs leading-5 text-teal-100"></div>
         </div>
-        <div id="edge-details" class="mt-4 rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs leading-5 text-slate-800" hidden></div>
-        <p class="mt-5 text-xs leading-5 text-slate-500">Archipelago F2 canonical open-license OKF graph (235 records). Click any node or edge to inspect provenance or toggle reversible quarantine. · <a href="https://github.com/prataykarali/Archipelago-F2-" target="_blank" rel="noopener noreferrer" class="font-semibold text-blue-700 underline hover:text-blue-900">GitHub Repo ↗</a></p>
+        <div id="edge-details" class="mt-4 rounded-xl border border-teal-400/25 bg-teal-500/10 p-3 text-xs leading-5 text-teal-100" hidden></div>
+        <p class="mt-5 text-xs leading-5 text-slate-300/80">Archipelago F2 canonical open-license OKF graph (235 records). Click any node or edge to inspect provenance or toggle reversible quarantine. · <a href="https://github.com/prataykarali/Archipelago-F2-" target="_blank" rel="noopener noreferrer" class="text-cyan-300 underline hover:text-cyan-100">GitHub Repo ↗</a></p>
       </aside>
     </div>
   </main>
@@ -249,7 +239,7 @@
       edgeDetails.hidden = false;
 
       const heading = document.createElement('h3');
-      heading.className = 'font-bold text-slate-900 mb-2';
+      heading.className = 'font-semibold text-violet-200 mb-2';
       heading.textContent = 'Selected Relationship';
       edgeDetails.append(heading);
 
@@ -262,9 +252,9 @@
       ];
       rows.forEach(([k, v]) => {
         const p = document.createElement('p');
-        p.className = 'mb-1 text-slate-700';
+        p.className = 'mb-1';
         const strong = document.createElement('strong');
-        strong.className = 'text-slate-900';
+        strong.className = 'text-white/70';
         strong.textContent = `${k}: `;
         p.append(strong, document.createTextNode(String(v)));
         edgeDetails.append(p);
@@ -273,39 +263,39 @@
       const hasProvenance = Boolean(edgeData.source_ref || edgeData.doc_id || edgeData.page_number || edgeData.evidence);
       if (!hasProvenance) {
         const none = document.createElement('p');
-        none.className = 'mt-2 text-amber-800 font-medium';
+        none.className = 'mt-2 text-amber-200/90';
         none.textContent = 'No edge-level provenance stored';
         edgeDetails.append(none);
       } else {
         if (edgeData.source_ref) {
           const p = document.createElement('p');
-          p.className = 'mt-1 text-slate-700';
+          p.className = 'mt-1';
           p.innerHTML = '';
           const s = document.createElement('strong');
-          s.className = 'text-slate-900';
+          s.className = 'text-white/70';
           s.textContent = 'Provenance: ';
           p.append(s, document.createTextNode(edgeData.source_ref));
           edgeDetails.append(p);
         }
         if (edgeData.doc_id) {
           const p = document.createElement('p');
-          p.className = 'mt-1 text-slate-700';
+          p.className = 'mt-1';
           const s = document.createElement('strong');
-          s.className = 'text-slate-900';
+          s.className = 'text-white/70';
           s.textContent = 'Source document: ';
           const page = Number.isInteger(edgeData.page_number) && edgeData.page_number > 0 ? edgeData.page_number : null;
           const a = document.createElement('a');
           a.href = '/read?doc=' + encodeURIComponent(edgeData.doc_id) + (page ? '&page=' + page : '');
-          a.className = 'underline font-medium text-blue-700 hover:text-blue-900';
+          a.className = 'underline text-violet-200 hover:text-white';
           a.textContent = `${edgeData.doc_id}${page ? ` (page ${page})` : ''}`;
           p.append(s, a);
           edgeDetails.append(p);
         }
         if (edgeData.evidence) {
           const p = document.createElement('p');
-          p.className = 'mt-2 rounded-lg border border-slate-200 bg-white p-2 text-slate-700';
+          p.className = 'mt-2 rounded-lg border border-white/10 bg-black/20 p-2 text-white/80';
           const s = document.createElement('strong');
-          s.className = 'block text-slate-900 mb-1';
+          s.className = 'block text-white/60 mb-1';
           s.textContent = 'Supporting evidence:';
           p.append(s, document.createTextNode(edgeData.evidence));
           edgeDetails.append(p);
@@ -317,7 +307,7 @@
       if (!items.length) return;
       const wrap = document.createElement('div');
       const h = document.createElement('p');
-      h.className = 'mb-1.5 font-semibold text-slate-700';
+      h.className = 'mb-1.5 font-semibold text-white/75';
       h.textContent = headingText;
       wrap.append(h);
       const list = document.createElement('div');
@@ -325,7 +315,7 @@
       items.forEach(({ id, label }) => {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'touch-target cursor-pointer rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-800 hover:bg-blue-100';
+        btn.className = 'touch-target cursor-pointer rounded-lg border border-violet-300/30 bg-violet-500/15 px-2.5 py-1.5 text-xs text-violet-100 hover:bg-violet-500/30';
         btn.textContent = label;
         btn.addEventListener('click', () => {
           const targetEl = cy?.getElementById(id);
@@ -357,12 +347,12 @@
       ].filter(([, value]) => value !== '' && value !== undefined && value !== null);
       entries.forEach(([label, value]) => {
         const item = document.createElement('div');
-        item.className = 'rounded-lg border border-slate-200 bg-slate-50 p-2';
+        item.className = 'rounded-lg border border-violet-300/20 bg-violet-500/10 p-2';
         const term = document.createElement('dt');
-        term.className = 'text-slate-500 font-medium';
+        term.className = 'text-white/50';
         term.textContent = label;
         const detail = document.createElement('dd');
-        detail.className = 'mt-1 font-semibold text-slate-900';
+        detail.className = 'mt-1 font-semibold text-violet-100';
         detail.textContent = String(value);
         item.append(term, detail);
         facts.append(item);
@@ -425,7 +415,7 @@
       sourceList.replaceChildren();
       if (documents.length) {
         const heading = document.createElement('strong');
-        heading.className = 'block text-slate-800 mb-1';
+        heading.className = 'block text-white/80 mb-1';
         heading.textContent = 'Source trail';
         sourceList.append(heading);
         documents.forEach(source => {
@@ -433,7 +423,7 @@
           const page = Number.isInteger(source.page_number) && source.page_number > 0 ? source.page_number : null;
           const link = document.createElement('a');
           link.href = '/read?doc=' + encodeURIComponent(source.id) + (page ? '&page=' + page : '');
-          link.className = 'inline-block py-1 underline font-medium text-blue-700 hover:text-blue-900';
+          link.className = 'inline-block py-1 underline text-violet-200 hover:text-white';
           link.textContent = `${source.title}${page ? ` · page ${page}` : ''}`;
           item.append(link);
           sourceList.append(item);
@@ -442,12 +432,12 @@
     }
 
     const JEWEL_PALETTE = [
-      { bg: '#ECFDF5', border: '#059669' },
-      { bg: '#EFF6FF', border: '#2563EB' },
-      { bg: '#F1F5F9', border: '#475569' },
-      { bg: '#FEF2F2', border: '#DC2626' },
-      { bg: '#FFFBEB', border: '#D97706' },
-      { bg: '#F0FDFA', border: '#0D9488' }
+      { bg: '#065F46', border: '#34D399' },
+      { bg: '#1E3A8A', border: '#60A5FA' },
+      { bg: '#18181c', border: '#52525b' },
+      { bg: '#831843', border: '#F472B6' },
+      { bg: '#78350F', border: '#FBBF24' },
+      { bg: '#134E4A', border: '#2DD4BF' }
     ];
 
     function jewelColors(nodeData) {
@@ -499,17 +489,17 @@
         minZoom: 0.25,
         maxZoom: 2.5,
         style: [
-          { selector: 'node', style: { 'shape': 'round-rectangle', 'background-color': 'data(node_bg)', 'border-width': 2.2, 'border-color': 'data(node_border)', 'label': 'data(name)', 'color': '#0F172A', 'font-size': 11, 'font-weight': 700, 'text-wrap': 'wrap', 'text-max-width': 132, 'text-valign': 'center', 'text-halign': 'center', 'width': 'label', 'height': 'label', 'padding': '12px', 'underlay-color': 'data(node_border)', 'underlay-opacity': .12, 'underlay-padding': 6, 'underlay-shape': 'roundrectangle' } },
-          { selector: 'node.target-node', style: { 'background-color': '#DBEAFE', 'border-color': '#2563EB', 'border-width': 2.8, 'color': '#0F172A', 'padding': '16px', 'font-size': 13, 'font-weight': 700, 'underlay-color': '#2563EB', 'underlay-padding': 9, 'underlay-opacity': .18 } },
-          { selector: 'edge', style: { 'width': 2.0, 'line-color': '#64748B', 'target-arrow-color': '#64748B', 'target-arrow-shape': 'triangle', 'arrow-scale': 1.2, 'curve-style': 'bezier', 'control-point-step-size': 40, 'label': '', 'font-size': 9, 'font-weight': 700, 'color': '#0F172A', 'text-rotation': 'autorotate', 'text-background-color': '#FFFFFF', 'text-background-opacity': .96, 'text-background-padding': 4, 'text-border-width': 1, 'text-border-color': '#CBD5E1' } },
-          { selector: 'edge[rel_label = "REQUIRES"]', style: { 'line-color': '#2563EB', 'target-arrow-color': '#2563EB' } },
-          { selector: 'edge[rel_label = "UNLOCKS"]', style: { 'line-color': '#D97706', 'target-arrow-color': '#D97706' } },
-          { selector: 'edge[rel_label = "RELATED"], edge[rel_label = "CONNECTS"]', style: { 'line-color': '#64748B', 'target-arrow-color': '#64748B' } },
-          { selector: 'edge[rel_label = "SOURCED_FROM"]', style: { 'line-color': '#0D9488', 'target-arrow-color': '#0D9488' } },
-          { selector: '.muted', style: { 'opacity': .24, 'text-opacity': .24 } },
-          { selector: '.focused', style: { 'opacity': 1, 'border-width': 3, 'border-color': '#0D9488', 'underlay-padding': 9, 'underlay-opacity': .22 } },
+          { selector: 'node', style: { 'shape': 'round-rectangle', 'background-color': 'data(node_bg)', 'border-width': 2, 'border-color': 'data(node_border)', 'label': 'data(name)', 'color': '#F8FAFC', 'font-size': 11, 'font-weight': 700, 'text-wrap': 'wrap', 'text-max-width': 132, 'text-valign': 'center', 'text-halign': 'center', 'width': 'label', 'height': 'label', 'padding': '12px', 'underlay-color': 'data(node_border)', 'underlay-opacity': .2, 'underlay-padding': 7, 'underlay-shape': 'roundrectangle' } },
+          { selector: 'node.target-node', style: { 'background-color': '#102124', 'border-color': '#2dd4bf', 'border-width': 2.5, 'color': '#f4f4f5', 'padding': '16px', 'font-size': 13, 'font-weight': 700, 'underlay-color': '#2dd4bf', 'underlay-padding': 10, 'underlay-opacity': .22 } },
+          { selector: 'edge', style: { 'width': 2.0, 'line-color': '#71717a', 'target-arrow-color': '#71717a', 'target-arrow-shape': 'triangle', 'arrow-scale': 1.2, 'curve-style': 'bezier', 'control-point-step-size': 40, 'label': '', 'font-size': 9, 'font-weight': 600, 'color': '#f4f4f5', 'text-rotation': 'autorotate', 'text-background-color': '#09090b', 'text-background-opacity': .95, 'text-background-padding': 4, 'text-border-width': 1, 'text-border-color': '#27272a' } },
+          { selector: 'edge[rel_label = "REQUIRES"]', style: { 'line-color': '#38BDF8', 'target-arrow-color': '#38BDF8' } },
+          { selector: 'edge[rel_label = "UNLOCKS"]', style: { 'line-color': '#F472B6', 'target-arrow-color': '#F472B6' } },
+          { selector: 'edge[rel_label = "RELATED"], edge[rel_label = "CONNECTS"]', style: { 'line-color': '#a1a1aa', 'target-arrow-color': '#a1a1aa' } },
+          { selector: 'edge[rel_label = "SOURCED_FROM"]', style: { 'line-color': '#2DD4BF', 'target-arrow-color': '#2DD4BF' } },
+          { selector: '.muted', style: { 'opacity': .22, 'text-opacity': .22 } },
+          { selector: '.focused', style: { 'opacity': 1, 'border-width': 3, 'border-color': '#2dd4bf', 'underlay-padding': 10, 'underlay-opacity': .28 } },
           { selector: 'edge.focused, edge.hovered, edge:selected', style: { 'label': 'data(rel_label)', 'width': 3.4, 'opacity': 1 } },
-          { selector: ':selected', style: { 'border-color': '#2563EB', 'border-width': 3 } }
+          { selector: ':selected', style: { 'border-color': '#2dd4bf', 'border-width': 3 } }
         ]
       });
 
@@ -699,6 +689,6 @@
       }
     });
   </script>
-  <script defer src="/js/f2_graph_mode.js?v=sigir2027_v11"></script>
+  <script defer src="/js/f2_graph_mode.js?v=sigir2027_v9"></script>
 </body>
 </html>

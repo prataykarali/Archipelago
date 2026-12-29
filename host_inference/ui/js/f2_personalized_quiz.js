@@ -30,7 +30,7 @@
     const label = q.url_kind === "arxiv_lookup"
       ? `Find on arXiv (${q.source_title}, p.${q.source_page || 1}) ↗`
       : `${q.source_title} · p.${q.source_page || 1} ↗`;
-    const a = el("a", "text-[10.5px] font-medium text-blue-700 hover:text-blue-900 underline", label);
+    const a = el("a", "text-[10.5px] text-cyan-300 underline", label);
     a.href = href;
     a.target = "_blank";
     a.rel = "noopener noreferrer";
@@ -66,14 +66,14 @@
       minZoom: 0.45,
       maxZoom: 2.2,
       style: [
-        { selector: "node", style: { shape: "round-rectangle", label: "data(label)", color: "#0F172A", "font-size": 12.5, "font-weight": 700, "text-wrap": "wrap", "text-max-width": 136, "text-valign": "center", "text-halign": "center", width: "label", height: "label", padding: "10px", "border-width": 2.2 } },
-        { selector: "node[mastery_status = 'MASTERED']", style: { "background-color": "#ECFDF5", "border-color": "#059669" } },
-        { selector: "node[mastery_status = 'GAP']", style: { "background-color": "#FEF2F2", "border-color": "#DC2626" } },
-        { selector: "node[mastery_status = 'TARGET']", style: { "background-color": "#DBEAFE", "border-color": "#2563EB", "border-width": 2.8, "font-size": 13.5, padding: "13px" } },
-        { selector: "node[mastery_status = 'RESOURCE']", style: { "background-color": "#F0FDFA", "border-color": "#0D9488", "font-size": 11, "text-max-width": 128 } },
-        { selector: "edge[mastery_status = 'MASTERED']", style: { "line-color": "#059669", "target-arrow-color": "#059669", "target-arrow-shape": "triangle", width: 2.4, "curve-style": "bezier" } },
-        { selector: "edge[mastery_status = 'GAP']", style: { "line-color": "#DC2626", "target-arrow-color": "#DC2626", "target-arrow-shape": "triangle", "line-style": "dashed", width: 2.4, "curve-style": "bezier" } },
-        { selector: "edge[mastery_status = 'RESOURCE']", style: { "line-color": "rgba(13,148,136,0.45)", width: 1.4, "curve-style": "bezier" } },
+        { selector: "node", style: { shape: "round-rectangle", label: "data(label)", color: "#F8FAFC", "font-size": 12.5, "font-weight": 700, "text-wrap": "wrap", "text-max-width": 136, "text-valign": "center", "text-halign": "center", width: "label", height: "label", padding: "10px", "border-width": 2.2 } },
+        { selector: "node[mastery_status = 'MASTERED']", style: { "background-color": "#065F46", "border-color": "#34D399" } },
+        { selector: "node[mastery_status = 'GAP']", style: { "background-color": "#881337", "border-color": "#FB7185" } },
+        { selector: "node[mastery_status = 'TARGET']", style: { "background-color": "#4F46E5", "border-color": "#FDE047", "border-width": 2.8, "font-size": 13.5, padding: "13px" } },
+        { selector: "node[mastery_status = 'RESOURCE']", style: { "background-color": "#0C4A6E", "border-color": "#38BDF8", "font-size": 11, "text-max-width": 128 } },
+        { selector: "edge[mastery_status = 'MASTERED']", style: { "line-color": "#34D399", "target-arrow-color": "#34D399", "target-arrow-shape": "triangle", width: 2.4, "curve-style": "bezier" } },
+        { selector: "edge[mastery_status = 'GAP']", style: { "line-color": "#FB7185", "target-arrow-color": "#FB7185", "target-arrow-shape": "triangle", "line-style": "dashed", width: 2.4, "curve-style": "bezier" } },
+        { selector: "edge[mastery_status = 'RESOURCE']", style: { "line-color": "rgba(56,189,248,0.5)", width: 1.4, "curve-style": "bezier" } },
       ],
     });
   }
@@ -81,11 +81,11 @@
   function renderResults(body, evalData, quizData, onRetake) {
     body.replaceChildren();
     const tierColors = {
-      FULLY_UNLOCKED: "bg-emerald-50 text-emerald-800 border-emerald-300",
-      TARGETED_REMEDIATION: "bg-amber-50 text-amber-800 border-amber-300",
-      FOUNDATIONAL_BRIDGE: "bg-rose-50 text-rose-800 border-rose-300",
+      FULLY_UNLOCKED: "bg-emerald-500/20 text-emerald-200 border-emerald-400/45",
+      TARGETED_REMEDIATION: "bg-amber-500/20 text-amber-200 border-amber-400/45",
+      FOUNDATIONAL_BRIDGE: "bg-rose-500/20 text-rose-200 border-rose-400/45",
     };
-    const scoreBar = el("div", "flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2");
+    const scoreBar = el("div", "flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-700 bg-slate-950/75 px-3 py-2");
     scoreBar.appendChild(
       el("span", `px-2.5 py-0.5 rounded-full border text-[11px] font-mono font-bold ${tierColors[evalData.mastery_tier] || tierColors.TARGETED_REMEDIATION}`, `Score: ${evalData.score} (${evalData.score_pct}%) · ${evalData.mastery_tier}`)
     );
@@ -99,28 +99,28 @@
     const gList = el("div", "space-y-1.5");
     for (const [i, rec] of (evalData.graded_questions || []).entries()) {
       const ok = Boolean(rec.is_correct);
-      const rc = el("div", `rounded-lg border p-2.5 text-[11.5px] space-y-1 ${ok ? "border-emerald-200 bg-emerald-50/70" : "border-rose-200 bg-rose-50/70"}`);
-      rc.appendChild(el("div", `font-bold ${ok ? "text-emerald-800" : "text-rose-800"}`, `${ok ? "✓" : "✗"} Q${i + 1} · ${rec.concept} (You: ${rec.user_choice || "-"} · Correct: ${rec.correct_option})`));
-      if (rec.explanation) rc.appendChild(el("div", "text-slate-700", rec.explanation));
+      const rc = el("div", `rounded-lg border p-2.5 text-[11.5px] space-y-1 ${ok ? "border-emerald-500/35 bg-emerald-950/25" : "border-rose-500/35 bg-rose-950/25"}`);
+      rc.appendChild(el("div", `font-semibold ${ok ? "text-emerald-200" : "text-rose-200"}`, `${ok ? "✓" : "✗"} Q${i + 1} · ${rec.concept} (You: ${rec.user_choice || "-"} · Correct: ${rec.correct_option})`));
+      if (rec.explanation) rc.appendChild(el("div", "text-slate-200", rec.explanation));
       renderSourceLink(rc, rec);
       gList.appendChild(rc);
     }
     body.appendChild(gList);
 
     // Staged Personalized Roadmap
-    const rmBox = el("div", "rounded-xl border border-blue-200 bg-blue-50/70 p-3 space-y-2");
+    const rmBox = el("div", "rounded-xl border border-indigo-400/35 bg-indigo-950/25 p-3 space-y-2");
     rmBox.id = "f2-personalized-roadmap";
-    rmBox.appendChild(el("div", "text-xs font-bold text-blue-900", "Personalized Learning Roadmap (Gaps First → Mastered → Target Goal)"));
+    rmBox.appendChild(el("div", "text-xs font-bold text-indigo-200", "Personalized Learning Roadmap (Gaps First → Mastered → Target Goal)"));
     for (const step of evalData.roadmap || []) {
       const badgeCls = step.status === "REMEDIATE"
-        ? "bg-rose-50 text-rose-800 border-rose-200"
+        ? "bg-rose-500/20 text-rose-200 border-rose-400/40"
         : step.status === "MASTERED"
-          ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-          : "bg-amber-50 text-amber-800 border-amber-200";
-      const row = el("div", "flex flex-wrap items-start justify-between gap-2 rounded-lg bg-white border border-slate-200 px-2.5 py-2 text-[11.5px]");
+          ? "bg-emerald-500/20 text-emerald-200 border-emerald-400/40"
+          : "bg-amber-500/20 text-amber-200 border-amber-400/40";
+      const row = el("div", "flex flex-wrap items-start justify-between gap-2 rounded-lg bg-slate-950/60 border border-slate-800 px-2.5 py-2 text-[11.5px]");
       const left = el("div", "flex-1 min-w-0 space-y-0.5");
-      left.appendChild(el("div", "font-semibold text-slate-900", `Step ${step.step}: ${step.concept}`));
-      left.appendChild(el("div", "text-slate-600", step.action));
+      left.appendChild(el("div", "font-semibold text-white", `Step ${step.step}: ${step.concept}`));
+      left.appendChild(el("div", "text-slate-300", step.action));
       if (step.source_title) renderSourceLink(left, step);
       row.append(left, el("span", `shrink-0 px-2 py-0.5 rounded-full border text-[10px] font-mono ${badgeCls}`, step.status));
       rmBox.appendChild(row);
@@ -130,7 +130,7 @@
     // Interactive Personalized Mastery Graph
     const gWrap = el("div", "space-y-1.5");
     const gHead = el("div", "flex flex-wrap items-center justify-between gap-2 text-[11px]");
-    gHead.appendChild(el("span", "font-bold text-slate-900", "Personalized Mastery Graph (Green = Mastered · Red Dashed = Gap · Blue = Target)"));
+    gHead.appendChild(el("span", "font-semibold text-slate-200", "Personalized Mastery Graph (Green = Mastered · Red Dashed = Gap · Gold = Target)"));
     const ctrls = el("div", "flex items-center gap-1.5");
     const zIn = el("button", "f2-pill", "+");
     zIn.type = "button";
@@ -144,9 +144,9 @@
     ctrls.append(zIn, zOut, zFit);
     gHead.appendChild(ctrls);
 
-    const cyBox = el("div", "w-full rounded-xl border border-slate-200");
+    const cyBox = el("div", "w-full rounded-xl border border-slate-700");
     cyBox.id = "f2-personalized-cy";
-    cyBox.style.cssText = "height:360px;background:radial-gradient(circle at 50% 48%,#FFFFFF,#F1F5FD 78%);";
+    cyBox.style.cssText = "height:360px;background:radial-gradient(circle at 50% 48%,#1e1b4b,#0f172a 72%);";
     gWrap.append(gHead, cyBox);
     body.appendChild(gWrap);
     setTimeout(() => {
@@ -159,11 +159,11 @@
     body.replaceChildren();
     const meta = el("div", "flex flex-wrap items-center justify-between gap-2 text-[11px]");
     const isLive = quizData.status === "LIVE_GENERATED";
-    meta.appendChild(el("span", "font-bold text-blue-800", `${quizData.questions.length} Diagnostic MCQs Ready`));
+    meta.appendChild(el("span", "font-semibold text-violet-200", `${quizData.questions.length} Diagnostic MCQs Ready`));
     meta.appendChild(
       el(
         "span",
-        `px-2 py-0.5 rounded-full font-mono text-[10px] font-semibold border ${isLive ? "bg-emerald-50 text-emerald-800 border-emerald-300" : "bg-slate-100 text-slate-700 border-slate-300"}`,
+        `px-2 py-0.5 rounded-full font-mono text-[10px] border ${isLive ? "bg-emerald-500/20 text-emerald-200 border-emerald-400/40" : "bg-slate-800 text-slate-200 border-slate-600"}`,
         isLive ? `Live AI · ${quizData.provider} (${quizData.model}) · ${Number(quizData.latency_ms || 0).toFixed(0)} ms` : "Grounded Fallback MCQs"
       )
     );
@@ -171,20 +171,20 @@
 
     const answers = {};
     for (const [idx, q] of quizData.questions.entries()) {
-      const card = el("div", "rounded-xl border border-slate-200 bg-white p-3 space-y-2 text-xs");
+      const card = el("div", "rounded-xl border border-slate-700/80 bg-slate-950/65 p-3 space-y-2 text-xs");
       const top = el("div", "flex flex-wrap items-center justify-between gap-2");
-      top.appendChild(el("span", "font-bold text-blue-700", `Q${idx + 1} · ${q.concept}`));
-      top.appendChild(el("span", "px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[10px] font-semibold uppercase", q.difficulty || "intermediate"));
-      card.append(top, el("p", "text-[12.5px] text-slate-900 font-semibold leading-snug", q.question));
+      top.appendChild(el("span", "font-semibold text-violet-300", `Q${idx + 1} · ${q.concept}`));
+      top.appendChild(el("span", "px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-mono text-[10px] uppercase", q.difficulty || "intermediate"));
+      card.append(top, el("p", "text-[12.5px] text-white font-medium leading-snug", q.question));
 
       const optsWrap = el("div", "space-y-1.5");
       for (const k of OPTION_KEYS) {
-        const lbl = el("label", "flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 hover:border-blue-400 hover:bg-blue-50 px-2.5 py-1.5 cursor-pointer text-[12px] text-slate-800");
+        const lbl = el("label", "flex items-start gap-2 rounded-lg border border-slate-700/70 bg-slate-900/70 hover:border-violet-400/60 px-2.5 py-1.5 cursor-pointer text-[12px] text-slate-200");
         const inp = document.createElement("input");
         inp.type = "radio";
         inp.name = `f2_quiz_${q.id}`;
         inp.value = k;
-        inp.className = "mt-0.5 accent-blue-600";
+        inp.className = "mt-0.5 accent-violet-500";
         inp.addEventListener("change", () => { answers[q.id] = k; });
         lbl.append(inp, el("span", "", `${k}) ${q.options[k] || ""}`));
         optsWrap.appendChild(lbl);
@@ -194,7 +194,7 @@
       body.appendChild(card);
     }
 
-    const submitBtn = el("button", "px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer border-0", "Evaluate & Build Personalized Roadmap + Graph");
+    const submitBtn = el("button", "px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs font-semibold cursor-pointer", "Evaluate & Build Personalized Roadmap + Graph");
     submitBtn.type = "button";
     submitBtn.id = "f2-submit-quiz-btn";
     submitBtn.addEventListener("click", async () => {
@@ -228,15 +228,15 @@
     const topic = data.query_text || "Transformer Architecture";
     const targetConcept = (data.query_analysis?.concept_names && data.query_analysis.concept_names[0]) || "Transformer Architecture";
 
-    const section = el("details", "rounded-xl border border-blue-200 bg-blue-50/50 p-2.5 text-xs");
+    const section = el("details", "rounded-xl border border-violet-400/30 bg-slate-900/65 p-2.5 text-xs");
     section.id = "f2-quiz-section";
     section.open = false;
-    section.appendChild(el("summary", "cursor-pointer font-bold text-blue-800", "Optional: 3-MCQ Diagnostic Quiz & Mastery Roadmap ▾"));
+    section.appendChild(el("summary", "cursor-pointer font-semibold text-violet-200", "Optional: 3-MCQ Diagnostic Quiz & Mastery Roadmap ▾"));
 
     const inner = el("div", "mt-2.5 space-y-2.5");
     const header = el("div", "flex flex-wrap items-center justify-between gap-2");
-    header.appendChild(el("div", "text-[11px] text-slate-600", `3 grounded MCQs on ${targetConcept} to unlock a gap-first roadmap and mastery graph.`));
-    const startBtn = el("button", "px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-semibold cursor-pointer shrink-0 border-0", "Start Diagnostic Quiz (3 MCQs)");
+    header.appendChild(el("div", "text-[11px] text-slate-400", `3 grounded MCQs on ${targetConcept} to unlock a gap-first roadmap and mastery graph.`));
+    const startBtn = el("button", "px-3 py-1.5 rounded-lg bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white text-[11px] font-semibold cursor-pointer shrink-0", "Start Diagnostic Quiz (3 MCQs)");
     startBtn.type = "button";
     startBtn.id = "f2-start-quiz-btn";
     header.appendChild(startBtn);
@@ -249,7 +249,7 @@
     startBtn.addEventListener("click", async () => {
       startBtn.disabled = true;
       startBtn.textContent = "Generating MCQs…";
-      body.replaceChildren(el("div", "f2-pulse text-[11.5px] font-mono text-blue-700 font-medium", "Generating 3 grounded diagnostic MCQs from open evidence…"));
+      body.replaceChildren(el("div", "f2-pulse text-[11.5px] font-mono text-violet-200", "Generating 3 grounded diagnostic MCQs from open evidence…"));
       try {
         const slimResult = {
           query_text: topic,
@@ -275,14 +275,14 @@
           body: JSON.stringify({ topic, num_questions: 3, session_id: sid, query_result: slimResult }),
         });
         if (!r.ok) {
-          body.replaceChildren(el("div", "text-rose-700 font-medium", `Quiz generation failed (HTTP ${r.status}).`));
+          body.replaceChildren(el("div", "text-rose-300", `Quiz generation failed (HTTP ${r.status}).`));
           startBtn.disabled = false;
           startBtn.textContent = "Retry Diagnostic Quiz";
           return;
         }
         const quizData = await r.json();
         if (!(quizData.questions || []).length) {
-          body.replaceChildren(el("div", "text-slate-700", quizData.message || "No quiz questions available for this query."));
+          body.replaceChildren(el("div", "text-slate-300", quizData.message || "No quiz questions available for this query."));
           startBtn.disabled = false;
           startBtn.textContent = "Start Diagnostic Quiz (3 MCQs)";
           return;
@@ -291,7 +291,7 @@
         startBtn.textContent = "Regenerate Quiz";
         startBtn.disabled = false;
       } catch (err) {
-        body.replaceChildren(el("div", "text-rose-700 font-medium", "Network error while generating quiz."));
+        body.replaceChildren(el("div", "text-rose-300", "Network error while generating quiz."));
         startBtn.disabled = false;
         startBtn.textContent = "Retry Diagnostic Quiz";
         console.warn("F2 quiz generate error:", err);
