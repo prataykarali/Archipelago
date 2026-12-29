@@ -10,15 +10,15 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
-    body { align-items: center; background: #09090b; color: #f4f4f5; display: flex; font: 15px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif; justify-content: center; margin: 0; min-height: 100vh; -webkit-font-smoothing: antialiased; }
-    main { background: #111114; border: 1px solid rgba(255,255,255,0.08); border-radius: 18px; max-width: 400px; padding: 32px; width: calc(100% - 40px); box-shadow: 0 24px 60px rgba(0,0,0,0.65); }
-    h1 { margin: 0 0 6px; font-family: "Outfit", "Plus Jakarta Sans", sans-serif; font-size: 24px; font-weight: 600; letter-spacing: -0.025em; }
+    body { align-items: center; background: radial-gradient(ellipse 80% 60% at 50% 25%, #172754 0%, #0c1530 55%, #080e22 100%); color: #f8fafc; display: flex; font: 15px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif; justify-content: center; margin: 0; min-height: 100vh; -webkit-font-smoothing: antialiased; }
+    main { background: rgba(12, 21, 46, 0.86); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); border: 1px solid rgba(56, 189, 248, 0.24); border-radius: 20px; max-width: 410px; padding: 34px; width: calc(100% - 40px); box-shadow: 0 28px 70px rgba(2, 6, 23, 0.72), inset 0 1px 0 rgba(255,255,255,0.10); }
+    h1 { margin: 14px 0 6px; font-family: "Outfit", "Plus Jakarta Sans", sans-serif; font-size: 24px; font-weight: 700; letter-spacing: -0.025em; }
     label, input, select, button { box-sizing: border-box; display: block; width: 100%; }
-    label { margin: 14px 0 6px; font-size: 12.5px; font-weight: 500; color: #a1a1aa; }
-    input, select { background: #0c0c0f; border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; color: #f4f4f5; padding: 11px 14px; font-size: 14px; outline: none; transition: border-color 0.2s, box-shadow 0.2s; font-family: inherit; }
-    input:focus, select:focus { border-color: #2dd4bf; box-shadow: 0 0 0 3px rgba(45,212,191,0.12); }
-    button.submit-btn { background: #f4f4f5; border: 1px solid #f4f4f5; border-radius: 10px; color: #09090b; cursor: pointer; font-weight: 600; margin-top: 20px; padding: 12px; font-size: 14px; transition: background 0.15s, transform 0.1s; font-family: inherit; }
-    button.submit-btn:hover { background: #ffffff; }
+    label { margin: 14px 0 6px; font-size: 12.5px; font-weight: 500; color: #cbd5e1; }
+    input, select { background: rgba(9, 17, 38, 0.82); border: 1px solid rgba(148, 163, 184, 0.24); border-radius: 10px; color: #f8fafc; padding: 11px 14px; font-size: 14px; outline: none; transition: border-color 0.2s, box-shadow 0.2s; font-family: inherit; }
+    input:focus, select:focus { border-color: #38bdf8; box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18); }
+    button.submit-btn { background: linear-gradient(135deg, #f8fafc, #e0f2fe); border: 1px solid #f8fafc; border-radius: 10px; color: #091126; cursor: pointer; font-weight: 700; margin-top: 20px; padding: 12px; font-size: 14px; transition: transform 0.12s, box-shadow 0.2s; font-family: inherit; }
+    button.submit-btn:hover { box-shadow: 0 10px 26px rgba(56, 189, 248, 0.28); }
     button.submit-btn:active { transform: scale(0.99); }
     button.submit-btn:disabled { cursor: wait; opacity: 0.65; }
     #message { color: #e86f7c; font-size: 13px; min-height: 20px; margin-top: 10px; text-align: center; line-height: 1.4; }
@@ -28,6 +28,7 @@
 </head>
 <body>
   <main>
+    <a href="/" style="display:inline-flex;align-items:center;text-decoration:none;"><img src="/assets/v2/archipelago_header_logo.svg?v=sigir2027_v12" alt="Archipelago" style="height:26px;width:auto;"></a>
     <h1>Welcome to Archipelago</h1>
     <form id="login-form">
       <label for="role">Account type</label>

@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="en" class="bg-[#091126]">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Grand Library Hall — Archipelago 3D Dual-Path Explorer</title>
+  <meta name="description" content="Explore Archipelago's dual-wing Grand Library Hall: scroll left into Books & Resources or right into Research & Labs with 3D camera choreography.">
+  <link rel="icon" type="image/svg+xml" href="/assets/v2/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;600;700&family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #091126;
+      --sapphire: #0d1a3a;
+      --brass: #f5c451;
+      --brass-soft: rgba(245, 196, 81, 0.24);
+      --cyan: #38bdf8;
+      --cyan-soft: rgba(56, 189, 248, 0.24);
+      --emerald: #34d399;
+      --ink: #f8fafc;
+      --ink-soft: #cbd5e1;
+      --font-display: 'Outfit', system-ui, sans-serif;
+      --font-serif: 'Instrument Serif', Georgia, serif;
+      --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+      scroll-behavior: smooth;
+    }
+    a { color: inherit; text-decoration: none; }
+    a:focus-visible, button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+
+    /* Sticky Glass Header */
+    .hall-header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 60;
+      background: rgba(9, 17, 38, 0.72);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+    }
+    .hall-header-inner {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .hall-brand { display: inline-flex; align-items: center; gap: 10px; }
+    .hall-brand img { height: 26px; width: auto; display: block; }
+    .hall-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .hall-nav a {
+      font-size: 12px;
+      font-weight: 600;
+      color: #cbd5e1;
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      transition: all 0.2s ease;
+    }
+    .hall-nav a:hover { color: #ffffff; border-color: rgba(255, 255, 255, 0.22); background: rgba(255, 255, 255, 0.08); }
+    .hall-nav a.is-current {
+      color: #fef3c7;
+      background: rgba(245, 196, 81, 0.16);
+      border-color: rgba(245, 196, 81, 0.50);
+    }
+    .hall-nav a.nav-v2 {
+      color: #091126;
+      background: #f8fafc;
+      border-color: #f8fafc;
+    }
+    .hall-nav a.nav-v2:hover { background: #e0f2fe; border-color: #bae6fd; }
+
+    /* Pinned 3D Scroll Track */
+    .hall-scroll-track {
+      position: relative;
+      height: 400vh;
+      width: 100%;
+    }
+    .hall-sticky-stage {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      width: 100%;
+      overflow: hidden;
+      perspective: 1400px;
+      background: radial-gradient(ellipse 80% 60% at 50% 45%, #162a5c 0%, #091126 70%, #060b1a 100%);
+    }
+
+    /* Full-bleed crisp UNBLURRED anime hall artwork driven by scroll */
+    .hall-scene-3d {
+      position: absolute;
+      inset: -4%;
+      width: 108%;
+      height: 108%;
+      transform-style: preserve-3d;
+      transform: translate3d(var(--tx, 0%), var(--ty, 0%), 0) scale(var(--sc, 1.02)) rotateY(var(--ry, 0deg));
+      will-change: transform;
+      transform-origin: center center;
+    }
+    .hall-scene-3d picture,
+    .hall-scene-3d img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 46%;
+      display: block;
+      filter: brightness(1.04) contrast(1.04) saturate(1.08);
+    }
+
+    /* Subtle directional vignette only at outer edges so the Librarian & signs stay vivid */
+    .hall-scrim {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        linear-gradient(to bottom, rgba(6, 12, 28, 0.56) 0%, transparent 20%, transparent 72%, rgba(6, 12, 28, 0.72) 100%),
+        linear-gradient(to right, rgba(6, 12, 28, var(--scrim-l, 0.14)) 0%, transparent 38%, transparent 62%, rgba(6, 12, 28, var(--scrim-r, 0.14)) 100%);
+      transition: background 0.15s linear;
+    }
+
+    /* Floating Dual-Path Compass HUD */
+    .compass-hud {
+      position: absolute;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 40;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px;
+      border-radius: 999px;
+      background: rgba(9, 17, 38, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+    }
+    .compass-btn {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #cbd5e1;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.22s ease;
+    }
+    .compass-btn:hover { color: #ffffff; background: rgba(255, 255, 255, 0.08); }
+    .compass-btn.active-left {
+      color: #fef3c7;
+      background: rgba(245, 196, 81, 0.22);
+      border-color: rgba(245, 196, 81, 0.65);
+    }
+    .compass-btn.active-center {
+      color: #f8fafc;
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.35);
+    }
+    .compass-btn.active-right {
+      color: #e0f2fe;
+      background: rgba(56, 189, 248, 0.22);
+      border-color: rgba(56, 189, 248, 0.65);
+    }
+
+    /* Progress bar along bottom edge */
+    .hall-progress-bar {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      z-index: 45;
+      background: rgba(255, 255, 255, 0.12);
+    }
+    .hall-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--brass) 0%, #ffffff 50%, var(--cyan) 100%);
+    }
+
+    /* Overlay Beats */
+    .beat-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 30;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      padding: 120px 44px 48px;
+      max-width: 1440px;
+      margin: 0 auto;
+    }
+    .beat-layer.center-bottom {
+      align-items: flex-end;
+      justify-content: center;
+      padding-bottom: 40px;
+    }
+    .beat-layer.left-wing { justify-content: flex-start; }
+    .beat-layer.right-wing { justify-content: flex-end; }
+    .beat-layer.is-active { pointer-events: auto; }
+
+    /* Hero bottom pill (Beat 0) */
+    .arrival-pill {
+      max-width: 680px;
+      text-align: center;
+      padding: 20px 28px;
+      border-radius: 22px;
+      background: rgba(9, 17, 38, 0.78);
+      border: 1px solid rgba(245, 196, 81, 0.36);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      opacity: var(--o, 1);
+      transform: translate3d(0, var(--y, 0px), 0);
+      will-change: opacity, transform;
+    }
+    .arrival-kicker {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--brass);
+      margin: 0 0 6px;
+    }
+    .arrival-title {
+      font-family: var(--font-display);
+      font-size: clamp(26px, 3.2vw, 38px);
+      font-weight: 700;
+      margin: 0;
+      letter-spacing: -0.02em;
+      line-height: 1.08;
+    }
+    .arrival-title em {
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-weight: 400;
+      color: #fde68a;
+    }
+    .arrival-sub {
+      margin: 10px 0 0;
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: #e2e8f0;
+    }
+
+    /* Wing card stacks (Left = Warm Brass, Right = Celestial Cyan) */
+    .wing-panel {
+      width: min(460px, 44vw);
+      opacity: var(--o, 0);
+      transform: translate3d(var(--x, 0px), 0, 0);
+      will-change: opacity, transform;
+    }
+    .wing-heading {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      margin: 0 0 8px;
+    }
+    .wing-left .wing-heading { color: var(--brass); }
+    .wing-right .wing-heading { color: var(--cyan); }
+    .wing-title {
+      font-family: var(--font-display);
+      font-size: clamp(28px, 3.1vw, 40px);
+      font-weight: 700;
+      margin: 0 0 14px;
+      letter-spacing: -0.025em;
+      line-height: 1.06;
+      text-shadow: 0 4px 24px rgba(0, 0, 0, 0.75);
+    }
+    .wing-grid {
+      display: grid;
+      gap: 10px;
+    }
+    .wing-card {
+      display: block;
+      padding: 14px 18px;
+      border-radius: 16px;
+      background: rgba(10, 18, 42, 0.80);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
+      transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+    }
+    .wing-left .wing-card { border: 1px solid rgba(245, 196, 81, 0.30); }
+    .wing-left .wing-card:hover {
+      transform: translateX(6px);
+      border-color: rgba(245, 196, 81, 0.80);
+      background: rgba(15, 28, 62, 0.90);
+    }
+    .wing-right .wing-card { border: 1px solid rgba(56, 189, 248, 0.32); }
+    .wing-right .wing-card:hover {
+      transform: translateX(-6px);
+      border-color: rgba(56, 189, 248, 0.82);
+      background: rgba(13, 30, 66, 0.90);
+    }
+    .wing-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .wing-card h3 {
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: 700;
+      margin: 0;
+      color: #f8fafc;
+    }
+    .wing-chip {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .wing-left .wing-chip { color: #fde68a; background: rgba(245, 196, 81, 0.16); border: 1px solid rgba(245, 196, 81, 0.35); }
+    .wing-right .wing-chip { color: #bae6fd; background: rgba(56, 189, 248, 0.16); border: 1px solid rgba(56, 189, 248, 0.38); }
+    .wing-card p {
+      margin: 5px 0 0;
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: #cbd5e1;
+    }
+
+    /* Finale dual portal row (Beat 3) */
+    .finale-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 18px;
+      width: min(880px, 92vw);
+      opacity: var(--o, 0);
+      transform: translate3d(0, var(--y, 24px), 0);
+      will-change: opacity, transform;
+    }
+    .portal-btn {
+      flex: 1 1 280px;
+      padding: 20px 24px;
+      border-radius: 20px;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.55);
+      transition: transform 0.22s ease, border-color 0.22s ease;
+    }
+    .portal-btn:hover { transform: translateY(-4px); }
+    .portal-brass {
+      background: rgba(16, 26, 56, 0.84);
+      border: 1.5px solid rgba(245, 196, 81, 0.55);
+    }
+    .portal-cyan {
+      background: rgba(12, 26, 58, 0.84);
+      border: 1.5px solid rgba(56, 189, 248, 0.55);
+    }
+    .portal-btn .k { font-family: var(--font-mono); font-size: 10.5px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; }
+    .portal-brass .k { color: var(--brass); }
+    .portal-cyan .k { color: var(--cyan); }
+    .portal-btn .t { font-family: var(--font-display); font-size: 22px; font-weight: 700; margin: 6px 0 4px; color: #ffffff; }
+    .portal-btn .d { font-size: 13px; color: #cbd5e1; margin: 0; }
+
+    /* Mobile fallback stacked experience */
+    .mobile-sections { display: none; }
+
+    @media (max-width: 820px) {
+      .hall-header-inner { padding: 10px 14px; }
+      .hall-nav a { padding: 5px 10px; font-size: 11px; }
+      .hall-scroll-track { display: none; }
+      .mobile-sections {
+        display: block;
+        padding-top: 66px;
+        background: linear-gradient(180deg, #091126 0%, #0f1e42 50%, #091126 100%);
+      }
+      .mob-hero {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 16 / 10;
+        overflow: hidden;
+      }
+      .mob-hero img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .mob-pad { padding: 20px 16px 36px; display: grid; gap: 22px; }
+      .wing-panel { width: 100%; opacity: 1 !important; transform: none !important; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .hall-scene-3d, .arrival-pill, .wing-panel, .finale-row { transform: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hall-header">
+    <div class="hall-header-inner">
+      <a href="/" class="hall-brand" aria-label="Archipelago home">
+        <img src="/assets/v2/archipelago_header_logo.svg?v=sigir2027_v12" alt="Archipelago" />
+      </a>
+      <nav class="hall-nav" aria-label="Primary navigation">
+        <a href="/">Home</a>
+        <a href="/hall" class="is-current">Grand Hall</a>
+        <a href="/v2" class="nav-v2">/v2 Audit</a>
+        <a href="/chat">Chat</a>
+        <a href="/graph?mode=f2">Graph Atlas</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- DESKTOP PINNED 3D DUAL-PATH SCROLL EXPERIENCE -->
+  <div class="hall-scroll-track" id="hallTrack">
+    <div class="hall-sticky-stage">
+      <!-- Unblurred full-bleed anime Grand Library Hall -->
+      <div class="hall-scene-3d" id="hallScene">
+        <picture>
+          <source srcset="/assets/v2/grand_hall_dual_path.webp" type="image/webp" />
+          <img src="/assets/v2/grand_hall_dual_path.jpg" alt="Anime Grand Library Hall with Librarian desk flanked by glowing Books and Resources sign on the left and Research and Labs sign on the right" fetchpriority="high" decoding="async" />
+        </picture>
+      </div>
+      <div class="hall-scrim" id="hallScrim"></div>
+
+      <!-- Dual-Path Live Compass HUD -->
+      <div class="compass-hud" role="navigation" aria-label="Grand Hall wing selector">
+        <button type="button" class="compass-btn" id="btnLeft" data-scroll="0.38">&larr; Books &amp; Resources</button>
+        <button type="button" class="compass-btn active-center" id="btnCenter" data-scroll="0.06">Center Desk</button>
+        <button type="button" class="compass-btn" id="btnRight" data-scroll="0.70">Research &amp; Labs &rarr;</button>
+      </div>
+
+      <!-- Beat 0: Arrival Center -->
+      <div class="beat-layer center-bottom is-active" id="beat0">
+        <div class="arrival-pill">
+          <p class="arrival-kicker">Grand Library Hall · Dual-Path 3D Explorer</p>
+          <h1 class="arrival-title">Two wings of <em>audited</em> knowledge.</h1>
+          <p class="arrival-sub">Scroll to glide <strong>Left</strong> into Books &amp; Resources, then sweep <strong>Right</strong> across the celestial globe into Research &amp; Labs.</p>
+        </div>
+      </div>
+
+      <!-- Beat 1: LEFT WING (Books & Resources) -->
+      <div class="beat-layer left-wing" id="beat1">
+        <div class="wing-panel wing-left" id="panelLeft">
+          <p class="wing-heading">&larr; West Wing · Books &amp; Resources</p>
+          <h2 class="wing-title">Curated Corpus &amp; Study Tools</h2>
+          <div class="wing-grid">
+            <a href="/chat" class="wing-card">
+              <div class="wing-card-top">
+                <h3>AI Librarian Chat</h3>
+                <span class="wing-chip">Base #3</span>
+              </div>
+              <p>Converse with the glassed Librarian grounded in exact textbook passages and live graph snapshots.</p>
+            </a>
+            <a href="/v2" class="wing-card">
+              <div class="wing-card-top">
+                <h3>Syllabus Audit Workbench</h3>
+                <span class="wing-chip">0 LLM Tokens</span>
+              </div>
+              <p>Paste any syllabus, inspect verbatim quotes, toggle quarantine, and diff the Proposed Study Order on CPU.</p>
+            </a>
+            <a href="/library" class="wing-card">
+              <div class="wing-card-top">
+                <h3>Digital Library Catalog</h3>
+                <span class="wing-chip">230 Docs · 2,067 Passages</span>
+              </div>
+              <p>Browse indexed open-license textbooks, syllabi, and verified course materials across CS domains.</p>
+            </a>
+            <a href="https://huggingface.co/datasets/Prataykarali/Library_books" target="_blank" rel="noopener noreferrer" class="wing-card">
+              <div class="wing-card-top">
+                <h3>HF Library_books Corpus</h3>
+                <span class="wing-chip">Open Access &nearr;</span>
+              </div>
+              <p>Download and inspect the underlying academic corpus powering Archipelago F2 retrieval.</p>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Beat 2: RIGHT WING (Research & Labs) -->
+      <div class="beat-layer right-wing" id="beat2">
+        <div class="wing-panel wing-right" id="panelRight">
+          <p class="wing-heading">East Wing · Research &amp; Labs &rarr;</p>
+          <h2 class="wing-title">Graph Topology &amp; Frozen Audits</h2>
+          <div class="wing-grid">
+            <a href="/graph?mode=f2" class="wing-card">
+              <div class="wing-card-top">
+                <h3>Knowledge Graph Atlas</h3>
+                <span class="wing-chip">Cytoscape OKF</span>
+              </div>
+              <p>Navigate active emerald relations versus quarantined red-dashed edges with full source provenance.</p>
+            </a>
+            <a href="/v2?demo=poisoned-db" class="wing-card">
+              <div class="wing-card-top">
+                <h3>Frozen v8.2 Audit Lab</h3>
+                <span class="wing-chip">72/73 · 98.6% VALID</span>
+              </div>
+              <p>13/13 preset attacks blocked, 26/27 clean edges kept, and 0.03–0.04 ms reversible quarantine toggles.</p>
+            </a>
+            <a href="/research" class="wing-card">
+              <div class="wing-card-top">
+                <h3>Faculty Research Portal</h3>
+                <span class="wing-chip">OpenAlex · arXiv</span>
+              </div>
+              <p>Federated scholarly discovery across OpenAlex, arXiv, and ACL Anthology with provenance tracking.</p>
+            </a>
+            <a href="https://github.com/prataykarali/Archipelago-F2-/releases/tag/v5.0-sigir2027" target="_blank" rel="noopener noreferrer" class="wing-card">
+              <div class="wing-card-top">
+                <h3>SIGIR 2027 Paper &amp; Video v5.0</h3>
+                <span class="wing-chip">1:59 · 1080p &nearr;</span>
+              </div>
+              <p>Watch the Daylight /v2 walkthrough or inspect the 5-page ACM SIGIR 2027 submission package.</p>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Beat 3: Finale Dual Portal -->
+      <div class="beat-layer center-bottom" id="beat3">
+        <div class="finale-row" id="finaleRow">
+          <a href="/chat" class="portal-btn portal-brass">
+            <p class="k">&larr; West Wing Portal</p>
+            <p class="t">Enter Books &amp; Resources</p>
+            <p class="d">AI Librarian Chat, Digital Library, and /v2 Syllabus Audit Workbench.</p>
+          </a>
+          <a href="/graph?mode=f2" class="portal-btn portal-cyan">
+            <p class="k">East Wing Portal &rarr;</p>
+            <p class="t">Enter Research &amp; Labs</p>
+            <p class="d">Interactive Knowledge Graph Atlas, frozen v8.2 audit, and SIGIR 2027 artifacts.</p>
+          </a>
+        </div>
+      </div>
+
+      <div class="hall-progress-bar" aria-hidden="true">
+        <div class="hall-progress-fill" id="progressFill"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MOBILE RESPONSIVE DUAL-PATH STACK -->
+  <main class="mobile-sections">
+    <div class="mob-hero">
+      <picture>
+        <source srcset="/assets/v2/grand_hall_dual_path.webp" type="image/webp" />
+        <img src="/assets/v2/grand_hall_dual_path.jpg" alt="Anime Grand Library Hall" />
+      </picture>
+    </div>
+    <div class="mob-pad">
+      <div style="text-align:center;">
+        <p class="arrival-kicker">Grand Library Hall · Dual-Path Explorer</p>
+        <h1 class="arrival-title">Two wings of <em>audited</em> knowledge.</h1>
+      </div>
+      <section class="wing-panel wing-left">
+        <p class="wing-heading">&larr; West Wing · Books &amp; Resources</p>
+        <div class="wing-grid">
+          <a href="/chat" class="wing-card"><div class="wing-card-top"><h3>AI Librarian Chat</h3><span class="wing-chip">Base #3</span></div><p>Converse with the glassed Librarian grounded in exact textbook passages.</p></a>
+          <a href="/v2" class="wing-card"><div class="wing-card-top"><h3>Syllabus Audit Workbench</h3><span class="wing-chip">0 LLM Tokens</span></div><p>Audit syllabi, toggle quarantine, and diff Proposed Study Order on CPU.</p></a>
+          <a href="/library" class="wing-card"><div class="wing-card-top"><h3>Digital Library Catalog</h3><span class="wing-chip">230 Docs</span></div><p>Browse indexed open-license textbooks and course materials.</p></a>
+        </div>
+      </section>
+      <section class="wing-panel wing-right">
+        <p class="wing-heading">East Wing · Research &amp; Labs &rarr;</p>
+        <div class="wing-grid">
+          <a href="/graph?mode=f2" class="wing-card"><div class="wing-card-top"><h3>Knowledge Graph Atlas</h3><span class="wing-chip">Cytoscape</span></div><p>Active emerald vs. quarantined red-dashed edges with provenance.</p></a>
+          <a href="/v2?demo=poisoned-db" class="wing-card"><div class="wing-card-top"><h3>Frozen v8.2 Audit Lab</h3><span class="wing-chip">98.6% VALID</span></div><p>13/13 attacks blocked, 26/27 clean kept, 0.03–0.04 ms toggles.</p></a>
+          <a href="/research" class="wing-card"><div class="wing-card-top"><h3>Faculty Research Portal</h3><span class="wing-chip">OpenAlex</span></div><p>Federated OpenAlex, arXiv, and ACL Anthology discovery.</p></a>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      const track = document.getElementById('hallTrack');
+      const scene = document.getElementById('hallScene');
+      const scrim = document.getElementById('hallScrim');
+      const fill = document.getElementById('progressFill');
+      const beat0 = document.getElementById('beat0');
+      const beat1 = document.getElementById('beat1');
+      const beat2 = document.getElementById('beat2');
+      const beat3 = document.getElementById('beat3');
+      const panelLeft = document.getElementById('panelLeft');
+      const panelRight = document.getElementById('panelRight');
+      const finaleRow = document.getElementById('finaleRow');
+      const btnLeft = document.getElementById('btnLeft');
+      const btnCenter = document.getElementById('btnCenter');
+      const btnRight = document.getElementById('btnRight');
+      if (!track || !scene) return;
+
+      const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
+      const lerp = (a, b, t) => a + (b - a) * t;
+      const smooth = (t) => t * t * (3 - 2 * t);
+      const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      function band(p, a, b, fade = 0.07) {
+        if (p < a - fade || p > b + fade) return 0;
+        if (p < a) return smooth((p - (a - fade)) / fade);
+        if (p > b) return smooth(((b + fade) - p) / fade);
+        return 1;
+      }
+
+      function render() {
+        const total = Math.max(1, track.offsetHeight - window.innerHeight);
+        const p = clamp(window.scrollY / total);
+        if (fill) fill.style.width = (p * 100).toFixed(2) + '%';
+
+        // 3D Camera Pan: Center -> Left Wing -> Right Wing -> Center Desk
+        let tx = 0, ty = 0, sc = 1.02, ry = 0, sL = 0.14, sR = 0.14;
+        if (!reduced) {
+          if (p < 0.22) {
+            const t = smooth(p / 0.22);
+            sc = lerp(1.01, 1.09, t);
+            ty = lerp(0, -0.8, t);
+          } else if (p < 0.54) {
+            const u = (p - 0.22) / 0.32;
+            const env = Math.sin(clamp(u) * Math.PI);
+            const t = smooth(clamp(u * 2.1));
+            const out = u > 0.78 ? smooth((u - 0.78) / 0.22) : 0;
+            tx = lerp(8.5 * t, 0, out);
+            sc = lerp(1.09, 1.19, t - out * 0.4);
+            ry = lerp(3.4 * t, 0, out);
+            ty = -1.2 * env;
+            sL = lerp(0.14, 0.52, env);
+          } else if (p < 0.84) {
+            const u = (p - 0.54) / 0.30;
+            const env = Math.sin(clamp(u) * Math.PI);
+            const t = smooth(clamp(u * 2.1));
+            const out = u > 0.78 ? smooth((u - 0.78) / 0.22) : 0;
+            tx = lerp(-8.5 * t, 0, out);
+            sc = lerp(1.09, 1.19, t - out * 0.4);
+            ry = lerp(-3.4 * t, 0, out);
+            ty = -1.2 * env;
+            sR = lerp(0.14, 0.52, env);
+          } else {
+            const t = smooth((p - 0.84) / 0.16);
+            sc = lerp(1.08, 1.03, t);
+          }
+          scene.style.setProperty('--tx', tx.toFixed(2) + '%');
+          scene.style.setProperty('--ty', ty.toFixed(2) + '%');
+          scene.style.setProperty('--sc', sc.toFixed(3));
+          scene.style.setProperty('--ry', ry.toFixed(2) + 'deg');
+        }
+        scrim.style.setProperty('--scrim-l', sL.toFixed(2));
+        scrim.style.setProperty('--scrim-r', sR.toFixed(2));
+
+        // Beat opacities + left/right glides
+        const o0 = 1 - smooth(clamp((p - 0.15) / 0.08));
+        beat0.querySelector('.arrival-pill').style.setProperty('--o', o0.toFixed(3));
+        beat0.querySelector('.arrival-pill').style.setProperty('--y', ((1 - o0) * 28).toFixed(1) + 'px');
+        beat0.classList.toggle('is-active', o0 > 0.35);
+
+        const o1 = band(p, 0.28, 0.47, 0.07);
+        panelLeft.style.setProperty('--o', o1.toFixed(3));
+        panelLeft.style.setProperty('--x', ((1 - o1) * -68).toFixed(1) + 'px');
+        beat1.classList.toggle('is-active', o1 > 0.35);
+
+        const o2 = band(p, 0.60, 0.77, 0.07);
+        panelRight.style.setProperty('--o', o2.toFixed(3));
+        panelRight.style.setProperty('--x', ((1 - o2) * 68).toFixed(1) + 'px');
+        beat2.classList.toggle('is-active', o2 > 0.35);
+
+        const o3 = smooth(clamp((p - 0.84) / 0.08));
+        finaleRow.style.setProperty('--o', o3.toFixed(3));
+        finaleRow.style.setProperty('--y', ((1 - o3) * 28).toFixed(1) + 'px');
+        beat3.classList.toggle('is-active', o3 > 0.35);
+
+        // Update HUD active wing
+        btnLeft.classList.toggle('active-left', p >= 0.22 && p < 0.54);
+        btnCenter.classList.toggle('active-center', p < 0.22 || p >= 0.84);
+        btnRight.classList.toggle('active-right', p >= 0.54 && p < 0.84);
+      }
+
+      let ticking = false;
+      window.addEventListener('scroll', () => {
+        if (!ticking) { ticking = true; requestAnimationFrame(() => { render(); ticking = false; }); }
+      }, { passive: true });
+      window.addEventListener('resize', render, { passive: true });
+
+      document.querySelectorAll('.compass-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const frac = parseFloat(btn.getAttribute('data-scroll') || '0');
+          const total = Math.max(1, track.offsetHeight - window.innerHeight);
+          window.scrollTo({ top: frac * total, behavior: 'smooth' });
+        });
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>

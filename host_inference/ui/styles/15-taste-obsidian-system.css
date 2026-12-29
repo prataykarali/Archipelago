@@ -38,15 +38,17 @@ code, pre, .font-mono, .f2-mono, #books-count, #f2-epoch-pill {
   font-family: var(--font-mono) !important;
 }
 
-/* Obsidian charcoal canvas + tame loud dotted background waves */
+/* Deep cosmic indigo + glowing 3D particle dot-wave IN FRONT & UNBLURRED */
 html, body {
-  background: #09090b !important;
-  color: #f4f4f5 !important;
+  background: radial-gradient(ellipse 85% 65% at 50% 35%, #161038 0%, #0c0a22 52%, #080716 100%) !important;
+  color: #f8fafc !important;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
-canvas, #chromatic-waves-canvas, .chromatic-waves-bg {
-  opacity: 0.16 !important;
+canvas, #chromatic-waves-canvas, .chromatic-waves-bg, #bg-canvas, .particle-canvas {
+  opacity: 0.90 !important;
+  filter: none !important;
+}
   filter: grayscale(1) contrast(0.85) !important;
 }
 body > .absolute.rounded-full {
@@ -105,9 +107,12 @@ body > .absolute.rounded-full {
   color: #f4f4f5 !important;
 }
 
-/* Left sidebar & right inspector — refined matte obsidian */
+/* Left sidebar & right inspector — luminous midnight indigo glass */
 #left-sidebar, #pipeline-panel {
-  background: #0c0c0f !important;
+  background: rgba(13, 12, 34, 0.88) !important;
+  backdrop-filter: blur(18px) !important;
+  -webkit-backdrop-filter: blur(18px) !important;
+  border-color: rgba(167, 139, 250, 0.16) !important;
   border-color: rgba(255, 255, 255, 0.08) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
@@ -303,21 +308,26 @@ body > .absolute.rounded-full {
 }
 #welcome-avatar.welcome-avatar,
 #sticky-avatar-dock .avatar-shell {
-  border: 1.5px solid rgba(255, 255, 255, 0.24) !important;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55) !important;
+  border: 2.5px solid rgba(192, 132, 252, 0.85) !important;
+  box-shadow: 0 0 28px rgba(168, 85, 247, 0.55), 0 0 60px rgba(56, 189, 248, 0.25) !important;
+}
+#welcome-avatar.welcome-avatar {
+  width: 112px !important;
+  height: 112px !important;
 }
 #sticky-avatar-dock .avatar-shell.is-thinking,
 #welcome-avatar.welcome-avatar.is-thinking {
-  border-color: rgba(45, 212, 191, 0.78) !important;
-  box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.16), 0 12px 32px rgba(0, 0, 0, 0.55) !important;
+  border-color: rgba(56, 189, 248, 0.92) !important;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.22), 0 0 34px rgba(168, 85, 247, 0.65) !important;
 }
 
-/* Center chat stage & welcome card */
+/* Center chat stage transparent so bright 3D dot-wave shines through */
 #chat-main {
-  background: #09090b !important;
+  background: transparent !important;
 }
 .welcome-title {
-  color: #f4f4f5 !important;
+  color: #f8fafc !important;
+  text-shadow: 0 0 30px rgba(168, 85, 247, 0.45), 0 4px 18px rgba(0, 0, 0, 0.45) !important;
   background: none !important;
   -webkit-text-fill-color: #f4f4f5 !important;
   font-weight: 600 !important;
@@ -450,7 +460,8 @@ body > .absolute.rounded-full {
 #bg-canvas,
 .particle-canvas,
 #chromatic-waves-canvas {
-  opacity: 0.14 !important;
+  opacity: 0.90 !important;
+  filter: none !important;
 }
 #chat-messages,
 #chat-messages .assistant-bubble,
