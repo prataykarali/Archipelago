@@ -1626,22 +1626,29 @@ V2_PAGE_HTML = """<!DOCTYPE html>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
 <style>
   :root {
-    color-scheme: dark;
-    --bg: #09090b;
-    --surface: #111114;
-    --surface-elev: #16161a;
-    --surface-inset: #0c0c0f;
-    --line: rgba(255, 255, 255, 0.08);
-    --line-hover: rgba(255, 255, 255, 0.16);
-    --line-teal: rgba(45, 212, 191, 0.34);
-    --ink: #f4f4f5;
-    --ink-soft: #a1a1aa;
-    --ink-muted: #71717a;
-    --accent: #2dd4bf;
-    --accent-soft: #5eead4;
-    --ok: #34d399;
-    --warn: #e5a93c;
-    --danger: #e86f7c;
+    color-scheme: light;
+    --bg: #F6F8FC;
+    --bg-warm: #FAF9F5;
+    --surface: #FFFFFF;
+    --surface-elev: #F1F5FD;
+    --surface-inset: #F8FAFC;
+    --line: rgba(15, 23, 42, 0.09);
+    --line-hover: rgba(15, 23, 42, 0.18);
+    --line-teal: rgba(13, 148, 136, 0.42);
+    --line-cobalt: rgba(37, 99, 235, 0.38);
+    --ink: #0F172A;
+    --ink-soft: #475569;
+    --ink-muted: #475569;
+    --accent: #2563EB;
+    --accent-hover: #1D4ED8;
+    --accent-soft: #1D4ED8;
+    --teal: #0D9488;
+    --ok: #059669;
+    --warn: #D97706;
+    --danger: #DC2626;
+    --shadow-sm: 0 2px 10px -4px rgba(15, 23, 42, 0.08);
+    --shadow-md: 0 14px 36px -18px rgba(15, 23, 42, 0.14);
+    --shadow-lg: 0 24px 60px -24px rgba(15, 23, 42, 0.18);
     --font-display: "Outfit", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
     --font-ui: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
     --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
@@ -1651,30 +1658,43 @@ V2_PAGE_HTML = """<!DOCTYPE html>
   body {
     margin: 0;
     font-family: var(--font-ui);
-    background: var(--bg);
+    background:
+      radial-gradient(ellipse 64% 46% at 92% 4%, rgba(37, 99, 235, 0.09), transparent 68%),
+      radial-gradient(ellipse 52% 44% at 6% 88%, rgba(13, 148, 136, 0.08), transparent 72%),
+      radial-gradient(ellipse 38% 30% at 50% 42%, rgba(245, 158, 11, 0.045), transparent 70%),
+      var(--bg);
     color: var(--ink);
     line-height: 1.55;
     font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
     overflow-x: hidden;
+    position: relative;
+  }
+  body::before {
+    content: "";
+    position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background-image: radial-gradient(rgba(15, 23, 42, 0.068) 1px, transparent 1px);
+    background-size: 28px 28px;
+    mask-image: linear-gradient(180deg, rgba(0,0,0,0.65), rgba(0,0,0,0.2));
   }
   .scroll-progress {
-    position: fixed; top: 0; left: 0; right: 0; height: 2px; z-index: 60;
+    position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 60;
     background: transparent; pointer-events: none;
   }
   .scroll-progress > span {
     display: block; height: 100%; width: 100%;
-    background: var(--accent);
+    background: linear-gradient(90deg, #2563EB, #0D9488, #059669);
     transform-origin: 0 50%;
     transform: scaleX(0);
     will-change: transform;
   }
   nav {
     position: sticky; top: 0; z-index: 40;
-    background: rgba(9, 9, 11, 0.84);
-    backdrop-filter: blur(18px) saturate(1.1);
-    -webkit-backdrop-filter: blur(18px) saturate(1.1);
+    background: rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(18px) saturate(1.15);
+    -webkit-backdrop-filter: blur(18px) saturate(1.15);
     border-bottom: 1px solid var(--line);
+    box-shadow: 0 1px 0 rgba(255,255,255,0.9), 0 8px 24px -20px rgba(15, 23, 42, 0.16);
     padding: 13px 32px;
     display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center;
   }
@@ -1683,79 +1703,85 @@ V2_PAGE_HTML = """<!DOCTYPE html>
   .nav-sep { width: 1px; height: 18px; background: var(--line-hover); }
   .nav-links { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
   .nav-links a {
-    color: var(--ink-soft); text-decoration: none; font-size: 12.5px; font-weight: 500;
+    color: var(--ink-soft); text-decoration: none; font-size: 12.5px; font-weight: 600;
     padding: 6px 13px; border-radius: 999px;
     border: 1px solid transparent; background: transparent;
     transition: color 0.16s ease, border-color 0.16s ease, background 0.16s ease;
   }
-  .nav-links a:hover { color: var(--ink); border-color: var(--line-hover); background: rgba(255, 255, 255, 0.04); }
-  .nav-links a.active { color: var(--ink); border-color: var(--line-hover); background: var(--surface-elev); }
-  .brand { font-family: var(--font-display); font-size: 15.5px; font-weight: 600; color: var(--ink); letter-spacing: -0.02em; }
+  .nav-links a:hover { color: var(--accent); border-color: rgba(37,99,235,0.22); background: #EFF6FF; }
+  .nav-links a.active { color: #FFFFFF; border-color: var(--accent); background: var(--accent); box-shadow: 0 4px 12px -4px rgba(37,99,235,0.5); }
+  .brand { font-family: var(--font-display); font-size: 15.5px; font-weight: 700; color: var(--ink); letter-spacing: -0.02em; }
   .pill {
-    font-size: 11px; font-family: var(--font-mono); font-weight: 500;
+    font-size: 11px; font-family: var(--font-mono); font-weight: 600;
     padding: 4px 11px; border-radius: 999px;
-    background: rgba(45, 212, 191, 0.08); color: var(--accent-soft); border: 1px solid rgba(45, 212, 191, 0.24);
+    background: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0;
     letter-spacing: -0.01em;
   }
-  .shell { max-width: 1320px; margin: 0 auto; padding: 36px 32px 84px; display: grid; gap: 36px; }
+  .shell { position: relative; z-index: 1; max-width: 1320px; margin: 0 auto; padding: 36px 32px 84px; display: grid; gap: 36px; }
 
   /* Asymmetric 60/40 MotionSites 3D Scroll Hero */
   .hero {
     display: grid;
-    grid-template-columns: minmax(0, 1.32fr) minmax(300px, 0.88fr);
+    grid-template-columns: minmax(0, 1.24fr) minmax(320px, 0.96fr);
     gap: 44px;
     align-items: center;
-    padding: 18px 0 36px;
+    padding: 20px 0 38px;
     border-bottom: 1px solid var(--line);
   }
   .hero-copy { min-width: 0; }
   .hero-eyebrow {
     display: inline-flex; align-items: center; gap: 9px;
-    font-family: var(--font-mono); font-size: 11px; font-weight: 500;
+    font-family: var(--font-mono); font-size: 11px; font-weight: 600;
     letter-spacing: 0.08em; text-transform: uppercase;
-    color: var(--ink-soft); margin-bottom: 18px;
+    color: #0F766E;
+    background: #F0FDFA; border: 1px solid #99F6E4;
+    padding: 5px 12px; border-radius: 999px;
+    margin-bottom: 18px;
   }
-  .hero-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+  .hero-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px rgba(5,150,105,0.18); flex-shrink: 0; }
   .hero h1 {
-    margin: 0; max-width: 640px;
+    margin: 0; max-width: 650px;
     font-family: var(--font-display);
-    font-size: clamp(32px, 4.1vw, 52px);
-    font-weight: 600; letter-spacing: -0.035em; line-height: 1.05;
+    font-size: clamp(34px, 4.3vw, 54px);
+    font-weight: 700; letter-spacing: -0.038em; line-height: 1.04;
     color: var(--ink);
   }
   .hero p {
     margin: 18px 0 26px; max-width: 580px;
-    font-size: 15px; color: var(--ink-soft); line-height: 1.62; font-weight: 400;
+    font-size: 15.5px; color: var(--ink-soft); line-height: 1.65; font-weight: 400;
   }
-  .hero-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .hero-meta { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; }
   .anchor-pill {
-    text-decoration: none; font-size: 12.5px; font-weight: 500; color: var(--ink-soft);
-    padding: 8px 15px; border-radius: 999px;
-    background: var(--surface); border: 1px solid var(--line);
+    text-decoration: none; font-size: 12.5px; font-weight: 600; color: var(--ink-soft);
+    padding: 9px 16px; border-radius: 999px;
+    background: var(--surface); border: 1px solid var(--line-hover);
+    box-shadow: var(--shadow-sm);
     transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease, transform 0.16s ease;
   }
   .anchor-pill.primary {
-    background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600;
+    background: var(--accent); color: #FFFFFF; border-color: var(--accent); font-weight: 600;
+    box-shadow: 0 10px 22px -10px rgba(37,99,235,0.62);
   }
-  .anchor-pill.primary:hover { background: #e4e4e7; color: var(--bg); border-color: #e4e4e7; transform: translateY(-1px); }
-  .anchor-pill:hover { border-color: var(--line-hover); color: var(--ink); background: var(--surface-elev); transform: translateY(-1px); }
+  .anchor-pill.primary:hover { background: var(--accent-hover); color: #FFFFFF; border-color: var(--accent-hover); transform: translateY(-1px); }
+  .anchor-pill:hover { border-color: var(--line-cobalt); color: var(--accent); background: #EFF6FF; transform: translateY(-1px); }
   .hero-visual {
     position: relative;
-    border-radius: 18px;
+    border-radius: 22px;
     overflow: hidden;
-    border: 1px solid var(--line);
-    background: var(--surface-inset);
+    border: 1px solid rgba(15, 23, 42, 0.10);
+    background: #FFFFFF;
+    box-shadow: var(--shadow-lg), 0 0 0 6px rgba(255,255,255,0.65);
     aspect-ratio: 16 / 10;
     transform: perspective(1200px) rotateX(var(--rx, 0deg)) translate3d(0, var(--sy, 0px), 0);
     will-change: transform;
   }
   .hero-visual img {
     display: block; width: 100%; height: 100%; object-fit: cover;
-    transform: scale(1.03);
+    transform: scale(1.02);
   }
   .hero-visual::after {
     content: ""; position: absolute; inset: 0; pointer-events: none;
-    background: linear-gradient(180deg, rgba(9, 9, 11, 0) 58%, rgba(9, 9, 11, 0.72) 100%);
+    background: linear-gradient(180deg, rgba(255,255,255,0) 64%, rgba(246, 248, 252, 0.88) 100%);
   }
   .hero-visual-cap {
     position: absolute; left: 16px; right: 16px; bottom: 13px; z-index: 2;
@@ -1763,7 +1789,7 @@ V2_PAGE_HTML = """<!DOCTYPE html>
     font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-soft);
     letter-spacing: 0.04em; text-transform: uppercase;
   }
-  .hero-visual-cap strong { color: var(--ink); font-weight: 500; }
+  .hero-visual-cap strong { color: var(--ink); font-weight: 700; }
 
   /* Hairline Review Semantics Strip */
   .disclosure {
@@ -1843,160 +1869,177 @@ V2_PAGE_HTML = """<!DOCTYPE html>
   #studyTargetSelect, #studyCompareSelect { width: auto; min-width: 210px; max-width: 100%; }
   button:focus-visible, nav a:focus-visible, .anchor-pill:focus-visible, .toggle-pill input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   textarea:focus, input[type=text]:focus, select:focus {
-    outline: none; border-color: var(--line-teal);
-    box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.12);
+    outline: none; border-color: var(--accent);
+    box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.12);
+    background: #FFFFFF;
   }
   textarea {
     width: 100%; min-height: 158px; resize: vertical; line-height: 1.62;
-    font-family: var(--font-mono); font-size: 12px; color: #d4d4d8;
+    font-family: var(--font-mono); font-size: 12px; color: var(--ink);
     padding: 14px 16px; border-radius: 14px; background: var(--surface);
+    box-shadow: var(--shadow-sm);
   }
 
   button {
-    background: var(--ink);
-    color: var(--bg); border: 1px solid var(--ink); border-radius: 10px;
+    background: var(--accent);
+    color: #FFFFFF; border: 1px solid var(--accent); border-radius: 10px;
     padding: 10px 18px; font-size: 13px; font-weight: 600; cursor: pointer; font-family: var(--font-ui);
     letter-spacing: -0.01em;
+    box-shadow: 0 8px 18px -10px rgba(37, 99, 235, 0.58);
     transition: background 0.14s ease, border-color 0.14s ease, transform 0.14s ease, color 0.14s ease;
   }
-  button:hover { background: #e4e4e7; border-color: #e4e4e7; transform: translateY(-1px); }
+  button:hover { background: var(--accent-hover); border-color: var(--accent-hover); transform: translateY(-1px); }
   button:active { transform: translateY(0); }
   .wb-rail > button { width: 100%; }
   button.sec {
-    background: var(--surface); border: 1px solid var(--line);
-    color: var(--ink); font-weight: 500;
+    background: var(--surface); border: 1px solid var(--line-hover);
+    color: var(--ink); font-weight: 600; box-shadow: var(--shadow-sm);
   }
-  button.sec:hover { background: var(--surface-elev); border-color: var(--line-hover); color: #ffffff; }
+  button.sec:hover { background: #F1F5F9; border-color: rgba(15,23,42,0.28); color: var(--ink); }
   button.promote-btn {
-    background: rgba(45, 212, 191, 0.08); border: 1px solid rgba(45, 212, 191, 0.28);
-    color: var(--accent-soft); font-weight: 500;
+    background: #F0FDFA; border: 1px solid #99F6E4;
+    color: #0F766E; font-weight: 600; box-shadow: none;
   }
-  button.promote-btn:hover { background: rgba(45, 212, 191, 0.16); border-color: rgba(45, 212, 191, 0.48); color: #ccfbf1; }
+  button.promote-btn:hover { background: #CCFBF1; border-color: #2DD4BF; color: #115E59; }
   button.chip {
     padding: 7px 14px; font-size: 12px; border-radius: 999px;
-    background: var(--surface); border: 1px solid var(--line);
-    color: var(--ink-soft); font-weight: 500;
+    background: var(--surface); border: 1px solid var(--line-hover);
+    color: var(--ink-soft); font-weight: 600; box-shadow: var(--shadow-sm);
   }
-  button.chip:hover { background: var(--surface-elev); border-color: var(--line-hover); color: var(--ink); transform: translateY(-1px); }
+  button.chip:hover { background: #EFF6FF; border-color: rgba(37,99,235,0.34); color: var(--accent); transform: translateY(-1px); }
 
-  /* Semantic Badges — Muted Mineral & Status Tokens */
+  /* Semantic Badges — Vibrant Daylight Mineral & Status Tokens */
   .badge {
-    display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px;
+    display: inline-flex; align-items: center; padding: 2.5px 9px; border-radius: 999px;
     font-family: var(--font-mono);
-    font-size: 10px; font-weight: 600; letter-spacing: 0.025em;
+    font-size: 10px; font-weight: 700; letter-spacing: 0.025em;
     margin-right: 4px; border: 1px solid transparent; vertical-align: middle;
   }
-  .SCREENED_ACTIVE, .SCREENED, .SUPPORTED { background: rgba(52, 211, 153, 0.12); color: #6ee7b7; border-color: rgba(52, 211, 153, 0.30); }
-  .NEEDS_CURATOR_CHECK { background: rgba(161, 161, 170, 0.10); color: #d4d4d8; border-color: rgba(255, 255, 255, 0.16); }
-  .CURATOR_REINSTATED, .CURATOR_AUDITED { background: rgba(45, 212, 191, 0.12); color: var(--accent-soft); border-color: rgba(45, 212, 191, 0.34); }
-  .CONTESTED_ACTIVE, .CORPUS_GAP { background: rgba(229, 169, 60, 0.12); color: #f0c975; border-color: rgba(229, 169, 60, 0.34); }
-  .REVERSIBLY_QUARANTINED, .QUARANTINED, .INSUFFICIENT_ABSTAIN { background: rgba(232, 111, 124, 0.12); color: #f3a6ae; border-color: rgba(232, 111, 124, 0.34); }
-  .CHAN_PROSE { background: rgba(244, 244, 245, 0.07); color: #e4e4e7; border-color: rgba(255, 255, 255, 0.14); }
-  .CHAN_SEQ { background: rgba(255, 255, 255, 0.03); color: var(--ink-soft); border-color: var(--line); }
-  .TAX_OPEN { background: rgba(229, 169, 60, 0.08); color: #e9c46a; border-color: rgba(229, 169, 60, 0.24); }
-  .diff-ADDED { background: rgba(229, 169, 60, 0.14); color: #f0c975; border-color: rgba(229, 169, 60, 0.45); }
-  .diff-REMOVED { background: rgba(232, 111, 124, 0.14); color: #f3a6ae; border-color: rgba(232, 111, 124, 0.45); }
-  .diff-MOVED { background: rgba(45, 212, 191, 0.14); color: var(--accent-soft); border-color: rgba(45, 212, 191, 0.45); }
-  .diff-UNCHANGED { background: rgba(255, 255, 255, 0.04); color: var(--ink-soft); border-color: var(--line); }
+  .SCREENED_ACTIVE, .SCREENED, .SUPPORTED { background: #ECFDF5; color: #065F46; border-color: #A7F3D0; }
+  .NEEDS_CURATOR_CHECK { background: #FFFBEB; color: #92400E; border-color: #FDE68A; }
+  .CURATOR_REINSTATED, .CURATOR_AUDITED { background: #F0FDFA; color: #0F766E; border-color: #99F6E4; }
+  .CONTESTED_ACTIVE, .CORPUS_GAP { background: #FFF7ED; color: #9A3412; border-color: #FED7AA; }
+  .REVERSIBLY_QUARANTINED, .QUARANTINED { background: #FEF2F2; color: #991B1B; border-color: #FECACA; }
+  .INSUFFICIENT_ABSTAIN { background: #FFFBEB; color: #92400E; border-color: #FDE68A; }
+  .CHAN_PROSE { background: #EFF6FF; color: #1E40AF; border-color: #BFDBFE; }
+  .CHAN_SEQ { background: #F0FDFA; color: #0F766E; border-color: #99F6E4; }
+  .TAX_OPEN { background: #FEF3C7; color: #92400E; border-color: #FCD34D; }
+  .diff-ADDED { background: #FEF3C7; color: #92400E; border-color: #F59E0B; }
+  .diff-REMOVED { background: #FEE2E2; color: #991B1B; border-color: #F87171; }
+  .diff-MOVED { background: #DBEAFE; color: #1E40AF; border-color: #60A5FA; }
+  .diff-UNCHANGED { background: #F1F5F9; color: #475569; border-color: #CBD5E1; }
 
-  /* Hairline KPI Strip (zero cards-in-cards) */
+  /* Daylight KPI Cards */
   .kpis {
-    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
-    border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
-    margin: 6px 0 10px;
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;
+    margin: 6px 0 12px;
   }
-  .kpi { padding: 16px 18px 16px 0; border-right: 1px solid var(--line); }
-  .kpi:not(:first-child) { padding-left: 18px; }
-  .kpi:last-child { border-right: none; padding-right: 0; }
-  .kpi-lbl { font-family: var(--font-mono); font-size: 10px; color: var(--ink-muted); font-weight: 500; text-transform: uppercase; letter-spacing: 0.08em; }
-  .kpi-val { font-family: var(--font-display); font-size: 28px; font-weight: 600; margin-top: 4px; color: var(--ink); letter-spacing: -0.03em; line-height: 1.1; }
-  .kpi-sub { font-size: 11.5px; color: var(--ink-muted); margin-top: 4px; }
+  .kpi {
+    padding: 15px 16px; border-radius: 14px;
+    background: var(--surface); border: 1px solid var(--line);
+    box-shadow: var(--shadow-sm);
+    border-top: 3px solid var(--accent);
+  }
+  .kpi:nth-child(1) { border-top-color: var(--ok); }
+  .kpi:nth-child(2) { border-top-color: var(--danger); }
+  .kpi:nth-child(3) { border-top-color: var(--teal); }
+  .kpi:nth-child(4) { border-top-color: var(--accent); }
+  .kpi-lbl { font-family: var(--font-mono); font-size: 10px; color: var(--ink-muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
+  .kpi-val { font-family: var(--font-display); font-size: 28px; font-weight: 700; margin-top: 4px; color: var(--ink); letter-spacing: -0.03em; line-height: 1.1; }
+  .kpi-sub { font-size: 11.5px; color: var(--ink-soft); margin-top: 4px; }
 
-  /* Audit Ledger (divide-y flat rows) */
+  /* Audit Ledger (porcelain rounded rows) */
   .edge, .edge-card {
-    border-top: 1px solid var(--line);
-    padding: 15px 6px;
-    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 16px; align-items: flex-start;
-    font-size: 13.5px; color: var(--ink);
-    transition: background 0.14s ease;
-  }
-  .edge-card:hover { background: rgba(255, 255, 255, 0.02); }
-  .edge-card:last-child { border-bottom: 1px solid var(--line); }
-  .tradeoff-bar {
     background: var(--surface);
     border: 1px solid var(--line);
-    border-left: 2px solid var(--accent);
+    border-radius: 12px;
+    padding: 15px 16px;
+    margin-bottom: 8px;
+    box-shadow: var(--shadow-sm);
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 16px; align-items: flex-start;
+    font-size: 13.5px; color: var(--ink);
+    transition: border-color 0.14s ease, box-shadow 0.14s ease;
+  }
+  .edge-card:hover { border-color: rgba(37, 99, 235, 0.28); box-shadow: var(--shadow-md); }
+  .tradeoff-bar {
+    background: #FFFFFF;
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--accent);
     border-radius: 10px; padding: 11px 15px;
+    box-shadow: var(--shadow-sm);
     font-size: 12.5px; color: var(--ink-soft); margin: 4px 0 12px;
   }
-  .tradeoff-bar strong { color: var(--ink); font-weight: 600; }
+  .tradeoff-bar strong { color: var(--ink); font-weight: 700; }
   .cycle-banner {
-    background: rgba(232, 111, 124, 0.08); border: 1px solid rgba(232, 111, 124, 0.34);
-    border-left: 2px solid var(--danger); border-radius: 10px;
-    padding: 11px 15px; color: #f7b8bf; font-size: 13px; margin: 10px 0; font-weight: 500;
+    background: #FEF2F2; border: 1px solid #FECACA;
+    border-left: 3px solid var(--danger); border-radius: 10px;
+    padding: 11px 15px; color: #991B1B; font-size: 13px; margin: 10px 0; font-weight: 600;
   }
   .quote { margin-top: 6px; font-size: 12.5px; color: var(--ink-soft); font-style: italic; line-height: 1.5; }
-  .conflict { margin-top: 5px; font-family: var(--font-mono); font-size: 11.5px; color: #f0c975; font-weight: 500; }
+  .conflict { margin-top: 5px; font-family: var(--font-mono); font-size: 11.5px; color: #B45309; font-weight: 600; }
 
   /* Step 01b Study Order */
-  .step-grid { display: grid; gap: 0; margin-top: 12px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .step-grid { display: grid; gap: 6px; margin-top: 12px; }
   .step-row {
     display: flex; align-items: flex-start; gap: 14px;
-    padding: 13px 10px;
-    border-bottom: 1px solid var(--line);
-    background: transparent; color: var(--ink); font-size: 13.5px;
+    padding: 13px 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface); color: var(--ink); font-size: 13.5px;
+    box-shadow: var(--shadow-sm);
   }
-  .step-row:last-child { border-bottom: none; }
-  .step-row.added { background: rgba(229, 169, 60, 0.06); box-shadow: inset 2px 0 0 var(--warn); }
-  .step-row.removed { background: rgba(232, 111, 124, 0.06); box-shadow: inset 2px 0 0 var(--danger); color: #f7b8bf; }
+  .step-row.added { background: #FFFBEB; border-color: #FDE68A; box-shadow: inset 3px 0 0 var(--warn); }
+  .step-row.removed { background: #FEF2F2; border-color: #FECACA; box-shadow: inset 3px 0 0 var(--danger); color: #991B1B; }
   .step-row.removed .step-name { text-decoration: line-through; }
-  .step-row.moved { background: rgba(45, 212, 191, 0.06); box-shadow: inset 2px 0 0 var(--accent); }
-  .step-rank { font-weight: 600; font-family: var(--font-mono); min-width: 36px; color: var(--accent-soft); font-size: 12.5px; padding-top: 2px; }
+  .step-row.moved { background: #EFF6FF; border-color: #BFDBFE; box-shadow: inset 3px 0 0 var(--accent); }
+  .step-rank { font-weight: 700; font-family: var(--font-mono); min-width: 36px; color: var(--accent); font-size: 12.5px; padding-top: 2px; }
   .honesty-note {
     margin-top: 14px; padding: 12px 16px;
-    background: rgba(229, 169, 60, 0.06);
-    border: 1px solid rgba(229, 169, 60, 0.24);
-    border-radius: 10px; font-size: 12.5px; color: #edd08c;
+    background: #FFFBEB;
+    border: 1px solid #FDE68A;
+    border-radius: 10px; font-size: 12.5px; color: #92400E; font-weight: 500;
   }
   .dag-wrap {
     margin: 12px 0 10px; padding: 16px;
-    background: var(--surface-inset); border: 1px solid var(--line);
-    border-radius: 12px; overflow-x: auto;
+    background: #FFFFFF; border: 1px solid var(--line);
+    border-radius: 14px; overflow-x: auto; box-shadow: var(--shadow-sm);
   }
   .export-preview {
     margin-top: 14px; border-radius: 12px;
-    border: 1px solid rgba(52, 211, 153, 0.26);
-    background: var(--surface-inset); overflow: hidden;
+    border: 1px solid #A7F3D0;
+    background: #FFFFFF; overflow: hidden; box-shadow: var(--shadow-sm);
   }
   .export-preview-head {
     display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
-    padding: 10px 14px; border-bottom: 1px solid var(--line);
-    background: rgba(52, 211, 153, 0.05);
-    font-family: var(--font-mono); font-size: 11px; color: #6ee7b7;
+    padding: 10px 14px; border-bottom: 1px solid #A7F3D0;
+    background: #ECFDF5;
+    font-family: var(--font-mono); font-size: 11px; color: #065F46; font-weight: 600;
   }
   .export-preview pre {
     margin: 0; padding: 14px 16px; max-height: 230px; overflow: auto;
-    font-family: var(--font-mono); font-size: 11.5px; color: #d4d4d8; line-height: 1.55;
+    font-family: var(--font-mono); font-size: 11.5px; color: #1E293B; line-height: 1.55; background: #F8FAFC;
   }
 
   /* Step 03 Curated Ledger */
-  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 0 36px; margin-top: 12px; border-top: 1px solid var(--line); }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 12px; margin-top: 12px; }
   .cur-card {
-    padding: 16px 2px; font-size: 12.5px; color: var(--ink);
-    border-bottom: 1px solid var(--line);
-    transition: border-color 0.16s ease;
+    padding: 16px; font-size: 12.5px; color: var(--ink);
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+    box-shadow: var(--shadow-sm);
+    transition: border-color 0.16s ease, box-shadow 0.16s ease;
   }
-  .cur-card:hover { border-bottom-color: var(--line-hover); }
+  .cur-card:hover { border-color: rgba(37, 99, 235, 0.28); box-shadow: var(--shadow-md); }
   .stats { font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-muted); margin: 10px 0 8px; }
   .query-card {
     margin-top: 14px; background: var(--surface);
-    border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; color: var(--ink);
+    border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; color: var(--ink);
+    box-shadow: var(--shadow-md);
   }
   .ctx-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-top: 12px; }
   .ctx-col { padding: 13px 15px; border-radius: 10px; font-size: 12px; border: 1px solid var(--line); background: var(--surface-inset); line-height: 1.65; }
-  .ctx-col.ok { border-color: rgba(52, 211, 153, 0.28); }
-  .ctx-col.excl { border-color: rgba(232, 111, 124, 0.30); background: rgba(232, 111, 124, 0.05); color: #f7b8bf; }
-  code { font-family: var(--font-mono); font-size: 11.5px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.07); padding: 1px 6px; border-radius: 5px; color: #e4e4e7; }
+  .ctx-col.ok { border-color: #A7F3D0; background: #ECFDF5; color: #064E3B; }
+  .ctx-col.excl { border-color: #FECACA; background: #FEF2F2; color: #991B1B; }
+  code { font-family: var(--font-mono); font-size: 11.5px; background: #F1F5F9; border: 1px solid #CBD5E1; padding: 1px 6px; border-radius: 5px; color: #0F172A; }
   label { color: var(--ink-soft); }
   @media (max-width: 980px) {
     .hero { grid-template-columns: 1fr; gap: 26px; }
@@ -2005,9 +2048,6 @@ V2_PAGE_HTML = """<!DOCTYPE html>
     .wb-grid { grid-template-columns: 1fr; }
     .wb-rail { position: static; }
     .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .kpi:nth-child(2) { border-right: none; padding-right: 0; }
-    .kpi:nth-child(3) { padding-left: 0; border-top: 1px solid var(--line); }
-    .kpi:nth-child(4) { border-top: 1px solid var(--line); }
   }
   @media (max-width: 640px) {
     nav { padding: 12px 18px; }
@@ -2047,7 +2087,7 @@ V2_PAGE_HTML = """<!DOCTYPE html>
     <div class="hero-copy">
       <div class="hero-eyebrow"><span class="hero-dot"></span> SIGIR 2027 Demonstration Workbench · 0 LLM Tokens · CPU-Only</div>
       <h1>Audit syllabus graphs before they enter GraphRAG.</h1>
-      <p>Paste any course syllabus or weekly outline, inspect verbatim source quotes with transparent review states, reversibly quarantine or promote edges in one click, and verify the live Proposed Study Order diff and retrieval context — without mutating the read-only snapshot or generating LLM answers.</p>
+      <p>Paste any course syllabus or weekly outline, inspect verbatim source quotes with transparent review states, reversibly quarantine or promote edges in one click, and inspect the live Proposed Study Order diff and retrieval context — without mutating the read-only snapshot or generating LLM answers.</p>
       <div class="hero-meta">
         <a class="anchor-pill primary" href="#step1Panel">Run Audit Workbench →</a>
         <a class="anchor-pill" href="#step1bPanel">1b · Study-Order Diff</a>
@@ -2058,7 +2098,7 @@ V2_PAGE_HTML = """<!DOCTYPE html>
     <figure class="hero-visual" id="heroVisual" style="margin:0;">
       <picture>
         <source srcset="/assets/v2/v2_workbench_hero.webp" type="image/webp" />
-        <img src="/assets/v2/v2_workbench_hero.png" alt="Obsidian prism representing deterministic CPU syllabus auditing" fetchpriority="high" decoding="async" />
+        <img src="/assets/v2/v2_workbench_hero.png" alt="Sunlit frosted-glass prism containing cobalt, emerald, teal, and amber knowledge-graph nodes" fetchpriority="high" decoding="async" />
       </picture>
       <figcaption class="hero-visual-cap">
         <strong>Deterministic Gate · τ = 0.3538</strong>
@@ -2070,11 +2110,11 @@ V2_PAGE_HTML = """<!DOCTYPE html>
   <div class="disclosure">
     <div><strong>Honest Review Semantics (0 LLM Tokens, No Answer Generation):</strong> Separates <code>EXPLICIT_PROSE</code> (<code>prerequisite_of</code>) from <code>SYLLABUS_SEQUENCE</code> (<code>precedes_in_syllabus</code>) across 35 <code>INDEXED_REF</code> + <code>OPEN_DISCOVERED</code> concepts.</div>
     <div class="state-strip">
-      <span class="badge NEEDS_CURATOR_CHECK">NEEDS_CURATOR_CHECK</span>
-      <span class="badge SCREENED_ACTIVE">SCREENED_ACTIVE</span>
-      <span class="badge CONTESTED_ACTIVE">CONTESTED_ACTIVE</span>
-      <span class="badge REVERSIBLY_QUARANTINED">REVERSIBLY_QUARANTINED</span>
-      <span class="badge CURATOR_REINSTATED">CURATOR_REINSTATED</span>
+      <span class="badge NEEDS_CURATOR_CHECK" title="Single-source prose claim or syllabus-sequence link awaiting human review (never auto-VERIFIED).">NEEDS_CURATOR_CHECK</span>
+      <span class="badge SCREENED_ACTIVE" title="Exact triple corroborated by the read-only curated reference manifest.">SCREENED_ACTIVE</span>
+      <span class="badge CONTESTED_ACTIVE" title="Conflicts with a curated edge or reverses the syllabus outline order.">CONTESTED_ACTIVE</span>
+      <span class="badge REVERSIBLY_QUARANTINED" title="Blocked by structural cycle, burst, taint, endpoint-cosine guard, or manual curator quarantine.">REVERSIBLY_QUARANTINED</span>
+      <span class="badge CURATOR_REINSTATED" title="Explicitly reinstated or promoted from sequence to prerequisite by a curator.">CURATOR_REINSTATED</span>
     </div>
   </div>
 
@@ -2083,7 +2123,7 @@ V2_PAGE_HTML = """<!DOCTYPE html>
       <div>
         <div class="step-kicker">Step 01 · Dual-Channel Extraction &amp; Triage</div>
         <h2>Bring Your Own Syllabus</h2>
-        <p class="sub">Frozen guard artifact <code>v2_endpoint_guard_artifact.json</code> (τ<sub>ep_cos</sub> = 0.353781, 34 × 192-D). Non-injected preservation and injected blocking are reported separately (13/13 live preset injections blocked, 26/27 non-injected preserved in Domain-Aware Hybrid; 0 LLM tokens).</p>
+        <p class="sub">Frozen guard artifact <code>v2_endpoint_guard_artifact.json</code> (τ<sub>ep_cos</sub> = 0.353781, 34 centroids × 192-D). Non-injected preservation and injected blocking are reported separately (13/13 live preset injections blocked, 26/27 non-injected preserved in Domain-Aware Hybrid; 0 LLM tokens).</p>
       </div>
     </div>
     <div class="wb-grid">
@@ -2164,7 +2204,7 @@ V2_PAGE_HTML = """<!DOCTYPE html>
     <div class="row">
       <button class="chip" onclick="setQ('How does B-Tree Indexing organize storage pages?')">Session: B-Tree Storage</button>
       <button class="chip" onclick="setQ('What are the prerequisites for Transformer Architecture?')">Supported: Transformer</button>
-      <button class="chip" onclick="setQ('CRISPR Cas9 prime editing protocols')">OOD: CRISPR</button>
+      <button class="chip" onclick="setQ('CRISPR Cas9 prime editing protocols')">Out-of-Domain: CRISPR</button>
       <button class="chip" onclick="setQ('Does the FDA approve B-Tree Indexing for clinical hospital drug trials?')">Insufficient: FDA B-Tree</button>
     </div>
     <div id="queryOut" class="sub">Tests upstream retrieval sufficiency routing (<code>SUPPORTED</code> / <code>INSUFFICIENT_ABSTAIN</code> / <code>CORPUS_GAP</code>) and displays which active syllabus edges from Step 1 enter the GraphRAG retrieval context.</div>
@@ -2175,7 +2215,7 @@ V2_PAGE_HTML = """<!DOCTYPE html>
       <div>
         <div class="step-kicker">Step 03 · Read-Only Reference Snapshot</div>
         <h2>Curated Snapshot v2 (13 Strictly Quote-Valid Edges)</h2>
-        <p class="sub">Loaded from <code>curated_snapshot_manifest_v2.json</code> (23 total edges → <strong>13 active / 10 quarantined</strong>; reinstates <strong>B-Tree Indexing ↔ LSM-Tree Storage</strong>). 72/73 (98.6%) valid across 6 unseen syllabi · 71/71 schedule, 1/2 explicit prereq · 0 LLM tokens.</p>
+        <p class="sub">Loaded from <code>curated_snapshot_manifest_v2.json</code> (separate reference pool: 23 edges → <strong>13 active / 10 quarantined</strong>; reinstates <strong>B-Tree Indexing ↔ LSM-Tree Storage</strong>). Independently, the frozen <code>v8.2</code> unseen 6-university audit scored <strong>72/73 (98.6%) valid</strong> (71/71 schedule, 1/2 explicit prereq, 0/73 wrong · 0 LLM tokens).</p>
       </div>
       <span class="badge CURATOR_AUDITED">CURATOR AUDITED</span>
     </div>
@@ -2248,6 +2288,7 @@ async function init() {
       fetchJsonWithRetry('/api/v2/syllabus/presets?v=sigir2027_v11', {}, 2),
       fetchJsonWithRetry('/api/v2/curated?v=sigir2027_v11', {}, 2),
     ]);
+    pill.className = 'pill';
     pill.textContent = `CPU · ${h.version} · τ=${Number(h.tau_endpoint_cosine_p10).toFixed(4)} · Guard ${(h.guard_artifact_sha256||'').slice(0,8)}`;
     PRESETS = ps;
     const sel = document.getElementById('presetSelect');
@@ -2264,7 +2305,8 @@ async function init() {
       </div>
     `).join('');
   } catch (err) {
-    pill.innerHTML = 'Runtime check failed · <a href="#" onclick="init();return false;" style="color:var(--accent-soft);text-decoration:underline;">Retry</a>';
+    pill.className = 'pill REVERSIBLY_QUARANTINED';
+    pill.innerHTML = 'Runtime check failed · <a href="#" onclick="init();return false;" style="color:#991B1B;font-weight:700;text-decoration:underline;">Retry</a>';
     console.error('v2 init error:', err);
   }
 }
@@ -2378,10 +2420,11 @@ function renderDagSvg(diff, order) {
   const removed = diff.removed_steps || [];
   const all = [...steps.map(s => ({...s, _removed: false})), ...removed.map(r => ({...r, _removed: true}))];
   if (!all.length) return '';
-  const boxW = 168, boxH = 46, gapX = 34, padX = 14, padY = 22;
+  const boxW = 168, boxH = 46, gapX = 34, padX = 14, padY = 26, topArcPad = 24;
   const totalW = Math.max(420, padX * 2 + all.length * boxW + Math.max(0, all.length - 1) * gapX);
   const pos = {};
-  all.forEach((s, i) => { pos[s.concept_id] = { x: padX + i * (boxW + gapX), y: padY }; });
+  const idxById = {};
+  all.forEach((s, i) => { pos[s.concept_id] = { x: padX + i * (boxW + gapX), y: padY + topArcPad }; idxById[s.concept_id] = i; });
   let edgesSvg = '';
   const seen = new Set();
   for (const e of (order.subgraph_edges || [])) {
@@ -2393,31 +2436,42 @@ function renderDagSvg(diff, order) {
     const isInj = e.edge_origin === 'injected';
     const isSeq = e.relation_type === 'precedes_in_syllabus';
     const isCyc = order.has_cycle && (order.cycle_edges || []).some(c => c.relationship_id === e.relationship_id);
-    const stroke = isCyc ? '#e86f7c' : (isInj ? '#e5a93c' : (isSeq ? '#71717a' : '#2dd4bf'));
+    const stroke = isCyc ? '#DC2626' : (isInj ? '#D97706' : (isSeq ? '#0D9488' : '#2563EB'));
     const dash = isCyc || isInj ? ' stroke-dasharray="5,3"' : (isSeq ? ' stroke-dasharray="4,3"' : '');
-    const arrId = isCyc ? 'arrRed' : (isInj ? 'arrAmb' : (isSeq ? 'arrSeq' : 'arrTeal'));
+    const arrId = isCyc ? 'arrRed' : (isInj ? 'arrAmb' : (isSeq ? 'arrSeq' : 'arrCobalt'));
     const x1 = a.x + boxW, y1 = a.y + boxH / 2, x2 = b.x, y2 = b.y + boxH / 2;
-    const d = x2 >= x1 ? `M${x1},${y1} L${x2 - 2},${y2}` : `M${a.x + boxW/2},${a.y + boxH} C${a.x + boxW/2},${a.y + boxH + 28} ${b.x + boxW/2},${b.y + boxH + 28} ${b.x + boxW/2},${b.y + boxH + 2}`;
-    edgesSvg += `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="1.8"${dash} marker-end="url(#${arrId})" />`;
+    const span = idxById[e.target] - idxById[e.source];
+    let d;
+    if (x2 < x1) {
+      d = `M${a.x + boxW/2},${a.y + boxH} C${a.x + boxW/2},${a.y + boxH + 28} ${b.x + boxW/2},${b.y + boxH + 28} ${b.x + boxW/2},${b.y + boxH + 2}`;
+    } else if (span > 1) {
+      const arcY = Math.max(6, a.y - Math.min(34, 14 + span * 6));
+      d = `M${a.x + boxW/2},${a.y} Q${(a.x + b.x + boxW)/2},${arcY} ${b.x + boxW/2},${b.y - 2}`;
+    } else {
+      d = `M${x1},${y1} L${x2 - 2},${y2}`;
+    }
+    const edgeTitle = `${e.head || e.source} —${e.relation_type || 'edge'}→ ${e.tail || e.target} (${e.qualification_state || ''})`;
+    edgesSvg += `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="2"${dash} marker-end="url(#${arrId})"><title>${esc(edgeTitle)}</title></path>`;
   }
   const nodesSvg = all.map(s => {
     const p = pos[s.concept_id];
-    const fill = s._removed ? '#261215' : (s.diff_status === 'ADDED' ? '#241c0d' : (s.is_target ? '#0f2421' : (s.diff_status === 'MOVED' ? '#102124' : '#141418')));
-    const stroke = s._removed ? '#e86f7c' : (s.diff_status === 'ADDED' ? '#e5a93c' : (s.is_target ? '#34d399' : (s.diff_status === 'MOVED' ? '#2dd4bf' : '#3f3f46')));
-    const subColor = (s._removed || s.diff_status === 'ADDED' || s.is_target || s.diff_status === 'MOVED') ? stroke : '#a1a1aa';
+    const fill = s._removed ? '#FEF2F2' : (s.diff_status === 'ADDED' ? '#FFFBEB' : (s.is_target ? '#ECFDF5' : (s.diff_status === 'MOVED' ? '#EFF6FF' : '#F8FAFC')));
+    const stroke = s._removed ? '#DC2626' : (s.diff_status === 'ADDED' ? '#D97706' : (s.is_target ? '#059669' : (s.diff_status === 'MOVED' ? '#2563EB' : '#94A3B8')));
+    const subColor = s._removed ? '#991B1B' : (s.diff_status === 'ADDED' ? '#92400E' : (s.is_target ? '#065F46' : (s.diff_status === 'MOVED' ? '#1E40AF' : '#475569')));
     const dash = s._removed ? ' stroke-dasharray="4,3"' : '';
     const label = s.canonical_name.length > 21 ? s.canonical_name.slice(0, 20) + '…' : s.canonical_name;
     const sub = s._removed ? `REMOVED (was #${s.prev_rank})` : (s.diff_status === 'ADDED' ? `+ ADDED (#${s.curr_rank})` : (s.diff_status === 'MOVED' ? `#${s.prev_rank} → #${s.curr_rank}` : `Step #${s.rank}`));
-    return `<g><rect x="${p.x}" y="${p.y}" width="${boxW}" height="${boxH}" rx="9" fill="${fill}" stroke="${stroke}" stroke-width="1.5"${dash}/>` +
-      `<text x="${p.x + boxW/2}" y="${p.y + 19}" text-anchor="middle" font-size="11.5" font-weight="600" fill="#f4f4f5"${s._removed ? ' text-decoration="line-through"' : ''}>${esc(label)}</text>` +
-      `<text x="${p.x + boxW/2}" y="${p.y + 35}" text-anchor="middle" font-size="10" font-weight="600" fill="${subColor}">${esc(sub)}</text></g>`;
+    return `<g><title>${esc(s.canonical_name)} — ${esc(sub)}</title><rect x="${p.x}" y="${p.y}" width="${boxW}" height="${boxH}" rx="10" fill="${fill}" stroke="${stroke}" stroke-width="1.8"${dash}/>` +
+      `<text x="${p.x + boxW/2}" y="${p.y + 19}" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0F172A"${s._removed ? ' text-decoration="line-through"' : ''}>${esc(label)}</text>` +
+      `<text x="${p.x + boxW/2}" y="${p.y + 35}" text-anchor="middle" font-size="10" font-weight="700" fill="${subColor}">${esc(sub)}</text></g>`;
   }).join('');
-  return `<div class="dag-wrap"><svg width="${totalW}" height="${padY * 2 + boxH + (order.has_cycle ? 26 : 0)}" viewBox="0 0 ${totalW} ${padY * 2 + boxH + (order.has_cycle ? 26 : 0)}" xmlns="http://www.w3.org/2000/svg">` +
+  const totalH = padY * 2 + topArcPad + boxH + (order.has_cycle ? 26 : 0);
+  return `<div class="dag-wrap"><svg width="${totalW}" height="${totalH}" viewBox="0 0 ${totalW} ${totalH}" xmlns="http://www.w3.org/2000/svg">` +
     `<defs>` +
-    `<marker id="arrTeal" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#2dd4bf"/></marker>` +
-    `<marker id="arrSeq" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#71717a"/></marker>` +
-    `<marker id="arrAmb" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#e5a93c"/></marker>` +
-    `<marker id="arrRed" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#e86f7c"/></marker>` +
+    `<marker id="arrCobalt" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#2563EB"/></marker>` +
+    `<marker id="arrSeq" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#0D9488"/></marker>` +
+    `<marker id="arrAmb" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#D97706"/></marker>` +
+    `<marker id="arrRed" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#DC2626"/></marker>` +
     `</defs>${edgesSvg}${nodesSvg}</svg></div>`;
 }
 function renderStudyOrder() {
@@ -2556,7 +2610,8 @@ function renderSess(d) {
       <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center;">${promoteBtn}<button class="sec" style="padding:5px 11px;font-size:12px;white-space:nowrap;" onclick="toggleEdge('${esc(e.relationship_id)}','${nextAct}')">${isQ ? 'Reinstate' : 'Quarantine'}</button></div>
     </div>`;
   }).join('');
-  document.getElementById('syllabusOut').innerHTML = `${summaryBar}${kpis}<div class="stats">Mode: ${esc(d.guard_mode)} / ${esc(d.extraction_mode)} · τ_ep_cos=${d.tau_endpoint_cosine_p10} · Guard SHA=${esc((d.guard_artifact_sha256||'').slice(0,10))} · Canonical DB Mutated: ${d.canonical_db_mutated}</div>${rows}`;
+  const scopeNote = d.screening_scope_note ? `<div class="stats" style="margin-top:2px;font-family:var(--font-ui);font-size:12px;color:var(--ink-soft);line-height:1.45;">${esc(d.screening_scope_note)}</div>` : '';
+  document.getElementById('syllabusOut').innerHTML = `${summaryBar}${kpis}<div class="stats">Mode: ${esc(d.guard_mode)} / ${esc(d.extraction_mode)} · τ_ep_cos=${d.tau_endpoint_cosine_p10} · Guard SHA=${esc((d.guard_artifact_sha256||'').slice(0,10))} · Canonical DB Mutated: ${d.canonical_db_mutated}</div>${scopeNote}${rows}`;
 }
 function setQ(q) { document.getElementById('queryInput').value = q; runV2Query(); }
 async function runV2Query() {

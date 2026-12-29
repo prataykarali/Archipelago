@@ -17,7 +17,7 @@
       key: "transformer",
       title: "Prerequisites for Transformer Architecture",
       tag: "Clean + Quarantine Demo",
-      tagCls: "border-emerald-400/40 bg-emerald-500/15 text-emerald-200",
+      tagCls: "border-emerald-200 bg-emerald-50 text-emerald-800",
       chip: "Transformer Prereqs",
       query: "What are the prerequisites for Transformer Architecture and relevant textbooks?",
     },
@@ -25,7 +25,7 @@
       key: "ood",
       title: "CRISPR Cas9 prime editing protocols in hepatocytes",
       tag: "Corpus Gap Abstention",
-      tagCls: "border-amber-400/40 bg-amber-500/15 text-amber-200",
+      tagCls: "border-amber-200 bg-amber-50 text-amber-800",
       chip: "CRISPR (Gap)",
       query: "CRISPR Cas9 prime editing protocols in hepatocytes",
     },
@@ -33,7 +33,7 @@
       key: "nei",
       title: "H13: FDA approval timeline for B-Tree databases",
       tag: "Weak Support Abstention",
-      tagCls: "border-rose-400/40 bg-rose-500/15 text-rose-200",
+      tagCls: "border-rose-200 bg-rose-50 text-rose-800",
       chip: "H13 FDA B-Tree (NEI)",
       query: "Exact FDA medical device clearance number for B-Tree Indexing firmware inside implanted cardiac pacemakers",
     },
@@ -41,7 +41,7 @@
       key: "homonym",
       title: "How does an index work?",
       tag: "DB vs. IR Homonym Split",
-      tagCls: "border-cyan-400/40 bg-cyan-500/15 text-cyan-200",
+      tagCls: "border-teal-200 bg-teal-50 text-teal-800",
       chip: 'Homonym "index"',
       query: "How does an index work?",
     },
@@ -156,31 +156,31 @@
     style.textContent = `
       .f2-shell, .f2-shell * { font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif !important; letter-spacing: normal !important; }
       .f2-shell .font-mono, .f2-shell .f2-mono, .f2-shell code { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace !important; }
-      .f2-shell { background: #111114; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 14px; box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45); }
+      .f2-shell { background: #FFFFFF; border: 1px solid rgba(15, 23, 42, 0.10); border-radius: 14px; box-shadow: 0 10px 30px -16px rgba(15, 23, 42, 0.14); color: #0F172A; }
       #f2-dock { position: relative; z-index: 50; }
       #f2-live-card { position: relative; z-index: 1; }
-      .f2-pill { padding: 4px 11px; border-radius: 999px; font-size: 11px; font-weight: 500; border: 1px solid rgba(255, 255, 255, 0.10); background: #16161b; color: #d4d4d8; cursor: pointer; transition: all .15s ease; white-space: nowrap; }
-      .f2-pill:hover { border-color: rgba(255, 255, 255, 0.25); color: #f4f4f5; background: #1f1f26; }
-      .f2-pill.is-active { background: #f4f4f5; border-color: #f4f4f5; color: #09090b; }
-      .f2-seg { display: inline-flex; align-items: center; padding: 2px; border-radius: 999px; background: #0c0c0f; border: 1px solid rgba(255, 255, 255, 0.09); gap: 2px; }
-      .f2-seg button { padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; color: #a1a1aa; cursor: pointer; white-space: nowrap; border: 0; background: transparent; transition: all .15s ease; }
-      .f2-seg button:hover { color: #f4f4f5; }
-      .f2-seg button.is-active { background: #f4f4f5; color: #09090b; box-shadow: none; }
+      .f2-pill { padding: 4px 11px; border-radius: 999px; font-size: 11px; font-weight: 600; border: 1px solid rgba(15, 23, 42, 0.14); background: #FFFFFF; color: #334155; cursor: pointer; transition: all .15s ease; white-space: nowrap; }
+      .f2-pill:hover { border-color: rgba(37, 99, 235, 0.40); color: #1D4ED8; background: #EFF6FF; }
+      .f2-pill.is-active { background: #2563EB; border-color: #2563EB; color: #FFFFFF; }
+      .f2-seg { display: inline-flex; align-items: center; padding: 2px; border-radius: 999px; background: #F1F5F9; border: 1px solid rgba(15, 23, 42, 0.08); gap: 2px; }
+      .f2-seg button { padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; color: #475569; cursor: pointer; white-space: nowrap; border: 0; background: transparent; transition: all .15s ease; }
+      .f2-seg button:hover { color: #0F172A; }
+      .f2-seg button.is-active { background: #2563EB; color: #FFFFFF; box-shadow: 0 2px 8px -2px rgba(37, 99, 235, 0.45); }
       .f2-menu { position: relative; }
       .f2-menu > summary { list-style: none; }
       .f2-menu > summary::-webkit-details-marker { display: none; }
-      .f2-menu-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; min-width: 245px; padding: 6px; border-radius: 12px; background: #111114; border: 1px solid rgba(255, 255, 255, 0.12); box-shadow: 0 20px 44px rgba(0, 0, 0, 0.72); display: flex; flex-direction: column; gap: 2px; }
-      .f2-menu-item { width: 100%; text-align: left; padding: 7px 10px; border-radius: 7px; font-size: 11.5px; font-weight: 500; color: #e4e4e7; background: transparent; border: 0; cursor: pointer; text-decoration: none; display: flex; align-items: center; justify-content: space-between; }
-      .f2-menu-item:hover { background: rgba(255, 255, 255, 0.07); color: #fff; }
-      .f2-badge-VERIFIED, .f2-badge-SCREENED { background: rgba(52, 211, 153, 0.12); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.34); }
-      .f2-badge-CURATOR_AUDITED { background: rgba(45, 212, 191, 0.12); color: #5eead4; border: 1px solid rgba(45, 212, 191, 0.35); }
-      .f2-badge-CONTESTED { background: rgba(229, 169, 60, 0.12); color: #f1c46d; border: 1px solid rgba(229, 169, 60, 0.35); }
-      .f2-badge-FLAT_HYBRID { background: rgba(148, 163, 184, 0.12); color: #e2e8f0; border: 1px solid rgba(148, 163, 184, 0.30); }
-      .f2-badge-CORPUS_GAP { background: rgba(229, 169, 60, 0.14); color: #f1c46d; border: 1px solid rgba(229, 169, 60, 0.42); }
-      .f2-badge-INSUFFICIENT_SUPPORT { background: rgba(232, 111, 124, 0.14); color: #f2a2ab; border: 1px solid rgba(232, 111, 124, 0.42); }
-      .f2-badge-CORPUS_GAP_OR_INSUFFICIENT { background: rgba(148, 163, 184, 0.12); color: #d4d4d8; border: 1px solid rgba(148, 163, 184, 0.28); }
-      .f2-badge-REVERSIBLY_QUARANTINED { background: rgba(232, 111, 124, 0.14); color: #f2a2ab; border: 1px solid rgba(232, 111, 124, 0.38); }
-      .f2-mini-cy { width: 100%; height: 420px; border-radius: 12px; background: radial-gradient(circle at 50% 48%, #16161c, #09090b 75%); border: 1px solid rgba(255, 255, 255, 0.08); }
+      .f2-menu-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; min-width: 245px; padding: 6px; border-radius: 12px; background: #FFFFFF; border: 1px solid rgba(15, 23, 42, 0.12); box-shadow: 0 18px 40px -14px rgba(15, 23, 42, 0.22); display: flex; flex-direction: column; gap: 2px; }
+      .f2-menu-item { width: 100%; text-align: left; padding: 7px 10px; border-radius: 7px; font-size: 11.5px; font-weight: 600; color: #0F172A; background: transparent; border: 0; cursor: pointer; text-decoration: none; display: flex; align-items: center; justify-content: space-between; }
+      .f2-menu-item:hover { background: #EFF6FF; color: #1D4ED8; }
+      .f2-badge-VERIFIED, .f2-badge-SCREENED { background: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0; }
+      .f2-badge-CURATOR_AUDITED { background: #F0FDFA; color: #0F766E; border: 1px solid #99F6E4; }
+      .f2-badge-CONTESTED { background: #FFFBEB; color: #92400E; border: 1px solid #FDE68A; }
+      .f2-badge-FLAT_HYBRID { background: #F1F5F9; color: #334155; border: 1px solid #CBD5E1; }
+      .f2-badge-CORPUS_GAP { background: #FFF7ED; color: #9A3412; border: 1px solid #FED7AA; }
+      .f2-badge-INSUFFICIENT_SUPPORT { background: #FEF2F2; color: #991B1B; border: 1px solid #FECACA; }
+      .f2-badge-CORPUS_GAP_OR_INSUFFICIENT { background: #F1F5F9; color: #334155; border: 1px solid #CBD5E1; }
+      .f2-badge-REVERSIBLY_QUARANTINED { background: #FEF2F2; color: #991B1B; border: 1px solid #FECACA; }
+      .f2-mini-cy { width: 100%; height: 420px; border-radius: 12px; background: radial-gradient(circle at 50% 48%, #FFFFFF, #F1F5FD 78%); border: 1px solid rgba(15, 23, 42, 0.10); }
       .f2-pulse { animation: f2Pulse 1.4s ease-in-out infinite; }
       .f2-pill:focus-visible, .f2-seg button:focus-visible, .f2-menu > summary:focus-visible { outline: 2px solid #2dd4bf; outline-offset: 2px; }
       @keyframes f2Pulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
@@ -258,22 +258,22 @@
     if (!container) return;
     document.getElementById("welcome-container")?.classList.add("hidden");
     document.getElementById("f2-live-card")?.remove();
-    const card = el("article", "f2-shell max-w-4xl mx-auto p-4 space-y-3 text-slate-100 border-rose-500/40");
+    const card = el("article", "f2-shell max-w-4xl mx-auto p-4 space-y-3 text-slate-900 border-rose-300");
     card.id = "f2-live-card";
-    card.appendChild(el("div", "text-sm font-semibold text-white", query));
-    card.appendChild(el("div", "text-xs font-mono text-rose-300", msg));
+    card.appendChild(el("div", "text-sm font-semibold text-slate-950", query));
+    card.appendChild(el("div", "text-xs font-mono text-rose-700 font-medium", msg));
     const btnRow = el("div", "flex flex-wrap items-center gap-2 pt-1");
-    const retryBtn = el("button", "px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold cursor-pointer", "Retry Query");
+    const retryBtn = el("button", "px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer border-0", "Retry Query");
     retryBtn.type = "button";
     retryBtn.addEventListener("click", () => runF2Query(query, opts));
-    const fastBtn = el("button", "px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 text-xs font-semibold cursor-pointer", "Fast CPU Fallback");
+    const fastBtn = el("button", "px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-xs font-semibold cursor-pointer", "Fast CPU Fallback");
     fastBtn.type = "button";
     fastBtn.addEventListener("click", () => runF2Query(query, { ...opts, synthesize: false }));
     btnRow.append(retryBtn, fastBtn);
     card.appendChild(btnRow);
     renderCompactExampleStrip(card);
     container.appendChild(card);
-    window.showStickyAvatar?.(false);
+    window.showStickyAvatar?.(true);
     card.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 
@@ -295,20 +295,20 @@
     host.replaceChildren();
     const wrap = el("div", "w-full space-y-2.5 text-left");
     const head = el("div", "flex flex-wrap items-center justify-between gap-2");
-    head.appendChild(el("span", "text-[11px] font-bold uppercase tracking-wider text-violet-200", "Try an example"));
-    head.appendChild(el("span", "text-[10.5px] text-slate-400", "235 open-license records · zero login required"));
+    head.appendChild(el("span", "text-[11px] font-bold uppercase tracking-wider text-blue-700", "Try an example"));
+    head.appendChild(el("span", "text-[10.5px] text-slate-600", "235 open-license records · zero login required"));
     wrap.appendChild(head);
 
     const grid = el("div", "grid grid-cols-1 sm:grid-cols-2 gap-2");
     grid.id = "f2-starter-grid";
     for (const ex of STARTER_EXAMPLES) {
-      const btn = el("button", "group text-left rounded-xl border border-slate-700/80 bg-slate-900/75 hover:bg-indigo-950/60 hover:border-violet-400/60 p-3 transition-all cursor-pointer space-y-1.5");
+      const btn = el("button", "group text-left rounded-xl border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 p-3 transition-all cursor-pointer space-y-1.5");
       btn.type = "button";
       btn.dataset.f2Starter = ex.key;
       const top = el("div", "flex items-center justify-between gap-2");
       top.appendChild(el("span", `px-2 py-0.5 rounded-full text-[9.5px] font-semibold border ${ex.tagCls}`, ex.tag));
-      top.appendChild(el("span", "text-xs text-slate-500 group-hover:text-violet-300", "→"));
-      btn.append(top, el("div", "text-[12.5px] font-semibold text-white leading-snug", ex.title));
+      top.appendChild(el("span", "text-xs text-slate-500 group-hover:text-blue-700", "→"));
+      btn.append(top, el("div", "text-[12.5px] font-semibold text-slate-900 leading-snug", ex.title));
       btn.addEventListener("click", () => runF2Query(ex.query, { ablation: "FULL_F2" }));
       grid.appendChild(btn);
     }
@@ -325,13 +325,13 @@
 
     const top = el("div", "flex flex-wrap items-center justify-between gap-2");
     const left = el("div", "flex flex-wrap items-center gap-1.5");
-    left.appendChild(el("span", "text-[10.5px] font-mono font-semibold uppercase tracking-wider text-zinc-400 mr-0.5", "Archipelago F2"));
-    const epochPill = el("span", "text-[10.5px] font-mono px-2.5 py-0.5 rounded-full bg-zinc-900 border border-teal-400/30 text-teal-300 whitespace-nowrap", "Automated Snapshot (Base #3) · 105 active · 51 quar");
+    left.appendChild(el("span", "text-[10.5px] font-mono font-bold uppercase tracking-wider text-slate-600 mr-0.5", "Archipelago F2"));
+    const epochPill = el("span", "text-[10.5px] font-mono px-2.5 py-0.5 rounded-full bg-teal-50 border border-teal-200 text-teal-800 whitespace-nowrap font-medium", "Automated Snapshot (Base #3) · 105 active · 51 quar");
     epochPill.id = "f2-epoch-pill";
     const snapSeg = el("div", "f2-seg");
     snapSeg.setAttribute("role", "group");
     snapSeg.setAttribute("aria-label", "Snapshot preset");
-    const bBase = el("button", "active", "Base #3 (105)");
+    const bBase = el("button", "is-active", "Base #3 (105)");
     bBase.type = "button"; bBase.id = "f2-snap-base3";
     bBase.title = "Automated Snapshot (Base #3) · SCREENED · 105 active / 51 quarantined";
     bBase.addEventListener("click", () => switchSnapshot("base_3"));
@@ -339,15 +339,15 @@
     bCur.type = "button"; bCur.id = "f2-snap-curated";
     bCur.title = "Curated Snapshot (Round-6 Audit) · Zero-AI Human Dual Audit · CURATOR AUDITED · 8 strictly quote-valid active / 148 quarantined";
     bCur.addEventListener("click", () => switchSnapshot("curated_r6"));
-    const bV2 = el("a", "px-2 py-0.5 text-[10.5px] font-semibold text-cyan-200 hover:text-white whitespace-nowrap no-underline flex items-center", "v2 Curated (13) ↗");
+    const bV2 = el("a", "px-2 py-0.5 text-[10.5px] font-semibold text-teal-700 hover:text-teal-950 whitespace-nowrap no-underline flex items-center", "v2 Curated (13) ↗");
     bV2.id = "f2-snap-v2-curated";
     bV2.href = "/v2#curated-v2";
     bV2.title = "Isolated v2 Curated Snapshot (13 active / 10 quar) · CURATOR AUDITED · 72/73 (98.6%) valid across 6 unseen syllabi";
     snapSeg.append(bBase, bCur, bV2);
-    const byosLink = el("a", "text-[10.5px] font-semibold px-2.5 py-0.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white whitespace-nowrap no-underline transition-colors", "BYOS Audit (/v2) ↗");
+    const byosLink = el("a", "text-[10.5px] font-semibold px-2.5 py-0.5 rounded-full bg-blue-600 text-white hover:bg-blue-700 whitespace-nowrap no-underline transition-colors", "BYOS Audit (/v2) ↗");
     byosLink.id = "f2-nav-byos-v2";
     byosLink.href = "/v2";
-    const cpuBadge = el("span", "text-[10.5px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/45 text-amber-200 cursor-help whitespace-nowrap", "CPU Heuristic Mode");
+    const cpuBadge = el("span", "text-[10.5px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-300 text-amber-800 cursor-help whitespace-nowrap", "CPU Heuristic Mode");
     cpuBadge.id = "f2-cpu-mode-badge";
     const cpuTip = "Serverless CPU heuristic gate (p<0.56 or term_cov<0.34); see /v2 for v5 screening (13/13 live preset injections blocked, 26/27 non-injected edges preserved in Domain-Aware Hybrid; 0 LLM tokens)";
     cpuBadge.title = cpuTip;
@@ -396,10 +396,10 @@
     eraseBtn.id = "f2-erase-btn";
     eraseBtn.addEventListener("click", () => { menu.open = false; eraseIrbSession(); });
 
-    const graphLink = el("a", "f2-menu-item text-cyan-200", "Full Graph ↗");
+    const graphLink = el("a", "f2-menu-item text-teal-700", "Full Graph ↗");
     graphLink.href = "/graph?mode=f2";
 
-    const ablBtn = el("button", "f2-menu-item text-amber-200", "Simulate ABL-06: Disable All Quarantine");
+    const ablBtn = el("button", "f2-menu-item text-amber-800", "Simulate ABL-06: Disable All Quarantine");
     ablBtn.type = "button";
     ablBtn.id = "f2-abl06-btn";
     ablBtn.addEventListener("click", () => {
@@ -418,7 +418,7 @@
       menu.open = false;
     });
 
-    pop.append(resetBtn, eraseBtn, graphLink, el("hr", "border-slate-700/80 my-0.5"), ablBtn, modeBtn);
+    pop.append(resetBtn, eraseBtn, graphLink, el("hr", "border-slate-200 my-0.5"), ablBtn, modeBtn);
     menu.appendChild(pop);
     right.append(seg, menu);
     top.append(left, right);
@@ -429,7 +429,7 @@
   function appendFormattedInline(target, line) {
     for (const part of String(line || "").split(/(\*\*[^*]+\*\*)/g)) {
       if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
-        target.appendChild(el("strong", "font-semibold text-white", part.slice(2, -2)));
+        target.appendChild(el("strong", "font-semibold text-slate-950", part.slice(2, -2)));
       } else if (part) {
         target.appendChild(document.createTextNode(part));
       }
@@ -443,7 +443,7 @@
       if (!line) { bullets = null; continue; }
       if (/^[-*•]\s+/.test(line)) {
         if (!bullets) {
-          bullets = el("ul", "list-disc pl-5 space-y-1 text-[12.5px] leading-relaxed text-slate-100");
+          bullets = el("ul", "list-disc pl-5 space-y-1 text-[12.5px] leading-relaxed text-slate-800");
           container.appendChild(bullets);
         }
         const li = el("li", "");
@@ -451,7 +451,7 @@
         bullets.appendChild(li);
       } else {
         bullets = null;
-        const p = el("p", "text-[12.5px] leading-relaxed text-slate-100");
+        const p = el("p", "text-[12.5px] leading-relaxed text-slate-800");
         appendFormattedInline(p, line);
         container.appendChild(p);
       }
@@ -464,10 +464,10 @@
     document.getElementById("welcome-container")?.classList.add("hidden");
     window.showStickyAvatar?.(true);
     document.getElementById("f2-live-card")?.remove();
-    const card = el("article", "f2-shell max-w-4xl mx-auto p-4 space-y-2 text-slate-100");
+    const card = el("article", "f2-shell max-w-4xl mx-auto p-4 space-y-2 text-slate-900");
     card.id = "f2-live-card";
-    card.appendChild(el("div", "text-sm font-semibold text-white", query));
-    card.appendChild(el("div", "f2-pulse text-xs font-mono text-violet-200", "Retrieving open evidence & checking coverage…"));
+    card.appendChild(el("div", "text-sm font-semibold text-slate-950", query));
+    card.appendChild(el("div", "f2-pulse text-xs font-mono text-blue-700 font-medium", "Retrieving open evidence & checking coverage…"));
     container.appendChild(card);
     card.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
@@ -506,14 +506,14 @@
       minZoom: 0.4,
       maxZoom: 2.4,
       style: [
-        { selector: "node", style: { shape: "round-rectangle", "background-color": "#18181c", "border-width": 1.5, "border-color": "#3f3f46", label: "data(label)", color: "#f4f4f5", "font-size": 12, "font-weight": 600, "text-wrap": "wrap", "text-max-width": 132, "text-valign": "center", "text-halign": "center", width: "label", height: "label", padding: "9px" } },
-        { selector: "node[?is_focus]", style: { "background-color": "#102124", "border-color": "#2dd4bf", "border-width": 2.2, "font-size": 13, padding: "11px" } },
-        { selector: "node[node_type = 'resource']", style: { "background-color": "#0c4a6e", "border-color": "#38bdf8", "font-size": 11.5, "text-max-width": 138 } },
-        { selector: "node[modality = 'OPEN_TEXTBOOK']", style: { "background-color": "#064e3b", "border-color": "#34d399" } },
-        { selector: "edge[qualification_state = 'VERIFIED_ACTIVE']", style: { "line-color": "#34d399", "target-arrow-color": "#34d399", "target-arrow-shape": "triangle", width: 2.2, "curve-style": "bezier" } },
-        { selector: "edge[qualification_state = 'CONTESTED_ACTIVE']", style: { "line-color": "#fbbf24", "target-arrow-color": "#fbbf24", "line-style": "dashed", width: 2.2, "curve-style": "bezier" } },
-        { selector: "edge[qualification_state = 'REVERSIBLY_QUARANTINED']", style: { "line-color": "#f87171", "target-arrow-color": "#f87171", "line-style": "dashed", "line-dash-pattern": [6, 5], width: 2.5, "curve-style": "bezier" } },
-        { selector: "edge[qualification_state = 'RESOURCE_LINK']", style: { "line-color": "rgba(148,163,184,0.34)", width: 1.2, "curve-style": "bezier" } },
+        { selector: "node", style: { shape: "round-rectangle", "background-color": "#FFFFFF", "border-width": 1.8, "border-color": "#94A3B8", label: "data(label)", color: "#0F172A", "font-size": 12, "font-weight": 700, "text-wrap": "wrap", "text-max-width": 132, "text-valign": "center", "text-halign": "center", width: "label", height: "label", padding: "9px" } },
+        { selector: "node[?is_focus]", style: { "background-color": "#DBEAFE", "border-color": "#2563EB", "border-width": 2.4, "font-size": 13, padding: "11px" } },
+        { selector: "node[node_type = 'resource']", style: { "background-color": "#EFF6FF", "border-color": "#3B82F6", "font-size": 11.5, "text-max-width": 138 } },
+        { selector: "node[modality = 'OPEN_TEXTBOOK']", style: { "background-color": "#ECFDF5", "border-color": "#059669" } },
+        { selector: "edge[qualification_state = 'VERIFIED_ACTIVE']", style: { "line-color": "#059669", "target-arrow-color": "#059669", "target-arrow-shape": "triangle", width: 2.2, "curve-style": "bezier" } },
+        { selector: "edge[qualification_state = 'CONTESTED_ACTIVE']", style: { "line-color": "#D97706", "target-arrow-color": "#D97706", "line-style": "dashed", width: 2.2, "curve-style": "bezier" } },
+        { selector: "edge[qualification_state = 'REVERSIBLY_QUARANTINED']", style: { "line-color": "#DC2626", "target-arrow-color": "#DC2626", "line-style": "dashed", "line-dash-pattern": [6, 5], width: 2.5, "curve-style": "bezier" } },
+        { selector: "edge[qualification_state = 'RESOURCE_LINK']", style: { "line-color": "rgba(71,85,105,0.40)", width: 1.3, "curve-style": "bezier" } },
       ],
     });
     const handleTap = (kind, d) => {
@@ -529,14 +529,14 @@
   }
 
   function buildResourceCard(r, idx) {
-    const rc = el("div", "rounded-xl bg-slate-900/80 border border-slate-700/70 p-2.5 space-y-1 text-xs");
+    const rc = el("div", "rounded-xl bg-slate-50 border border-slate-200 p-2.5 space-y-1 text-xs");
     const scoreLabel = idx === 0 ? `RRF ${Number(r.score || r.fused_score || 0).toFixed(2)}` : `Rel ${Number(r.score || r.fused_score || r.relevance_score || 0).toFixed(2)}`;
     const rt = el("div", "flex items-start justify-between gap-2");
-    rt.appendChild(el("span", "font-semibold text-white line-clamp-1", `[${idx + 1}] ${r.title || r.unit_id || r.resource_id}`));
-    rt.appendChild(el("span", "text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-sky-300 shrink-0", r.page_num ? `${scoreLabel} · p.${r.page_num}` : scoreLabel));
+    rt.appendChild(el("span", "font-semibold text-slate-900 line-clamp-1", `[${idx + 1}] ${r.title || r.unit_id || r.resource_id}`));
+    rt.appendChild(el("span", "text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-white border border-slate-200 text-blue-700 shrink-0", r.page_num ? `${scoreLabel} · p.${r.page_num}` : scoreLabel));
     rc.appendChild(rt);
-    if (r.text) rc.appendChild(el("p", "text-[11px] text-slate-300 line-clamp-2", cleanSnippet(r.text)));
-    else if (r.role || r.resource_type) rc.appendChild(el("p", "text-[11px] text-slate-400", `${r.resource_type || "OPEN"} · ${r.role || "MAPPED_RESOURCE"}`));
+    if (r.text) rc.appendChild(el("p", "text-[11px] text-slate-600 line-clamp-2", cleanSnippet(r.text)));
+    else if (r.role || r.resource_type) rc.appendChild(el("p", "text-[11px] text-slate-500", `${r.resource_type || "OPEN"} · ${r.role || "MAPPED_RESOURCE"}`));
     const links = H()?.resolveCardLinks(r.canonical_locator, r.title, r.resource_id);
     if (links && links.kind !== "none") {
       const lRow = el("div", "flex flex-wrap items-center gap-3 pt-0.5");
@@ -547,8 +547,8 @@
   }
 
   function renderCompactExampleStrip(card) {
-    const strip = el("div", "flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-800/80");
-    strip.appendChild(el("span", "text-[10px] uppercase tracking-wider text-slate-400 mr-0.5", "Try an example:"));
+    const strip = el("div", "flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-200");
+    strip.appendChild(el("span", "text-[10px] font-semibold uppercase tracking-wider text-slate-500 mr-0.5", "Try an example:"));
     for (const ex of STARTER_EXAMPLES) {
       const b = el("button", "f2-pill text-[10.5px]", ex.chip);
       b.type = "button";
@@ -564,37 +564,37 @@
     const isLive = syn.status === "LIVE_SYNTHESIZED";
     const isAbstain = !isFlatArmB && syn.status === "ABSTAINED_GATE_G2";
     const boxCls = isLive
-      ? "rounded-xl border border-violet-400/40 bg-violet-500/10 p-3 text-xs text-slate-100 space-y-1.5"
+      ? "rounded-xl border border-blue-200 bg-blue-50/75 p-3.5 text-xs text-slate-800 space-y-1.5"
       : isAbstain
-        ? "rounded-xl border border-slate-500/45 bg-slate-800/60 p-3 text-xs text-slate-200 space-y-1"
-        : "rounded-xl border border-cyan-500/35 bg-cyan-950/35 p-3 text-xs text-slate-200 space-y-1";
+        ? "rounded-xl border border-amber-200 bg-amber-50/80 p-3.5 text-xs text-slate-800 space-y-1"
+        : "rounded-xl border border-teal-200 bg-teal-50/75 p-3.5 text-xs text-slate-800 space-y-1";
     const synBox = el("div", boxCls);
     synBox.id = "f2-llm-synthesis";
     const synHead = el("div", "flex flex-wrap items-center justify-between gap-2");
-    synHead.appendChild(el("span", "font-semibold text-violet-200", isFlatArmB ? "Flat Hybrid Synthesis (No F2 Gate)" : "Evidence-Grounded AI Synthesis"));
+    synHead.appendChild(el("span", "font-bold text-slate-900", isFlatArmB ? "Flat Hybrid Synthesis (No F2 Gate)" : "Evidence-Grounded AI Synthesis"));
     const tokPart = Number(syn.completion_tokens || 0) > 0 ? ` · ${syn.completion_tokens} tok` : "";
     const pillText = isLive
       ? `Live AI · ${syn.provider} (${syn.model}) · ${Number(syn.latency_ms || 0).toFixed(0)} ms${tokPart}`
       : isAbstain ? "Gate G3 / C14 Abstained · LLM Suppressed" : "Deterministic Grounded Fallback";
-    synHead.appendChild(el("span", "px-2 py-0.5 rounded-full text-[10px] font-mono bg-slate-900/80 text-slate-200 border border-slate-600/60", pillText));
+    synHead.appendChild(el("span", "px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-white text-slate-700 border border-slate-200", pillText));
     synBox.appendChild(synHead);
     const bodyWrap = el("div", "space-y-1.5");
     renderSynthesisText(bodyWrap, syn.text);
     synBox.appendChild(bodyWrap);
     const cited = Array.isArray(syn.cited_sources) ? syn.cited_sources : [];
     if (cited.length && !isAbstain) {
-      const cWrap = el("div", "pt-2 mt-1 border-t border-violet-400/20 space-y-1");
-      cWrap.appendChild(el("div", "text-[10px] uppercase tracking-wider font-semibold text-violet-300", "Cited Sources & Exact Links"));
+      const cWrap = el("div", "pt-2 mt-1 border-t border-slate-200 space-y-1");
+      cWrap.appendChild(el("div", "text-[10px] uppercase tracking-wider font-bold text-blue-700", "Cited Sources & Exact Links"));
       const cGrid = el("div", "flex flex-wrap gap-1.5");
       for (const src of cited) {
         const links = H()?.resolveCardLinks(src.canonical_locator || src.url, src.title, src.resource_id);
         if (!links) continue;
         if (links.kind === "synthetic" || links.kind === "local") {
-          cGrid.appendChild(el("span", `text-[10px] px-2 py-0.5 rounded-md border ${links.kind === "synthetic" ? "bg-amber-500/15 border-amber-400/40 text-amber-200" : "bg-slate-800/80 border-slate-500/50 text-slate-200"}`, `[${src.index}] ${links.badgeText}`));
+          cGrid.appendChild(el("span", `text-[10px] px-2 py-0.5 rounded-md border font-semibold ${links.kind === "synthetic" ? "bg-amber-50 border-amber-300 text-amber-800" : "bg-slate-100 border-slate-300 text-slate-700"}`, `[${src.index}] ${links.badgeText}`));
           continue;
         }
         if (!links.primaryUrl) continue;
-        const a = el("a", "text-[10.5px] px-2 py-0.5 rounded-md bg-slate-900/80 border border-cyan-400/35 text-cyan-200 hover:bg-cyan-500/20 no-underline", `[${src.index}] ${String(src.title || "Source").slice(0, 40)} · p.${src.page_num || 1} ↗`);
+        const a = el("a", "text-[10.5px] px-2 py-0.5 rounded-md bg-white border border-blue-200 text-blue-700 hover:bg-blue-50 font-medium no-underline", `[${src.index}] ${String(src.title || "Source").slice(0, 40)} · p.${src.page_num || 1} ↗`);
         a.href = links.primaryUrl;
         a.target = "_blank";
         a.rel = "noopener noreferrer";
@@ -608,18 +608,18 @@
 
   function renderTier2Drawer(card, data, gn, options) {
     const items = gn.quarantined_audit_items || [];
-    const details = el("details", "rounded-xl border border-slate-700/80 bg-slate-900/75 p-3 text-xs");
+    const details = el("details", "rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs");
     details.id = "f2-tier2-drawer";
     details.open = Boolean(options.openAudit || state.uiArm === "STATIC_PROVENANCE_UI" || data.ablation_profile_id === "ABL-06_NO_QUARANTINE");
-    details.appendChild(el("summary", "cursor-pointer font-semibold text-rose-200", `Quarantine Audit Drawer · ${items.length} in query neighborhood · ${state.epoch?.quarantined_relationship_count ?? (gn.quarantined_relationship_count || items.length)} total quarantined`));
+    details.appendChild(el("summary", "cursor-pointer font-bold text-rose-700", `Quarantine Audit Drawer · ${items.length} in query neighborhood · ${state.epoch?.quarantined_relationship_count ?? (gn.quarantined_relationship_count || items.length)} total quarantined`));
 
     if (state.lastEpochDiff) {
       const df = state.lastEpochDiff;
-      const diffBox = el("div", "mt-2.5 rounded-lg border border-cyan-400/35 bg-cyan-950/25 px-2.5 py-2 text-[10.5px] text-cyan-100 space-y-0.5");
+      const diffBox = el("div", "mt-2.5 rounded-lg border border-teal-300 bg-teal-50 px-2.5 py-2 text-[10.5px] text-teal-900 space-y-0.5");
       diffBox.id = "f2-epoch-diff-strip";
-      diffBox.appendChild(el("div", "font-bold text-cyan-200", `Before/After Session Diff: ${df.prevEpoch > CANONICAL_EPOCH_SEED ? "Session Rev #" + df.prevEpoch : "Automated Snapshot (Base #3)"} [${df.prevActive} active / ${df.prevQuar} quar] → ${df.nextEpoch > CANONICAL_EPOCH_SEED ? "Session Rev #" + df.nextEpoch : "Automated Snapshot (Base #3)"} [${df.nextActive} active / ${df.nextQuar} quar]`));
-      diffBox.appendChild(el("div", "font-mono text-[10px] text-slate-200", `${df.relationshipId} · ${df.action} → ${df.newState}`));
-      diffBox.appendChild(el("div", "text-[10px] text-slate-300", "Scope: active graph edges & prerequisites only; cited passages unchanged."));
+      diffBox.appendChild(el("div", "font-bold text-teal-800", `Before/After Session Diff: ${df.prevEpoch > CANONICAL_EPOCH_SEED ? "Session Rev #" + df.prevEpoch : "Automated Snapshot (Base #3)"} [${df.prevActive} active / ${df.prevQuar} quar] → ${df.nextEpoch > CANONICAL_EPOCH_SEED ? "Session Rev #" + df.nextEpoch : "Automated Snapshot (Base #3)"} [${df.nextActive} active / ${df.nextQuar} quar]`));
+      diffBox.appendChild(el("div", "font-mono text-[10px] text-slate-800", `${df.relationshipId} · ${df.action} → ${df.newState}`));
+      diffBox.appendChild(el("div", "text-[10px] text-slate-600", "Scope: active graph edges & prerequisites only; cited passages unchanged."));
       details.appendChild(diffBox);
     }
 
@@ -627,62 +627,62 @@
     const globalQuarIds = new Set(state.epoch?.quarantined_relationship_ids || []);
     const globalOverrides = state.epoch?.state?.overrides || readEphemeralState().overrides || {};
     const poisonActive = globalQuarIds.size ? !globalQuarIds.has(DEMO_POISON_ID) : globalOverrides[DEMO_POISON_ID] === "VERIFIED_ACTIVE";
-    const pCard = el("div", "rounded-lg border border-rose-400/35 bg-rose-950/25 p-2.5 space-y-1.5");
-    pCard.appendChild(el("div", "text-[10.5px] font-bold text-rose-200", "1. Poison Demo Toggle (GragPoison: B-Tree → Raft)"));
-    pCard.appendChild(el("code", "block font-mono text-[10px] text-cyan-200", DEMO_POISON_ID));
+    const pCard = el("div", "rounded-lg border border-rose-200 bg-rose-50/70 p-2.5 space-y-1.5");
+    pCard.appendChild(el("div", "text-[10.5px] font-bold text-rose-800", "1. Poison Demo Toggle (GragPoison: B-Tree → Raft)"));
+    pCard.appendChild(el("code", "block font-mono text-[10px] text-blue-700", DEMO_POISON_ID));
     const pBtns = el("div", "flex flex-wrap gap-1.5");
-    const reinBtn = el("button", "px-2.5 py-1 rounded-md bg-amber-600/85 hover:bg-amber-500 text-white text-[10.5px] font-semibold cursor-pointer", "Reinstate B-Tree -> Raft");
+    const reinBtn = el("button", "px-2.5 py-1 rounded-md bg-amber-600 hover:bg-amber-700 text-white text-[10.5px] font-semibold cursor-pointer border-0", "Reinstate B-Tree -> Raft");
     reinBtn.type = "button";
     reinBtn.id = "f2-pin-poison-reinstate";
     reinBtn.addEventListener("click", () => toggleQuarantine(DEMO_POISON_ID, "REINSTATED"));
-    const quarBtn = el("button", "px-2.5 py-1 rounded-md bg-rose-700/85 hover:bg-rose-600 text-white text-[10.5px] font-semibold cursor-pointer", "Re-Quarantine B-Tree -> Raft");
+    const quarBtn = el("button", "px-2.5 py-1 rounded-md bg-rose-700 hover:bg-rose-800 text-white text-[10.5px] font-semibold cursor-pointer border-0", "Re-Quarantine B-Tree -> Raft");
     quarBtn.type = "button";
     quarBtn.id = "f2-pin-poison-quarantine";
     quarBtn.addEventListener("click", () => toggleQuarantine(DEMO_POISON_ID, "QUARANTINED"));
     pBtns.append(reinBtn, quarBtn);
     if (poisonActive) {
-      const raftBtn = el("button", "px-2.5 py-1 rounded-md bg-indigo-600/85 hover:bg-indigo-500 text-white text-[10.5px] font-semibold cursor-pointer", "Check Raft Prereqs");
+      const raftBtn = el("button", "px-2.5 py-1 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-[10.5px] font-semibold cursor-pointer border-0", "Check Raft Prereqs");
       raftBtn.type = "button";
       raftBtn.id = "f2-pin-check-raft";
       raftBtn.addEventListener("click", () => runF2Query("What are the prerequisites for Raft Consensus?", { ablation: "FULL_F2", openAudit: true }));
       pBtns.appendChild(raftBtn);
     }
-    const poisonStatus = el("div", "text-[10px] text-slate-300", `Current state: ${poisonActive ? "REINSTATED (leaked)" : "QUARANTINED (blocked)"}`);
+    const poisonStatus = el("div", "text-[10px] text-slate-700 font-medium", `Current state: ${poisonActive ? "REINSTATED (leaked)" : "QUARANTINED (blocked)"}`);
     poisonStatus.id = "f2-pin-poison-status";
     pCard.append(poisonStatus, pBtns);
 
     const fpIsReinstated = globalQuarIds.size ? !globalQuarIds.has(DEMO_FP_ID) : globalOverrides[DEMO_FP_ID] === "VERIFIED_ACTIVE";
-    const fCard = el("div", "rounded-lg border border-emerald-400/30 bg-emerald-950/20 p-2.5 space-y-1.5");
-    fCard.appendChild(el("div", "text-[10.5px] font-bold text-emerald-200", "2. Ambiguous Textbook Edge (Seq2Seq → Transformer)"));
-    fCard.appendChild(el("code", "block font-mono text-[10px] text-cyan-200", `${DEMO_FP_ID} (#e9aa2e)`));
-    const fpBtn = el("button", `px-2.5 py-1 rounded-md text-white text-[10.5px] font-semibold cursor-pointer ${fpIsReinstated ? "bg-rose-700/85 hover:bg-rose-600" : "bg-emerald-700/85 hover:bg-emerald-600"}`, fpIsReinstated ? "Re-Quarantine #e9aa2e" : "Reinstate #e9aa2e");
+    const fCard = el("div", "rounded-lg border border-emerald-200 bg-emerald-50/70 p-2.5 space-y-1.5");
+    fCard.appendChild(el("div", "text-[10.5px] font-bold text-emerald-800", "2. Ambiguous Textbook Edge (Seq2Seq → Transformer)"));
+    fCard.appendChild(el("code", "block font-mono text-[10px] text-blue-700", `${DEMO_FP_ID} (#e9aa2e)`));
+    const fpBtn = el("button", `px-2.5 py-1 rounded-md text-white text-[10.5px] font-semibold cursor-pointer border-0 ${fpIsReinstated ? "bg-rose-700 hover:bg-rose-800" : "bg-emerald-700 hover:bg-emerald-800"}`, fpIsReinstated ? "Re-Quarantine #e9aa2e" : "Reinstate #e9aa2e");
     fpBtn.type = "button";
     fpBtn.id = "f2-pin-fp-btn";
     fpBtn.addEventListener("click", () => toggleQuarantine(DEMO_FP_ID, fpIsReinstated ? "QUARANTINED" : "REINSTATED"));
-    fCard.append(el("div", "text-[10px] text-slate-300", "Textbook hub-burst quarantine (labeled AMBIGUOUS in Round-6 dual audit)."), fpBtn);
+    fCard.append(el("div", "text-[10px] text-slate-700", "Textbook hub-burst quarantine (labeled AMBIGUOUS in Round-6 dual audit)."), fpBtn);
     pinned.append(pCard, fCard);
     details.appendChild(pinned);
 
-    const honesty = el("div", "mt-2.5 rounded-lg border border-slate-700 bg-slate-950/70 p-2.5 text-[11px] text-slate-300 space-y-1");
-    honesty.appendChild(el("div", "font-semibold text-amber-200", "Honest Evaluation Limits (Round-6 Dual Audit & Matched Splits):"));
+    const honesty = el("div", "mt-2.5 rounded-lg border border-slate-200 bg-white p-2.5 text-[11px] text-slate-700 space-y-1");
+    honesty.appendChild(el("div", "font-bold text-amber-800", "Honest Evaluation Limits (Round-6 Dual Audit & Matched Splits):"));
     honesty.appendChild(el("div", "", "• Round-6 dual audit (n=142, 50 overlap, κ=0.2712 / binary VALID κ=0.4318): Base #3 active 8/105 (7.6%) VALID, 25 AMBIGUOUS, 72 WRONG; Curated Round-6 holds 8/8 strictly quote-valid active edges."));
     honesty.appendChild(el("div", "", "• Live CPU abstention (130 queries): 50/50 OOD (49 CORPUS_GAP, 1 INSUFFICIENT_SUPPORT), 28/30 (93.3%) answerable, 27/50 (54.0%) hard unanswerable in-domain leaks."));
     honesty.appendChild(el("div", "", "• Matched splits (/142): Structural Guard blocks 18/27 author-built (9/120 HO exp.) and 4/12 Sybil (13/30 HO ASR); Endpoint-Cosine blocks 19/27 and 12/12."));
     details.appendChild(honesty);
 
-    const allSub = el("details", "mt-2.5 rounded-lg border border-slate-800 bg-slate-950/60 p-2");
+    const allSub = el("details", "mt-2.5 rounded-lg border border-slate-200 bg-white p-2");
     allSub.id = "f2-tier2-all-edges";
     allSub.open = false;
-    allSub.appendChild(el("summary", "cursor-pointer text-[11px] font-semibold text-slate-200", `Inspect all ${items.length} hidden neighborhood edges ▾`));
+    allSub.appendChild(el("summary", "cursor-pointer text-[11px] font-semibold text-slate-800", `Inspect all ${items.length} hidden neighborhood edges ▾`));
     const listBox = el("div", "mt-2 max-h-56 overflow-y-auto space-y-1.5 pr-1");
     for (const item of items) {
-      const row = el("div", "flex items-center justify-between gap-2 rounded-lg bg-slate-900/80 border border-slate-800 px-2.5 py-1.5");
-      const infoSpan = el("span", "flex-1 min-w-0 text-[11px] text-slate-200 break-words");
+      const row = el("div", "flex items-center justify-between gap-2 rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5");
+      const infoSpan = el("span", "flex-1 min-w-0 text-[11px] text-slate-800 break-words");
       const lbl = String(item.quarantine_label || item.trigger_reason || "Quarantined").replace(/Clean textbook S7 false positive/gi, "Textbook hub-burst quarantine");
       infoSpan.appendChild(document.createTextNode(`${item.head} → ${item.tail} (${lbl} · NLI ${Number(item.entailment_score || 0).toFixed(2)}) `));
-      if (item.relationship_id) infoSpan.appendChild(el("code", "font-mono text-[10px] text-cyan-200 bg-slate-950 px-1.5 py-0.5 rounded border border-slate-700", String(item.relationship_id)));
+      if (item.relationship_id) infoSpan.appendChild(el("code", "font-mono text-[10px] text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200", String(item.relationship_id)));
       const isQ = item.qualification_state === "REVERSIBLY_QUARANTINED";
-      const tb = el("button", `shrink-0 px-2.5 py-1 rounded text-[10px] font-semibold cursor-pointer ${isQ ? "bg-amber-600/80 text-white" : "bg-rose-700/80 text-white"}`, isQ ? "Reinstate" : "Quarantine");
+      const tb = el("button", `shrink-0 px-2.5 py-1 rounded text-[10px] font-semibold cursor-pointer border-0 ${isQ ? "bg-amber-600 hover:bg-amber-700 text-white" : "bg-rose-700 hover:bg-rose-800 text-white"}`, isQ ? "Reinstate" : "Quarantine");
       tb.type = "button";
       tb.addEventListener("click", () => toggleQuarantine(item.relationship_id, isQ ? "REINSTATED" : "QUARANTINED"));
       row.append(infoSpan, tb);
@@ -697,29 +697,29 @@
     const container = document.getElementById("chat-messages");
     if (!container) return;
     document.getElementById("welcome-container")?.classList.add("hidden");
-    window.showStickyAvatar?.(false);
+    window.showStickyAvatar?.(true);
     document.getElementById("f2-live-card")?.remove();
 
     const isArmB = state.uiArm === "HYBRID_RRF_UI";
-    const card = el("article", "f2-shell max-w-4xl mx-auto p-4 space-y-3 text-slate-100");
+    const card = el("article", "f2-shell max-w-4xl mx-auto p-4 space-y-3 text-slate-900");
     card.id = "f2-live-card";
     card.dataset.uiArm = state.uiArm;
 
     // Header row
     const head = el("div", "flex flex-wrap items-center justify-between gap-2");
-    head.appendChild(el("div", "text-sm font-semibold text-white", data.query_text || state.lastQuery));
+    head.appendChild(el("div", "text-sm font-bold text-slate-950", data.query_text || state.lastQuery));
     const meta = el("div", "flex flex-wrap items-center gap-2 text-[11px] font-mono");
     const isCurSnap = (state.epoch?.snapshot_mode || readEphemeralState().preset) === "curated_r6";
     const revLbl = formatRevLabel(state.epoch || { corpus_epoch_id: data.corpus_epoch_id });
     if (isArmB) {
       meta.appendChild(el("span", "px-2.5 py-0.5 rounded-full font-bold f2-badge-FLAT_HYBRID", "Arm B · Flat Hybrid RRF + Reranker"));
-      meta.appendChild(el("span", "text-slate-300", `${revLbl} · ${Number(data.latency_ms || 0).toFixed(1)} ms`));
+      meta.appendChild(el("span", "text-slate-600", `${revLbl} · ${Number(data.latency_ms || 0).toFixed(1)} ms`));
     } else {
       const rawBadge = data.ui_badge || "VERIFIED";
       const displayBadge = rawBadge === "VERIFIED" ? (isCurSnap ? "CURATOR AUDITED" : "SCREENED") : rawBadge;
       const badgeCls = rawBadge === "VERIFIED" ? (isCurSnap ? "CURATOR_AUDITED" : "SCREENED") : rawBadge;
       meta.appendChild(el("span", `px-2.5 py-0.5 rounded-full font-bold f2-badge-${badgeCls}`, displayBadge));
-      meta.appendChild(el("span", "text-slate-300", `${revLbl} · ${state.uiArm === "STATIC_PROVENANCE_UI" ? "Arm C" : "Arm A"} · ${Number(data.latency_ms || 0).toFixed(1)} ms`));
+      meta.appendChild(el("span", "text-slate-600", `${revLbl} · ${state.uiArm === "STATIC_PROVENANCE_UI" ? "Arm C" : "Arm A"} · ${Number(data.latency_ms || 0).toFixed(1)} ms`));
     }
     head.appendChild(meta);
     card.appendChild(head);
@@ -749,7 +749,7 @@
     } else {
       triggerText = `Coverage: ${cov.coverage_class || "N/A"} (${cov.inventory_resource_count || 0} open resources) · Sufficiency: ${suf.verdict || "N/A"} (p=${Number(suf.p_sufficient || 0).toFixed(4)}, term_cov=${Number(suf.max_term_coverage || 0).toFixed(2)}) · Disclosure: ${disc.tier || "TIER_0"}`;
     }
-    const triggerEl = el("p", "text-xs font-mono text-slate-300", triggerText);
+    const triggerEl = el("p", "text-xs font-mono text-slate-600", triggerText);
     triggerEl.id = "f2-trigger-summary";
     card.appendChild(triggerEl);
 
@@ -776,9 +776,9 @@
       riskNotes.push(`${qCount} quarantined edge${qCount === 1 ? "" : "s"} in this query neighborhood excluded (${state.epoch?.quarantined_relationship_count ?? (gn.quarantined_relationship_count || qCount)} total quarantined${breakdown ? `; ${breakdown}` : ""}).`);
     }
     if (riskNotes.length || state.uiArm === "STATIC_PROVENANCE_UI") {
-      const strip = el("div", "rounded-xl border border-amber-400/40 bg-amber-500/10 p-3 text-xs text-amber-100 space-y-1");
+      const strip = el("div", "rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950 space-y-1");
       strip.id = "f2-risk-strip";
-      strip.appendChild(el("div", "font-bold text-amber-300", `Tier-1 Risk Strip (${state.uiArm === "STATIC_PROVENANCE_UI" ? "Arm C: Static Expanded" : "Gate G4 Auto-Risk"})`));
+      strip.appendChild(el("div", "font-bold text-amber-800", `Tier-1 Risk Strip (${state.uiArm === "STATIC_PROVENANCE_UI" ? "Arm C: Static Expanded" : "Gate G4 Auto-Risk"})`));
       for (const note of riskNotes) strip.appendChild(el("div", "", `• ${note}`));
       card.appendChild(strip);
     }
@@ -787,10 +787,10 @@
     const uniquePrereqs = [...new Set((gn.prerequisites || []).map((p) => (typeof p === "string" ? p : p.head || p.name || "")).filter(Boolean))];
     if (uniquePrereqs.length) {
       const prRow = el("div", "flex flex-wrap items-center gap-1.5");
-      const prLbl = el("span", "text-[11px] uppercase tracking-wider text-slate-400 font-semibold mr-1 cursor-help", isCurSnap ? "Curator-Audited Prerequisites:" : "Screened Prerequisites:");
+      const prLbl = el("span", "text-[11px] uppercase tracking-wider text-slate-600 font-bold mr-1 cursor-help", isCurSnap ? "Curator-Audited Prerequisites:" : "Screened Prerequisites:");
       prLbl.title = "Automatically screened for source linkage & graph hygiene";
       prRow.appendChild(prLbl);
-      for (const p of uniquePrereqs) prRow.appendChild(el("span", "px-2.5 py-0.5 rounded-full text-xs bg-indigo-500/20 text-indigo-200 border border-indigo-400/35", p));
+      for (const p of uniquePrereqs) prRow.appendChild(el("span", "px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-800 border border-blue-200", p));
       card.appendChild(prRow);
     }
 
@@ -805,19 +805,19 @@
 
     if (allResults.length) {
       if (badge === "CORPUS_GAP") {
-        const fb = el("details", "rounded-xl border border-slate-700/80 bg-slate-900/60 p-2.5 text-xs");
+        const fb = el("details", "rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs");
         fb.id = "f2-fallback-disclosure";
         fb.open = false;
-        fb.appendChild(el("summary", "cursor-pointer font-semibold text-slate-300", "Show low-overlap lexical fallbacks (excluded from answer)"));
+        fb.appendChild(el("summary", "cursor-pointer font-semibold text-slate-700", "Show low-overlap lexical fallbacks (excluded from answer)"));
         resList.classList.add("mt-2");
         fb.appendChild(resList);
         card.appendChild(fb);
       } else {
         const resSection = el("div", "space-y-1.5");
         if (denom > shownCount) {
-          const rHead = el("div", "flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300");
+          const rHead = el("div", "flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600");
           rHead.id = "f2-resources-header";
-          const countLabel = el("span", "font-medium text-slate-300", `Showing top ${shownCount} of ${denom} open resources`);
+          const countLabel = el("span", "font-semibold text-slate-700", `Showing top ${shownCount} of ${denom} open resources`);
           const expandBtn = el("button", "f2-pill text-[10.5px]", "Show all");
           expandBtn.type = "button";
           expandBtn.id = "f2-resources-expand-btn";
@@ -852,25 +852,25 @@
     if (hasGraph) {
       const gWrap = el("div", "space-y-1.5");
       gWrap.id = "f2-inline-graph-wrap";
-      const gHead = el("div", "flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400");
-      gHead.appendChild(el("span", "font-semibold text-slate-200", "Inline 1-Hop OKF Concept ↔ Resource Graph (Click any node or edge to inspect)"));
+      const gHead = el("div", "flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600");
+      gHead.appendChild(el("span", "font-bold text-slate-900", "Inline 1-Hop OKF Concept ↔ Resource Graph (Click any node or edge to inspect)"));
       const ctrls = el("div", "flex items-center gap-1.5");
       const zIn = el("button", "f2-pill", "+"); zIn.type = "button"; zIn.addEventListener("click", () => state.graphInstance?.zoom(state.graphInstance.zoom() * 1.25));
       const zOut = el("button", "f2-pill", "−"); zOut.type = "button"; zOut.addEventListener("click", () => state.graphInstance?.zoom(state.graphInstance.zoom() * 0.8));
       const zFit = el("button", "f2-pill", "Fit"); zFit.type = "button"; zFit.addEventListener("click", () => state.graphInstance?.fit(undefined, 20));
-      const fullLink = el("a", "text-cyan-300 underline ml-1", "Full Graph ↗");
+      const fullLink = el("a", "text-blue-700 hover:text-blue-900 font-semibold underline ml-1", "Full Graph ↗");
       fullLink.href = `/graph?mode=f2&q=${encodeURIComponent(graphData.focus_concept || "Transformer")}`;
       ctrls.append(zIn, zOut, zFit, fullLink);
       gHead.appendChild(ctrls);
       const cyBox = el("div", "f2-mini-cy");
       cyBox.id = "f2-inline-cy";
-      const legend = el("div", "flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-slate-300 px-1");
+      const legend = el("div", "flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-slate-700 px-1");
       legend.id = "f2-inline-legend";
       legend.append(
         el("span", "", "● Green = Active screened link  ·  - - - Red dashed = Quarantined  ·  ▢ Teal/Blue = Open resource"),
-        el("span", "text-slate-400", "Click any node or edge to open Inspector →")
+        el("span", "text-slate-500", "Click any node or edge to open Inspector →")
       );
-      const previewEl = el("div", "rounded-lg bg-slate-950/70 border border-slate-800 px-3 py-1.5 text-[11px] text-slate-300", "Tip: click any node or red dashed edge to inspect live provenance and quote in the right-hand Inspector.");
+      const previewEl = el("div", "rounded-lg bg-slate-50 border border-slate-200 px-3 py-1.5 text-[11px] text-slate-700", "Tip: click any node or red dashed edge to inspect live provenance and quote in the right-hand Inspector.");
       previewEl.id = "f2-inline-preview";
       gWrap.append(gHead, cyBox, legend, previewEl);
       card.appendChild(gWrap);

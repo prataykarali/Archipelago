@@ -8,12 +8,12 @@
   const ALLOWED_OVERRIDE_STATES = new Set(["VERIFIED_ACTIVE", "REVERSIBLY_QUARANTINED"]);
   const SAFE_REL_ID_RE = /^rel_[a-f0-9]{8,32}$/;
   const JEWEL_PALETTE = [
-    { bg: "#0f2421", border: "#2dd4bf" },
-    { bg: "#141d26", border: "#60a5fa" },
-    { bg: "#18181c", border: "#a1a1aa" },
-    { bg: "#24181b", border: "#e86f7c" },
-    { bg: "#241d11", border: "#e5a93c" },
-    { bg: "#102122", border: "#5eead4" },
+    { bg: "#F0FDFA", border: "#0D9488" },
+    { bg: "#EFF6FF", border: "#2563EB" },
+    { bg: "#F1F5F9", border: "#475569" },
+    { bg: "#FEF2F2", border: "#DC2626" },
+    { bg: "#FFFBEB", border: "#D97706" },
+    { bg: "#ECFDF5", border: "#059669" },
   ];
 
   function getSid() {
@@ -158,11 +158,11 @@
   function appendSourceEl(parent, rawLocator, resourceId, labelText, extraCls = "") {
     const info = classifySource(rawLocator, resourceId);
     if (info.kind === "synthetic") {
-      parent.appendChild(el("span", `inline-block rounded-md border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-[10.5px] font-medium text-amber-200 ${extraCls}`, info.badge));
+      parent.appendChild(el("span", `inline-block rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10.5px] font-semibold text-amber-800 ${extraCls}`, info.badge));
     } else if (info.kind === "local") {
-      parent.appendChild(el("span", `inline-block rounded-md border border-slate-500/50 bg-slate-800/80 px-2 py-0.5 text-[10.5px] font-medium text-slate-200 ${extraCls}`, info.badge));
+      parent.appendChild(el("span", `inline-block rounded-md border border-slate-300 bg-slate-100 px-2 py-0.5 text-[10.5px] font-semibold text-slate-800 ${extraCls}`, info.badge));
     } else if (info.kind === "canonical") {
-      const a = el("a", `inline-block underline text-cyan-200 hover:text-white break-all ${extraCls}`, labelText || "Open canonical source ↗");
+      const a = el("a", `inline-block underline text-blue-700 hover:text-blue-900 font-medium break-all ${extraCls}`, labelText || "Open canonical source ↗");
       a.href = info.href;
       a.target = "_blank";
       a.rel = "noopener noreferrer";
@@ -183,8 +183,8 @@
       facts.replaceChildren();
       for (const [k, v] of [["Type", d.node_type], ["Domain", d.domain], ["Modality", d.modality], ["SPDX", d.license_spdx]]) {
         if (!v) continue;
-        const wrap = el("div", "rounded-lg border border-white/10 bg-white/[0.03] p-2");
-        wrap.append(el("dt", "text-zinc-500", k), el("dd", "mt-1 font-semibold text-zinc-100", v));
+        const wrap = el("div", "rounded-lg border border-slate-200 bg-slate-50 p-2");
+        wrap.append(el("dt", "text-slate-500 font-medium", k), el("dd", "mt-1 font-semibold text-slate-900", v));
         facts.appendChild(wrap);
       }
       facts.hidden = false;
@@ -202,22 +202,22 @@
     edgeBox.replaceChildren();
     const srcName = nodeLabelsById.get(d.source) || d.source || "";
     const tgtName = nodeLabelsById.get(d.target) || d.target || "";
-    edgeBox.appendChild(el("div", "font-bold text-white", `${d.relation_type} · ${d.qualification_state}`));
+    edgeBox.appendChild(el("div", "font-bold text-slate-950", `${d.relation_type} · ${d.qualification_state}`));
     if (srcName && tgtName) {
-      edgeBox.appendChild(el("div", "mt-1 text-xs text-slate-200", `${srcName} → ${tgtName}`));
+      edgeBox.appendChild(el("div", "mt-1 text-xs font-medium text-slate-700", `${srcName} → ${tgtName}`));
     }
     if (d.id) {
-      edgeBox.appendChild(el("div", "mt-0.5 text-[10.5px] font-mono text-cyan-200 break-all", d.id));
+      edgeBox.appendChild(el("div", "mt-0.5 text-[10.5px] font-mono text-blue-700 break-all", d.id));
     }
     if (d.entailment_score !== undefined) {
-      edgeBox.appendChild(el("div", "mt-1 text-[11px] font-mono text-teal-300", `Entailment ${d.entailment_score} · Contra ${d.contradiction_score} · Sources ${d.supporting_source_count}`));
+      edgeBox.appendChild(el("div", "mt-1 text-[11px] font-mono text-teal-700", `Entailment ${d.entailment_score} · Contra ${d.contradiction_score} · Sources ${d.supporting_source_count}`));
     }
     if (d.quarantine_label || d.quarantine_reason) {
       const qLabel = d.quarantine_label ? `${d.quarantine_label}` : "";
-      edgeBox.appendChild(el("div", "mt-1 text-[11px] text-rose-200", `Trigger: ${qLabel}${qLabel && d.quarantine_reason ? " — " : ""}${d.quarantine_reason || ""}`));
+      edgeBox.appendChild(el("div", "mt-1 text-[11px] font-medium text-rose-700", `Trigger: ${qLabel}${qLabel && d.quarantine_reason ? " — " : ""}${d.quarantine_reason || ""}`));
     }
     if (d.evidence_quote) {
-      edgeBox.appendChild(el("blockquote", "mt-1.5 border-l-2 border-teal-400/70 pl-2 italic text-zinc-300", `"${d.evidence_quote}"`));
+      edgeBox.appendChild(el("blockquote", "mt-1.5 border-l-2 border-teal-500 pl-2 italic text-slate-700", `"${d.evidence_quote}"`));
     }
     appendSourceEl(edgeBox, d.canonical_locator, d.resource_id, d.source_title || "Open source ↗", "mt-1.5");
     if (d.qualification_state !== "RESOURCE_LINK" && d.id) {
@@ -253,7 +253,9 @@
     if (!sel) return;
     const prev = sel.value;
     sel.replaceChildren();
-    sel.appendChild(el("option", "", "Select a quarantined edge to inspect…"));
+    const ph = el("option", "", "Select a quarantined edge to inspect…");
+    ph.value = "";
+    sel.appendChild(ph);
     const qEdges = allEdges.filter((e) => e.data && e.data.qualification_state === "REVERSIBLY_QUARANTINED");
     for (const e of qEdges) {
       const d = e.data;
@@ -325,8 +327,8 @@
       .filter((n) => keepIds.has(n.data.id))
       .map((n) => {
         const pal = colorFor(n.data.domain);
-        const bg = n.data.modality === "OPEN_TEXTBOOK" ? "#064E3B" : (n.data.node_type === "resource" ? "#0C4A6E" : pal.bg);
-        const border = n.data.modality === "OPEN_TEXTBOOK" ? "#34D399" : (n.data.node_type === "resource" ? "#38BDF8" : pal.border);
+        const bg = n.data.modality === "OPEN_TEXTBOOK" ? "#ECFDF5" : (n.data.node_type === "resource" ? "#EFF6FF" : pal.bg);
+        const border = n.data.modality === "OPEN_TEXTBOOK" ? "#059669" : (n.data.node_type === "resource" ? "#2563EB" : pal.border);
         return {
           ...n,
           data: { ...n.data, node_bg: bg, node_border: border },
@@ -346,12 +348,12 @@
       minZoom: 0.25,
       maxZoom: 2.5,
       style: [
-        { selector: "node", style: { shape: "round-rectangle", "background-color": "data(node_bg)", "border-width": 2.2, "border-color": "data(node_border)", label: "data(label)", color: "#F8FAFC", "font-size": 13, "font-weight": 700, "text-wrap": "wrap", "text-max-width": 152, "text-valign": "center", "text-halign": "center", width: "label", height: "label", padding: "13px", "underlay-color": "data(node_border)", "underlay-opacity": 0.2, "underlay-padding": 6, "underlay-shape": "roundrectangle" } },
-        { selector: "node.target-node", style: { "background-color": "#102124", "border-color": "#2dd4bf", "border-width": 2.6, "font-size": 14, padding: "16px", "underlay-color": "#2dd4bf", "underlay-padding": 10, "underlay-opacity": 0.24 } },
-        { selector: "edge", style: { width: 2, "line-color": "#34D399", "target-arrow-color": "#34D399", "target-arrow-shape": "triangle", "curve-style": "bezier", label: "" } },
-        { selector: "edge[qualification_state = 'CONTESTED_ACTIVE']", style: { "line-color": "#FBBF24", "target-arrow-color": "#FBBF24", "line-style": "dashed" } },
-        { selector: "edge[qualification_state = 'REVERSIBLY_QUARANTINED']", style: { "line-color": "#F87171", "target-arrow-color": "#F87171", "line-style": "dashed", "line-dash-pattern": [6, 5], width: 2.2 } },
-        { selector: "edge[qualification_state = 'RESOURCE_LINK']", style: { "line-color": "rgba(148,163,184,0.34)", width: 1.2, "target-arrow-shape": "none" } },
+        { selector: "node", style: { shape: "round-rectangle", "background-color": "data(node_bg)", "border-width": 2.4, "border-color": "data(node_border)", label: "data(label)", color: "#0F172A", "font-size": 13, "font-weight": 700, "text-wrap": "wrap", "text-max-width": 152, "text-valign": "center", "text-halign": "center", width: "label", height: "label", padding: "13px", "underlay-color": "data(node_border)", "underlay-opacity": 0.12, "underlay-padding": 5, "underlay-shape": "roundrectangle" } },
+        { selector: "node.target-node", style: { "background-color": "#DBEAFE", "border-color": "#2563EB", "border-width": 3, "font-size": 14, padding: "16px", "underlay-color": "#2563EB", "underlay-padding": 9, "underlay-opacity": 0.18 } },
+        { selector: "edge", style: { width: 2.2, "line-color": "#059669", "target-arrow-color": "#059669", "target-arrow-shape": "triangle", "curve-style": "bezier", label: "" } },
+        { selector: "edge[qualification_state = 'CONTESTED_ACTIVE']", style: { "line-color": "#D97706", "target-arrow-color": "#D97706", "line-style": "dashed" } },
+        { selector: "edge[qualification_state = 'REVERSIBLY_QUARANTINED']", style: { "line-color": "#DC2626", "target-arrow-color": "#DC2626", "line-style": "dashed", "line-dash-pattern": [6, 5], width: 2.4 } },
+        { selector: "edge[qualification_state = 'RESOURCE_LINK']", style: { "line-color": "rgba(71,85,105,0.42)", width: 1.4, "target-arrow-shape": "none" } },
       ],
     });
     if (window.innerWidth > 760) {
@@ -387,21 +389,21 @@
     const bBase = document.getElementById("f2-graph-snap-base3");
     const bCur = document.getElementById("f2-graph-snap-curated");
     if (bBase && bCur) {
-      bBase.className = `flex-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold cursor-pointer border ${!isCur ? "bg-emerald-600/30 border-emerald-400/70 text-emerald-100" : "bg-slate-900/80 border-slate-700 text-slate-300"}`;
-      bCur.className = `flex-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold cursor-pointer border ${isCur ? "bg-teal-500/15 border-teal-400/60 text-teal-200" : "bg-zinc-900/80 border-white/10 text-zinc-300"}`;
+      bBase.className = `flex-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold cursor-pointer border ${!isCur ? "bg-emerald-50 border-emerald-300 text-emerald-800" : "bg-white border-slate-300 text-slate-700 hover:bg-slate-50"}`;
+      bCur.className = `flex-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold cursor-pointer border ${isCur ? "bg-teal-50 border-teal-300 text-teal-800" : "bg-white border-slate-300 text-slate-700 hover:bg-slate-50"}`;
     }
     const legend = document.querySelector('[aria-label="Relationship colors"]');
     if (legend) {
       const contested = epochData?.contested_active_count ?? 1;
       legend.replaceChildren();
       const items = [
-        ["#34D399", `${isCur ? "Curator audited" : "Active screened"} (${corpusActive})`],
-        ["#FBBF24", `Contested (${contested})`],
-        ["#F87171", `Quarantined, all reasons (${corpusQuar})`],
-        ["#94A3B8", "Open resource link"],
+        ["#059669", `${isCur ? "Curator audited" : "Active screened"} (${corpusActive})`],
+        ["#D97706", `Contested (${contested})`],
+        ["#DC2626", `Quarantined, all reasons (${corpusQuar})`],
+        ["#64748B", "Open resource link"],
       ];
       for (const [color, text] of items) {
-        const s = el("span", "text-xs text-[#CBD5E1]");
+        const s = el("span", "text-xs font-medium text-slate-700");
         const dot = el("span", "", "◆ ");
         dot.style.color = color;
         s.append(dot, document.createTextNode(text));
@@ -417,21 +419,21 @@
     topWrap.id = "f2-q-toggle-wrap";
 
     const snapRow = el("div", "flex items-center gap-1.5");
-    const snapBase = el("button", "flex-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold cursor-pointer border bg-emerald-600/30 border-emerald-400/70 text-emerald-100", "Base #3 (105)");
+    const snapBase = el("button", "flex-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold cursor-pointer border bg-emerald-50 border-emerald-300 text-emerald-800", "Base #3 (105)");
     snapBase.type = "button"; snapBase.id = "f2-graph-snap-base3";
     snapBase.title = "Automated Snapshot (Base #3) · SCREENED · 105 active / 51 quarantined";
     snapBase.addEventListener("click", async () => {
       const r = await fetch("/api/v1/snapshot", { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "base_3", session_id: SID }) });
       if (r.ok) { const res = await r.json(); if (res.state) writeEphemeralState(res.state); await loadF2Graph(currentFocus); }
     });
-    const snapCur = el("button", "flex-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold cursor-pointer border bg-slate-900/80 border-slate-700 text-slate-300", "Curated R6 (8)");
+    const snapCur = el("button", "flex-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold cursor-pointer border bg-white border-slate-300 text-slate-700 hover:bg-slate-50", "Curated R6 (8)");
     snapCur.type = "button"; snapCur.id = "f2-graph-snap-curated";
     snapCur.title = "Curated Snapshot (Round-6 Audit) · CURATOR AUDITED · 8 active / 148 quarantined";
     snapCur.addEventListener("click", async () => {
       const r = await fetch("/api/v1/snapshot", { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "curated_r6", session_id: SID }) });
       if (r.ok) { const res = await r.json(); if (res.state) writeEphemeralState(res.state); await loadF2Graph(currentFocus); }
     });
-    const snapV2 = el("a", "rounded-lg px-2 py-1.5 text-[11px] font-semibold border bg-zinc-100 border-zinc-100 text-zinc-950 no-underline text-center whitespace-nowrap", "v2 (13) / BYOS ↗");
+    const snapV2 = el("a", "rounded-lg px-2 py-1.5 text-[11px] font-semibold border bg-blue-600 border-blue-600 text-white no-underline text-center whitespace-nowrap hover:bg-blue-700", "v2 (13) / BYOS ↗");
     snapV2.id = "f2-graph-snap-v2";
     snapV2.href = "/v2";
     snapV2.title = "Open Bring Your Own Syllabus (/v2) & Curated Snapshot v2 (13 active / 10 quar, Human-Reviewed AI-Assisted Dual Audit)";
@@ -439,29 +441,29 @@
     topWrap.appendChild(snapRow);
 
     const row = el("div", "flex items-center justify-between gap-2");
-    const lbl = el("label", "flex items-center gap-2 text-xs text-slate-200 cursor-pointer");
+    const lbl = el("label", "flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer");
     const cb = document.createElement("input");
     cb.type = "checkbox";
     cb.checked = showQuarantined;
-    cb.className = "accent-rose-500";
+    cb.className = "accent-rose-600";
     cb.addEventListener("change", () => {
       showQuarantined = cb.checked;
       loadF2Graph(currentFocus);
     });
     lbl.append(cb, el("span", "", "Show quarantined edges — all reasons (red dashed)"));
 
-    const refreshBtn = el("button", "shrink-0 rounded-md border border-white/15 bg-white/5 px-2 py-1 text-[11px] font-semibold text-zinc-200 hover:bg-white/10 cursor-pointer", "Refresh");
+    const refreshBtn = el("button", "shrink-0 rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer", "Refresh");
     refreshBtn.type = "button";
     refreshBtn.id = "f2-graph-refresh-btn";
     refreshBtn.addEventListener("click", () => loadF2Graph(currentFocus));
     row.append(lbl, refreshBtn);
 
     const selWrap = el("div", "space-y-1");
-    const selLabel = el("label", "block text-[11px] font-semibold text-rose-200", "Inspect Quarantined Edge");
+    const selLabel = el("label", "block text-[11px] font-semibold text-rose-700", "Inspect Quarantined Edge");
     selLabel.setAttribute("for", "f2-quarantined-edge-select");
     const sel = document.createElement("select");
     sel.id = "f2-quarantined-edge-select";
-    sel.className = "w-full rounded-lg border border-rose-400/35 bg-slate-900/90 px-2 py-1.5 text-[11px] text-slate-100";
+    sel.className = "w-full rounded-lg border border-rose-300 bg-rose-50 px-2 py-1.5 text-[11px] text-slate-900";
     sel.addEventListener("change", () => {
       const id = sel.value;
       if (!id) return;

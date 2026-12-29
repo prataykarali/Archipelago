@@ -87,31 +87,31 @@
     const txtSize = compact ? "text-[10px]" : "text-[10.5px]";
     if (links.kind === "synthetic") {
       parent.appendChild(
-        el("span", `inline-block rounded-md border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 ${txtSize} font-medium text-amber-200`, links.badgeText)
+        el("span", `inline-block rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 ${txtSize} font-semibold text-amber-800`, links.badgeText)
       );
       return;
     }
     if (links.kind === "local") {
       parent.appendChild(
-        el("span", `inline-block rounded-md border border-slate-500/50 bg-slate-800/80 px-2 py-0.5 ${txtSize} font-medium text-slate-200`, links.badgeText)
+        el("span", `inline-block rounded-md border border-slate-300 bg-slate-100 px-2 py-0.5 ${txtSize} font-semibold text-slate-700`, links.badgeText)
       );
       return;
     }
     if (links.primaryUrl) {
-      const a = el("a", `${txtSize} text-cyan-300 underline hover:text-cyan-100`, links.primaryLabel);
+      const a = el("a", `${txtSize} text-blue-700 font-medium underline hover:text-blue-900`, links.primaryLabel);
       a.href = links.primaryUrl;
       a.target = "_blank";
       a.rel = "noopener noreferrer";
       parent.appendChild(a);
       if (links.kind === "lookup" && links.scholarUrl) {
-        const sa = el("a", `${txtSize} text-teal-300 underline`, "Google Scholar ↗");
+        const sa = el("a", `${txtSize} text-teal-700 font-medium underline hover:text-teal-900`, "Google Scholar ↗");
         sa.href = links.scholarUrl;
         sa.target = "_blank";
         sa.rel = "noopener noreferrer";
         parent.appendChild(sa);
       }
       if (licenseText) {
-        parent.appendChild(el("span", "text-[9.5px] font-mono text-slate-400", String(licenseText)));
+        parent.appendChild(el("span", "text-[9.5px] font-mono text-slate-500", String(licenseText)));
       }
     }
   }
@@ -186,27 +186,27 @@
     const live = _openRightInspectorGraphPane();
     if (!live || !data) return;
 
-    const card = el("div", "rounded-xl bg-zinc-950/90 border border-white/12 p-3.5 space-y-2.5 text-xs text-zinc-100");
+    const card = el("div", "rounded-xl bg-white border border-slate-200 shadow-sm p-3.5 space-y-2.5 text-xs text-slate-900");
     card.id = "f2-inspector-card";
 
     if (kind === "node") {
       const isRes = data.node_type === "resource";
       const badgeCls = isRes
-        ? "bg-sky-500/20 text-sky-200 border-sky-400/40"
-        : "bg-teal-500/15 text-teal-200 border-teal-400/35";
+        ? "bg-blue-50 text-blue-800 border-blue-200"
+        : "bg-teal-50 text-teal-800 border-teal-200";
       const head = el("div", "flex items-center justify-between gap-2");
       head.appendChild(el("span", `px-2 py-0.5 rounded-full text-[9.5px] font-bold uppercase border ${badgeCls}`, isRes ? "Open Resource" : "Concept Node"));
-      head.appendChild(el("span", "text-[10px] font-mono text-slate-400", data.domain || "OPEN"));
+      head.appendChild(el("span", "text-[10px] font-mono text-slate-600", data.domain || "OPEN"));
       card.appendChild(head);
-      card.appendChild(el("h4", "text-sm font-bold text-white leading-snug", data.full_title || data.label));
+      card.appendChild(el("h4", "text-sm font-bold text-slate-950 leading-snug", data.full_title || data.label));
       if (data.definition) {
-        card.appendChild(el("p", "text-[11.5px] text-slate-300 leading-relaxed", data.definition));
+        card.appendChild(el("p", "text-[11.5px] text-slate-700 leading-relaxed", data.definition));
       }
       const metaGrid = el("dl", "grid grid-cols-2 gap-1.5 text-[10.5px]");
       for (const [k, v] of [["Type", data.node_type], ["Modality", data.modality], ["License", data.license_spdx]]) {
         if (!v) continue;
-        const cell = el("div", "rounded-lg bg-slate-950/70 border border-slate-800 px-2 py-1.5");
-        cell.append(el("dt", "text-slate-400 text-[9.5px] uppercase", k), el("dd", "font-semibold text-slate-100 break-words", String(v)));
+        const cell = el("div", "rounded-lg bg-slate-50 border border-slate-200 px-2 py-1.5");
+        cell.append(el("dt", "text-slate-500 text-[9.5px] uppercase font-semibold", k), el("dd", "font-semibold text-slate-900 break-words", String(v)));
         metaGrid.appendChild(cell);
       }
       if (metaGrid.children.length) card.appendChild(metaGrid);
@@ -216,7 +216,7 @@
         appendSourceBadgeOrLink(lWrap, links, data.license_spdx || "", false);
         card.appendChild(lWrap);
       }
-      const explore = el("a", "inline-flex items-center gap-1.5 mt-1 px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-[10.5px] font-semibold text-zinc-100 no-underline", "Open in Full OKF Graph ↗");
+      const explore = el("a", "inline-flex items-center gap-1.5 mt-1 px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-[10.5px] font-semibold text-blue-800 no-underline", "Open in Full OKF Graph ↗");
       explore.href = `/graph?mode=f2&q=${encodeURIComponent(data.full_title || data.label || "Transformer")}`;
       explore.target = "_blank";
       explore.rel = "noopener noreferrer";
@@ -229,40 +229,40 @@
       const isLink = data.qualification_state === "RESOURCE_LINK";
       const statusText = isQ ? "QUARANTINED" : isLink ? "RESOURCE LINK" : "ACTIVE · SCREENED";
       const statusCls = isQ
-        ? "bg-rose-500/20 text-rose-200 border-rose-400/50"
+        ? "bg-rose-50 text-rose-800 border-rose-200"
         : isLink
-          ? "bg-sky-500/20 text-sky-200 border-sky-400/40"
-          : "bg-emerald-500/20 text-emerald-200 border-emerald-400/45";
+          ? "bg-blue-50 text-blue-800 border-blue-200"
+          : "bg-emerald-50 text-emerald-800 border-emerald-200";
       const head = el("div", "flex flex-wrap items-center justify-between gap-2");
       head.appendChild(el("span", `px-2 py-0.5 rounded-full text-[9.5px] font-bold uppercase border ${statusCls}`, statusText));
-      head.appendChild(el("span", "text-[10px] font-mono text-slate-400", data.relation_type || "LINK"));
+      head.appendChild(el("span", "text-[10px] font-mono text-slate-600", data.relation_type || "LINK"));
       card.appendChild(head);
-      card.appendChild(el("h4", "text-sm font-bold text-white leading-snug", `${srcName} → ${tgtName}`));
+      card.appendChild(el("h4", "text-sm font-bold text-slate-950 leading-snug", `${srcName} → ${tgtName}`));
       if (data.id && !isLink) {
-        card.appendChild(el("div", "font-mono text-[10px] text-cyan-200 bg-slate-950/80 border border-slate-800 rounded px-2 py-1 break-all", data.id));
+        card.appendChild(el("div", "font-mono text-[10px] text-blue-800 bg-blue-50 border border-blue-200 rounded px-2 py-1 break-all", data.id));
       }
       if (isQ) {
         const reasonText = data.quarantine_label || data.trigger_reason || data.quarantine_reason || "Quarantined";
-        const rBox = el("div", "rounded-lg border border-rose-400/35 bg-rose-950/35 px-2.5 py-2 text-[11px] text-rose-100");
-        rBox.appendChild(el("div", "font-semibold text-rose-200", `Reason: ${reasonText}`));
+        const rBox = el("div", "rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-2 text-[11px] text-rose-900");
+        rBox.appendChild(el("div", "font-semibold text-rose-800", `Reason: ${reasonText}`));
         if (data.quarantine_reason && data.quarantine_reason !== reasonText) {
-          rBox.appendChild(el("div", "text-[10.5px] text-rose-200/80 mt-0.5", data.quarantine_reason));
+          rBox.appendChild(el("div", "text-[10.5px] text-rose-700 mt-0.5", data.quarantine_reason));
         }
         card.appendChild(rBox);
       }
       if (data.entailment_score !== undefined && !isLink) {
         card.appendChild(
-          el("div", "text-[10.5px] font-mono text-teal-300", `NLI ${data.entailment_score} · Contra ${data.contradiction_score ?? 0} · Sources ${data.supporting_source_count ?? 0}`)
+          el("div", "text-[10.5px] font-mono font-semibold text-teal-800", `NLI ${data.entailment_score} · Contra ${data.contradiction_score ?? 0} · Sources ${data.supporting_source_count ?? 0}`)
         );
       }
       if (data.evidence_quote) {
-        const bq = el("blockquote", "border-l-2 border-teal-400/70 pl-2.5 py-0.5 italic text-[11.5px] text-zinc-300 leading-relaxed", `"${data.evidence_quote}"`);
+        const bq = el("blockquote", "border-l-2 border-teal-500 pl-2.5 py-0.5 italic text-[11.5px] text-slate-700 leading-relaxed", `"${data.evidence_quote}"`);
         card.appendChild(bq);
       }
       const links = resolveCardLinks(data.canonical_locator, data.source_title || "", data.resource_id || "");
       if (links.kind !== "none") {
         const srcWrap = el("div", "space-y-1 pt-1");
-        if (data.source_title) srcWrap.appendChild(el("div", "text-[10.5px] font-semibold text-slate-300", data.source_title));
+        if (data.source_title) srcWrap.appendChild(el("div", "text-[10.5px] font-semibold text-slate-800", data.source_title));
         const row = el("div", "flex flex-wrap items-center gap-2");
         appendSourceBadgeOrLink(row, links, data.license_spdx || "", false);
         srcWrap.appendChild(row);
@@ -271,7 +271,7 @@
       if (!isLink && data.id && typeof context.onToggleEdge === "function") {
         const btn = el(
           "button",
-          `w-full mt-1 py-2 px-3 rounded-lg text-xs font-semibold cursor-pointer ${isQ ? "bg-amber-600 hover:bg-amber-500 text-white" : "bg-rose-700 hover:bg-rose-600 text-white"}`,
+          `w-full mt-1 py-2 px-3 rounded-lg text-xs font-semibold cursor-pointer ${isQ ? "bg-amber-600 hover:bg-amber-500 text-white" : "bg-rose-600 hover:bg-rose-500 text-white"}`,
           isQ ? "Reinstate Edge (Session Rev +1)" : "Re-Quarantine Edge (Session Rev +1)"
         );
         btn.type = "button";
