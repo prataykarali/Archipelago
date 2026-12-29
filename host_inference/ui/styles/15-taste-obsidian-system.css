@@ -455,6 +455,12 @@ body > .absolute.rounded-full {
 }
 #f2-dock .f2-menu-item { color: #0F172A !important; }
 #f2-dock .f2-menu-item:hover { background: #EFF6FF !important; color: #1D4ED8 !important; }
+#f2-dock #f2-epoch-pill { color: #0F766E !important; background: #F0FDFA !important; border-color: #99F6E4 !important; }
+#f2-dock #f2-cpu-mode-badge { color: #92400E !important; background: #FFFBEB !important; border-color: #FCD34D !important; }
+#f2-dock #f2-nav-byos-v2 { color: #FFFFFF !important; background: #2563EB !important; }
+#welcome-suggestions-card button > span, #f2-starter-grid button > span { -webkit-text-stroke: 0 !important; }
+#f2-live-card strong { -webkit-text-stroke: 0 !important; }
+#chat-messages .f2-shell { color: #0F172A; }
 
 /* Composer bar — crisp white + cobalt send button */
 #chat-main > div:last-child {

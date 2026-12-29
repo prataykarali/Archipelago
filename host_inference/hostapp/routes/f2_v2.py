@@ -1826,6 +1826,7 @@ V2_PAGE_HTML = """<!DOCTYPE html>
     font-size: clamp(22px, 2.3vw, 28px); font-weight: 600; letter-spacing: -0.028em; color: var(--ink); line-height: 1.15;
   }
   .sub { margin: 7px 0 0; font-size: 13.5px; color: var(--ink-soft); max-width: 760px; line-height: 1.58; }
+  #studyOrderOut, #queryOut { max-width: 100%; width: 100%; }
 
   /* Step 01 Asymmetric 12-Col Workbench */
   .wb-grid {
