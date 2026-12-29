@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Knowledge Graph — Archipelago</title>
+  <title>Graph Corpus &amp; Evidence Hall — Archipelago</title>
   <link rel="icon" type="image/svg+xml" href="/assets/v2/favicon.svg">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.30.4/cytoscape.min.js"></script>
@@ -34,27 +34,131 @@
     .graph-toolbar input:focus { border-color: rgba(56, 189, 248, 0.72); box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.20); }
     .graph-toolbar input::placeholder { color: #94a3b8; }
     main { max-width: none !important; padding: 0 !important; }
-    .academic-hero {
-      min-height: 256px; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 28px; align-items: center;
-      margin: 20px 24px 0; padding: clamp(24px, 3.6vw, 44px);
-      background: linear-gradient(135deg, rgba(19, 34, 74, 0.92) 0%, rgba(11, 20, 44, 0.94) 55%, rgba(15, 29, 64, 0.92) 100%);
-      border: 1px solid rgba(56, 189, 248, 0.24); border-radius: 20px;
-      box-shadow: 0 28px 64px -26px rgba(2, 6, 23, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.10);
-      position: relative; overflow: hidden;
-      perspective: 1200px;
+    .corpus-hall-hero {
+      position: relative;
+      width: 100%;
+      min-height: clamp(460px, 78vh, 760px);
+      overflow: hidden;
+      background: #091126;
+      border-bottom: 1px solid rgba(56, 189, 248, 0.24);
+      perspective: 1400px;
     }
-    .atlas-art-wrap {
-      border-radius: 14px; overflow: hidden; border: 1px solid rgba(245, 196, 81, 0.28);
-      aspect-ratio: 16 / 9; background: #0c1530;
-      box-shadow: 0 22px 48px -20px rgba(2, 6, 23, 0.85);
-      transform: translate3d(var(--tx-art, 0px), var(--sy, 0px), 0) rotateY(var(--ry-art, 0deg));
-      transition: transform 0.12s linear;
+    .corpus-hall-bg {
+      position: absolute;
+      inset: -3%;
+      width: 106%;
+      height: 106%;
+      transform: translate3d(var(--hall-tx, 0%), var(--hall-ty, 0%), 0) scale(var(--hall-sc, 1.02)) rotateY(var(--hall-ry, 0deg));
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
     }
-    .atlas-art-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; filter: brightness(1.16) contrast(1.06) saturate(1.18); }
-    .academic-hero-copy {
-      position: relative; z-index: 1;
-      transform: translate3d(var(--tx-copy, 0px), 0, 0);
-      transition: transform 0.12s linear;
+    .corpus-hall-bg picture,
+    .corpus-hall-bg img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 44%;
+      display: block;
+      filter: brightness(1.06) contrast(1.04) saturate(1.08);
+    }
+    .corpus-hall-scrim {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        linear-gradient(to bottom, rgba(9, 17, 38, 0.42) 0%, transparent 22%, transparent 66%, rgba(9, 17, 38, 0.84) 100%);
+    }
+    .corpus-hall-ui {
+      position: relative;
+      z-index: 5;
+      min-height: clamp(460px, 78vh, 760px);
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 28px 24px 32px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      text-align: center;
+    }
+    .hall-top-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 16px;
+      border-radius: 999px;
+      background: rgba(9, 17, 38, 0.72);
+      border: 1px solid rgba(245, 196, 81, 0.42);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #fde68a;
+    }
+    .hall-dual-actions {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+    }
+    .hall-portal-btn {
+      flex: 1 1 280px;
+      max-width: 400px;
+      text-align: left;
+      padding: 18px 22px;
+      border-radius: 18px;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+      cursor: pointer;
+    }
+    .hall-portal-btn:hover { transform: translateY(-3px); }
+    .hall-portal-left {
+      background: rgba(11, 20, 44, 0.80);
+      border: 1.5px solid rgba(245, 196, 81, 0.58);
+      box-shadow: 0 18px 42px rgba(2, 6, 23, 0.55);
+    }
+    .hall-portal-left:hover { border-color: rgba(253, 224, 71, 0.92); background: rgba(15, 29, 64, 0.90); }
+    .hall-portal-right {
+      background: rgba(10, 22, 48, 0.82);
+      border: 1.5px solid rgba(56, 189, 248, 0.62);
+      box-shadow: 0 18px 42px rgba(2, 6, 23, 0.55);
+      text-align: right;
+    }
+    .hall-portal-right:hover { border-color: rgba(125, 211, 252, 0.95); background: rgba(12, 32, 68, 0.92); }
+    .corpus-wing-strip {
+      max-width: 1320px;
+      margin: 24px auto 0;
+      padding: 0 24px;
+      display: grid;
+      gap: 14px;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .corpus-card {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 16px 18px;
+      border-radius: 14px;
+      background: linear-gradient(155deg, rgba(16, 29, 64, 0.92), rgba(10, 18, 42, 0.96));
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      text-decoration: none;
+      color: #f8fafc;
+      transition: transform 0.18s ease, border-color 0.18s ease;
+    }
+    .corpus-card:hover { transform: translateY(-2px); border-color: rgba(245, 196, 81, 0.55); }
+    @media (max-width: 960px) {
+      .corpus-wing-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) {
+      .corpus-hall-hero, .corpus-hall-ui { min-height: 400px; }
+      .corpus-wing-strip { grid-template-columns: 1fr; padding: 0 14px; }
+      .hall-portal-right { text-align: left; }
     }
     @media(max-width: 900px) {
       .academic-hero { grid-template-columns: 1fr; margin: 12px 12px 0; padding: 20px; }
@@ -76,35 +180,75 @@
 <body class="min-h-full bg-[#091126] text-[#f8fafc]">
   <header class="sticky top-0 z-20 border-b border-sky-300/15 bg-[#091126]/85 backdrop-blur-xl">
     <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 sm:py-3.5">
-      <a href="/chat" class="atlas-brand flex items-center gap-2.5 text-[15px] font-semibold tracking-tight text-[#f8fafc]">
+      <a href="/" class="atlas-brand flex items-center gap-2.5 text-[15px] font-semibold tracking-tight text-[#f8fafc]">
         <img src="/assets/v2/archipelago_header_logo.svg?v=sigir2027_v12" alt="Archipelago" class="h-5 w-auto">
         <span class="h-4 w-px bg-white/20"></span>
-        <span class="text-slate-200">Knowledge Graph Atlas</span>
+        <span class="text-slate-200">Graph Corpus Hall</span>
       </a>
       <nav class="flex flex-wrap gap-1.5 text-xs font-medium text-slate-300 sm:gap-2">
-        <a href="/hall" class="rounded-full border border-amber-300/40 bg-amber-400/15 px-3 py-1.5 text-amber-200 transition hover:bg-amber-400/25">Grand Hall 3D</a>
+        <a href="/" class="rounded-full border border-transparent px-3 py-1.5 transition hover:border-white/20 hover:bg-white/10 hover:text-white">Home</a>
         <a href="/chat" class="rounded-full border border-transparent px-3 py-1.5 transition hover:border-white/20 hover:bg-white/10 hover:text-white">Chat</a>
         <a href="/v2" class="rounded-full border border-white/15 bg-[#f8fafc] px-3.5 py-1.5 font-semibold text-[#091126] transition hover:bg-sky-50">Syllabus Audit /v2</a>
-        <a href="/graph?mode=f2" class="rounded-full border border-sky-300/35 bg-sky-400/15 px-3 py-1.5 text-sky-100">Atlas</a>
+        <a href="/graph?mode=f2" class="rounded-full border border-amber-300/45 bg-amber-400/15 px-3 py-1.5 text-amber-200">Graph Corpus</a>
         <a href="https://github.com/prataykarali/Archipelago-F2-" target="_blank" rel="noopener noreferrer" class="rounded-full border border-transparent px-3 py-1.5 transition hover:border-white/20 hover:bg-white/10 hover:text-white">GitHub ↗</a>
       </nav>
     </div>
   </header>
   <main class="mx-auto max-w-7xl px-5 py-8">
-    <section class="academic-hero" aria-labelledby="academic-hero-title">
-      <div class="academic-hero-copy">
-        <p class="font-mono text-[10.5px] font-medium uppercase tracking-[.18em] text-teal-300">Archipelago F2 · Academic Atlas</p>
-        <h1 id="academic-hero-title" class="mt-3 text-3xl font-semibold tracking-tight text-[#f4f4f5] sm:text-4xl">A constellation of audited concepts</h1>
-        <p class="mt-3 max-w-lg text-sm leading-relaxed text-zinc-400 sm:text-[15px]">Explore the canonical Archipelago F2 OKF knowledge graph, inspect verbatim source provenance, and toggle reversible quarantine.</p>
-      </div>
-      <div class="atlas-art-wrap" id="atlasArt">
+    <!-- Anime Grand Library Hall IS the Graph Corpus Hero (Unblurred, Dual-Path Arrows) -->
+    <section class="corpus-hall-hero" aria-label="Graph Corpus and Evidence Hall">
+      <div class="corpus-hall-bg" id="corpusHallBg">
         <picture>
-          <source srcset="/assets/v2/graph_atlas_hero.webp" type="image/webp" />
-          <img src="/assets/v2/graph_atlas_hero.png" alt="Obsidian titanium orbital knowledge constellation" fetchpriority="high" decoding="async" />
+          <source srcset="/assets/v2/grand_hall_dual_path.webp" type="image/webp" />
+          <img src="/assets/v2/grand_hall_dual_path.jpg" alt="Graph Corpus Hall with Librarian flanked by Books and Resources left arrow and Research and Live Graph right arrow" fetchpriority="high" decoding="async" />
         </picture>
       </div>
+      <div class="corpus-hall-scrim"></div>
+      <div class="corpus-hall-ui">
+        <div class="hall-top-pill">
+          <span class="h-2 w-2 rounded-full bg-emerald-400"></span>
+          Archipelago F2 · Graph Corpus &amp; Evidence Hall
+        </div>
+
+        <div class="hall-dual-actions">
+          <a href="#corpus-wing" class="hall-portal-btn hall-portal-left" id="hallBtnLeft">
+            <span class="block font-mono text-[10.5px] font-bold uppercase tracking-[0.16em] text-amber-300">&larr; West Wing · Corpus</span>
+            <span class="mt-1 block text-xl font-bold text-white" style="font-family:'Outfit',sans-serif;">Books &amp; Corpus Resources</span>
+            <span class="mt-1 block text-xs text-slate-200">230 CS docs · 2,067 passages · Syllabus Audit /v2 &amp; Digital Library</span>
+          </a>
+          <a href="#graph-stage" class="hall-portal-btn hall-portal-right" id="hallBtnRight">
+            <span class="block font-mono text-[10.5px] font-bold uppercase tracking-[0.16em] text-sky-300">East Wing · Live Graph &rarr;</span>
+            <span class="mt-1 block text-xl font-bold text-white" style="font-family:'Outfit',sans-serif;">See Live Graph &amp; Quarantine</span>
+            <span class="mt-1 block text-xs text-slate-200">Jump straight into the interactive OKF Cytoscape graph below &darr;</span>
+          </a>
+        </div>
+      </div>
     </section>
-    <div class="graph-stage">
+
+    <!-- Compact Graph Corpus Resource Strip -->
+    <section id="corpus-wing" class="corpus-wing-strip" aria-label="Corpus and resource links">
+      <a href="/v2" class="corpus-card">
+        <span class="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-300">0 LLM Tokens · CPU</span>
+        <strong class="text-sm font-bold text-white">Syllabus Audit Workbench /v2</strong>
+        <span class="text-xs text-slate-300">Paste syllabi, quarantine links, and diff Study Order live.</span>
+      </a>
+      <a href="/library" class="corpus-card">
+        <span class="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-amber-300">230 Docs · 2,067 Passages</span>
+        <strong class="text-sm font-bold text-white">Digital Library Catalog</strong>
+        <span class="text-xs text-slate-300">Browse open-license CS textbooks and verified sources.</span>
+      </a>
+      <a href="/chat" class="corpus-card">
+        <span class="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-violet-300">Base #3 Snapshot</span>
+        <strong class="text-sm font-bold text-white">AI Librarian Chat</strong>
+        <span class="text-xs text-slate-300">Ask questions with exact textbook page provenance.</span>
+      </a>
+      <a href="https://huggingface.co/datasets/Prataykarali/Library_books" target="_blank" rel="noopener noreferrer" class="corpus-card">
+        <span class="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-sky-300">Open Access &nearr;</span>
+        <strong class="text-sm font-bold text-white">HF Library_books Corpus</strong>
+        <span class="text-xs text-slate-300">Inspect raw documents powering the F2 graph corpus.</span>
+      </a>
+    </section>
+    <div class="graph-stage" id="graph-stage">
       <div class="graph-toolbar"><p class="mb-2 font-mono text-[10px] font-medium uppercase tracking-[.18em] text-zinc-400">Academic atlas · select a concept or edge to inspect</p><form id="search-form" class="flex w-full gap-2">
         <label for="query" class="sr-only">Search a concept</label>
         <input id="query" required minlength="2" maxlength="160" placeholder="Explore a concept" class="touch-target min-w-0 flex-1 rounded-xl px-4 py-2 text-sm outline-none">
@@ -114,19 +258,23 @@
       <script>
         (function(){
           if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-          const el = document.getElementById('atlasArt');
-          const copy = document.querySelector('.academic-hero-copy');
-          if (!el) return;
+          const bg = document.getElementById('corpusHallBg');
+          const leftBtn = document.getElementById('hallBtnLeft');
+          const rightBtn = document.getElementById('hallBtnRight');
+          if (!bg) return;
           let ticking = false;
           function upd(){
-            const y = Math.min(280, window.scrollY || 0);
-            el.style.setProperty('--tx-art', (y * 0.14).toFixed(2) + 'px');
-            el.style.setProperty('--sy', (y * 0.05).toFixed(2) + 'px');
-            el.style.setProperty('--ry-art', (-y * 0.02).toFixed(2) + 'deg');
-            if (copy) copy.style.setProperty('--tx-copy', (-y * 0.12).toFixed(2) + 'px');
+            const y = Math.min(480, window.scrollY || 0);
+            const p = y / 480;
+            bg.style.setProperty('--hall-sc', (1.02 + p * 0.08).toFixed(3));
+            bg.style.setProperty('--hall-ty', (p * 3.5).toFixed(2) + '%');
             ticking = false;
           }
           window.addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(upd); } }, { passive: true });
+          leftBtn?.addEventListener('pointerenter', () => { bg.style.setProperty('--hall-tx', '3.2%'); bg.style.setProperty('--hall-ry', '2deg'); });
+          leftBtn?.addEventListener('pointerleave', () => { bg.style.setProperty('--hall-tx', '0%'); bg.style.setProperty('--hall-ry', '0deg'); });
+          rightBtn?.addEventListener('pointerenter', () => { bg.style.setProperty('--hall-tx', '-3.2%'); bg.style.setProperty('--hall-ry', '-2deg'); });
+          rightBtn?.addEventListener('pointerleave', () => { bg.style.setProperty('--hall-tx', '0%'); bg.style.setProperty('--hall-ry', '0deg'); });
         })();
       </script>
       <aside class="graph-panel rounded-2xl border border-slate-700 p-4 sm:p-5" aria-live="polite">
@@ -704,6 +852,6 @@
       }
     });
   </script>
-  <script defer src="/js/f2_graph_mode.js?v=sigir2027_v9"></script>
+  <script defer src="/js/f2_graph_mode.js?v=sigir2027_v13"></script>
 </body>
 </html>

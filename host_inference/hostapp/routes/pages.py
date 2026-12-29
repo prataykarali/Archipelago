@@ -29,7 +29,6 @@ from ..security import is_safe_redirect_target
 from .ingest import _worker_available
 
 GRAPH_PAGE_FILE = "graph.html"
-GRAND_HALL_PAGE_FILE = "grand_hall.html"
 
 #: Concept count below which the deployment is provably running the tracked
 #: fixture rather than the library's full corpus.  The fixture is ~59 concepts;
@@ -85,11 +84,8 @@ def register(app: Flask, ctx: AppContext) -> None:
     @app.get("/hall/")
     @app.get("/explore")
     @app.get("/explore/")
-    def grand_hall_page():
-        resp = make_response(send_from_directory(UI, GRAND_HALL_PAGE_FILE))
-        resp.headers["Cache-Control"] = "public, max-age=60, stale-while-revalidate=86400"
-        resp.headers["CDN-Cache-Control"] = "public, s-maxage=3600, stale-while-revalidate=86400"
-        return resp
+    def grand_hall_redirect():
+        return redirect("/graph?mode=f2", code=302)
 
     @app.get("/research")
     @app.get("/research/")

@@ -180,7 +180,7 @@
       .f2-badge-INSUFFICIENT_SUPPORT { background: rgba(232, 111, 124, 0.14); color: #f2a2ab; border: 1px solid rgba(232, 111, 124, 0.42); }
       .f2-badge-CORPUS_GAP_OR_INSUFFICIENT { background: rgba(148, 163, 184, 0.12); color: #d4d4d8; border: 1px solid rgba(148, 163, 184, 0.28); }
       .f2-badge-REVERSIBLY_QUARANTINED { background: rgba(232, 111, 124, 0.14); color: #f2a2ab; border: 1px solid rgba(232, 111, 124, 0.38); }
-      .f2-mini-cy { width: 100%; height: 420px; border-radius: 12px; background: radial-gradient(circle at 50% 48%, #16161c, #09090b 75%); border: 1px solid rgba(255, 255, 255, 0.08); }
+      .f2-mini-cy { width: 100%; height: 420px; border-radius: 12px; background: radial-gradient(circle at 50% 48%, #1a1f44, #0c1229 78%); border: 1px solid rgba(56, 189, 248, 0.24); }
       .f2-pulse { animation: f2Pulse 1.4s ease-in-out infinite; }
       .f2-pill:focus-visible, .f2-seg button:focus-visible, .f2-menu > summary:focus-visible { outline: 2px solid #2dd4bf; outline-offset: 2px; }
       @keyframes f2Pulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
@@ -506,8 +506,8 @@
       minZoom: 0.4,
       maxZoom: 2.4,
       style: [
-        { selector: "node", style: { shape: "round-rectangle", "background-color": "#18181c", "border-width": 1.5, "border-color": "#3f3f46", label: "data(label)", color: "#f4f4f5", "font-size": 12, "font-weight": 600, "text-wrap": "wrap", "text-max-width": 132, "text-valign": "center", "text-halign": "center", width: "label", height: "label", padding: "9px" } },
-        { selector: "node[?is_focus]", style: { "background-color": "#102124", "border-color": "#2dd4bf", "border-width": 2.2, "font-size": 13, padding: "11px" } },
+        { selector: "node", style: { shape: "round-rectangle", "background-color": "#1e2952", "border-width": 1.8, "border-color": "#64748b", label: "data(label)", color: "#f8fafc", "font-size": 12, "font-weight": 600, "text-wrap": "wrap", "text-max-width": 132, "text-valign": "center", "text-halign": "center", width: "label", height: "label", padding: "9px" } },
+        { selector: "node[?is_focus]", style: { "background-color": "#0e3a46", "border-color": "#38bdf8", "border-width": 2.6, "font-size": 13, padding: "11px" } },
         { selector: "node[node_type = 'resource']", style: { "background-color": "#0c4a6e", "border-color": "#38bdf8", "font-size": 11.5, "text-max-width": 138 } },
         { selector: "node[modality = 'OPEN_TEXTBOOK']", style: { "background-color": "#064e3b", "border-color": "#34d399" } },
         { selector: "edge[qualification_state = 'VERIFIED_ACTIVE']", style: { "line-color": "#34d399", "target-arrow-color": "#34d399", "target-arrow-shape": "triangle", width: 2.2, "curve-style": "bezier" } },

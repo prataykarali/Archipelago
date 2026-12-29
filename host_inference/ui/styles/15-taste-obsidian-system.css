@@ -45,20 +45,26 @@ html, body {
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
-canvas, #chromatic-waves-canvas, .chromatic-waves-bg, #bg-canvas, .particle-canvas {
+canvas.chromatic-waves-bg, #chromatic-waves-canvas, .chromatic-waves-bg, #bg-canvas, .particle-canvas {
   opacity: 0.90 !important;
   filter: none !important;
 }
-  filter: grayscale(1) contrast(0.85) !important;
+.f2-mini-cy, #graph {
+  opacity: 1 !important;
+  filter: none !important;
+}
+.f2-mini-cy canvas, #graph canvas, [data-cy] canvas {
+  opacity: 1 !important;
+  filter: none !important;
 }
 body > .absolute.rounded-full {
   display: none !important;
 }
 
-/* Top header — clean architectural hairline bar */
+/* Top header — clean midnight indigo glass bar */
 #app-header {
-  background: rgba(9, 9, 11, 0.88) !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  background: rgba(11, 10, 30, 0.86) !important;
+  border-bottom: 1px solid rgba(167, 139, 250, 0.16) !important;
   backdrop-filter: blur(20px) !important;
   -webkit-backdrop-filter: blur(20px) !important;
   box-shadow: none !important;
@@ -456,11 +462,14 @@ body > .absolute.rounded-full {
   color: #09090b !important;
   border-color: #f4f4f5 !important;
 }
-#chat-main canvas,
 #bg-canvas,
 .particle-canvas,
 #chromatic-waves-canvas {
   opacity: 0.90 !important;
+  filter: none !important;
+}
+.f2-mini-cy canvas, #graph canvas {
+  opacity: 1 !important;
   filter: none !important;
 }
 #chat-messages,
