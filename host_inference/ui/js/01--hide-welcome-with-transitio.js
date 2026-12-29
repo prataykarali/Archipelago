@@ -92,47 +92,8 @@ import { citationPageUrl, citationTitle, getResponseCitations } from './02--kw-h
                 el.classList.add('done', 'is-static');
                 return;
             }
-            el.classList.remove('done', 'is-static');
-            el.textContent = '';
-            const TYPE_MS = 22;
-            const ERASE_MS = 12;
-            const HOLD_FULL_MS = 2600;
-            const HOLD_EMPTY_MS = 480;
-            // `shown` = number of characters currently visible
-            let shown = 0;
-            let erasing = false;
-            function tick() {
-                // Abort if the node was removed (e.g. chat started)
-                if (!el.isConnected) {
-                    window._welcomeTypewriterTimer = null;
-                    return;
-                }
-                if (!erasing) {
-                    shown += 1;
-                    el.textContent = text.slice(0, shown);
-                    if (shown < text.length) {
-                        window._welcomeTypewriterTimer = setTimeout(tick, TYPE_MS);
-                    } else {
-                        // Fully typed — hold, then erase
-                        window._welcomeTypewriterTimer = setTimeout(() => {
-                            erasing = true;
-                            tick();
-                        }, HOLD_FULL_MS);
-                    }
-                } else {
-                    shown -= 1;
-                    el.textContent = text.slice(0, Math.max(shown, 0));
-                    if (shown > 0) {
-                        window._welcomeTypewriterTimer = setTimeout(tick, ERASE_MS);
-                    } else {
-                        erasing = false;
-                        shown = 0;
-                        el.textContent = '';
-                        window._welcomeTypewriterTimer = setTimeout(tick, HOLD_EMPTY_MS);
-                    }
-                }
-            }
-            window._welcomeTypewriterTimer = setTimeout(tick, 320);
+            el.textContent = text;
+            el.classList.add('done', 'is-static');
         };
 
         (function initTypewriter() {

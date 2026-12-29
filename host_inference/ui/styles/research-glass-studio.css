@@ -1,0 +1,368 @@
+/* ============================================================================
+   ARCHIPELAGO RESEARCH — Dark Glassmorphic Studio Theme
+   Overrides light paper tokens across /research and all /research/* subpages
+   while keeping 100% of b70cf36 Research Pipeline V2 DOM/JS intact.
+   ============================================================================ */
+
+body[data-research-page] {
+  color-scheme: dark !important;
+  color: var(--ag-ink, #f8fafc) !important;
+  font-family: var(--ag-font-sans, 'Plus Jakarta Sans', system-ui, sans-serif) !important;
+  background-color: #050816 !important;
+  background-image:
+    radial-gradient(circle at 12% 10%, rgba(56, 189, 248, 0.16) 0%, transparent 40%),
+    radial-gradient(circle at 86% 6%, rgba(139, 92, 246, 0.24) 0%, transparent 44%),
+    radial-gradient(circle at 72% 76%, rgba(217, 70, 239, 0.13) 0%, transparent 44%),
+    radial-gradient(circle at 20% 85%, rgba(59, 130, 246, 0.15) 0%, transparent 44%),
+    linear-gradient(165deg, #050816 0%, #091026 55%, #06091a 100%) !important;
+  background-attachment: fixed !important;
+  min-height: 100vh;
+  overflow-x: clip;
+}
+
+body[data-research-page]::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image: radial-gradient(rgba(196, 181, 253, 0.15) 1px, transparent 1px);
+  background-size: 32px 32px;
+  opacity: 0.35;
+  mask-image: radial-gradient(ellipse at 50% 30%, #000 12%, transparent 82%);
+  -webkit-mask-image: radial-gradient(ellipse at 50% 30%, #000 12%, transparent 82%);
+}
+
+body[data-research-page] > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Sticky Frosted Topbar */
+body[data-research-page] .topbar {
+  position: sticky !important;
+  top: 0;
+  z-index: 40 !important;
+  background: rgba(6, 10, 26, 0.68) !important;
+  backdrop-filter: blur(24px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.05), 0 12px 36px rgba(2, 6, 23, 0.5) !important;
+  color: #f8fafc !important;
+}
+
+body[data-research-page] .brand {
+  color: #f8fafc !important;
+  font-family: var(--ag-font-sans, 'Plus Jakarta Sans', sans-serif) !important;
+}
+
+body[data-research-page] .brand-mark {
+  background: linear-gradient(135deg, #6366f1, #22d3ee) !important;
+  box-shadow: 0 0 18px rgba(99, 102, 241, 0.45);
+}
+
+body[data-research-page] .brand-tag {
+  color: #c4b5fd !important;
+  background: rgba(139, 92, 246, 0.16) !important;
+  border: 1px solid rgba(167, 139, 250, 0.42) !important;
+  border-radius: 999px !important;
+  font-family: var(--ag-font-mono, monospace) !important;
+}
+
+body[data-research-page] .topbar nav a {
+  color: #cbd5e1 !important;
+  border: 1px solid transparent;
+  border-radius: 999px !important;
+  transition: all 0.2s ease;
+}
+
+body[data-research-page] .topbar nav a:hover {
+  color: #ffffff !important;
+  background: rgba(255, 255, 255, 0.09) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+}
+
+body[data-research-page] .topbar nav a[aria-current="page"] {
+  color: #ffffff !important;
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.55), rgba(139, 92, 246, 0.5)) !important;
+  border-color: rgba(196, 181, 253, 0.5) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 0 20px rgba(99, 102, 241, 0.28);
+}
+
+/* Display Typography */
+body[data-research-page] .research-page-heading h1,
+body[data-research-page] .research-hero h1,
+body[data-research-page] h1 {
+  font-family: var(--ag-font-display, 'Instrument Serif', Georgia, serif) !important;
+  font-weight: 400 !important;
+  letter-spacing: -0.02em !important;
+  color: #f8fafc !important;
+}
+
+body[data-research-page] .research-page-heading .eyebrow,
+body[data-research-page] .eyebrow,
+body[data-research-page] .detail-kicker {
+  font-family: var(--ag-font-mono, monospace) !important;
+  color: #67e8f9 !important;
+  letter-spacing: 0.2em !important;
+}
+
+body[data-research-page] .research-page-heading p,
+body[data-research-page] .intro-copy {
+  color: #cbd5e1 !important;
+}
+
+/* Frosted Glass Cards, Toolbars, Panels & Hero */
+body[data-research-page] .research-hero {
+  background: rgba(10, 16, 38, 0.65) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 32px 84px rgba(2, 6, 23, 0.68) !important;
+  backdrop-filter: blur(20px);
+}
+
+body[data-research-page] .research-hero-action {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.94), rgba(224, 231, 255, 0.92)) !important;
+  color: #0b1026 !important;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  box-shadow: 0 14px 36px rgba(99, 102, 241, 0.35);
+}
+
+body[data-research-page] .research-journey div,
+body[data-research-page] .research-card,
+body[data-research-page] .research-search,
+body[data-research-page] .research-source-drawer,
+body[data-research-page] .research-archive,
+body[data-research-page] .research-readiness,
+body[data-research-page] .graph-workspace,
+body[data-research-page] .intake-workspace,
+body[data-research-page] .intake-card,
+body[data-research-page] .intake-record,
+body[data-research-page] .reply-panel,
+body[data-research-page] .reply-source,
+body[data-research-page] .source-card,
+body[data-research-page] .scope-note,
+body[data-research-page] .research-paper-item,
+body[data-research-page] .topic-card,
+body[data-research-page] .atlas-card,
+body[data-research-page] .dossier-card,
+body[data-research-page] .ranking-card,
+body[data-research-page] .okf-card,
+body[data-research-page] .okf-tile,
+body[data-research-page] .research-home-card,
+body[data-research-page] .panel,
+body[data-research-page] .card {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.075) 0%, rgba(12, 20, 44, 0.56) 58%, rgba(124, 58, 237, 0.09) 100%) !important;
+  backdrop-filter: blur(22px) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(165%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 -1px 0 rgba(255, 255, 255, 0.04), 0 20px 54px rgba(2, 6, 23, 0.52) !important;
+  color: #f1f5f9 !important;
+}
+
+body[data-research-page] .research-search {
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.16) 0%, rgba(12, 20, 44, 0.66) 52%, rgba(139, 92, 246, 0.2) 100%) !important;
+}
+
+body[data-research-page] .research-journey div:hover,
+body[data-research-page] .source-card:hover,
+body[data-research-page] .intake-record:hover,
+body[data-research-page] .research-paper-item:hover {
+  border-color: rgba(167, 139, 250, 0.52) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 24px 60px rgba(2, 6, 23, 0.62), 0 0 28px rgba(139, 92, 246, 0.2) !important;
+}
+
+/* Headings, text & metadata contrast on dark glass */
+body[data-research-page] h2,
+body[data-research-page] h3,
+body[data-research-page] h4,
+body[data-research-page] strong,
+body[data-research-page] .research-journey strong,
+body[data-research-page] .research-card h2,
+body[data-research-page] .source-card strong,
+body[data-research-page] .okf-header h3,
+body[data-research-page] .okf-section-title,
+body[data-research-page] .okf-tile dd,
+body[data-research-page] .detail-panel h2,
+body[data-research-page] .research-search label {
+  color: #f8fafc !important;
+}
+
+body[data-research-page] p,
+body[data-research-page] small,
+body[data-research-page] li,
+body[data-research-page] td,
+body[data-research-page] .research-journey small,
+body[data-research-page] .source-card span,
+body[data-research-page] .intake-card p,
+body[data-research-page] .intake-record p,
+body[data-research-page] .intake-record small,
+body[data-research-page] .detail-panel > p,
+body[data-research-page] .okf-tile dt,
+body[data-research-page] .okf-coverage,
+body[data-research-page] .okf-empty,
+body[data-research-page] .okf-section p,
+body[data-research-page] .intake-empty,
+body[data-research-page] .research-privacy-footer {
+  color: #cbd5e1 !important;
+}
+
+body[data-research-page] th {
+  color: #a5f3fc !important;
+  font-family: var(--ag-font-mono, monospace) !important;
+  font-size: 11px !important;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  background: rgba(15, 23, 42, 0.55) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14) !important;
+}
+
+body[data-research-page] td {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+body[data-research-page] a:not(.research-hero-action):not(.topbar a):not(#research-graph-links a) {
+  color: #93c5fd;
+}
+
+body[data-research-page] a:hover:not(.research-hero-action) {
+  color: #e0e7ff;
+}
+
+/* Dark Glass Form Controls */
+body[data-research-page] input,
+body[data-research-page] select,
+body[data-research-page] textarea {
+  background: rgba(6, 10, 26, 0.66) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  color: #f8fafc !important;
+  border-radius: 12px !important;
+  backdrop-filter: blur(12px);
+}
+
+body[data-research-page] input::placeholder,
+body[data-research-page] textarea::placeholder {
+  color: #94a3b8 !important;
+}
+
+body[data-research-page] input:focus,
+body[data-research-page] select:focus,
+body[data-research-page] textarea:focus {
+  border-color: rgba(34, 211, 238, 0.65) !important;
+  box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.18) !important;
+  outline: none !important;
+}
+
+/* Luminous Studio Action Buttons */
+body[data-research-page] .research-search button,
+body[data-research-page] .research-readiness button,
+body[data-research-page] .search-row button,
+body[data-research-page] #save-annotation,
+body[data-research-page] .intake-input-row button {
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.9), rgba(139, 92, 246, 0.9), rgba(34, 211, 238, 0.78)) !important;
+  border: 1px solid rgba(255, 255, 255, 0.28) !important;
+  color: #ffffff !important;
+  border-radius: 12px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 10px 26px rgba(99, 102, 241, 0.35) !important;
+  transition: transform 0.2s ease, filter 0.2s ease;
+}
+
+body[data-research-page] .research-search button:hover,
+body[data-research-page] .research-readiness button:hover,
+body[data-research-page] .search-row button:hover {
+  filter: brightness(1.12);
+  transform: translateY(-1px);
+}
+
+/* Sub-panels, headers, tabs & graph canvas */
+body[data-research-page] .detail-panel,
+body[data-research-page] .graph-toolbar,
+body[data-research-page] .graph-caption,
+body[data-research-page] .graph-bottom,
+body[data-research-page] .okf-header,
+body[data-research-page] .okf-tabs,
+body[data-research-page] .okf-json-audit pre {
+  background: rgba(8, 13, 30, 0.62) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  color: #e2e8f0 !important;
+}
+
+body[data-research-page] .graph-panel,
+body[data-research-page] .research-graph-layout #research-graph {
+  background: radial-gradient(circle at 50% 45%, rgba(56, 42, 128, 0.45), rgba(5, 8, 22, 0.92) 72%) !important;
+  border-color: rgba(167, 139, 250, 0.32) !important;
+}
+
+body[data-research-page] .research-graph-layout aside {
+  background: linear-gradient(155deg, rgba(16, 24, 54, 0.72), rgba(8, 13, 30, 0.76)) !important;
+  backdrop-filter: blur(22px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+}
+
+body[data-research-page] .research-count,
+body[data-research-page] .intake-count,
+body[data-research-page] .okf-meta-tag,
+body[data-research-page] .college-presets button,
+body[data-research-page] .provider-status span,
+body[data-research-page] .record-filters button,
+body[data-research-page] .view-button,
+body[data-research-page] .filter,
+body[data-research-page] .okf-tab {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  color: #e2e8f0 !important;
+  border-radius: 999px !important;
+}
+
+body[data-research-page] .view-button.active,
+body[data-research-page] .filter.active,
+body[data-research-page] .record-filters button.active,
+body[data-research-page] .okf-tab.active {
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.72), rgba(139, 92, 246, 0.72)) !important;
+  border-color: rgba(196, 181, 253, 0.6) !important;
+  color: #ffffff !important;
+}
+
+body[data-research-page] .research-readiness li {
+  background: rgba(15, 23, 42, 0.56) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  color: #e2e8f0 !important;
+}
+
+body[data-research-page] .research-readiness li.ready {
+  background: rgba(16, 185, 129, 0.16) !important;
+  border-color: rgba(52, 211, 153, 0.48) !important;
+  color: #a7f3d0 !important;
+}
+
+body[data-research-page] .research-readiness li.blocked {
+  background: rgba(244, 63, 94, 0.16) !important;
+  border-color: rgba(251, 113, 133, 0.48) !important;
+  color: #fecdd3 !important;
+}
+
+body[data-research-page] #research-graph-links a {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.085) 0%, rgba(28, 19, 64, 0.58) 55%, rgba(99, 102, 241, 0.18) 100%) !important;
+  backdrop-filter: blur(22px) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(165%) !important;
+  border: 1px solid rgba(196, 181, 253, 0.35) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 20px 54px rgba(2, 6, 23, 0.55) !important;
+}
+
+body[data-research-page] #research-graph-links a:hover {
+  border-color: rgba(34, 211, 238, 0.6) !important;
+  transform: translateY(-3px);
+}
+
+/* Mobile overflow safeguard */
+@media (max-width: 640px) {
+  body[data-research-page] .topbar {
+    padding: 12px 16px !important;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  body[data-research-page] .topbar nav {
+    overflow-x: auto;
+    max-width: 100%;
+    padding-bottom: 2px;
+  }
+}

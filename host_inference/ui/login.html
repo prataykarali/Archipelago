@@ -5,16 +5,147 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>Sign in — Archipelago</title>
+  <link rel="stylesheet" href="/styles/archipelago-glass-studio.css">
   <style>
-    body { align-items: center; background: #090514; color: #f8fafc; display: flex; font: 15px system-ui, -apple-system, sans-serif; justify-content: center; margin: 0; min-height: 100vh; }
-    main { background: #171126; border: 1px solid #43345f; border-radius: 20px; max-width: 400px; padding: 32px; width: calc(100% - 40px); box-shadow: 0 20px 50px rgba(0,0,0,0.6); }
-    h1 { margin: 0 0 6px; font-size: 24px; font-weight: 700; }
+    * { box-sizing: border-box; }
+    body {
+      align-items: center;
+      background:
+        radial-gradient(circle at 18% 18%, rgba(56, 189, 248, 0.22) 0%, transparent 42%),
+        radial-gradient(circle at 82% 20%, rgba(139, 92, 246, 0.28) 0%, transparent 46%),
+        radial-gradient(circle at 52% 88%, rgba(59, 130, 246, 0.18) 0%, transparent 44%),
+        linear-gradient(160deg, #040714 0%, #091026 54%, #050816 100%);
+      color: #f8fafc;
+      display: flex;
+      font: 15px 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      justify-content: center;
+      margin: 0;
+      min-height: 100vh;
+      overflow: hidden;
+      position: relative;
+      padding: 20px;
+    }
+    #login-stage {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+    }
+    #login-stage canvas {
+      width: 100% !important;
+      height: 100% !important;
+      display: block;
+    }
+    .login-aurora-ring {
+      position: fixed;
+      width: min(680px, 92vw);
+      height: min(680px, 92vw);
+      border-radius: 50%;
+      background: conic-gradient(from 40deg, rgba(56, 189, 248, 0.14), rgba(139, 92, 246, 0.22), rgba(217, 70, 239, 0.1), rgba(56, 189, 248, 0.14));
+      filter: blur(54px);
+      z-index: 0;
+      pointer-events: none;
+      animation: agOrbitSlow 22s linear infinite;
+    }
+    @keyframes agOrbitSlow {
+      to { transform: rotate(360deg); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .login-aurora-ring { animation: none; }
+    }
+    main {
+      position: relative;
+      z-index: 2;
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.115) 0%, rgba(10, 16, 38, 0.62) 52%, rgba(124, 58, 237, 0.16) 100%);
+      backdrop-filter: blur(26px) saturate(180%);
+      -webkit-backdrop-filter: blur(26px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 26px;
+      max-width: 430px;
+      padding: 36px 34px 30px;
+      width: 100%;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.34),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.06),
+        0 34px 86px rgba(2, 6, 23, 0.72),
+        0 0 60px rgba(99, 102, 241, 0.18);
+    }
+    .login-eyebrow {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: #67e8f9;
+      margin: 0 0 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .login-home-link {
+      color: #cbd5e1;
+      text-decoration: none;
+      letter-spacing: 0.06em;
+      font-weight: 500;
+    }
+    .login-home-link:hover { color: #ffffff; }
+    h1 {
+      margin: 0 0 6px;
+      font-family: 'Instrument Serif', Georgia, serif;
+      font-size: 38px;
+      line-height: 1.04;
+      font-weight: 400;
+      letter-spacing: -0.015em;
+      color: #f8fafc;
+    }
+    .login-sub {
+      margin: 0 0 18px;
+      font-size: 13px;
+      color: #cbd5e1;
+      line-height: 1.5;
+    }
     label, input, select, button { box-sizing: border-box; display: block; width: 100%; }
-    label { margin: 14px 0 6px; font-size: 13px; font-weight: 500; color: #cbd5e1; }
-    input, select { background: #0d0a16; border: 1px solid #67518b; border-radius: 10px; color: inherit; padding: 11px 14px; font-size: 14px; outline: none; transition: border-color 0.2s; }
-    input:focus, select:focus { border-color: #a78bfa; }
-    button.submit-btn { background: linear-gradient(135deg, #a78bfa, #8b5cf6); border: 0; border-radius: 10px; color: #fff; cursor: pointer; font-weight: 700; margin-top: 20px; padding: 12px; font-size: 14px; box-shadow: 0 4px 15px rgba(139, 92, 246, 0.35); transition: opacity 0.2s, transform 0.1s; }
-    button.submit-btn:hover { opacity: 0.95; }
+    label {
+      margin: 14px 0 6px;
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #cbd5e1;
+    }
+    input, select {
+      background: rgba(5, 9, 24, 0.64);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 12px;
+      color: #f8fafc;
+      padding: 12px 14px;
+      font-size: 14px;
+      font-family: inherit;
+      outline: none;
+      backdrop-filter: blur(12px);
+      transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+    }
+    input::placeholder { color: #94a3b8; }
+    input:focus, select:focus {
+      border-color: rgba(34, 211, 238, 0.72);
+      background: rgba(8, 13, 30, 0.82);
+      box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.18);
+    }
+    button.submit-btn {
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.94), rgba(139, 92, 246, 0.94), rgba(34, 211, 238, 0.82));
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      border-radius: 12px;
+      color: #fff;
+      cursor: pointer;
+      font-weight: 700;
+      margin-top: 22px;
+      padding: 13px;
+      font-size: 14px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 12px 30px rgba(99, 102, 241, 0.42);
+      transition: transform 0.18s ease, filter 0.18s ease, box-shadow 0.18s ease;
+    }
+    button.submit-btn:hover { filter: brightness(1.1); transform: translateY(-1px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 16px 38px rgba(139, 92, 246, 0.55); }
     button.submit-btn:active { transform: scale(0.99); }
     button.submit-btn:disabled { cursor: wait; opacity: 0.65; }
     #message { color: #fda4af; font-size: 13px; min-height: 20px; margin-top: 10px; text-align: center; line-height: 1.4; }
@@ -23,8 +154,12 @@
   <script type="module" src="/auth_bridge.js"></script>
 </head>
 <body>
+  <div class="login-aurora-ring" aria-hidden="true"></div>
+  <div id="login-stage" aria-hidden="true"></div>
   <main>
-    <h1>Welcome to Archipelago</h1>
+    <p class="login-eyebrow"><span>△ Archipelago · Institutional</span><a href="/" class="login-home-link">← Home</a></p>
+    <h1>Welcome back</h1>
+    <p class="login-sub">Sign in with your assigned institutional role to access chat, library provenance, and research tools.</p>
     <form id="login-form">
       <label for="role">Account type</label>
       <select id="role" required>
@@ -266,6 +401,125 @@
         submitBtn.textContent = originalText;
       }
     });
+  </script>
+  <script type="module">
+    // Live WebGL2 Sapphire Knowledge Core behind the frosted sign-in glass card.
+    import { prefersReducedMotion, supportsWebGL, createStudioPMREM } from '/js/studio-env.js';
+    (async function bootLoginCore() {
+      if (prefersReducedMotion() || !supportsWebGL()) return;
+      const mount = document.getElementById('login-stage');
+      if (!mount) return;
+      try {
+        const THREE = await import('https://esm.sh/three@0.170.0');
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.15;
+        mount.appendChild(renderer.domElement);
+
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.set(0, 0, 7.2);
+
+        const pmrem = createStudioPMREM(THREE, renderer);
+        scene.environment = pmrem.texture;
+
+        const group = new THREE.Group();
+        scene.add(group);
+
+        const coreGeo = new THREE.IcosahedronGeometry(1.65, 2);
+        const coreMat = new THREE.MeshPhysicalMaterial({
+          color: new THREE.Color('#3b82f6'),
+          emissive: new THREE.Color('#1d4ed8'),
+          emissiveIntensity: 0.25,
+          roughness: 0.18,
+          metalness: 0.15,
+          transmission: 0.72,
+          thickness: 1.4,
+          ior: 1.48,
+          transparent: true,
+          opacity: 0.88,
+        });
+        const core = new THREE.Mesh(coreGeo, coreMat);
+        group.add(core);
+
+        const wireGeo = new THREE.IcosahedronGeometry(2.15, 1);
+        const wireMat = new THREE.MeshBasicMaterial({ color: '#67e8f9', wireframe: true, transparent: true, opacity: 0.16 });
+        const wire = new THREE.Mesh(wireGeo, wireMat);
+        group.add(wire);
+
+        const ringGeo = new THREE.TorusGeometry(2.75, 0.018, 12, 96);
+        const ringMat = new THREE.MeshBasicMaterial({ color: '#a78bfa', transparent: true, opacity: 0.42 });
+        const ring1 = new THREE.Mesh(ringGeo, ringMat);
+        ring1.rotation.x = Math.PI * 0.38;
+        ring1.rotation.y = Math.PI * 0.12;
+        group.add(ring1);
+
+        const ring2 = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.012, 12, 96), new THREE.MeshBasicMaterial({ color: '#22d3ee', transparent: true, opacity: 0.26 }));
+        ring2.rotation.x = -Math.PI * 0.28;
+        ring2.rotation.z = Math.PI * 0.2;
+        group.add(ring2);
+
+        const ptCount = 140;
+        const pos = new Float32Array(ptCount * 3);
+        for (let i = 0; i < ptCount; i++) {
+          const r = 3.2 + Math.random() * 3.4;
+          const th = Math.random() * Math.PI * 2;
+          const ph = Math.acos(2 * Math.random() - 1);
+          pos[i * 3] = r * Math.sin(ph) * Math.cos(th);
+          pos[i * 3 + 1] = r * Math.cos(ph);
+          pos[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th);
+        }
+        const ptGeo = new THREE.BufferGeometry();
+        ptGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        const pts = new THREE.Points(ptGeo, new THREE.PointsMaterial({ color: '#c4b5fd', size: 0.035, transparent: true, opacity: 0.6 }));
+        group.add(pts);
+
+        scene.add(new THREE.AmbientLight('#a5b4fc', 0.6));
+        const key = new THREE.DirectionalLight('#67e8f9', 2.4);
+        key.position.set(5, 6, 4);
+        scene.add(key);
+        const rim = new THREE.DirectionalLight('#a78bfa', 1.8);
+        rim.position.set(-5, -3, -4);
+        scene.add(rim);
+
+        let raf = 0, disposed = false, px = 0, py = 0;
+        window.addEventListener('pointermove', (e) => {
+          px = (e.clientX / window.innerWidth - 0.5) * 0.5;
+          py = (e.clientY / window.innerHeight - 0.5) * 0.35;
+        }, { passive: true });
+        window.addEventListener('resize', () => {
+          camera.aspect = window.innerWidth / window.innerHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+        const onLoss = (e) => { e.preventDefault(); cancelAnimationFrame(raf); };
+        renderer.domElement.addEventListener('webglcontextlost', onLoss, false);
+        window.addEventListener('pagehide', () => {
+          disposed = true;
+          cancelAnimationFrame(raf);
+          pmrem.dispose();
+          renderer.dispose();
+        }, { once: true });
+
+        const clock = new THREE.Clock();
+        const animate = () => {
+          if (disposed || document.hidden) { raf = requestAnimationFrame(animate); return; }
+          const t = clock.getElapsedTime();
+          group.rotation.y = t * 0.14 + px;
+          group.rotation.x = Math.sin(t * 0.22) * 0.08 + py;
+          wire.rotation.y = -t * 0.1;
+          ring1.rotation.z = t * 0.12;
+          ring2.rotation.y = -t * 0.16;
+          renderer.render(scene, camera);
+          raf = requestAnimationFrame(animate);
+        };
+        animate();
+      } catch (_) {
+        // CSS aurora fallback remains visible
+      }
+    })();
   </script>
 </body>
 </html>

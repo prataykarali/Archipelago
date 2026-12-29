@@ -61,6 +61,11 @@ def register(app: Flask, ctx: AppContext) -> None:
     def landing():
         return _page("landing")
 
+    @app.get("/atlas")
+    @app.get("/atlas/")
+    def atlas_page():
+        return _page("atlas")
+
     @app.get("/chat")
     @app.get("/chat/")
     def chat_page():

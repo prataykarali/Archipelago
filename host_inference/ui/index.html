@@ -45,14 +45,63 @@
     <link rel="stylesheet" href="/styles/12c-workspace-inspector.css">
     <link rel="stylesheet" href="/styles/13-d11-b-ux-readability.css">
     <link rel="stylesheet" href="/styles/14-d12-ui-3d.css">
+    <link rel="stylesheet" href="/styles/archipelago-glass-studio.css">
     <link rel="icon" type="image/svg+xml" href="/assets/v2/favicon.svg">
+    <style>
+      /* Glassmorphic refinement on /chat while preserving the exact split layout */
+      #app-header {
+        background: rgba(6, 10, 26, 0.62) !important;
+        backdrop-filter: blur(22px) saturate(175%) !important;
+        -webkit-backdrop-filter: blur(22px) saturate(175%) !important;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.13) !important;
+        box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.05), 0 10px 30px rgba(2, 6, 23, 0.45);
+      }
+      #left-sidebar, #pipeline-panel {
+        background: linear-gradient(165deg, rgba(16, 23, 48, 0.66) 0%, rgba(7, 11, 26, 0.72) 100%) !important;
+        backdrop-filter: blur(24px) saturate(170%) !important;
+        -webkit-backdrop-filter: blur(24px) saturate(170%) !important;
+        border-color: rgba(255, 255, 255, 0.13) !important;
+      }
+      #welcome-container .welcome-title {
+        font-family: 'Instrument Serif', Georgia, serif !important;
+        font-weight: 400 !important;
+        letter-spacing: -0.015em !important;
+      }
+      #welcome-suggestions-card {
+        background: linear-gradient(145deg, rgba(255, 255, 255, 0.08) 0%, rgba(12, 18, 42, 0.56) 58%, rgba(124, 58, 237, 0.14) 100%) !important;
+        backdrop-filter: blur(22px) saturate(170%) !important;
+        -webkit-backdrop-filter: blur(22px) saturate(170%) !important;
+        border: 1px solid rgba(255, 255, 255, 0.16) !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 24px 64px rgba(2, 6, 23, 0.55) !important;
+      }
+      .welcome-question-pill {
+        background: rgba(255, 255, 255, 0.06) !important;
+        border: 1px solid rgba(255, 255, 255, 0.13) !important;
+        backdrop-filter: blur(12px);
+        transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease !important;
+      }
+      .welcome-question-pill:hover {
+        background: rgba(139, 92, 246, 0.2) !important;
+        border-color: rgba(196, 181, 253, 0.5) !important;
+        transform: translateX(3px);
+      }
+      #left-sidebar a.rounded-xl {
+        background: linear-gradient(145deg, rgba(255, 255, 255, 0.07) 0%, rgba(15, 23, 42, 0.52) 100%) !important;
+        border: 1px solid rgba(255, 255, 255, 0.12) !important;
+        backdrop-filter: blur(16px);
+      }
+      #left-sidebar a.rounded-xl:hover {
+        border-color: rgba(167, 139, 250, 0.5) !important;
+        box-shadow: 0 10px 26px rgba(2, 6, 23, 0.42), 0 0 20px rgba(139, 92, 246, 0.16);
+      }
+    </style>
 
 <!-- MASTER FONT OVERRIDE FOR AURELLIS AND BRIGEND ONLY -->
 <!-- WARFIELD CHAT MESSAGE FONT -->
 
 
 </head>
-<body class="bg-darkBg text-gray-100 font-sans h-full overflow-hidden relative">
+<body class="ag-core-glass bg-darkBg text-gray-100 font-sans h-full overflow-hidden relative">
 
     <!-- Restrained background ambient glow (5-8% opacity) -->
     <div class="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] rounded-full bg-accentPurple opacity-[0.06] filter blur-[140px] pointer-events-none -z-10"></div>

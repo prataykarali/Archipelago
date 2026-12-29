@@ -1,0 +1,289 @@
+/* ============================================================================
+   ARCHIPELAGO GLASS STUDIO — Shared Dark Glassmorphic Design System
+   Typography: Instrument Serif (display) + Plus Jakarta Sans (UI) + JetBrains Mono
+   Palette: Deep midnight sapphire, luminous violet, electric cyan, antique gold
+   Craft: Multi-layer frosted liquid glass with specular rim highlights & aurora depth
+   ============================================================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+:root {
+  /* Core Studio Surfaces */
+  --ag-void: #050816;
+  --ag-deep: #091026;
+  --ag-abyss: #0c1430;
+
+  /* Luminous Accents */
+  --ag-sapphire: #3b82f6;
+  --ag-indigo: #6366f1;
+  --ag-violet: #8b5cf6;
+  --ag-magenta: #d946ef;
+  --ag-cyan: #22d3ee;
+  --ag-emerald: #34d399;
+  --ag-amber: #fbbf24;
+  --ag-gold: #d4af63;
+  --ag-rose: #fb7185;
+
+  /* Glass Layers */
+  --ag-glass-bg: linear-gradient(145deg, rgba(255, 255, 255, 0.085) 0%, rgba(15, 23, 42, 0.54) 55%, rgba(124, 58, 237, 0.09) 100%);
+  --ag-glass-bg-strong: linear-gradient(155deg, rgba(255, 255, 255, 0.12) 0%, rgba(10, 16, 38, 0.76) 58%, rgba(99, 102, 241, 0.12) 100%);
+  --ag-glass-bg-soft: linear-gradient(145deg, rgba(255, 255, 255, 0.06) 0%, rgba(15, 23, 42, 0.42) 100%);
+  --ag-glass-border: rgba(255, 255, 255, 0.15);
+  --ag-glass-border-hover: rgba(167, 139, 250, 0.5);
+  --ag-glass-border-cyan: rgba(34, 211, 238, 0.4);
+  --ag-glass-blur: blur(22px) saturate(170%);
+  --ag-glass-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.05),
+    0 24px 64px rgba(2, 6, 23, 0.55),
+    0 2px 10px rgba(2, 6, 23, 0.35);
+  --ag-glass-shadow-hover:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    0 28px 72px rgba(2, 6, 23, 0.65),
+    0 0 36px rgba(139, 92, 246, 0.24);
+
+  /* High-Contrast Accessible Text Tokens (>= 4.5:1 on dark glass) */
+  --ag-ink: #f8fafc;
+  --ag-ink-soft: #e2e8f0;
+  --ag-muted: #b3c0d4;
+  --ag-subtle: #94a3b8;
+
+  /* Typography */
+  --ag-font-display: 'Instrument Serif', Georgia, serif;
+  --ag-font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --ag-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Radii & Motion */
+  --ag-radius-sm: 10px;
+  --ag-radius-md: 16px;
+  --ag-radius-lg: 22px;
+  --ag-radius-xl: 28px;
+  --ag-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Atmospheric dark studio canvas for secondary pages */
+body.ag-studio-body {
+  background-color: var(--ag-void);
+  background-image:
+    radial-gradient(circle at 12% 10%, rgba(56, 189, 248, 0.16) 0%, transparent 40%),
+    radial-gradient(circle at 88% 8%, rgba(139, 92, 246, 0.22) 0%, transparent 44%),
+    radial-gradient(circle at 75% 78%, rgba(217, 70, 239, 0.12) 0%, transparent 42%),
+    radial-gradient(circle at 22% 84%, rgba(59, 130, 246, 0.16) 0%, transparent 46%),
+    linear-gradient(165deg, #050816 0%, #091026 52%, #06091a 100%);
+  background-attachment: fixed;
+  color: var(--ag-ink);
+  font-family: var(--ag-font-sans);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+  min-height: 100vh;
+}
+
+/* Subtle architectural dot matrix overlay */
+body.ag-studio-body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image: radial-gradient(rgba(196, 181, 253, 0.16) 1px, transparent 1px);
+  background-size: 32px 32px;
+  opacity: 0.35;
+  mask-image: radial-gradient(ellipse at 50% 35%, #000 10%, transparent 82%);
+  -webkit-mask-image: radial-gradient(ellipse at 50% 35%, #000 10%, transparent 82%);
+}
+
+body.ag-studio-body > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Display typography helpers */
+.ag-display,
+.ag-serif {
+  font-family: var(--ag-font-display);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+}
+
+.ag-mono {
+  font-family: var(--ag-font-mono);
+}
+
+.ag-eyebrow {
+  font-family: var(--ag-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #c4b5fd;
+}
+
+/* Multi-layer frosted liquid glass primitives */
+.ag-glass,
+.ag-glass-card,
+.ag-glass-panel {
+  background: var(--ag-glass-bg);
+  backdrop-filter: var(--ag-glass-blur);
+  -webkit-backdrop-filter: var(--ag-glass-blur);
+  border: 1px solid var(--ag-glass-border);
+  box-shadow: var(--ag-glass-shadow);
+  position: relative;
+  overflow: hidden;
+}
+
+.ag-glass-card,
+.ag-glass-panel {
+  border-radius: var(--ag-radius-lg);
+}
+
+/* Specular light sheen sweep on interactive glass cards */
+.ag-glass-interactive {
+  transition: transform 0.28s var(--ag-ease), border-color 0.28s var(--ag-ease), box-shadow 0.28s var(--ag-ease), background 0.28s var(--ag-ease);
+}
+
+.ag-glass-interactive::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(120deg, transparent 25%, rgba(255, 255, 255, 0.12) 48%, transparent 72%);
+  transform: translateX(-110%);
+  transition: transform 0.65s var(--ag-ease);
+}
+
+.ag-glass-interactive:hover {
+  transform: translateY(-3px);
+  border-color: var(--ag-glass-border-hover);
+  box-shadow: var(--ag-glass-shadow-hover);
+}
+
+.ag-glass-interactive:hover::after {
+  transform: translateX(110%);
+}
+
+/* Sticky frosted navigation chrome */
+.ag-glass-nav {
+  background: rgba(6, 10, 26, 0.64) !important;
+  backdrop-filter: blur(24px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.13) !important;
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.06), 0 12px 36px rgba(2, 6, 23, 0.45);
+}
+
+/* Liquid glass pills & buttons */
+.ag-glass-pill {
+  background: rgba(255, 255, 255, 0.07);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  transition: border-color 0.22s var(--ag-ease), background 0.22s var(--ag-ease), transform 0.22s var(--ag-ease);
+}
+
+.ag-glass-pill:hover {
+  background: rgba(139, 92, 246, 0.2);
+  border-color: rgba(196, 181, 253, 0.55);
+  transform: translateY(-1px);
+}
+
+.ag-glass-btn {
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.85) 0%, rgba(139, 92, 246, 0.85) 55%, rgba(56, 189, 248, 0.72) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+  font-weight: 600;
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 10px 28px rgba(99, 102, 241, 0.38);
+  transition: transform 0.2s var(--ag-ease), box-shadow 0.2s var(--ag-ease), filter 0.2s var(--ag-ease);
+  cursor: pointer;
+}
+
+.ag-glass-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 14px 36px rgba(139, 92, 246, 0.5);
+}
+
+.ag-glass-input {
+  background: rgba(6, 10, 26, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: var(--ag-ink);
+  border-radius: 12px;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: border-color 0.2s var(--ag-ease), box-shadow 0.2s var(--ag-ease), background 0.2s var(--ag-ease);
+}
+
+.ag-glass-input:focus {
+  outline: none;
+  border-color: rgba(167, 139, 250, 0.75);
+  background: rgba(10, 16, 38, 0.82);
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.22);
+}
+
+/* Semantic state pills — never conflate pipeline tiers */
+.ag-state-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-family: var(--ag-font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.ag-state-ingested { background: rgba(59, 130, 246, 0.2); border-color: rgba(96, 165, 250, 0.45); color: #bfdbfe; }
+.ag-state-staged { background: rgba(139, 92, 246, 0.22); border-color: rgba(167, 139, 250, 0.5); color: #ddd6fe; }
+.ag-state-quarantined { background: rgba(245, 158, 11, 0.2); border-color: rgba(251, 191, 36, 0.5); color: #fde68a; }
+.ag-state-approved { background: rgba(16, 185, 129, 0.2); border-color: rgba(52, 211, 153, 0.5); color: #a7f3d0; }
+.ag-state-evidence { background: rgba(6, 182, 212, 0.22); border-color: rgba(34, 211, 238, 0.5); color: #a5f3fc; }
+.ag-state-serving { background: rgba(212, 175, 99, 0.22); border-color: rgba(212, 175, 99, 0.55); color: #f6e3b4; }
+.ag-state-rejected { background: rgba(244, 63, 94, 0.2); border-color: rgba(251, 113, 133, 0.5); color: #fecdd3; }
+
+/* Accessible subtle scrollbars */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: rgba(5, 8, 22, 0.45); }
+::-webkit-scrollbar-thumb { background: rgba(167, 139, 250, 0.28); border-radius: 999px; border: 2px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background: rgba(167, 139, 250, 0.48); background-clip: content-box; }
+
+/* High-visibility focus ring */
+:focus-visible {
+  outline: 2px solid #a78bfa;
+  outline-offset: 2px;
+}
+
+/* Reduced motion safeguard */
+@media (prefers-reduced-motion: reduce) {
+  .ag-glass-interactive,
+  .ag-glass-interactive::after,
+  .ag-glass-pill,
+  .ag-glass-btn {
+    transition: none !important;
+    animation: none !important;
+    transform: none !important;
+  }
+}
+
+/* ============================================================================
+   Core 3 Pages Glass & Font Refinement (Layout-Preserving!)
+   Activated by adding .ag-font-glass class to body on /, /chat, /library
+   ============================================================================ */
+body.ag-core-glass {
+  font-family: var(--ag-font-sans) !important;
+  -webkit-font-smoothing: antialiased;
+}
+
+body.ag-core-glass .font-serif-title,
+body.ag-core-glass .ag-core-serif {
+  font-family: var(--ag-font-display) !important;
+}
+
+body.ag-core-glass .font-mono {
+  font-family: var(--ag-font-mono) !important;
+}

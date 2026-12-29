@@ -96,6 +96,7 @@ PAGE_FILES = {
     "chat": "index.html",
     "library": "library.html",
     "login": "login.html",
+    "atlas": "atlas.html",
 }
 # Pages that require a session when auth is enabled.
 # Reading and asking are open to every campus user, so chat and the library are

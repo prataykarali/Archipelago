@@ -5,13 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Library Details — Archipelago Open-Access Research Repository</title>
   <meta name="description" content="Browse the 127 unified open-access PDFs from Hugging Face Library_books and Archipelago_docs, with live corpus eligibility counts.">
-  <link rel="canonical" href="https://archipelago-sigir.vercel.app/library">
+  <link rel="canonical" href="https://archipelago-blue.vercel.app/library">
   <meta property="og:title" content="Library Details — Archipelago Open-Access Repository">
   <meta property="og:description" content="Searchable V5 open-access catalog with exact HF links, reader provenance, and serving-eligibility status.">
   <meta property="og:type" content="website">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles/archipelago-glass-studio.css">
   <script src="https://cdn.tailwindcss.com"></script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
@@ -20,12 +18,26 @@
   <script type="module" src="/auth_bridge.js"></script>
   <style>
     body {
-      font-family: 'Inter', sans-serif;
-      background-color: #000000;
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      background-color: #050816;
       margin: 0;
       padding: 0;
-      color: #ffffff;
+      color: #f8fafc;
       overflow-x: hidden;
+    }
+
+    h1, h2 {
+      font-family: 'Instrument Serif', Georgia, serif;
+      font-weight: 400;
+      letter-spacing: -0.015em;
+    }
+    #sec-overview h1 {
+      font-size: clamp(2.6rem, 5.2vw, 4.2rem);
+      line-height: 1.02;
+    }
+    #sec-ebook h2, #sec-oa-domains h2, #sec-oa-catalog h2, #sec-portals h2 {
+      font-size: clamp(1.9rem, 3.4vw, 2.75rem);
+      line-height: 1.08;
     }
 
     .btn-cut {
@@ -56,19 +68,44 @@
       border-radius: 4px;
     }
 
-    /* Glassmorphic Cards so Butterfly Background is Fully Visible */
+    /* Multi-layer Frosted Glassmorphic Cards so Butterfly Background Shines Through */
     .glass-card {
-      background: rgba(0, 0, 0, 0.35);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.085) 0%, rgba(10, 16, 36, 0.54) 55%, rgba(124, 58, 237, 0.12) 100%);
+      backdrop-filter: blur(22px) saturate(170%);
+      -webkit-backdrop-filter: blur(22px) saturate(170%);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.26),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.05),
+        0 24px 64px rgba(2, 6, 23, 0.58);
+      transition: border-color 0.28s ease, box-shadow 0.28s ease;
+    }
+
+    .glass-card:hover {
+      border-color: rgba(196, 181, 253, 0.28);
+    }
+
+    #oa-overview-stats > div {
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.09) 0%, rgba(8, 13, 30, 0.58) 65%) !important;
+      backdrop-filter: blur(18px) saturate(165%);
+      -webkit-backdrop-filter: blur(18px) saturate(165%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 14px 36px rgba(2, 6, 23, 0.42);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.24s ease, box-shadow 0.24s ease;
+    }
+
+    #oa-overview-stats > div:hover {
+      transform: translateY(-3px);
+      border-color: rgba(167, 139, 250, 0.55) !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 20px 44px rgba(2, 6, 23, 0.55), 0 0 26px rgba(139, 92, 246, 0.2);
     }
 
     .scope-box {
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-left: 3px solid #3b82f6;
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.12) 0%, rgba(15, 23, 42, 0.52) 100%);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-left: 3px solid #60a5fa;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
     }
 
     #library-graph-links {
@@ -117,7 +154,7 @@
     }
   </style>
 </head>
-<body class="bg-black text-white min-h-screen relative">
+<body class="ag-core-glass bg-[#050816] text-white min-h-screen relative">
 
   <!-- Fullscreen Cinematic Butterfly Video Background (Fully Visible) -->
   <div class="fixed inset-0 z-0 overflow-hidden pointer-events-none">
@@ -145,6 +182,7 @@
       <a href="#sec-oa-domains" class="hover:text-white transition-colors">03 DOMAINS</a>
       <a href="#sec-oa-catalog" class="hover:text-white transition-colors">04 OPEN CATALOG</a>
       <a href="#sec-portals" class="hover:text-white transition-colors">05 REPOSITORIES</a>
+      <a href="/atlas" class="hover:text-cyan-200 text-cyan-300/90 transition-colors">06 ATLAS ↗</a>
     </div>
 
     <div class="flex items-center gap-3 flex-shrink-0">
@@ -907,7 +945,8 @@
 
         filteredEbooks = [...allEbooks];
         if (d.ebook_stats) {
-          document.getElementById('ebook-stats-pill').innerText = d.ebook_stats;
+          const pillEl = document.getElementById('ebook-stats-pill');
+          if (pillEl) pillEl.innerText = d.ebook_stats;
         }
         if (d.hf_library_url) {
           const pl = document.getElementById('portal-hf-library');
@@ -936,6 +975,20 @@
           const noticeEl = document.getElementById('oa-scope-notice');
           if (noticeEl && ct.notice) {
             noticeEl.innerHTML = `<strong class="text-white block mb-1">Provenance &amp; Eligibility Notice:</strong>${_esc(ct.notice)} HF Library_books rev <code>${_esc((d.hf_library_revision || '').slice(0, 12))}</code>.`;
+          }
+        } else {
+          const noticeEl = document.getElementById('oa-scope-notice');
+          if (noticeEl) {
+            const bb = d.blue_bundle || {};
+            const rev = String(d.hf_library_revision || '').slice(0, 12);
+            const libRepo = d.hf_library_repo || 'Prataykarali/Library_books';
+            const docsRepo = d.hf_docs_repo || '';
+            const totalPdfs = bb.library_books_total ?? 127;
+            const indexedPdfs = bb.library_books_with_passages ?? totalPdfs;
+            const openRes = bb.f2_open_resources ?? 0;
+            const revHtml = rev ? ` · pinned rev <code>${_esc(rev)}</code>` : '';
+            const docsHtml = docsRepo ? ` and <code>${_esc(docsRepo)}</code>` : '';
+            noticeEl.innerHTML = `<strong class="text-white block mb-1">Provenance &amp; Eligibility Notice:</strong>Unified open-access index backed by <code>${_esc(libRepo)}</code>${docsHtml}${revHtml}. Showing <strong>${_esc(indexedPdfs)}/${_esc(totalPdfs)}</strong> indexed PDFs and <strong>${_esc(openRes)}</strong> linked open-access resources. Candidate and quarantined passages remain strictly separated from evidence-qualified and serving-eligible tiers (0 accepted V5 semantic edges).`;
           }
         }
         if (Array.isArray(d.open_access_domains)) {

@@ -245,14 +245,19 @@ function renderWelcomeSuggestionsCard(areas, questions, transparency = _welcomeS
         `)
         .join('');
 
-    host.innerHTML = `
+    const areasSectionHtml = visibleAreas.length
+        ? `
         <div class="welcome-card-section">
             <div class="welcome-card-eyebrow">Available knowledge areas</div>
             <ol class="welcome-areas-list" aria-label="Available knowledge areas">
                 ${areasHtml}
             </ol>
         </div>
-        <hr class="welcome-card-divider" aria-hidden="true">
+        <hr class="welcome-card-divider" aria-hidden="true">`
+        : '';
+
+    host.innerHTML = `
+        ${areasSectionHtml}
         <div class="welcome-card-section">
             <div class="welcome-suggestions-header">
                 <span class="welcome-suggestions-title">Suggested questions</span>
@@ -330,19 +335,31 @@ async function loadWelcomeSuggestions() {
         const res = await fetch('/api/chat/suggestions', {
             headers: { 'X-Requested-With': 'XMLHttpRequest' },
         });
-        if (!res.ok) return;
-        const payload = await res.json();
-        _welcomeState.loadedFromServer = true;
-        applyCorpusProfileUi(payload);
-        const norm = normalizeSuggestionsPayload(payload);
-        _welcomeState.areas = norm.areas;
-        _welcomeState.transparency = norm.transparency;
-        _welcomeState.pool = norm.questions;
-        const picked = norm.questions.slice(0, VISIBLE_SUGGESTION_COUNT);
-        renderWelcomeSuggestionsCard(_welcomeState.areas, picked, _welcomeState.transparency);
+        if (res.ok) {
+            const payload = await res.json();
+            _welcomeState.loadedFromServer = true;
+            applyCorpusProfileUi(payload);
+            const norm = normalizeSuggestionsPayload(payload);
+            _welcomeState.areas = norm.areas;
+            _welcomeState.transparency = norm.transparency;
+            _welcomeState.pool = norm.questions;
+        }
     } catch (_) {
         // Graceful client fallback already rendered
     }
+    if (!_welcomeState.areas.length) {
+        try {
+            const libRes = await fetch('/api/library/data', { cache: 'no-store' });
+            if (libRes.ok) {
+                const lib = await libRes.json();
+                const doms = Array.isArray(lib?.open_access_domains) ? lib.open_access_domains : [];
+                _welcomeState.areas = doms
+                    .map((d) => String(d?.label || d?.name || '').trim())
+                    .filter(Boolean);
+            }
+        } catch (_) {}
+    }
+    renderWelcomeSuggestionsCard(_welcomeState.areas, _welcomeState.pool.slice(0, VISIBLE_SUGGESTION_COUNT), _welcomeState.transparency);
 }
 
 export {

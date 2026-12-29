@@ -1,0 +1,1067 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Knowledge Atlas — Dual-Path Scroll Experience · Archipelago</title>
+  <meta name="description" content="Walk through Archipelago's grand library threshold: scroll left for Books & Resources and Evidence Provenance, scroll right for Research & Labs and Knowledge Topology.">
+  <link rel="canonical" href="https://archipelago-blue.vercel.app/atlas">
+  <link rel="stylesheet" href="/styles/archipelago-glass-studio.css">
+  <script type="module" src="/auth_bridge.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html {
+      scroll-behavior: smooth;
+      background: #050816;
+      color: #f8fafc;
+      overflow-x: clip;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      font-family: var(--ag-font-sans, 'Plus Jakarta Sans', system-ui, sans-serif);
+      color: #f8fafc;
+      background: #050816;
+      overflow-x: clip;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── Sticky Cinema Stage ─────────────────────────────────────────────── */
+    #atlas-stage {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      background: #050816;
+      pointer-events: none;
+    }
+    #atlas-bg-img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center center;
+      transform: translate3d(0%, 0%, 0) scale(1.06);
+      transform-origin: center center;
+      will-change: transform;
+      filter: saturate(1.08) contrast(1.05) brightness(0.92);
+    }
+    #atlas-fx-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      opacity: 0.82;
+    }
+    #atlas-veil {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        180deg,
+        rgba(5, 8, 22, 0.56) 0%,
+        rgba(5, 8, 22, 0.14) 28%,
+        rgba(5, 8, 22, 0.18) 62%,
+        rgba(5, 8, 22, 0.78) 100%
+      );
+      transition: background 0.6s ease;
+    }
+    #atlas-side-scrim-left,
+    #atlas-side-scrim-right {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      will-change: opacity;
+    }
+    #atlas-side-scrim-left {
+      background: linear-gradient(
+        90deg,
+        rgba(5, 8, 22, 0.88) 0%,
+        rgba(12, 16, 36, 0.62) 44%,
+        rgba(212, 175, 99, 0.08) 68%,
+        rgba(5, 8, 22, 0.06) 100%
+      );
+    }
+    #atlas-side-scrim-right {
+      background: linear-gradient(
+        270deg,
+        rgba(5, 8, 22, 0.88) 0%,
+        rgba(12, 18, 44, 0.62) 44%,
+        rgba(139, 92, 246, 0.12) 68%,
+        rgba(5, 8, 22, 0.06) 100%
+      );
+    }
+
+    /* Grand Library Double-Door Parallax Vignettes (part open during Act 0) */
+    .atlas-door {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 11vw;
+      min-width: 44px;
+      max-width: 170px;
+      z-index: 3;
+      will-change: transform, opacity;
+      pointer-events: none;
+    }
+    #door-left {
+      left: 0;
+      background: linear-gradient(90deg, rgba(8, 6, 14, 0.94) 0%, rgba(28, 19, 14, 0.52) 55%, transparent 100%);
+      transform: translate3d(0, 0, 0);
+    }
+    #door-right {
+      right: 0;
+      background: linear-gradient(270deg, rgba(8, 6, 14, 0.94) 0%, rgba(20, 18, 30, 0.52) 55%, transparent 100%);
+      transform: translate3d(0, 0, 0);
+    }
+
+    /* ── Sticky Frosted Top HUD ──────────────────────────────────────────── */
+    .atlas-hud {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 12px clamp(16px, 3vw, 40px);
+    }
+    .atlas-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: #f8fafc;
+      font-weight: 700;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+    .atlas-brand span.mark {
+      color: #fbbf24;
+      font-size: 16px;
+    }
+    .atlas-brand small {
+      font-family: var(--ag-font-mono, monospace);
+      font-size: 10px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: #67e8f9;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(103, 232, 249, 0.35);
+      background: rgba(6, 182, 212, 0.12);
+    }
+
+    /* Dual-Path Live Compass Pill */
+    .atlas-compass {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 999px;
+      background: rgba(6, 10, 26, 0.62);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(20px) saturate(175%);
+      -webkit-backdrop-filter: blur(20px) saturate(175%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 10px 28px rgba(2, 6, 23, 0.45);
+    }
+    .compass-stop {
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-family: var(--ag-font-mono, monospace);
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #cbd5e1;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: all 0.24s ease;
+      border: 1px solid transparent;
+    }
+    .compass-stop:hover { color: #ffffff; }
+    .compass-stop.is-active[data-wing="left"] {
+      color: #fef3c7;
+      background: linear-gradient(135deg, rgba(212, 175, 99, 0.34), rgba(180, 120, 40, 0.24));
+      border-color: rgba(251, 191, 36, 0.55);
+      box-shadow: 0 0 18px rgba(212, 175, 99, 0.28);
+    }
+    .compass-stop.is-active[data-wing="center"] {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.15);
+      border-color: rgba(255, 255, 255, 0.35);
+    }
+    .compass-stop.is-active[data-wing="right"] {
+      color: #e0e7ff;
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.42), rgba(34, 211, 238, 0.28));
+      border-color: rgba(167, 139, 250, 0.62);
+      box-shadow: 0 0 18px rgba(139, 92, 246, 0.35);
+    }
+
+    .atlas-nav {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .atlas-nav a {
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 600;
+      color: #e2e8f0;
+      padding: 6px 11px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.06);
+      backdrop-filter: blur(12px);
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+    .atlas-nav a:hover {
+      background: rgba(139, 92, 246, 0.26);
+      border-color: rgba(196, 181, 253, 0.5);
+      color: #ffffff;
+    }
+
+    #atlas-progress-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 2px;
+      width: 0%;
+      z-index: 60;
+      background: linear-gradient(90deg, #d4af63 0%, #67e8f9 50%, #a78bfa 100%);
+      box-shadow: 0 0 12px rgba(103, 232, 249, 0.65);
+    }
+
+    /* ── Scrollable Story Acts ───────────────────────────────────────────── */
+    main.atlas-story {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+    }
+    .atlas-act {
+      min-height: 105vh;
+      width: 100%;
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 108px clamp(20px, 5vw, 72px) 84px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      position: relative;
+    }
+    .atlas-act--center {
+      align-items: center;
+      justify-content: space-between;
+      text-align: center;
+      min-height: 100vh;
+      padding-top: 96px;
+      padding-bottom: 42px;
+    }
+    .atlas-act--left {
+      align-items: flex-start;
+    }
+    .atlas-act--right {
+      align-items: flex-end;
+    }
+
+    /* Act 0 Hero & Signposts */
+    .hero-top {
+      max-width: 780px;
+      margin-top: 6px;
+    }
+    .hero-eyebrow {
+      font-family: var(--ag-font-mono, monospace);
+      font-size: 11px;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+      color: #fde68a;
+      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.85);
+      margin: 0 0 8px;
+    }
+    .hero-title {
+      font-family: var(--ag-font-display, 'Instrument Serif', Georgia, serif);
+      font-weight: 400;
+      font-size: clamp(2.8rem, 6vw, 5.2rem);
+      line-height: 0.98;
+      letter-spacing: -0.02em;
+      margin: 0;
+      color: #ffffff;
+      text-shadow: 0 8px 34px rgba(2, 6, 23, 0.92), 0 0 42px rgba(99, 102, 241, 0.28);
+    }
+    .hero-title em {
+      font-style: italic;
+      color: #fde68a;
+    }
+
+    .hero-signposts {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      margin-top: auto;
+      padding-bottom: 24px;
+    }
+    .signpost-btn {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 16px 24px;
+      border-radius: 20px;
+      text-decoration: none;
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.26s ease, border-color 0.26s ease;
+      max-width: 310px;
+      text-align: left;
+    }
+    .signpost-btn--left {
+      background: linear-gradient(140deg, rgba(24, 18, 12, 0.72), rgba(14, 16, 32, 0.62));
+      border: 1px solid rgba(251, 191, 36, 0.58);
+      box-shadow: inset 0 1px 0 rgba(254, 243, 199, 0.36), 0 20px 48px rgba(2, 6, 23, 0.62), 0 0 32px rgba(212, 175, 99, 0.22);
+      color: #fef3c7;
+    }
+    .signpost-btn--right {
+      background: linear-gradient(220deg, rgba(24, 16, 52, 0.76), rgba(8, 22, 46, 0.62));
+      border: 1px solid rgba(103, 232, 249, 0.55);
+      box-shadow: inset 0 1px 0 rgba(207, 250, 254, 0.36), 0 20px 48px rgba(2, 6, 23, 0.62), 0 0 32px rgba(139, 92, 246, 0.28);
+      color: #e0f2fe;
+      text-align: right;
+    }
+    .signpost-btn:hover { transform: translateY(-4px) scale(1.02); }
+    .signpost-arrow {
+      font-size: 24px;
+      line-height: 1;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .signpost-btn small {
+      display: block;
+      font-family: var(--ag-font-mono, monospace);
+      font-size: 10px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      opacity: 0.85;
+    }
+    .signpost-btn strong {
+      display: block;
+      font-size: 16px;
+      font-weight: 700;
+      color: #ffffff;
+      margin-top: 2px;
+    }
+    .scroll-cue {
+      font-family: var(--ag-font-mono, monospace);
+      font-size: 11px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: rgba(248, 250, 252, 0.86);
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+    .scroll-cue-line {
+      width: 1px;
+      height: 28px;
+      background: linear-gradient(180deg, rgba(253, 230, 138, 0.9), transparent);
+      animation: cuePulse 2s ease-in-out infinite;
+    }
+    @keyframes cuePulse {
+      0%, 100% { transform: scaleY(0.75); opacity: 0.5; }
+      50% { transform: scaleY(1.1); opacity: 1; }
+    }
+
+    /* ── Glass Narrative Wing Cards (Left & Right Slide Reveals) ──────────── */
+    .wing-card {
+      width: min(560px, 100%);
+      padding: clamp(26px, 4vw, 42px);
+      border-radius: 28px;
+      backdrop-filter: blur(26px) saturate(180%);
+      -webkit-backdrop-filter: blur(26px) saturate(180%);
+      position: relative;
+      overflow: hidden;
+      will-change: transform, opacity;
+      transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.65s ease, border-color 0.3s ease;
+    }
+    .wing-card--gold {
+      background: linear-gradient(145deg, rgba(255, 248, 224, 0.11) 0%, rgba(12, 16, 36, 0.66) 54%, rgba(212, 175, 99, 0.14) 100%);
+      border: 1px solid rgba(251, 191, 36, 0.34);
+      box-shadow: inset 0 1px 0 rgba(254, 243, 199, 0.32), inset 0 -1px 0 rgba(255, 255, 255, 0.05), 0 32px 76px rgba(2, 6, 23, 0.68), 0 0 46px rgba(212, 175, 99, 0.14);
+    }
+    .wing-card--violet {
+      background: linear-gradient(145deg, rgba(224, 242, 254, 0.11) 0%, rgba(10, 15, 38, 0.68) 54%, rgba(139, 92, 246, 0.2) 100%);
+      border: 1px solid rgba(167, 139, 250, 0.38);
+      box-shadow: inset 0 1px 0 rgba(224, 231, 255, 0.34), inset 0 -1px 0 rgba(255, 255, 255, 0.05), 0 32px 76px rgba(2, 6, 23, 0.68), 0 0 46px rgba(139, 92, 246, 0.2);
+    }
+    .wing-card[data-reveal="left"] {
+      opacity: 0;
+      transform: translate3d(-56px, 16px, 0);
+    }
+    .wing-card[data-reveal="right"] {
+      opacity: 0;
+      transform: translate3d(56px, 16px, 0);
+    }
+    .wing-card[data-reveal="up"] {
+      opacity: 0;
+      transform: translate3d(0, 34px, 0);
+    }
+    .wing-card.is-visible {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+
+    .wing-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--ag-font-mono, monospace);
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 16px;
+    }
+    .wing-tag--gold {
+      background: rgba(212, 175, 99, 0.18);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      color: #fde68a;
+    }
+    .wing-tag--violet {
+      background: rgba(139, 92, 246, 0.22);
+      border: 1px solid rgba(167, 139, 250, 0.5);
+      color: #ddd6fe;
+    }
+    .wing-card h2 {
+      font-family: var(--ag-font-display, 'Instrument Serif', Georgia, serif);
+      font-weight: 400;
+      font-size: clamp(2.2rem, 4.2vw, 3.4rem);
+      line-height: 1.02;
+      letter-spacing: -0.02em;
+      margin: 0 0 14px;
+      color: #ffffff;
+    }
+    .wing-card p.lead {
+      font-size: 15px;
+      line-height: 1.65;
+      color: #e2e8f0;
+      margin: 0 0 22px;
+    }
+
+    /* Live Metric Chips inside Wing Cards */
+    .wing-stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin: 0 0 22px;
+    }
+    .wing-stat {
+      padding: 12px 13px;
+      border-radius: 14px;
+      background: rgba(5, 8, 22, 0.54);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    }
+    .wing-stat strong {
+      display: block;
+      font-family: var(--ag-font-mono, monospace);
+      font-size: 19px;
+      font-weight: 700;
+      color: #ffffff;
+      font-variant-numeric: tabular-nums;
+    }
+    .wing-stat span {
+      display: block;
+      font-size: 10.5px;
+      color: #b3c0d4;
+      margin-top: 3px;
+      letter-spacing: 0.04em;
+    }
+
+    .provider-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 0 0 22px;
+    }
+    .provider-pill {
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-family: var(--ag-font-mono, monospace);
+      font-size: 11px;
+      color: #e0f2fe;
+      background: rgba(6, 182, 212, 0.14);
+      border: 1px solid rgba(103, 232, 249, 0.35);
+    }
+
+    .tier-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 0 0 22px;
+    }
+
+    .wing-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .wing-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 11px 18px;
+      border-radius: 12px;
+      text-decoration: none;
+      font-size: 13.5px;
+      font-weight: 700;
+      transition: transform 0.2s ease, filter 0.2s ease, border-color 0.2s ease;
+    }
+    .wing-cta--gold {
+      background: linear-gradient(135deg, #d4af63, #b88a35);
+      color: #0b0e1c;
+      border: 1px solid rgba(254, 243, 199, 0.55);
+      box-shadow: 0 10px 26px rgba(212, 175, 99, 0.32);
+    }
+    .wing-cta--violet {
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.94), rgba(139, 92, 246, 0.94), rgba(34, 211, 238, 0.84));
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      box-shadow: 0 10px 28px rgba(139, 92, 246, 0.38);
+    }
+    .wing-cta--ghost {
+      background: rgba(255, 255, 255, 0.08);
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+    .wing-cta:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.08);
+    }
+
+    /* Act 5 Centered Finale */
+    .finale-card {
+      width: min(880px, 100%);
+      text-align: center;
+      padding: clamp(30px, 5vw, 52px);
+      border-radius: 30px;
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.1) 0%, rgba(8, 13, 32, 0.72) 55%, rgba(124, 58, 237, 0.16) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      backdrop-filter: blur(26px) saturate(180%);
+      -webkit-backdrop-filter: blur(26px) saturate(180%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 34px 86px rgba(2, 6, 23, 0.72);
+    }
+    .finale-portals {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 28px;
+    }
+    .finale-portal {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: 20px 16px;
+      border-radius: 18px;
+      text-decoration: none;
+      color: #f8fafc;
+      background: rgba(5, 8, 22, 0.56);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      transition: transform 0.24s ease, border-color 0.24s ease, background 0.24s ease;
+    }
+    .finale-portal:hover {
+      transform: translateY(-4px);
+      background: rgba(139, 92, 246, 0.2);
+      border-color: rgba(196, 181, 253, 0.55);
+    }
+    .finale-portal small {
+      font-family: var(--ag-font-mono, monospace);
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #67e8f9;
+    }
+    .finale-portal strong { font-size: 16px; }
+
+    /* Responsive Mobile */
+    @media (max-width: 960px) {
+      .atlas-compass { display: none; }
+      .hero-signposts { flex-direction: column; align-items: stretch; gap: 12px; }
+      .signpost-btn { max-width: none; justify-content: space-between; }
+      .signpost-btn--right { text-align: left; }
+      .atlas-act--left, .atlas-act--right { align-items: center; }
+      .wing-stats { grid-template-columns: 1fr 1fr; }
+      .finale-portals { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 560px) {
+      .atlas-brand small { display: none; }
+      .atlas-nav a.hide-sm { display: none; }
+      .atlas-act { padding: 92px 16px 64px; }
+      .wing-stats { grid-template-columns: 1fr; }
+    }
+
+    /* Reduced Motion */
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .scroll-cue-line { animation: none; }
+      .wing-card,
+      .wing-card[data-reveal="left"],
+      .wing-card[data-reveal="right"],
+      .wing-card[data-reveal="up"] {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: none !important;
+      }
+      .atlas-door { display: none; }
+      #atlas-bg-img { transform: scale(1.02) !important; }
+    }
+  </style>
+</head>
+<body>
+  <div id="atlas-progress-bar" aria-hidden="true"></div>
+
+  <!-- Fixed Full-Viewport Grand Library Stage (pans LEFT & RIGHT with scroll) -->
+  <div id="atlas-stage" aria-hidden="true">
+    <img id="atlas-bg-img" src="/ui/assets/atlas_grand_library.jpg" alt="" decoding="async">
+    <canvas id="atlas-fx-canvas"></canvas>
+    <div id="atlas-veil"></div>
+    <div id="atlas-side-scrim-left"></div>
+    <div id="atlas-side-scrim-right"></div>
+    <div id="door-left" class="atlas-door"></div>
+    <div id="door-right" class="atlas-door"></div>
+  </div>
+
+  <!-- Sticky Frosted Top HUD + Dual-Path Compass -->
+  <header class="atlas-hud ag-glass-nav">
+    <a class="atlas-brand" href="/">
+      <span class="mark" aria-hidden="true">△</span>
+      <span>Archipelago</span>
+      <small>Knowledge Atlas</small>
+    </a>
+
+    <nav class="atlas-compass" aria-label="Dual-path atlas compass">
+      <a class="compass-stop" data-wing="left" data-target="act-books-left" href="#act-books-left">← Books &amp; Resources</a>
+      <a class="compass-stop is-active" data-wing="center" data-target="act-threshold" href="#act-threshold">Sanctum</a>
+      <a class="compass-stop" data-wing="right" data-target="act-research-right" href="#act-research-right">Research &amp; Labs →</a>
+    </nav>
+
+    <nav class="atlas-nav" aria-label="Site navigation">
+      <a href="/" class="hide-sm">Home</a>
+      <a href="/chat">Chat</a>
+      <a href="/library" class="hide-sm">Library</a>
+      <a href="/research" class="hide-sm">Research</a>
+      <a href="/login">Sign In</a>
+    </nav>
+  </header>
+
+  <main class="atlas-story">
+    <!-- ACT 0: GRAND THRESHOLD — CENTER -->
+    <section id="act-threshold" class="atlas-act atlas-act--center" data-pan-x="0" data-pan-y="0" data-scale="1.05" data-wing="center">
+      <div class="hero-top">
+        <p class="hero-eyebrow">Archipelago Dual-Path Knowledge Atlas</p>
+        <h1 class="hero-title">Two Wings. One <em>Living</em> Archive.</h1>
+      </div>
+
+      <div class="hero-signposts">
+        <a href="#act-books-left" class="signpost-btn signpost-btn--left">
+          <span class="signpost-arrow" aria-hidden="true">←</span>
+          <span>
+            <small>Left Wing · Scroll Down</small>
+            <strong>Books &amp; Resources</strong>
+          </span>
+        </a>
+
+        <div class="scroll-cue" aria-hidden="true">
+          <span>Scroll to walk both wings</span>
+          <span class="scroll-cue-line"></span>
+        </div>
+
+        <a href="#act-research-right" class="signpost-btn signpost-btn--right">
+          <span>
+            <small>Right Wing · Scroll Down</small>
+            <strong>Research &amp; Labs</strong>
+          </span>
+          <span class="signpost-arrow" aria-hidden="true">→</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- ACT 1: PAN LEFT — BOOKS & RESOURCES -->
+    <section id="act-books-left" class="atlas-act atlas-act--left" data-pan-x="7.2" data-pan-y="-1" data-scale="1.22" data-wing="left">
+      <article class="wing-card wing-card--gold" data-reveal="left">
+        <span class="wing-tag wing-tag--gold">← Left Wing · 01</span>
+        <h2>Books &amp; Resources</h2>
+        <p class="lead">
+          Step into the open-access textbook vault. Browse the interactive 3D bookshelf, inspect exact PDF pages from the pinned Hugging Face repository, and verify canonical domains before citing a single line.
+        </p>
+
+        <div class="wing-stats" id="atlas-lib-stats">
+          <div class="wing-stat">
+            <strong id="atlas-stat-pdfs">—</strong>
+            <span>HF Library_books PDFs</span>
+          </div>
+          <div class="wing-stat">
+            <strong id="atlas-stat-open">—</strong>
+            <span>Linked Open Resources</span>
+          </div>
+          <div class="wing-stat">
+            <strong id="atlas-stat-domains">—</strong>
+            <span>Canonical Domains</span>
+          </div>
+        </div>
+
+        <div class="wing-actions">
+          <a href="/library#sec-ebook" class="wing-cta wing-cta--gold">Open 3D Library Shelf →</a>
+          <a href="/library#sec-oa-catalog" class="wing-cta wing-cta--ghost">Browse Open Catalog</a>
+          <a href="/chat" class="wing-cta wing-cta--ghost">Ask AI Librarian</a>
+        </div>
+      </article>
+    </section>
+
+    <!-- ACT 2: PAN RIGHT — RESEARCH & LABS -->
+    <section id="act-research-right" class="atlas-act atlas-act--right" data-pan-x="-7.2" data-pan-y="-1" data-scale="1.22" data-wing="right">
+      <article class="wing-card wing-card--violet" data-reveal="right">
+        <span class="wing-tag wing-tag--violet">Right Wing · 02 →</span>
+        <h2>Research &amp; Labs</h2>
+        <p class="lead">
+          Cross into the multi-provider literature synthesis studio. Query live scholarly indexes in parallel, build structured topic dossiers, trace venue impact, and export audit-ready bibliometric workbooks.
+        </p>
+
+        <div class="provider-pills" aria-label="Integrated scholarly providers">
+          <span class="provider-pill">OpenAlex</span>
+          <span class="provider-pill">arXiv</span>
+          <span class="provider-pill">Crossref</span>
+          <span class="provider-pill">Semantic Scholar</span>
+          <span class="provider-pill">ACL Anthology</span>
+        </div>
+
+        <div class="wing-actions">
+          <a href="/research" class="wing-cta wing-cta--violet">Enter Research Studio →</a>
+          <a href="/research/topics" class="wing-cta wing-cta--ghost">Topic Dossiers</a>
+          <a href="/academic-automation" class="wing-cta wing-cta--ghost">Review Queue</a>
+        </div>
+      </article>
+    </section>
+
+    <!-- ACT 3: PAN LEFT — EVIDENCE & PROVENANCE -->
+    <section id="act-evidence-left" class="atlas-act atlas-act--left" data-pan-x="5.5" data-pan-y="1.2" data-scale="1.22" data-wing="left">
+      <article class="wing-card wing-card--gold" data-reveal="left">
+        <span class="wing-tag wing-tag--gold">← Left Wing · 03</span>
+        <h2>Evidence &amp; Provenance</h2>
+        <p class="lead">
+          Every passage carries its exact tier so unverified or quarantined material is never mistaken for approved academic evidence. Live revision status is pulled directly from the active serving bundle.
+        </p>
+
+        <div class="tier-grid" aria-label="Pipeline qualification tiers">
+          <span class="ag-state-pill ag-state-ingested">Ingested</span>
+          <span class="ag-state-pill ag-state-staged">Staged</span>
+          <span class="ag-state-pill ag-state-quarantined">Quarantined</span>
+          <span class="ag-state-pill ag-state-approved">Approved</span>
+          <span class="ag-state-pill ag-state-evidence">Evidence-Qualified</span>
+          <span class="ag-state-pill ag-state-serving">Serving-Eligible</span>
+        </div>
+
+        <p id="atlas-provenance-line" class="lead" style="font-family:var(--ag-font-mono,monospace);font-size:12px;color:#fde68a;margin-top:-6px;">
+          Reading live corpus metadata from /api/library/data…
+        </p>
+
+        <div class="wing-actions">
+          <a href="/library#sec-overview" class="wing-cta wing-cta--gold">Inspect Provenance →</a>
+          <a href="/librarian" class="wing-cta wing-cta--ghost">Open Librarian Space</a>
+        </div>
+      </article>
+    </section>
+
+    <!-- ACT 4: PAN RIGHT — KNOWLEDGE GRAPH & TOPOLOGY -->
+    <section id="act-graph-right" class="atlas-act atlas-act--right" data-pan-x="-5.5" data-pan-y="1.2" data-scale="1.22" data-wing="right">
+      <article class="wing-card wing-card--violet" data-reveal="right">
+        <span class="wing-tag wing-tag--violet">Right Wing · 04 →</span>
+        <h2>Knowledge Graph &amp; Topology</h2>
+        <p class="lead">
+          Navigate prerequisite chains, concept clusters, and institutional holdings inside the interactive Cytoscape explorer—paired with live source-verified analytics for staff oversight.
+        </p>
+
+        <div class="wing-stats">
+          <div class="wing-stat">
+            <strong id="atlas-stat-passages">—</strong>
+            <span>Active Candidate Passages</span>
+          </div>
+          <div class="wing-stat">
+            <strong id="atlas-stat-docs">—</strong>
+            <span>Indexed Documents</span>
+          </div>
+          <div class="wing-stat">
+            <strong id="atlas-stat-rev">—</strong>
+            <span>Pinned HF Rev</span>
+          </div>
+        </div>
+
+        <div class="wing-actions">
+          <a href="/academic/graph" class="wing-cta wing-cta--violet">Launch Academic Graph →</a>
+          <a href="/librarian/analytics" class="wing-cta wing-cta--ghost">Library Analytics</a>
+        </div>
+      </article>
+    </section>
+
+    <!-- ACT 5: RETURN TO CENTER SANCTUM -->
+    <section id="act-finale" class="atlas-act atlas-act--center" data-pan-x="0" data-pan-y="0" data-scale="1.05" data-wing="center" style="justify-content:center;">
+      <article class="finale-card wing-card" data-reveal="up" style="width:min(900px,100%);">
+        <span class="wing-tag wing-tag--violet">Center Sanctum · Choose Your Corridor</span>
+        <h2 style="font-family:var(--ag-font-display,'Instrument Serif',serif);font-size:clamp(2.4rem,5vw,3.9rem);margin:0 0 12px;">Where will you explore next?</h2>
+        <p class="lead" style="max-width:58ch;margin:0 auto;">
+          Step directly into the open-access 3D library, converse with the AI Librarian, or launch multi-provider research synthesis.
+        </p>
+
+        <div class="finale-portals">
+          <a href="/library" class="finale-portal">
+            <small>← Left Corridor</small>
+            <strong>Books &amp; 3D Library</strong>
+          </a>
+          <a href="/chat" class="finale-portal" style="border-color:rgba(103,232,249,0.45);background:linear-gradient(145deg,rgba(6,182,212,0.16),rgba(10,16,38,0.62));">
+            <small>Center Desk</small>
+            <strong>Glassed AI Librarian</strong>
+          </a>
+          <a href="/research" class="finale-portal">
+            <small>Right Corridor →</small>
+            <strong>Research &amp; Labs</strong>
+          </a>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const bgImg = document.getElementById('atlas-bg-img');
+      const doorL = document.getElementById('door-left');
+      const doorR = document.getElementById('door-right');
+      const scrimL = document.getElementById('atlas-side-scrim-left');
+      const scrimR = document.getElementById('atlas-side-scrim-right');
+      const progressBar = document.getElementById('atlas-progress-bar');
+      const acts = Array.from(document.querySelectorAll('.atlas-act'));
+      const compassStops = Array.from(document.querySelectorAll('.compass-stop'));
+      const cards = Array.from(document.querySelectorAll('.wing-card'));
+
+      // 1. Live Reveal Observer for Left/Right sliding cards
+      if (reduced || !('IntersectionObserver' in window)) {
+        cards.forEach((c) => c.classList.add('is-visible'));
+      } else {
+        const io = new IntersectionObserver((entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) entry.target.classList.add('is-visible');
+          });
+        }, { threshold: 0.18 });
+        cards.forEach((c) => io.observe(c));
+      }
+
+      // 2. Smooth Damped Scroll Camera (pans LEFT & RIGHT based on section!)
+      const stops = acts.map((el) => ({
+        el,
+        panX: parseFloat(el.dataset.panX || '0'),
+        panY: parseFloat(el.dataset.panY || '0'),
+        scale: parseFloat(el.dataset.scale || '1.06'),
+        wing: el.dataset.wing || 'center',
+        centerY: 0,
+      }));
+
+      function measureStops() {
+        const sy = window.scrollY;
+        const vh = window.innerHeight;
+        for (const s of stops) {
+          const r = s.el.getBoundingClientRect();
+          s.centerY = r.top + sy + r.height * 0.5 - vh * 0.5;
+        }
+      }
+
+      const cur = { panX: 0, panY: 0, scale: 1.05 };
+      const tgt = { panX: 0, panY: 0, scale: 1.05 };
+      let activeWing = 'center';
+
+      function computeTarget() {
+        const sy = window.scrollY;
+        const docMax = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+        const pct = Math.max(0, Math.min(1, sy / docMax));
+        if (progressBar) progressBar.style.width = `${(pct * 100).toFixed(2)}%`;
+
+        // Part the grand library doors during the first 16% of scroll
+        const doorT = Math.max(0, Math.min(1, pct / 0.16));
+        if (doorL && doorR && !reduced) {
+          doorL.style.transform = `translate3d(${(-doorT * 105).toFixed(2)}%, 0, 0)`;
+          doorR.style.transform = `translate3d(${(doorT * 105).toFixed(2)}%, 0, 0)`;
+          doorL.style.opacity = String((1 - doorT * 0.92).toFixed(3));
+          doorR.style.opacity = String((1 - doorT * 0.92).toFixed(3));
+        }
+
+        // Interpolate camera panX/panY/scale between nearest sections
+        let i = 0;
+        while (i < stops.length - 1 && stops[i + 1].centerY <= sy) i++;
+        const a = stops[i];
+        const b = stops[Math.min(stops.length - 1, i + 1)];
+        const span = Math.max(1, b.centerY - a.centerY);
+        const rawT = a === b ? 0 : Math.max(0, Math.min(1, (sy - a.centerY) / span));
+        const t = rawT * rawT * (3 - 2 * rawT); // smoothstep
+
+        // Clamp horizontal pan safely on narrow viewports so edges never expose void
+        const panFactor = window.innerWidth < 760 ? 0.52 : 1;
+        tgt.panX = (a.panX + (b.panX - a.panX) * t) * panFactor;
+        tgt.panY = (a.panY + (b.panY - a.panY) * t) * panFactor;
+        const minSafeScale = 1.03 + Math.abs(tgt.panX) * 0.022;
+        tgt.scale = Math.max(minSafeScale, a.scale + (b.scale - a.scale) * t);
+
+        const nextWing = rawT < 0.5 ? a.wing : b.wing;
+        if (nextWing !== activeWing) {
+          activeWing = nextWing;
+          compassStops.forEach((btn) => {
+            btn.classList.toggle('is-active', btn.dataset.wing === activeWing);
+          });
+        }
+      }
+
+      let rafId = 0;
+      function tick() {
+        computeTarget();
+        const k = reduced ? 1 : 0.18;
+        cur.panX += (tgt.panX - cur.panX) * k;
+        cur.panY += (tgt.panY - cur.panY) * k;
+        cur.scale += (tgt.scale - cur.scale) * k;
+
+        if (bgImg && !reduced) {
+          bgImg.style.transform = `translate3d(${cur.panX.toFixed(3)}%, ${cur.panY.toFixed(3)}%, 0) scale(${cur.scale.toFixed(4)})`;
+        }
+        // Directional scrim follows whichever wing the camera is exploring
+        if (scrimL && scrimR) {
+          const leftAmt = Math.max(0, Math.min(1, cur.panX / 5.2));
+          const rightAmt = Math.max(0, Math.min(1, -cur.panX / 5.2));
+          scrimL.style.opacity = leftAmt.toFixed(3);
+          scrimR.style.opacity = rightAmt.toFixed(3);
+        }
+        rafId = requestAnimationFrame(tick);
+      }
+
+      measureStops();
+      window.addEventListener('resize', measureStops, { passive: true });
+      window.addEventListener('load', measureStops, { once: true });
+      if (!reduced) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        computeTarget();
+      }
+      window.addEventListener('pagehide', () => cancelAnimationFrame(rafId), { once: true });
+
+      // 3. Ambient Holographic Dust Motes & Globe Meridian Rings
+      const canvas = document.getElementById('atlas-fx-canvas');
+      if (canvas && !reduced) {
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          let w = 0, h = 0;
+          const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+          const resize = () => {
+            w = canvas.width = Math.floor(window.innerWidth * dpr);
+            h = canvas.height = Math.floor(window.innerHeight * dpr);
+          };
+          resize();
+          window.addEventListener('resize', resize, { passive: true });
+
+          const motes = Array.from({ length: 42 }, (_, idx) => ({
+            x: (idx * 73) % 100 / 100,
+            y: (idx * 37) % 100 / 100,
+            r: (1.1 + (idx % 4) * 0.65) * dpr,
+            vx: ((idx % 2 === 0 ? 1 : -1) * (0.00004 + (idx % 5) * 0.00001)),
+            vy: -(0.00005 + (idx % 7) * 0.000012),
+            hue: idx % 2 === 0 ? 'gold' : 'cyan',
+          }));
+
+          let fxRaf = 0;
+          const drawFx = () => {
+            if (!document.hidden) {
+              ctx.clearRect(0, 0, w, h);
+              const shiftX = (cur.panX / 100) * w * 0.45;
+              const isLeft = cur.panX > 1;
+              const isRight = cur.panX < -1;
+
+              // Subtle glowing orbital rings aligned near the center globe
+              ctx.save();
+              ctx.translate(w * 0.5 + shiftX, h * 0.44);
+              ctx.strokeStyle = isLeft
+                ? 'rgba(251, 191, 36, 0.22)'
+                : isRight
+                  ? 'rgba(167, 139, 250, 0.28)'
+                  : 'rgba(103, 232, 249, 0.24)';
+              ctx.lineWidth = 1.25 * dpr;
+              ctx.beginPath();
+              ctx.ellipse(0, 0, w * 0.16, h * 0.065, -0.18, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.restore();
+
+              for (const m of motes) {
+                m.x = (m.x + m.vx + 1) % 1;
+                m.y = (m.y + m.vy + 1) % 1;
+                const px = m.x * w + shiftX * 0.35;
+                const py = m.y * h;
+                ctx.beginPath();
+                ctx.arc(px, py, m.r, 0, Math.PI * 2);
+                ctx.fillStyle = m.hue === 'gold'
+                  ? 'rgba(254, 243, 199, 0.48)'
+                  : 'rgba(165, 243, 252, 0.45)';
+                ctx.fill();
+              }
+            }
+            fxRaf = requestAnimationFrame(drawFx);
+          };
+          fxRaf = requestAnimationFrame(drawFx);
+          window.addEventListener('pagehide', () => cancelAnimationFrame(fxRaf), { once: true });
+        }
+      }
+
+      // 4. Hydrate Real Corpus Stats (Zero Fabricated Numbers)
+      async function hydrateLiveAtlas() {
+        const setTxt = (id, v) => {
+          const el = document.getElementById(id);
+          if (el && v !== undefined && v !== null && v !== '') el.textContent = String(v);
+        };
+        try {
+          const res = await fetch('/api/library/data', { cache: 'no-store' });
+          if (res.ok) {
+            const d = await res.json();
+            const bb = d.blue_bundle || {};
+            const total = bb.library_books_total ?? d.ebook_shelf?.length ?? '';
+            const indexed = bb.library_books_with_passages ?? total;
+            setTxt('atlas-stat-pdfs', total ? `${indexed}/${total}` : '—');
+            setTxt('atlas-stat-open', bb.f2_open_resources ?? (Array.isArray(d.open_access_catalog) ? d.open_access_catalog.length : '—'));
+            setTxt('atlas-stat-domains', Array.isArray(d.open_access_domains) ? d.open_access_domains.length : '—');
+            const rev = String(d.hf_library_revision || '').slice(0, 8);
+            setTxt('atlas-stat-rev', rev || '—');
+            const prov = document.getElementById('atlas-provenance-line');
+            if (prov) {
+              prov.textContent = rev
+                ? `Pinned ${d.hf_library_repo || 'Prataykarali/Library_books'} @ ${rev} · ${indexed}/${total} indexed PDFs · ${bb.f2_open_resources ?? 0} open resources.`
+                : `Active corpus loaded · ${indexed}/${total} indexed PDFs.`;
+            }
+          }
+        } catch (_) {}
+        try {
+          const hRes = await fetch('/api/health', { cache: 'no-store' });
+          if (hRes.ok) {
+            const h = await hRes.json();
+            const cp = h.candidate_passages || {};
+            if (cp.count != null) setTxt('atlas-stat-passages', Number(cp.count).toLocaleString());
+            if (cp.document_count != null) setTxt('atlas-stat-docs', Number(cp.document_count).toLocaleString());
+          }
+        } catch (_) {}
+      }
+      hydrateLiveAtlas();
+    })();
+  </script>
+</body>
+</html>

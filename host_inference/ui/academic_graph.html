@@ -5,28 +5,30 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>Knowledge Graph — Archipelago Diagnostic Explorer</title>
+  <link rel="stylesheet" href="/styles/archipelago-glass-studio.css">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.30.4/cytoscape.min.js"></script>
   <script type="module" src="/auth_bridge.js"></script>
   <style>
-    :root { --ax-bg: #0F172A; --ax-canvas: #111827; --ax-panel: #1E293B; --ax-text: #F1F5F9; --ax-muted: #CBD5E1; --ax-border: rgba(148, 163, 184, 0.24); }
+    :root { --ax-bg: #050816; --ax-canvas: #091026; --ax-panel: rgba(14, 21, 46, 0.72); --ax-text: #f8fafc; --ax-muted: #cbd5e1; --ax-border: rgba(255, 255, 255, 0.16); }
     *, *::before, *::after { box-sizing: border-box; }
     html, body { overflow-x: hidden; max-width: 100%; background: var(--ax-bg); color: var(--ax-text); }
-    body { font-family: Inter, ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+    body { font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+    #academic-hero-title { font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; letter-spacing: -0.02em; font-size: clamp(2.4rem, 4.4vw, 3.6rem); }
     #graph { min-height: 600px; height: calc(100vh - 55px); background: radial-gradient(circle at 50% 48%, #1e1b4b, var(--ax-canvas) 68%, var(--ax-bg)); outline: none; }
     #graph:focus-visible { box-shadow: inset 0 0 0 2px #a78bfa; }
     #graph canvas { filter: drop-shadow(0 0 7px #6366f188); }
     #graph::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .35; background-image: radial-gradient(#6366f1 1px, transparent 1px); background-size: 28px 28px; }
     .graph-frame { background: var(--ax-canvas); box-shadow: 0 25px 90px #020617bd, inset 0 0 0 1px var(--ax-border); border-radius: 0; border: 0; }
     .graph-stage { position: relative; }
-    .graph-toolbar { position: relative; z-index: 3; background: #0F172A; border-bottom: 1px solid var(--ax-border); padding: 14px 24px; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+    .graph-toolbar { position: relative; z-index: 3; background: rgba(6, 10, 26, 0.72); backdrop-filter: blur(22px) saturate(170%); -webkit-backdrop-filter: blur(22px) saturate(170%); border-bottom: 1px solid var(--ax-border); padding: 14px 24px; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
     .graph-toolbar-main { flex: 1 1 360px; max-width: 680px; }
     .graph-toolbar-meta { font-size: 0.78rem; color: #CBD5E1; white-space: nowrap; }
     .graph-toolbar input { background: #1E293B; color: #F1F5F9; border-color: rgba(148, 163, 184, 0.35); }
     .graph-toolbar input::placeholder { color: #CBD5E1; opacity: 0.85; }
-    .graph-panel { background: rgba(30, 41, 59, 0.94); backdrop-filter: blur(16px); border-color: var(--ax-border); color: var(--ax-text); position: absolute; right: 20px; top: 20px; width: min(360px, 32vw); max-height: calc(100% - 40px); overflow-y: auto; overflow-x: hidden; z-index: 2; box-shadow: 0 20px 60px #020617aa; }
+    .graph-panel { background: linear-gradient(155deg, rgba(255, 255, 255, 0.085), rgba(10, 16, 38, 0.72), rgba(124, 58, 237, 0.14)); backdrop-filter: blur(24px) saturate(175%); -webkit-backdrop-filter: blur(24px) saturate(175%); border-color: var(--ax-border); color: var(--ax-text); position: absolute; right: 20px; top: 20px; width: min(360px, 32vw); max-height: calc(100% - 40px); overflow-y: auto; overflow-x: hidden; z-index: 2; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 24px 64px #020617bb; }
     main { max-width: none !important; padding: 0 !important; }
-    .academic-hero { min-height: 220px; display: flex; align-items: center; margin: 20px 24px 0; padding: clamp(20px, 4vw, 48px); background-image: linear-gradient(90deg, #0F172Af2 0%, #1e1b4bc9 45%, #11182766 100%), url('/assets/research_archipelago_v2.webp') !important; background-position: center; background-size: cover; position: relative; overflow: hidden; border: 1px solid rgba(167, 139, 250, 0.35); border-radius: 24px; box-shadow: 0 26px 70px #02061791; }
+    .academic-hero { min-height: 220px; display: flex; align-items: center; margin: 20px 24px 0; padding: clamp(20px, 4vw, 48px); background-image: linear-gradient(90deg, #0F172Af2 0%, #1e1b4bc9 45%, #11182766 100%), url('/assets/research_archipelago_v2.png') !important; background-position: center; background-size: cover; position: relative; overflow: hidden; border: 1px solid rgba(167, 139, 250, 0.35); border-radius: 24px; box-shadow: 0 26px 70px #02061791; }
     .academic-hero::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .25; background-image: radial-gradient(#a78bfa 1px, transparent 1px); background-size: 36px 36px; mask-image: linear-gradient(to bottom, #000, transparent); }
     .academic-hero-copy { position: relative; z-index: 1; }
     @media(max-width: 760px) {
@@ -43,8 +45,8 @@
     }
   </style>
 </head>
-<body class="min-h-full bg-[#0F172A] text-[#F1F5F9]">
-  <header class="border-b border-slate-700/70 bg-[#0F172A]">
+<body class="ag-studio-body min-h-full text-[#F1F5F9]">
+  <header class="ag-glass-nav sticky top-0 z-40">
     <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5 sm:py-4">
       <a href="/librarian" class="font-semibold tracking-wide text-[#F1F5F9]">Archipelago <span class="text-[#CBD5E1]">/ Librarian Space / Graph</span></a>
       <nav class="flex flex-wrap gap-3 text-sm text-[#CBD5E1] sm:gap-4"><a href="/librarian" class="py-1 hover:text-[#F1F5F9]">Overview</a><a href="/librarian/catalog" class="py-1 hover:text-[#F1F5F9]">Catalogue</a><a href="/librarian/circulation" class="py-1 hover:text-[#F1F5F9]">Circulation</a><a href="/librarian/orders" class="py-1 hover:text-[#F1F5F9]">Orders</a><a href="/librarian/fines" class="py-1 hover:text-[#F1F5F9]">Fines</a><a href="/research" class="py-1 hover:text-[#F1F5F9]">Research</a></nav>
