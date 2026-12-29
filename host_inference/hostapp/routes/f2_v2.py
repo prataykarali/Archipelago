@@ -1807,6 +1807,7 @@ V2_PAGE_HTML = """<!DOCTYPE html>
     padding: 28px 0 36px;
     border-bottom: 1px solid var(--line);
     transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.5s ease;
+    min-width: 0; max-width: 100%; scroll-margin-top: 90px;
   }
   .panel:last-of-type { border-bottom: none; }
   .reveal { opacity: 1; transform: none; }
@@ -1836,6 +1837,7 @@ V2_PAGE_HTML = """<!DOCTYPE html>
     background: linear-gradient(90deg, #F8FAFC 0%, #EFF6FF 55%, #FFFBEB 100%);
     border: 1px solid var(--line-hover);
     box-shadow: var(--shadow-sm);
+    min-width: 0; max-width: 100%;
   }
   .quick-lbl {
     font-family: var(--font-mono); font-size: 10.5px; font-weight: 700;
@@ -1867,8 +1869,9 @@ V2_PAGE_HTML = """<!DOCTYPE html>
     border-radius: 14px;
     background: var(--surface);
     border: 1px solid var(--line);
+    min-width: 0; max-width: 100%;
   }
-  .wb-main { min-width: 0; display: grid; gap: 16px; }
+  .wb-main { min-width: 0; max-width: 100%; display: grid; gap: 16px; }
   .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
   .field-label {
     font-family: var(--font-mono); font-size: 10px; font-weight: 600;
@@ -1985,6 +1988,7 @@ V2_PAGE_HTML = """<!DOCTYPE html>
     display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 16px; align-items: flex-start;
     font-size: 13.5px; color: var(--ink);
     transition: border-color 0.14s ease, box-shadow 0.14s ease;
+    min-width: 0; max-width: 100%; overflow-wrap: anywhere;
   }
   .edge-card:hover { border-color: rgba(37, 99, 235, 0.28); box-shadow: var(--shadow-md); }
   .tradeoff-bar {
@@ -1994,6 +1998,7 @@ V2_PAGE_HTML = """<!DOCTYPE html>
     border-radius: 10px; padding: 11px 15px;
     box-shadow: var(--shadow-sm);
     font-size: 12.5px; color: var(--ink-soft); margin: 4px 0 12px;
+    overflow-wrap: anywhere; word-break: break-word; max-width: 100%;
   }
   .tradeoff-bar strong { color: var(--ink); font-weight: 700; }
   .cycle-banner {
@@ -2055,7 +2060,7 @@ V2_PAGE_HTML = """<!DOCTYPE html>
     transition: border-color 0.16s ease, box-shadow 0.16s ease;
   }
   .cur-card:hover { border-color: rgba(37, 99, 235, 0.28); box-shadow: var(--shadow-md); }
-  .stats { font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-muted); margin: 10px 0 8px; }
+  .stats { font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-muted); margin: 10px 0 8px; overflow-wrap: anywhere; }
   .query-card {
     margin-top: 14px; background: var(--surface);
     border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; color: var(--ink);
@@ -2076,9 +2081,12 @@ V2_PAGE_HTML = """<!DOCTYPE html>
     .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   @media (max-width: 640px) {
-    nav { padding: 12px 18px; }
-    .shell { padding: 24px 18px 60px; }
+    nav { position: static; padding: 12px 14px; }
+    .shell { padding: 20px 14px 56px; }
     .grid2 { grid-template-columns: 1fr; }
+    .quick-bar button { width: 100%; text-align: center; }
+    .kpis { grid-template-columns: 1fr; }
+    .pill { white-space: normal; max-width: 100%; }
   }
   @media (prefers-reduced-motion: reduce) {
     .reveal { opacity: 1 !important; transform: none !important; transition: none !important; }
@@ -2372,7 +2380,8 @@ async function loadPoisonedDbDemo() {
   document.getElementById('queryInput').value = 'How does B-Tree Indexing compare with LSM-Tree Storage?';
   await analyze();
   await runV2Query();
-  document.getElementById('step1Panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  // Only scrollIntoView smoothly on desktop (keeps mobile sticky top clean)
+  if (window.innerWidth > 640) document.getElementById('step1Panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 async function loadMissedScheduleDemo() {
   USING_CUSTOM_DEMO = true;
