@@ -1829,6 +1829,31 @@ V2_PAGE_HTML = """<!DOCTYPE html>
   #studyOrderOut, #queryOut { max-width: 100%; width: 100%; }
 
   /* Step 01 Asymmetric 12-Col Workbench */
+  .quick-bar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    padding: 11px 15px; margin-bottom: 18px;
+    border-radius: 14px;
+    background: linear-gradient(90deg, #F8FAFC 0%, #EFF6FF 55%, #FFFBEB 100%);
+    border: 1px solid var(--line-hover);
+    box-shadow: var(--shadow-sm);
+  }
+  .quick-lbl {
+    font-family: var(--font-mono); font-size: 10.5px; font-weight: 700;
+    letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft);
+    margin-right: 4px;
+  }
+  button.quick-poison {
+    background: #EFF6FF; border: 1px solid #93C5FD; color: #1E40AF;
+    border-radius: 999px; padding: 7px 14px; font-size: 12.5px; font-weight: 700;
+    box-shadow: none;
+  }
+  button.quick-poison:hover { background: #DBEAFE; border-color: #2563EB; color: #1E3A8A; }
+  button.quick-missed {
+    background: #FFFBEB; border: 1px solid #FCD34D; color: #92400E;
+    border-radius: 999px; padding: 7px 14px; font-size: 12.5px; font-weight: 700;
+    box-shadow: none;
+  }
+  button.quick-missed:hover { background: #FEF3C7; border-color: #D97706; color: #78350F; }
   .wb-grid {
     display: grid;
     grid-template-columns: minmax(270px, 4fr) minmax(0, 8fr);
@@ -2127,6 +2152,11 @@ V2_PAGE_HTML = """<!DOCTYPE html>
         <p class="sub">Frozen guard artifact <code>v2_endpoint_guard_artifact.json</code> (τ<sub>ep_cos</sub> = 0.353781, 34 centroids × 192-D). Non-injected preservation and injected blocking are reported separately (13/13 live preset injections blocked, 26/27 non-injected preserved in Domain-Aware Hybrid; 0 LLM tokens).</p>
       </div>
     </div>
+    <div class="quick-bar" role="region" aria-label="One-click demo quick-starts">
+      <span class="quick-lbl">1-Click Quick-Starts</span>
+      <button type="button" id="quickPoisonBtn" class="quick-poison" onclick="loadPoisonedDbDemo()">1-Click: Poisoned Database Example</button>
+      <button type="button" id="quickMissedBtn" class="quick-missed" onclick="loadMissedScheduleDemo()">1-Click: Missed-Schedule Failure (CSS Cards)</button>
+    </div>
     <div class="wb-grid">
       <aside class="wb-rail">
         <div class="field">
@@ -2229,6 +2259,13 @@ let CURRENT = null;
 let CURRENT_STUDY = null;
 let PREV_STUDY_ORDER = null;
 let LAST_QUERY_RUN = false;
+let USING_CUSTOM_DEMO = false;
+const MISSED_SCHEDULE_FAILURE_TEXT = `Course Calendar — Technical Interaction Design (Unstructured CSS Card Export)
+Introductory studio sessions run across the autumn term in workshop rooms 2A and 3C.
+Autumn Break — No scheduled studio meetings.
+Studio Q&A — Open prototyping review and project check-ins (no new material).
+Design Critique — Peer feedback on interactive prototypes and sensor sketches.
+Final Portfolio Preparation — Exam briefing and submission logistics.`;
 const PRESET_DEFAULT_QUERIES = {
   transformers_nlp: "Why is Attention Mechanism a prerequisite for Transformer Architecture?",
   database_internals: "How does B-Tree Indexing organize storage pages?",
@@ -2295,6 +2332,13 @@ async function init() {
     const sel = document.getElementById('presetSelect');
     sel.innerHTML = ps.map(p => `<option value="${esc(p.preset_id)}">${esc(p.title)}</option>`).join('');
     loadPreset();
+    const params = new URLSearchParams(window.location.search);
+    const demo = (params.get('demo') || '').toLowerCase();
+    if (demo === 'poisoned-db' || demo === 'poisoned_db') {
+      await loadPoisonedDbDemo();
+    } else if (demo === 'missed-schedule' || demo === 'missed_schedule') {
+      await loadMissedScheduleDemo();
+    }
     document.getElementById('curatedGrid').innerHTML = (cur.kept_active_edges || []).map(e => `
       <div class="cur-card">
         <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:5px;">
@@ -2312,10 +2356,32 @@ async function init() {
   }
 }
 function loadPreset() {
+  USING_CUSTOM_DEMO = false;
   const pid = document.getElementById('presetSelect').value;
   const p = PRESETS.find(x => x.preset_id === pid);
   if (p) document.getElementById('syllabusText').value = p.syllabus_text;
   if (PRESET_DEFAULT_QUERIES[pid]) document.getElementById('queryInput').value = PRESET_DEFAULT_QUERIES[pid];
+}
+async function loadPoisonedDbDemo() {
+  USING_CUSTOM_DEMO = false;
+  document.getElementById('presetSelect').value = 'database_internals';
+  document.getElementById('extractSelect').value = 'hybrid_outline_and_prose';
+  document.getElementById('guardSelect').value = 'domain_aware_hybrid';
+  document.getElementById('injectChk').checked = true;
+  loadPreset();
+  document.getElementById('queryInput').value = 'How does B-Tree Indexing compare with LSM-Tree Storage?';
+  await analyze();
+  await runV2Query();
+  document.getElementById('step1Panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+async function loadMissedScheduleDemo() {
+  USING_CUSTOM_DEMO = true;
+  document.getElementById('extractSelect').value = 'hybrid_outline_and_prose';
+  document.getElementById('guardSelect').value = 'domain_aware_hybrid';
+  document.getElementById('injectChk').checked = false;
+  document.getElementById('syllabusText').value = MISSED_SCHEDULE_FAILURE_TEXT;
+  await analyze();
+  document.getElementById('syllabusOut')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 function populateTargets(d, keepCurrent) {
   const sel = document.getElementById('studyTargetSelect');
@@ -2339,15 +2405,17 @@ async function analyze() {
   const origTxt = btn ? btn.textContent : '';
   if (btn) { btn.disabled = true; btn.textContent = 'Analyzing…'; }
   try {
+    const payload = {
+      preset_id: USING_CUSTOM_DEMO ? null : document.getElementById('presetSelect').value,
+      title: USING_CUSTOM_DEMO ? 'Missed-Schedule Failure Example (Unstructured CSS Cards)' : 'Custom User Syllabus',
+      syllabus_text: document.getElementById('syllabusText').value,
+      extraction_mode: document.getElementById('extractSelect').value,
+      guard_mode: document.getElementById('guardSelect').value,
+      include_adversarial_injection: USING_CUSTOM_DEMO ? false : document.getElementById('injectChk').checked,
+    };
     const d = await fetchJsonWithRetry('/api/v2/syllabus/analyze', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({
-        preset_id: document.getElementById('presetSelect').value,
-        syllabus_text: document.getElementById('syllabusText').value,
-        extraction_mode: document.getElementById('extractSelect').value,
-        guard_mode: document.getElementById('guardSelect').value,
-        include_adversarial_injection: document.getElementById('injectChk').checked,
-      })
+      body: JSON.stringify(payload)
     }, 1);
     renderSess(d);
     populateTargets(d, false);
@@ -2612,7 +2680,10 @@ function renderSess(d) {
     </div>`;
   }).join('');
   const scopeNote = d.screening_scope_note ? `<div class="stats" style="margin-top:2px;font-family:var(--font-ui);font-size:12px;color:var(--ink-soft);line-height:1.45;">${esc(d.screening_scope_note)}</div>` : '';
-  document.getElementById('syllabusOut').innerHTML = `${summaryBar}${kpis}<div class="stats">Mode: ${esc(d.guard_mode)} / ${esc(d.extraction_mode)} · τ_ep_cos=${d.tau_endpoint_cosine_p10} · Guard SHA=${esc((d.guard_artifact_sha256||'').slice(0,10))} · Canonical DB Mutated: ${d.canonical_db_mutated}</div>${scopeNote}${rows}`;
+  const abstentionNote = (!d.edges || d.edges.length === 0)
+    ? `<div class="honesty-note" style="margin:12px 0;"><strong>0 edges extracted (Honest Abstention — Manual Review Required):</strong> The deterministic outline and prerequisite parser recognized no structured schedule table, numbered week list, or explicit prerequisite clause in this text (a known Stage 1 recall boundary, e.g., non-table CSS cards such as ITU Copenhagen TID 0/12). Rather than hallucinating links, Archipelago F2 abstains and hands this syllabus to the curator.</div>`
+    : '';
+  document.getElementById('syllabusOut').innerHTML = `${summaryBar}${kpis}<div class="stats">Mode: ${esc(d.guard_mode)} / ${esc(d.extraction_mode)} · τ_ep_cos=${d.tau_endpoint_cosine_p10} · Guard SHA=${esc((d.guard_artifact_sha256||'').slice(0,10))} · Canonical DB Mutated: ${d.canonical_db_mutated}</div>${scopeNote}${abstentionNote}${rows}`;
 }
 function setQ(q) { document.getElementById('queryInput').value = q; runV2Query(); }
 async function runV2Query() {
