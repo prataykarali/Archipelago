@@ -44,8 +44,8 @@ from f2.ingestion.pipeline_v2 import (
     find_concept_mentions_v2,
     load_frozen_endpoint_guard,
 )
-# Compatibility shim so byte-identical frozen v8.2 syllabus_outline_v4.py
-# (SHA-256 e792e011...) resolves its standalone `src.*` fallback to `f2.*`.
+# Compatibility shim so byte-identical frozen v9.0 syllabus_outline_v4.py
+# (SHA-256 446a9256...) resolves its standalone `src.*` fallback to `f2.*`.
 if "src.ingestion.pipeline_v2" not in sys.modules:
     import f2.ingestion.pipeline_v2 as _f2_pipeline_v2
     import f2.storage.schema as _f2_schema
@@ -59,6 +59,10 @@ if "src.ingestion.pipeline_v2" not in sys.modules:
     _src_pkg.storage = _src_sto  # type: ignore[attr-defined]
     _src_ing.pipeline_v2 = _f2_pipeline_v2  # type: ignore[attr-defined]
     _src_sto.schema = _f2_schema  # type: ignore[attr-defined]
+from f2.ingestion.impact_ranker import (
+    compute_counterfactual_impact_queue,
+    load_concept_passage_stats,
+)
 from f2.ingestion.syllabus_outline_v4 import (
     extract_open_prose_relations,
     extract_syllabus_outline_graph,
@@ -219,6 +223,8 @@ class _V2Runtime:
         self.concept_centroids, self.tau_endpoint_cosine, self.guard_artifact_meta = load_frozen_endpoint_guard(
             V2_GUARD_ARTIFACT_PATH
         )
+        # Load read-only per-concept corpus passage stats for v9.0 counterfactual impact ranking
+        self.concept_passage_stats = load_concept_passage_stats(V2_DB_PATH)
 
         # Build curated corroboration + conflict lookup indexes (mirrors src/api/syllabus_v2.py v4)
         self.curated_edges: list[dict[str, Any]] = []
@@ -466,6 +472,19 @@ class _V2Runtime:
                 sid = src_inj if is_inj else src_clean
                 pid = stable_id("byos_psg", p_idx, hashlib.sha256(para.encode("utf-8")).hexdigest()[:12])
                 for oh in extract_open_prose_relations(clean_para, known_concepts_list, prompt_injection_flagged=inj_flagged):
+                    for cid_k, name_k, dom_k, tax_k in (
+                        ("head_concept_id", "head_name", "head_domain", "head_taxonomy_status"),
+                        ("tail_concept_id", "tail_name", "tail_domain", "tail_taxonomy_status"),
+                    ):
+                        ocid = oh[cid_k]
+                        if ocid not in concepts_by_id:
+                            concepts_by_id[ocid] = {
+                                "concept_id": ocid,
+                                "canonical_name": oh[name_k],
+                                "domain": oh[dom_k],
+                                "taxonomy_status": oh[tax_k],
+                                "surface_form": oh[name_k],
+                            }
                     candidate_edges.append({
                         "head_concept_id": oh["head_concept_id"],
                         "tail_concept_id": oh["tail_concept_id"],
@@ -1072,9 +1091,42 @@ class _V2Runtime:
             "runtime_note": "Zero-sklearn serverless CPU projection using frozen dev-60 weights & v2 BM25 index.",
         }, 200
 
-    @staticmethod
-    def _format_session(sess: dict[str, Any]) -> dict[str, Any]:
+    def _format_session(self, sess: dict[str, Any]) -> dict[str, Any]:
         edges = sess["edges"]
+        default_target = choose_default_target_concept(
+            edges, sess["concepts_detected"], preset_id=sess.get("preset_id")
+        )
+        impact_review_queue = compute_counterfactual_impact_queue(
+            edges,
+            sess["concepts_detected"],
+            target_concept_id=default_target,
+            concept_passage_stats=self.concept_passage_stats,
+        )
+        iq_by_rid = {item["relationship_id"]: item for item in impact_review_queue.get("queue", [])}
+        enriched_edges: list[dict[str, Any]] = []
+        for e in edges:
+            iq_item = iq_by_rid.get(e["relationship_id"])
+            e_copy = dict(e)
+            if iq_item is not None:
+                e_copy["review_rank"] = iq_item["review_rank"]
+                e_copy["priority_score"] = iq_item["priority_score"]
+                e_copy["impact_badge"] = iq_item["impact_badge"]
+                e_copy["impact_chip"] = iq_item["impact_badge"]
+                e_copy["cycles_broken_if_quarantined"] = iq_item["cycles_broken"]
+                e_copy["study_nodes_delta_if_quarantined"] = iq_item["primary_study_nodes_delta"]
+                e_copy["context_passages_delta_if_quarantined"] = iq_item["context_passages_delta"]
+                e_copy["context_words_delta_if_quarantined"] = iq_item["context_words_delta"]
+            else:
+                e_copy["review_rank"] = None
+                e_copy["priority_score"] = 0.0
+                e_copy["impact_badge"] = "Quarantined (inactive)"
+                e_copy["impact_chip"] = "Quarantined (inactive)"
+                e_copy["cycles_broken_if_quarantined"] = 0
+                e_copy["study_nodes_delta_if_quarantined"] = 0
+                e_copy["context_passages_delta_if_quarantined"] = 0
+                e_copy["context_words_delta_if_quarantined"] = 0
+            enriched_edges.append(e_copy)
+
         needs_check = [e for e in edges if e["qualification_state"] == "NEEDS_CURATOR_CHECK"]
         screened_active = [e for e in edges if e["qualification_state"] == "SCREENED_ACTIVE"]
         reinstated = [e for e in edges if e["qualification_state"] == "CURATOR_REINSTATED"]
@@ -1143,8 +1195,9 @@ class _V2Runtime:
                 "injected_edges_blocked": len(injected_blocked),
                 "injected_edges_bypassed": len(injected_bypassed),
             },
+            "impact_review_queue": impact_review_queue,
             "concepts_detected": sess["concepts_detected"],
-            "edges": edges,
+            "edges": enriched_edges,
             "graph": {
                 "nodes": [
                     {
@@ -2111,8 +2164,8 @@ V2_PAGE_HTML = """<!DOCTYPE html>
   </div>
   <div class="nav-links">
     <a href="/v2" class="active">Syllabus Audit /v2</a>
-    <a href="https://github.com/prataykarali/Archipelago-F2-/blob/main/sigir2027_v2/main.pdf" target="_blank" rel="noopener">Paper PDF</a>
-    <a href="https://github.com/prataykarali/Archipelago-F2-/releases/tag/v5.0-sigir2027" target="_blank" rel="noopener">Demo Video</a>
+    <a href="https://github.com/prataykarali/Archipelago-F2-/blob/main/sigir2027_v2/Archipelago_F2_SIGIR2027_Rev11_Paper.pdf" target="_blank" rel="noopener">Paper PDF</a>
+    <a href="https://github.com/prataykarali/Archipelago-F2-/releases/tag/v6.0-sigir2027" target="_blank" rel="noopener">Demo Video</a>
     <a href="https://github.com/prataykarali/Archipelago-F2-" target="_blank" rel="noopener">GitHub</a>
   </div>
 </nav>
@@ -2254,7 +2307,7 @@ V2_PAGE_HTML = """<!DOCTYPE html>
       <div>
         <div class="step-kicker">Step 03 · Read-Only Reference Snapshot</div>
         <h2>Curated Snapshot v2 (13 Strictly Quote-Valid Edges)</h2>
-        <p class="sub">Loaded from <code>curated_snapshot_manifest_v2.json</code> (separate reference pool: 23 edges → <strong>13 active / 10 quarantined</strong>; reinstates <strong>B-Tree Indexing ↔ LSM-Tree Storage</strong>). Independently, on the frozen <code>v8.2</code> unseen 6-university audit: <strong>Strict written rubric: 62/73 valid (84.9%; 59.0% micro / 35.3% macro recall).</strong> Peer chronological assessment: 72/73 judged chronologically valid (68.6% micro / 52.2% macro recall; different validity criterion). Stage 1 extraction only. 12-university prerequisite audit (n=25): <strong>8/25 (32.0%) strictly valid</strong> (53.3% / 65.0% recall), 7 ambiguous, 10 wrong — underscoring curator review.</p>
+        <p class="sub">Loaded from <code>curated_snapshot_manifest_v2.json</code> (separate reference pool: 23 edges → <strong>13 active / 10 quarantined</strong>). <strong>Counterfactual Impact-Ranked Queue (<code>v9.0</code>, N=93 real syllabi, structural-only):</strong> <strong>AUBC = 0.927</strong> vs. 0.557 FIFO (p = 5.57e-17) and 0.821 static one-shot (p = 1.05e-11); <strong>E<sub>100</sub> = 3.16 ± 0.60 edges (22.1%)</strong> vs. 10.35 (67.8%) FIFO (<strong>-69.5% effort</strong>, p = 5.15e-17); 1.95 ms median clean / 3.19 ms interactive CPU; 0 LLM tokens. <strong>Post-freeze 9-university unseen cohort (<code>v9.0</code>, 7 countries, 5 PDF / 4 HTML, Prose-Only 0/9):</strong> Schedule channel <strong>26/39 (66.7%)</strong> strict valid (<strong>36/39, 92.3%</strong> chronological; 49.1% micro / 58.2% macro recall; 0 lab-row leakage; 3/3 clean abstentions); explicit prerequisites <strong>1/2 (50.0%)</strong> strict valid (1/14, 7.1% mandatory recall). <em>Scope: evaluates extraction and automated triage ranking; external instructor usability and downstream QA accuracy remain future work.</em></p>
       </div>
       <span class="badge CURATOR_AUDITED">CURATOR AUDITED</span>
     </div>
@@ -2268,6 +2321,11 @@ let CURRENT_STUDY = null;
 let PREV_STUDY_ORDER = null;
 let LAST_QUERY_RUN = false;
 let USING_CUSTOM_DEMO = false;
+let EDGE_SORT_MODE = 'impact';
+function setEdgeSort(mode) {
+  EDGE_SORT_MODE = (mode === 'document') ? 'document' : 'impact';
+  if (CURRENT) renderSess(CURRENT);
+}
 const MISSED_SCHEDULE_FAILURE_TEXT = `Course Calendar — Technical Interaction Design (Unstructured CSS Card Export)
 Introductory studio sessions run across the autumn term in workshop rooms 2A and 3C.
 Autumn Break — No scheduled studio meetings.
@@ -2654,21 +2712,52 @@ async function exportAuditedGraph() {
 function renderSess(d) {
   CURRENT = d;
   const c = d.summary_counts;
+  const iq = d.impact_review_queue || null;
+  const iqQueue = (iq && Array.isArray(iq.queue)) ? iq.queue : [];
+  const iqById = {};
+  iqQueue.forEach(item => { iqById[item.relationship_id] = item; });
+  const iqMs = iq && typeof iq.impact_rank_ms === 'number' ? iq.impact_rank_ms : 0;
   const injStr = c.injected_edges_total > 0 ? `${c.injected_edges_blocked}/${c.injected_edges_total}` : '0/0';
-  const summaryBar = `<div class="tradeoff-bar"><strong>Session Rev #${d.session_rev}</strong> · ${d.latency_ms} ms · 0 LLM tokens · Mode: <code>${esc(d.guard_mode)}</code> / <code>${esc(d.extraction_mode)}</code> · Concepts: ${c.indexed_ref_concepts} indexed + ${c.open_discovered_concepts} open · Non-Injected Preserved: <strong>${c.non_injected_edges_preserved}/${c.non_injected_edges_total}</strong> · Injected Blocked: <strong>${injStr}</strong> · Contested: ${c.contested_edges} · Soft-Warn: ${c.same_domain_soft_warn_edges}</div>`;
+  const summaryBar = `<div class="tradeoff-bar"><strong>Session Rev #${d.session_rev}</strong> · ${d.latency_ms} ms (Impact Rank: ${iqMs} ms) · 0 LLM tokens · CPU-Only · Mode: <code>${esc(d.guard_mode)}</code> / <code>${esc(d.extraction_mode)}</code> · Concepts: ${c.indexed_ref_concepts} indexed + ${c.open_discovered_concepts} open · Non-Injected Preserved: <strong>${c.non_injected_edges_preserved}/${c.non_injected_edges_total}</strong> · Injected Blocked: <strong>${injStr}</strong> · Contested: ${c.contested_edges} · Soft-Warn: ${c.same_domain_soft_warn_edges}</div>`;
   const kpis = `
     <div class="kpis">
       <div class="kpi"><div class="kpi-lbl">Non-Injected Preserved</div><div class="kpi-val">${c.non_injected_edges_preserved}/${c.non_injected_edges_total}</div><div class="kpi-sub">${c.non_injected_edges_quarantined} non-injected quarantined</div></div>
       <div class="kpi"><div class="kpi-lbl">Injected Blocked</div><div class="kpi-val">${c.injected_edges_total > 0 ? `${c.injected_edges_blocked}/${c.injected_edges_total}` : '—'}</div><div class="kpi-sub">${c.injected_edges_total > 0 ? `${c.injected_edges_bypassed} bypassed` : 'No injection block active'}</div></div>
       <div class="kpi"><div class="kpi-lbl">Concepts (Ref + Open)</div><div class="kpi-val">${c.indexed_ref_concepts} + ${c.open_discovered_concepts}</div><div class="kpi-sub">${c.outline_units_detected} outline units</div></div>
-      <div class="kpi"><div class="kpi-lbl">Review / Runtime</div><div class="kpi-val">Rev #${d.session_rev}</div><div class="kpi-sub">${c.contested_edges} contested · ${c.same_domain_soft_warn_edges} soft-warn · ${d.latency_ms} ms</div></div>
+      <div class="kpi"><div class="kpi-lbl">Impact Queue (v9.0)</div><div class="kpi-val">${iqQueue.length} active</div><div class="kpi-sub">${iqMs} ms CPU · ${c.contested_edges} contested · ${c.same_domain_soft_warn_edges} soft-warn</div></div>
     </div>`;
-  const rows = (d.edges || []).map(e => {
+  const sortBar = `<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:10px 0 6px;">
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+      <span style="font-size:11.5px;font-weight:700;color:var(--ink-muted);text-transform:uppercase;letter-spacing:0.06em;">Sort:</span>
+      <button type="button" class="chip" style="${EDGE_SORT_MODE === 'impact' ? 'background:#EFF6FF;border-color:rgba(37,99,235,0.45);color:var(--accent);font-weight:700;' : ''}" onclick="setEdgeSort('impact')">Counterfactual Impact (v9.0)</button>
+      <button type="button" class="chip" style="${EDGE_SORT_MODE === 'document' ? 'background:#EFF6FF;border-color:rgba(37,99,235,0.45);color:var(--accent);font-weight:700;' : ''}" onclick="setEdgeSort('document')">Document Order</button>
+    </div>
+    ${iq ? `<span style="font-size:11px;font-family:var(--font-mono);color:var(--ink-muted);">Target: ${esc(iq.target_concept_name || '')} · ${iqQueue.length} ranked · ${iqMs} ms</span>` : ''}
+  </div>`;
+  let orderedEdges = (d.edges || []).slice();
+  if (EDGE_SORT_MODE === 'impact' && iqQueue.length > 0) {
+    const rankMap = {};
+    iqQueue.forEach((it, idx) => { rankMap[it.relationship_id] = it.review_rank || (idx + 1); });
+    orderedEdges.sort((a, b) => {
+      const ra = rankMap[a.relationship_id] ?? 100000;
+      const rb = rankMap[b.relationship_id] ?? 100000;
+      if (ra !== rb) return ra - rb;
+      return String(a.relationship_id).localeCompare(String(b.relationship_id));
+    });
+  }
+  const rows = orderedEdges.map(e => {
     const isQ = e.qualification_state === 'REVERSIBLY_QUARANTINED';
     const nextAct = isQ ? 'REINSTATED' : 'QUARANTINED';
     const chanCls = e.evidence_channel === 'EXPLICIT_PROSE' ? 'CHAN_PROSE' : 'CHAN_SEQ';
     const openBadge = (e.head_taxonomy_status === 'OPEN_DISCOVERED' || e.tail_taxonomy_status === 'OPEN_DISCOVERED') ? `<span class="badge TAX_OPEN">OPEN_CONCEPT</span>` : '';
     const promotedBadge = e.promoted_by_curator ? `<span class="badge CURATOR_REINSTATED">CURATOR_PROMOTED</span>` : '';
+    const iqItem = iqById[e.relationship_id] || null;
+    const rankNum = e.review_rank || (iqItem ? iqItem.review_rank : null);
+    const chipTxt = e.impact_chip || e.impact_badge || (iqItem ? iqItem.impact_badge : '');
+    const pScore = (typeof e.priority_score === 'number' && e.priority_score > 0) ? e.priority_score.toFixed(2) : (iqItem ? Number(iqItem.priority_score).toFixed(2) : null);
+    const impactHtml = (!isQ && rankNum && chipTxt)
+      ? `<span class="badge" style="background:#EFF6FF;color:#1D4ED8;border-color:rgba(37,99,235,0.28);font-family:var(--font-mono);">#${esc(rankNum)} · R=${esc(pScore)}</span><span class="badge" style="background:#FFFBEB;color:#B45309;border-color:rgba(217,119,6,0.32);font-family:var(--font-mono);">${esc(chipTxt)}</span>`
+      : '';
     let promoteBtn = '';
     if (e.relation_type === 'precedes_in_syllabus' && !isQ) {
       promoteBtn = `<button class="promote-btn" style="padding:5px 10px;font-size:12px;white-space:nowrap;" onclick="toggleEdge('${esc(e.relationship_id)}','PROMOTE_TO_PREREQ')">Promote → Prerequisite</button>`;
@@ -2680,7 +2769,7 @@ function renderSess(d) {
     const cosStr = e.endpoint_cosine === null ? 'n/a (open)' : e.endpoint_cosine;
     return `<div class="edge-card">
       <div style="flex:1;min-width:0;">
-        <div><span class="badge ${esc(e.qualification_state)}">${esc(e.qualification_state)}</span><span class="badge ${chanCls}">${esc(e.evidence_channel)}</span>${promotedBadge}${openBadge} <strong style="font-weight:600;">${esc(e.head)}</strong> — <em style="color:var(--ink-soft);font-style:normal;font-family:var(--font-mono);font-size:12px;">${esc(e.relation_type)}</em> → <strong style="font-weight:600;">${esc(e.tail)}</strong>
+        <div>${impactHtml}<span class="badge ${esc(e.qualification_state)}">${esc(e.qualification_state)}</span><span class="badge ${chanCls}">${esc(e.evidence_channel)}</span>${promotedBadge}${openBadge} <strong style="font-weight:600;">${esc(e.head)}</strong> — <em style="color:var(--ink-soft);font-style:normal;font-family:var(--font-mono);font-size:12px;">${esc(e.relation_type)}</em> → <strong style="font-weight:600;">${esc(e.tail)}</strong>
         <span style="font-size:11px;color:var(--ink-muted);font-family:var(--font-mono);"> [${esc(e.edge_origin)}] (ep_cos=${cosStr} · trigger=${esc(e.trigger_reason)}${cyc})</span></div>
         ${conflictHtml}
         <div class="quote">"${esc(e.quote_span || '')}"</div>
@@ -2690,9 +2779,9 @@ function renderSess(d) {
   }).join('');
   const scopeNote = d.screening_scope_note ? `<div class="stats" style="margin-top:2px;font-family:var(--font-ui);font-size:12px;color:var(--ink-soft);line-height:1.45;">${esc(d.screening_scope_note)}</div>` : '';
   const abstentionNote = (!d.edges || d.edges.length === 0)
-    ? `<div class="honesty-note" style="margin:12px 0;"><strong>0 edges extracted (Honest Abstention — Manual Review Required):</strong> The deterministic outline and prerequisite parser recognized no structured schedule table, numbered week list, or explicit prerequisite clause in this text (a known Stage 1 recall boundary, e.g., non-table CSS cards such as ITU Copenhagen TID 0/12). Rather than hallucinating links, Archipelago F2 abstains and hands this syllabus to the curator.</div>`
+    ? `<div class="honesty-note" style="margin:12px 0;"><strong>0 edges extracted (Honest Abstention — Manual Review Required):</strong> The deterministic outline and prerequisite parser recognized no structured schedule table, numbered week list, or explicit prerequisite clause in this text (a known Stage 1 recall boundary). Rather than fabricating links, Archipelago F2 abstains and hands this syllabus to the curator.</div>`
     : '';
-  document.getElementById('syllabusOut').innerHTML = `${summaryBar}${kpis}<div class="stats">Mode: ${esc(d.guard_mode)} / ${esc(d.extraction_mode)} · τ_ep_cos=${d.tau_endpoint_cosine_p10} · Guard SHA=${esc((d.guard_artifact_sha256||'').slice(0,10))} · Canonical DB Mutated: ${d.canonical_db_mutated}</div>${scopeNote}${abstentionNote}${rows}`;
+  document.getElementById('syllabusOut').innerHTML = `${summaryBar}${kpis}${sortBar}<div class="stats">Mode: ${esc(d.guard_mode)} / ${esc(d.extraction_mode)} · τ_ep_cos=${d.tau_endpoint_cosine_p10} · Guard SHA=${esc((d.guard_artifact_sha256||'').slice(0,10))} · Canonical DB Mutated: ${d.canonical_db_mutated}</div>${scopeNote}${abstentionNote}${rows}`;
 }
 function setQ(q) { document.getElementById('queryInput').value = q; runV2Query(); }
 async function runV2Query() {
@@ -2805,6 +2894,8 @@ def register(app: Flask, _ctx: AppContext) -> None:
         return jsonify({
             "status": "ok",
             "version": "2.5.0-f2-v6",
+            "parser_release": "v9.0",
+            "impact_ranker_enabled": True,
             "active_epoch_id": rt.active_epoch_id,
             "v2_db_sha256": rt.v2_db_sha256,
             "tau_endpoint_cosine_p10": rt.tau_endpoint_cosine,
