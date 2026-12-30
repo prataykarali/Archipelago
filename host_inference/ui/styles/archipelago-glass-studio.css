@@ -98,6 +98,27 @@ body.ag-studio-body > * {
   z-index: 1;
 }
 
+body.ag-studio-body > .ag-cine-stage {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 0 !important;
+}
+
+body.ag-studio-body > #ag-scroll-progress {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  z-index: 90 !important;
+}
+
+body.ag-studio-body > .ws-header,
+body.ag-studio-body > .site-header,
+body.ag-studio-body > header {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 40 !important;
+}
+
 /* Display typography helpers */
 .ag-display,
 .ag-serif {
@@ -287,3 +308,296 @@ body.ag-core-glass .ag-core-serif {
 body.ag-core-glass .font-mono {
   font-family: var(--ag-font-mono) !important;
 }
+
+/* ============================================================================
+   CINEMATIC DUAL-PATH SCROLL STAGE & INSTITUTIONAL WORKSPACE SHELL
+   Used by /librarian, /research, /librarian/analytics, /academic/graph,
+   /academic-automation, and /workspace/{student,faculty,admin}.
+   ============================================================================ */
+
+#ag-scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 2.5px;
+  width: 0%;
+  z-index: 90;
+  background: linear-gradient(90deg, #d4af63 0%, #22d3ee 50%, #a78bfa 100%);
+  box-shadow: 0 0 12px rgba(34, 211, 238, 0.7);
+  pointer-events: none;
+}
+
+.ag-cine-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  background: #050816;
+  pointer-events: none;
+}
+
+.ag-cine-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center center;
+  transform: translate3d(0%, 0%, 0) scale(1.06);
+  transform-origin: center center;
+  will-change: transform;
+  filter: saturate(1.1) contrast(1.05) brightness(0.92);
+}
+
+.ag-cine-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0.78;
+}
+
+.ag-cine-veil {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(5, 8, 22, 0.56) 0%,
+    rgba(5, 8, 22, 0.16) 32%,
+    rgba(5, 8, 22, 0.24) 68%,
+    rgba(5, 8, 22, 0.76) 100%
+  );
+}
+
+.ag-cine-scrim-left,
+.ag-cine-scrim-right {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity;
+}
+
+.ag-cine-scrim-left {
+  background: linear-gradient(90deg, rgba(5, 8, 22, 0.88) 0%, rgba(12, 16, 36, 0.62) 48%, rgba(212, 175, 99, 0.08) 76%, transparent 100%);
+}
+
+.ag-cine-scrim-right {
+  background: linear-gradient(270deg, rgba(5, 8, 22, 0.88) 0%, rgba(12, 18, 44, 0.62) 48%, rgba(139, 92, 246, 0.12) 76%, transparent 100%);
+}
+
+.ag-cine-door {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 10vw;
+  min-width: 36px;
+  max-width: 160px;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.ag-cine-door--left {
+  left: 0;
+  background: linear-gradient(90deg, rgba(6, 5, 12, 0.94) 0%, rgba(24, 18, 14, 0.48) 55%, transparent 100%);
+}
+
+.ag-cine-door--right {
+  right: 0;
+  background: linear-gradient(270deg, rgba(6, 5, 12, 0.94) 0%, rgba(18, 16, 30, 0.48) 55%, transparent 100%);
+}
+
+/* Scroll-Reveal Animations (Left / Right / Up) */
+[data-reveal="left"] {
+  opacity: 0;
+  transform: translate3d(-44px, 14px, 0);
+  transition: transform 0.68s var(--ag-ease), opacity 0.6s ease;
+}
+
+[data-reveal="right"] {
+  opacity: 0;
+  transform: translate3d(44px, 14px, 0);
+  transition: transform 0.68s var(--ag-ease), opacity 0.6s ease;
+}
+
+[data-reveal="up"] {
+  opacity: 0;
+  transform: translate3d(0, 28px, 0);
+  transition: transform 0.68s var(--ag-ease), opacity 0.6s ease;
+}
+
+[data-reveal].is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+/* Wing Glass Cards (Dual-Path Theme Variants) */
+.ag-wing-card {
+  backdrop-filter: blur(24px) saturate(175%);
+  -webkit-backdrop-filter: blur(24px) saturate(175%);
+  border-radius: 26px;
+  padding: clamp(24px, 3.6vw, 38px);
+  position: relative;
+  overflow: hidden;
+}
+
+.ag-wing-card--gold {
+  background: linear-gradient(145deg, rgba(255, 248, 224, 0.1) 0%, rgba(10, 14, 34, 0.68) 54%, rgba(212, 175, 99, 0.14) 100%);
+  border: 1px solid rgba(251, 191, 36, 0.34);
+  box-shadow: inset 0 1px 0 rgba(254, 243, 199, 0.28), 0 28px 70px rgba(2, 6, 23, 0.64), 0 0 40px rgba(212, 175, 99, 0.12);
+}
+
+.ag-wing-card--violet {
+  background: linear-gradient(145deg, rgba(224, 242, 254, 0.1) 0%, rgba(10, 15, 38, 0.7) 54%, rgba(139, 92, 246, 0.18) 100%);
+  border: 1px solid rgba(167, 139, 250, 0.38);
+  box-shadow: inset 0 1px 0 rgba(224, 231, 255, 0.3), 0 28px 70px rgba(2, 6, 23, 0.64), 0 0 40px rgba(139, 92, 246, 0.18);
+}
+
+.ag-wing-card--cyan {
+  background: linear-gradient(145deg, rgba(207, 250, 254, 0.1) 0%, rgba(8, 16, 36, 0.7) 54%, rgba(6, 182, 212, 0.16) 100%);
+  border: 1px solid rgba(34, 211, 238, 0.36);
+  box-shadow: inset 0 1px 0 rgba(207, 250, 254, 0.3), 0 28px 70px rgba(2, 6, 23, 0.64), 0 0 40px rgba(34, 211, 238, 0.14);
+}
+
+/* Shared Dual-Path Compass Pill */
+.ag-compass {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(6, 10, 26, 0.64);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.ag-compass a {
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-family: var(--ag-font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #cbd5e1;
+  text-decoration: none;
+  border: 1px solid transparent;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.ag-compass a:hover { color: #ffffff; }
+.ag-compass a.is-active[data-compass-wing="left"] {
+  color: #fef3c7;
+  background: rgba(212, 175, 99, 0.28);
+  border-color: rgba(251, 191, 36, 0.55);
+}
+.ag-compass a.is-active[data-compass-wing="center"] {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.34);
+}
+.ag-compass a.is-active[data-compass-wing="right"] {
+  color: #e0e7ff;
+  background: rgba(139, 92, 246, 0.36);
+  border-color: rgba(167, 139, 250, 0.6);
+}
+
+/* Shared Role-Aware Institutional Switcher Bar */
+.ag-inst-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 8px clamp(16px, 3vw, 48px);
+  background: rgba(4, 7, 20, 0.72);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  position: relative;
+  z-index: 45;
+}
+
+.ag-inst-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ag-inst-pill {
+  font-family: var(--ag-font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 5px 11px;
+  border-radius: 999px;
+  color: #cbd5e1;
+  text-decoration: none;
+  border: 1px solid transparent;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.ag-inst-pill:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.ag-inst-pill.is-active {
+  color: #cffafe;
+  background: linear-gradient(135deg, rgba(6, 182, 212, 0.26), rgba(99, 102, 241, 0.3));
+  border-color: rgba(103, 232, 249, 0.5);
+}
+
+.ag-inst-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ag-inst-role {
+  font-family: var(--ag-font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: #fde68a;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(212, 175, 99, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.4);
+}
+
+.ag-inst-signin {
+  font-family: var(--ag-font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #e0e7ff;
+  text-decoration: none;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(99, 102, 241, 0.28);
+  border: 1px solid rgba(167, 139, 250, 0.48);
+}
+
+@media (max-width: 780px) {
+  .ag-compass { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal="left"],
+  [data-reveal="right"],
+  [data-reveal="up"] {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+  .ag-cine-door { display: none; }
+  .ag-cine-bg { transform: scale(1.02) !important; }
+}
+

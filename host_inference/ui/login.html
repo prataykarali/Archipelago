@@ -270,9 +270,12 @@
         return fallback.href;
       }
 
-      const allowedPrefixes = ["/chat", "/library", "/read", "/open", "/reader.html"];
+      const allowedPrefixes = ["/chat", "/library", "/read", "/open", "/reader.html", "/workspace/student"];
       if (["faculty", "librarian", "administrator"].includes(role)) {
-        allowedPrefixes.push("/research", "/graph");
+        allowedPrefixes.push("/research", "/graph", "/workspace/faculty");
+      }
+      if (["librarian", "administrator"].includes(role)) {
+        allowedPrefixes.push("/workspace/admin", "/librarian", "/analytics", "/academic-automation");
       }
       const isAllowed = allowedPrefixes.some(prefix => target.pathname.startsWith(prefix));
       if (!isAllowed) {

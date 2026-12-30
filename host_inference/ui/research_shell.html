@@ -21,14 +21,26 @@
   <link rel="stylesheet" href="/styles/research-glass-studio.css">
   <style>body[data-research-page="paper"] .research-page-heading, body[data-research-page="topic"] .research-page-heading { display: none; }</style>
   <script type="module" src="/auth_bridge.js"></script>
+  <script src="/js/scroll-choreography.js" defer></script>
+  <script src="/js/institutional-shell.js" defer></script>
   <script src="/research_common.js" defer></script>
   __SCRIPTS__
 </head>
 <body data-research-page="__PAGE__">
+  <div id="ag-scroll-progress" aria-hidden="true"></div>
+  <div class="ag-cine-stage" aria-hidden="true">
+    <img id="ag-cine-img" class="ag-cine-bg" src="/ui/assets/workspace_research_lab.jpg" alt="" decoding="async">
+    <canvas id="ag-cine-canvas" class="ag-cine-canvas"></canvas>
+    <div class="ag-cine-veil"></div>
+    <div id="ag-scrim-left" class="ag-cine-scrim-left"></div>
+    <div id="ag-scrim-right" class="ag-cine-scrim-right"></div>
+    <div id="ag-door-left" class="ag-cine-door ag-cine-door--left"></div>
+    <div id="ag-door-right" class="ag-cine-door ag-cine-door--right"></div>
+  </div>
+  <div data-inst-shell data-active-workspace="research"></div>
   <header class="topbar">
     <a class="brand" href="/library"><span class="brand-mark" aria-hidden="true">✳</span> Archipelago <span class="brand-tag">RESEARCH</span></a>
     <nav aria-label="Primary">
-      <a href="/atlas">Atlas</a>
       <a href="/library">Library</a>
       <a href="/chat">Chat</a>
       <a href="/librarian">Librarian Space</a>
@@ -52,5 +64,24 @@
       <button type="button" onclick="window.archipelagoClearClientStorage && window.archipelagoClearClientStorage({ includeHistory: true }); alert('Cleared saved local research and browser history.');" style="background:transparent;border:1px solid rgba(148,163,184,0.4);border-radius:6px;padding:4px 10px;font-size:11px;color:inherit;cursor:pointer;">Clear local research state</button>
     </footer>
   </main>
+  <script>
+    window.addEventListener('DOMContentLoaded', function () {
+      document.querySelectorAll('.research-hero, .research-card, .research-search, .research-readiness, .intake-workspace, .graph-workspace').forEach(function (el, idx) {
+        if (!el.hasAttribute('data-scroll-act')) {
+          el.setAttribute('data-scroll-act', '1');
+          el.setAttribute('data-pan-x', idx === 0 ? '0' : (idx % 2 === 1 ? '5.5' : '-5.5'));
+          el.setAttribute('data-pan-y', idx === 0 ? '0' : (idx % 2 === 1 ? '-0.6' : '0.8'));
+          el.setAttribute('data-scale', idx === 0 ? '1.06' : '1.16');
+          el.setAttribute('data-wing', idx === 0 ? 'center' : (idx % 2 === 1 ? 'left' : 'right'));
+        }
+        if (idx > 0 && !el.hasAttribute('data-reveal')) {
+          el.setAttribute('data-reveal', idx % 2 === 1 ? 'left' : 'right');
+        }
+      });
+      if (window.ArchipelagoScrollStage) {
+        window.ArchipelagoScrollStage.init({ orbitTint: 'violet' });
+      }
+    });
+  </script>
 </body>
 </html>

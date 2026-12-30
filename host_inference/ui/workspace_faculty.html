@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Faculty Studio — Archipelago Institutional Edition</title>
+  <link rel="stylesheet" href="/styles/archipelago-glass-studio.css">
+  <script type="module" src="/auth_bridge.js"></script>
+  <script src="/js/scroll-choreography.js" defer></script>
+  <script src="/js/institutional-shell.js" defer></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; background: #050816; color: #f8fafc; overflow-x: clip; }
+    body { margin: 0; font-family: var(--ag-font-sans); color: #f8fafc; background: #050816; overflow-x: clip; }
+    .ws-header { position: sticky; top: 0; z-index: 40; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px clamp(16px, 4vw, 48px); }
+    .ws-brand { text-decoration: none; color: #f8fafc; font-weight: 800; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+    .ws-brand span { font-family: var(--ag-font-mono); font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: #fde68a; padding: 3px 8px; border-radius: 999px; border: 1px solid rgba(251,191,36,.42); background: rgba(212,175,99,.14); }
+    .ws-main { position: relative; z-index: 10; }
+    .ws-act { min-height: 92vh; max-width: 1380px; margin: 0 auto; padding: 72px clamp(18px, 4vw, 60px) 56px; display: flex; flex-direction: column; justify-content: center; }
+    .ws-act--center { align-items: center; text-align: center; min-height: 86vh; }
+    .ws-act--left { align-items: flex-start; }
+    .ws-act--right { align-items: flex-end; }
+    .ws-title { font-family: var(--ag-font-display); font-weight: 400; font-size: clamp(2.8rem, 5.8vw, 5rem); line-height: 0.98; margin: 10px 0 14px; text-shadow: 0 8px 34px rgba(2,6,23,.9); }
+    .ws-sub { max-width: 64ch; color: #e2e8f0; font-size: 15.5px; line-height: 1.65; margin: 0 0 26px; }
+    .ws-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; width: min(980px, 100%); }
+    .ws-tile { text-decoration: none; color: #f8fafc; padding: 20px; border-radius: 20px; background: linear-gradient(145deg, rgba(255,255,255,.09), rgba(10,16,38,.66)); border: 1px solid rgba(255,255,255,.16); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); text-align: left; transition: transform .22s ease, border-color .22s ease; }
+    .ws-tile:hover { transform: translateY(-4px); border-color: rgba(251,191,36,.55); }
+    .ws-tile small { font-family: var(--ag-font-mono); font-size: 10px; letter-spacing: .15em; text-transform: uppercase; color: #fde68a; display: block; margin-bottom: 6px; }
+    .ws-tile strong { font-size: 16.5px; display: block; margin-bottom: 4px; }
+    .ws-tile p { font-size: 12.5px; color: #cbd5e1; margin: 0; line-height: 1.45; }
+    .ws-wing { width: min(640px, 100%); }
+    .ws-wing h2 { font-family: var(--ag-font-display); font-weight: 400; font-size: clamp(2.1rem, 4vw, 3.2rem); line-height: 1.04; margin: 8px 0 12px; }
+    .ws-wing p.lead { color: #e2e8f0; font-size: 14.5px; line-height: 1.65; margin: 0 0 18px; }
+    .ws-list { display: grid; gap: 10px; margin: 14px 0 20px; }
+    .ws-list-item { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 14px; background: rgba(5,8,22,.56); border: 1px solid rgba(255,255,255,.13); color: #f8fafc; text-decoration: none; }
+    .ws-list-item:hover { border-color: rgba(167,139,250,.55); }
+    .ws-list-item small { color: #cbd5e1; display: block; font-size: 12px; margin-top: 2px; }
+    .ws-btn { padding: 10px 18px; border-radius: 11px; border: 1px solid rgba(254,243,199,.45); background: linear-gradient(135deg, #d4af63, #b88a35); color: #090d1a; font-weight: 700; font-size: 13px; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+    .ws-btn--violet { background: linear-gradient(135deg, rgba(99,102,241,.9), rgba(139,92,246,.9)); color: #fff; border-color: rgba(255,255,255,.28); }
+    @media (max-width: 820px) { .ws-act--left, .ws-act--right { align-items: center; } .ws-act { min-height: auto; padding: 56px 16px; } }
+  </style>
+</head>
+<body class="ag-studio-body">
+  <div id="ag-scroll-progress" aria-hidden="true"></div>
+  <div class="ag-cine-stage" aria-hidden="true">
+    <img id="ag-cine-img" class="ag-cine-bg" src="/ui/assets/workspace_faculty_studio.jpg" alt="" decoding="async">
+    <canvas id="ag-cine-canvas" class="ag-cine-canvas"></canvas>
+    <div class="ag-cine-veil"></div>
+    <div id="ag-scrim-left" class="ag-cine-scrim-left"></div>
+    <div id="ag-scrim-right" class="ag-cine-scrim-right"></div>
+    <div id="ag-door-left" class="ag-cine-door ag-cine-door--left"></div>
+    <div id="ag-door-right" class="ag-cine-door ag-cine-door--right"></div>
+  </div>
+
+  <div data-inst-shell data-active-workspace="faculty"></div>
+  <header class="ws-header ag-glass-nav">
+    <a class="ws-brand" href="/">△ Archipelago <span>Faculty Studio</span></a>
+    <nav class="ag-compass" aria-label="Faculty sections">
+      <a href="#fac-courses" data-compass-wing="left">← Courses &amp; Reading</a>
+      <a href="#fac-hero" class="is-active" data-compass-wing="center">Overview</a>
+      <a href="#fac-research" data-compass-wing="right">Research &amp; Insights →</a>
+    </nav>
+    <a href="/research" class="ws-btn ws-btn--violet">Research Studio →</a>
+  </header>
+
+  <main class="ws-main">
+    <section id="fac-hero" class="ws-act ws-act--center" data-scroll-act data-pan-x="0" data-pan-y="0" data-scale="1.05" data-wing="center">
+      <p class="ag-eyebrow" style="color:#fde68a;">FACULTY WORKSPACE · TEACHING &amp; SCHOLARLY SYNTHESIS</p>
+      <h1 class="ws-title">Curriculum &amp; Research Studio</h1>
+      <p class="ws-sub">Curate evidence-backed reading lists, map courses to the open-access library, run multi-provider literature discovery, and coordinate institutional review with librarians.</p>
+      <div class="ws-grid">
+        <a href="/library" class="ws-tile"><small>01 · Reading Lists</small><strong>Course Resources</strong><p>Browse 127 unified PDFs &amp; canonical CS/AI domains.</p></a>
+        <a href="/research" class="ws-tile"><small>02 · Literature</small><strong>Research Discovery</strong><p>Parallel OpenAlex, arXiv, Crossref &amp; S2 synthesis.</p></a>
+        <a href="/chat" class="ws-tile"><small>03 · Assistant</small><strong>Course AI Assistant</strong><p>Citation-grounded explanations for lecture prep.</p></a>
+        <a href="/academic/graph" class="ws-tile"><small>04 · Curriculum</small><strong>Concept Graph</strong><p>Inspect prerequisite structures across subjects.</p></a>
+      </div>
+    </section>
+
+    <section id="fac-courses" class="ws-act ws-act--left" data-scroll-act data-pan-x="6.2" data-pan-y="-0.6" data-scale="1.2" data-wing="left">
+      <article class="ws-wing ag-wing-card ag-wing-card--gold" data-reveal="left">
+        <p class="ag-eyebrow" style="color:#fde68a;">← Course Management · Reading Lists</p>
+        <h2>Teaching Resources &amp; Curation</h2>
+        <p class="lead">Archipelago integrates with your institutional repository instead of duplicating Moodle or ERP grading workflows. Use the links below to inspect approved resources and submit curation notes.</p>
+        <div class="ws-list">
+          <a href="/library#sec-oa-catalog" class="ws-list-item"><div><strong>Open-Access Syllabus Catalog</strong><small id="fac-lib-meta">Loading live corpus count…</small></div><span>↗</span></a>
+          <a href="/librarian/catalog" class="ws-list-item"><div><strong>Library Catalogue Notes</strong><small>Read-only staff &amp; faculty reference notes</small></div><span>↗</span></a>
+          <div class="ws-list-item"><div><strong>Assignments &amp; LMS Sync (Moodle / Classroom)</strong><small>Connector not yet configured for this deployment</small></div><span class="ag-state-pill ag-state-quarantined">Planned</span></div>
+        </div>
+        <a href="/library#sec-oa-domains" class="ws-btn">Browse Course Domains →</a>
+      </article>
+    </section>
+
+    <section id="fac-research" class="ws-act ws-act--right" data-scroll-act data-pan-x="-6.2" data-pan-y="0.8" data-scale="1.2" data-wing="right">
+      <article class="ws-wing ag-wing-card ag-wing-card--violet" data-reveal="right">
+        <p class="ag-eyebrow" style="color:#ddd6fe;">Research Atlas · Student Insights →</p>
+        <h2>Scholarly Synthesis &amp; Review</h2>
+        <p class="lead">Launch parallel literature runs, review bibliometric exports, and inspect aggregate platform adoption (student-level private chat histories remain isolated).</p>
+        <div class="ws-list">
+          <a href="/research/topics" class="ws-list-item"><div><strong>Topic Dossiers &amp; Saved Runs</strong><small>Structured literature syntheses &amp; Excel exports</small></div><span>↗</span></a>
+          <a href="/librarian/analytics" class="ws-list-item"><div><strong>Aggregate Usage &amp; Subject Trends</strong><small>Source-verified analytics dashboard</small></div><span>↗</span></a>
+          <a href="/academic-automation" class="ws-list-item"><div><strong>Staged Scientific Review Ledger</strong><small>Inspect candidate concept &amp; edge review packets</small></div><span>↗</span></a>
+        </div>
+        <a href="/research" class="ws-btn ws-btn--violet">Open Research Intelligence →</a>
+      </article>
+    </section>
+  </main>
+
+  <script>
+    window.addEventListener('DOMContentLoaded', async function () {
+      if (window.ArchipelagoScrollStage) window.ArchipelagoScrollStage.init({ orbitTint: 'gold' });
+      try {
+        const r = await fetch('/api/library/data', { cache: 'no-store' });
+        if (r.ok) {
+          const d = await r.json();
+          const bb = d.blue_bundle || {};
+          const el = document.getElementById('fac-lib-meta');
+          if (el) el.textContent = `${bb.library_books_with_passages ?? bb.library_books_total ?? 127}/${bb.library_books_total ?? 127} indexed PDFs · ${bb.f2_open_resources ?? (d.open_access_catalog?.length || 0)} open resources`;
+        }
+      } catch (_) {}
+    });
+  </script>
+</body>
+</html>

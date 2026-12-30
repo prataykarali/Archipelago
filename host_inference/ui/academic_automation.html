@@ -5,6 +5,8 @@
 <title>Academic Automation · Archipelago</title>
 <link rel="stylesheet" href="/styles/archipelago-glass-studio.css">
 <script type="module" src="/auth_bridge.js"></script>
+<script src="/js/scroll-choreography.js" defer></script>
+<script src="/js/institutional-shell.js" defer></script>
 <style>
 :root{font-family:'Plus Jakarta Sans',system-ui,sans-serif;color-scheme:dark;color:#f8fafc;font-variant-numeric:tabular-nums}
 body{margin:0}
@@ -33,7 +35,17 @@ textarea{background:rgba(6,10,26,0.65)!important;border:1px solid rgba(255,255,2
 button:focus-visible,a:focus-visible,textarea:focus-visible{outline:2px solid #a78bfa;outline-offset:2px}
 </style>
 </head>
-<body class="ag-studio-body"><header><div><a href="/academic/graph">← Academic Graph</a><h1>Academic automation</h1><p class="muted">Catalog checks and local GPU jobs are tracked separately from research automation.</p></div><nav aria-label="Site"><a href="/">Home</a><a href="/librarian">Librarian Space</a><a href="/analytics">Library Analytics</a><a href="/research">Research Intelligence</a></nav></header>
+<body class="ag-studio-body">
+<div id="ag-scroll-progress" aria-hidden="true"></div>
+<div class="ag-cine-stage" aria-hidden="true">
+  <img id="ag-cine-img" class="ag-cine-bg" src="/ui/assets/workspace_admin_command.jpg" alt="" decoding="async">
+  <canvas id="ag-cine-canvas" class="ag-cine-canvas"></canvas>
+  <div class="ag-cine-veil"></div>
+  <div id="ag-scrim-left" class="ag-cine-scrim-left"></div>
+  <div id="ag-scrim-right" class="ag-cine-scrim-right"></div>
+</div>
+<div data-inst-shell data-active-workspace="admin"></div>
+<header><div><a href="/academic/graph">← Academic Graph</a><h1>Academic automation</h1><p class="muted">Catalog checks and local GPU jobs are tracked separately from research automation.</p></div><nav aria-label="Site"><a href="/">Home</a><a href="/librarian">Librarian Space</a><a href="/analytics">Library Analytics</a><a href="/research">Research Intelligence</a></nav></header>
 <main><p id="state" role="status">Loading status…</p><div id="totals" class="grid"></div>
 <section><h2>Source checks</h2><table><thead><tr><th>Provider</th><th>Status</th><th>Last attempt</th><th>Last success</th><th>Error</th></tr></thead><tbody id="providers"></tbody></table></section>
 <section><h2>Verified external sources</h2><table><thead><tr><th>Catalog record</th><th>Provider</th><th>Matched title</th><th>License</th><th>Content status</th><th>Extraction</th><th>Reason</th></tr></thead><tbody id="evidence"></tbody></table></section>
@@ -59,4 +71,6 @@ function renderCorrections(packet){$('correction-rows').replaceChildren();$('cor
 async function loadReview(){try{const headers=await authHeaders();const response=await fetch('/api/academic-automation/review/'+reviewJob,{cache:'no-store',headers,credentials:'same-origin'});if(response.status===401){$('review-state').textContent='Sign in with a librarian or administrator account to inspect the staged review ledger.';$('review-state').className='muted';return}const packet=await response.json();if(!response.ok)throw Error(packet.detail||packet.error||'Review unavailable');reviewDigest=packet.review_digest;renderCorrections(packet);$('review-rows').replaceChildren();$('review-edges').replaceChildren();for(const [index,row] of packet.rows.entries()){const item=document.createElement('details');const title=document.createElement('summary');title.textContent=`${index+1}. ${row.concept_name} · ${row.section_title}`;item.append(title);const p=document.createElement('p');p.textContent=`${row.summary||''} · type ${row.concept_type||'—'} · aliases/tags: ${(row.tags||[]).join(', ')||'none'} · license ${row.source_license||'—'} · provider ${row.source_provider||'—'}`;item.append(p);for(const source of row.sources||[])item.append(evidence(source,row.source_url));$('review-rows').append(item)}for(const [index,edge] of packet.edges.entries()){const item=document.createElement('details');const title=document.createElement('summary');title.textContent=`${index+1}. ${edge.from_id} → ${edge.to_id} · ${edge.type}`;item.append(title);if(!edge.evidence.length){const p=document.createElement('p');p.className='error';p.textContent='No exact supporting excerpt mapped; reject unless independently verified.';item.append(p)}for(const source of edge.evidence)item.append(evidence(source,packet.rows[0]?.source_url));$('review-edges').append(item)}$('review-state').textContent=`${packet.rows.length} extracted rows · ${packet.edges.length} proposed edges · publication ${packet.publication_status} · baseline ${packet.baseline_version} · staged SHA-256 ${packet.staging_sha256} · review digest ${packet.review_digest} · graph diff +${packet.graph_diff?.added_concept_ids.length||0} concepts, +${packet.graph_diff?.added_document_ids.length||0} documents, +${packet.graph_diff?.added_chunk_ids.length||0} chunks, +${packet.graph_diff?.added_edges||0} edges · decision ${packet.decision?.decision||'pending'}`;if(packet.decision)$('decision-state').textContent=`${packet.decision.decision} by ${packet.decision.reviewer_name} (${packet.decision.reviewer_id}) at ${packet.decision.at}`}catch(error){$('review-state').textContent=error.message;$('review-state').className='error'}}
 async function decideReview(decision){if(!reviewDigest)return;const note=$('review-note').value.trim();if(decision==='approve'&&!window.confirm('Approve the corrected rows and edges after checking the 12-row and 21-edge disposition ledger?'))return;const headers={'Content-Type':'application/json',...(await authHeaders())};const response=await fetch('/api/academic-automation/review/'+reviewJob+'/decision',{method:'POST',headers,credentials:'same-origin',body:JSON.stringify({decision,review_digest:reviewDigest,note})});const result=await response.json();$('decision-state').textContent=response.ok?`${result.decision} recorded for ${result.reviewer_name} at ${result.at}`:(result.detail||result.error||'Decision failed');if(response.ok)loadReview()}
 $('refresh').onclick=()=>{load();loadReview()};$('approve-review').onclick=()=>decideReview('approve');$('reject-review').onclick=()=>decideReview('reject');load();loadReview();
-</script></body></html>
+</script>
+<script>window.addEventListener('DOMContentLoaded',function(){document.querySelectorAll('main > section').forEach(function(el,i){el.setAttribute('data-scroll-act','1');el.setAttribute('data-pan-x',i%2===0?'4.5':'-4.5');el.setAttribute('data-scale','1.14');el.setAttribute('data-wing',i%2===0?'left':'right');el.setAttribute('data-reveal',i%2===0?'left':'right');});if(window.ArchipelagoScrollStage)window.ArchipelagoScrollStage.init({orbitTint:'cyan'});});</script>
+</body></html>

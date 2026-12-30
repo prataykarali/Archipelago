@@ -114,10 +114,17 @@ body[data-research-page] .intro-copy {
 
 /* Frosted Glass Cards, Toolbars, Panels & Hero */
 body[data-research-page] .research-hero {
-  background: rgba(10, 16, 38, 0.65) !important;
+  background: rgba(10, 16, 38, 0.56) !important;
   border: 1px solid rgba(255, 255, 255, 0.16) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 32px 84px rgba(2, 6, 23, 0.68) !important;
-  backdrop-filter: blur(20px);
+  backdrop-filter: blur(18px);
+}
+
+body[data-research-page] .research-hero-art {
+  background-image: url('/ui/assets/workspace_research_lab.jpg') !important;
+  background-position: center center !important;
+  background-size: cover !important;
+  opacity: 0.72;
 }
 
 body[data-research-page] .research-hero-action {

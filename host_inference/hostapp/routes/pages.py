@@ -61,10 +61,42 @@ def register(app: Flask, ctx: AppContext) -> None:
     def landing():
         return _page("landing")
 
-    @app.get("/atlas")
-    @app.get("/atlas/")
-    def atlas_page():
-        return _page("atlas")
+    @app.get("/workspace/student")
+    @app.get("/workspace/student/")
+    def workspace_student_page():
+        if ctx.auth.required():
+            principal, _err = ctx.auth.principal()
+            if principal is None:
+                return redirect("/login?next=/workspace/student")
+        resp = make_response(send_from_directory(UI, PAGE_FILES["workspace_student"]))
+        resp.headers["Cache-Control"] = "private, no-store"
+        return resp
+
+    @app.get("/workspace/faculty")
+    @app.get("/workspace/faculty/")
+    def workspace_faculty_page():
+        if ctx.auth.required():
+            principal, _err = ctx.auth.principal()
+            if principal is None:
+                return redirect("/login?next=/workspace/faculty")
+            if principal.get("role") not in ELEVATED_ROLES:
+                return redirect("/workspace/student")
+        resp = make_response(send_from_directory(UI, PAGE_FILES["workspace_faculty"]))
+        resp.headers["Cache-Control"] = "private, no-store"
+        return resp
+
+    @app.get("/workspace/admin")
+    @app.get("/workspace/admin/")
+    def workspace_admin_page():
+        if ctx.auth.required():
+            principal, _err = ctx.auth.principal()
+            if principal is None:
+                return redirect("/login?next=/workspace/admin")
+            if principal.get("role") not in {"librarian", "administrator"}:
+                return redirect("/workspace/student")
+        resp = make_response(send_from_directory(UI, PAGE_FILES["workspace_admin"]))
+        resp.headers["Cache-Control"] = "private, no-store"
+        return resp
 
     @app.get("/chat")
     @app.get("/chat/")

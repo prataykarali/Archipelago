@@ -7,6 +7,8 @@
   <link rel="stylesheet" href="/styles/archipelago-glass-studio.css">
   <link rel="stylesheet" href="/librarian.css">
   <script type="module" src="/auth_bridge.js"></script>
+  <script src="/js/scroll-choreography.js" defer></script>
+  <script src="/js/institutional-shell.js" defer></script>
   <style>
     :root { --an-bg:#050816; --an-surface:rgba(12,20,44,0.56); --an-border:rgba(255,255,255,0.15); --an-ink:#f8fafc; --an-muted:#cbd5e1; --an-accent:#a78bfa; --an-ok:#a7f3d0; --an-ok-bg:rgba(16,185,129,0.2); --an-warn:#fde68a; --an-warn-bg:rgba(245,158,11,0.2); }
     html, body { max-width:100%; overflow-x:hidden; }
@@ -43,6 +45,15 @@
   </style>
 </head>
 <body class="ag-studio-body">
+  <div id="ag-scroll-progress" aria-hidden="true"></div>
+  <div class="ag-cine-stage" aria-hidden="true">
+    <img id="ag-cine-img" class="ag-cine-bg" src="/ui/assets/workspace_admin_command.jpg" alt="" decoding="async">
+    <canvas id="ag-cine-canvas" class="ag-cine-canvas"></canvas>
+    <div class="ag-cine-veil"></div>
+    <div id="ag-scrim-left" class="ag-cine-scrim-left"></div>
+    <div id="ag-scrim-right" class="ag-cine-scrim-right"></div>
+  </div>
+  <div data-inst-shell data-active-workspace="librarian"></div>
   <header class="site-header">
     <a class="brand" href="/librarian">✳ Archipelago <span>/ Library Analytics</span></a>
     <nav aria-label="Site">
@@ -81,13 +92,13 @@
       </div>
       <div><button id="refresh-analytics" type="submit" class="btn-primary">Apply filters</button></div>
     </form>
-    <section class="kpi-grid" id="kpi-cards" aria-label="Key metrics">
+    <section class="kpi-grid" id="kpi-cards" aria-label="Key metrics" data-scroll-act data-pan-x="5" data-pan-y="-0.5" data-scale="1.15" data-wing="left" data-reveal="left">
       <article class="kpi-card"><h2>Physical Library Footfall</h2><p class="kpi-value" id="kpi-footfall">Data source not connected</p><p class="kpi-sub" id="kpi-footfall-sub">Website visits and book loans are never counted as footfall.</p></article>
       <article class="kpi-card"><h2>Current Occupancy</h2><p class="kpi-value" id="kpi-occupancy">Data source not connected</p><p class="kpi-sub" id="kpi-occupancy-sub">Automated room occupancy sensors not linked.</p></article>
       <article class="kpi-card"><h2>Peak Activity Window</h2><p class="kpi-value" id="kpi-peak">Data source not connected</p><p class="kpi-sub" id="kpi-peak-sub">Computed in selected campus timezone.</p></article>
       <article class="kpi-card"><h2>Koha Circulation &amp; Copies</h2><p class="kpi-value" id="kpi-circulation">—</p><p class="kpi-sub" id="kpi-circulation-sub">Authorized Koha ODS holdings snapshot.</p></article>
     </section>
-    <section class="panel" aria-labelledby="heading-source-audit">
+    <section class="panel" aria-labelledby="heading-source-audit" data-scroll-act data-pan-x="-5" data-pan-y="0.5" data-scale="1.16" data-wing="right" data-reveal="right">
       <h2 id="heading-source-audit">1. Institutional Source Connection Audit</h2>
       <p class="sub">Explicit verification of every physical, attendance, occupancy, circulation, and inventory feed. Unconnected sensors are never simulated.</p>
       <table><thead><tr><th>Category</th><th>Status</th><th>Adapter</th><th>Verified Records</th><th>Integrity &amp; Scope Note</th></tr></thead><tbody id="source-audit-rows"></tbody></table>
@@ -268,5 +279,6 @@
     });
     loadAnalytics();
   </script>
+  <script>window.addEventListener('DOMContentLoaded',function(){if(window.ArchipelagoScrollStage)window.ArchipelagoScrollStage.init({orbitTint:'cyan'});});</script>
 </body>
 </html>

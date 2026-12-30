@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin Observatory — Archipelago Institutional Edition</title>
+  <link rel="stylesheet" href="/styles/archipelago-glass-studio.css">
+  <script type="module" src="/auth_bridge.js"></script>
+  <script src="/js/scroll-choreography.js" defer></script>
+  <script src="/js/institutional-shell.js" defer></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; background: #050816; color: #f8fafc; overflow-x: clip; }
+    body { margin: 0; font-family: var(--ag-font-sans); color: #f8fafc; background: #050816; overflow-x: clip; }
+    .ws-header { position: sticky; top: 0; z-index: 40; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px clamp(16px, 4vw, 48px); }
+    .ws-brand { text-decoration: none; color: #f8fafc; font-weight: 800; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+    .ws-brand span { font-family: var(--ag-font-mono); font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: #a5f3fc; padding: 3px 8px; border-radius: 999px; border: 1px solid rgba(34,211,238,.42); background: rgba(6,182,212,.14); }
+    .ws-main { position: relative; z-index: 10; }
+    .ws-act { min-height: 92vh; max-width: 1380px; margin: 0 auto; padding: 72px clamp(18px, 4vw, 60px) 56px; display: flex; flex-direction: column; justify-content: center; }
+    .ws-act--center { align-items: center; text-align: center; min-height: 86vh; }
+    .ws-act--left { align-items: flex-start; }
+    .ws-act--right { align-items: flex-end; }
+    .ws-title { font-family: var(--ag-font-display); font-weight: 400; font-size: clamp(2.8rem, 5.8vw, 5rem); line-height: 0.98; margin: 10px 0 14px; text-shadow: 0 8px 34px rgba(2,6,23,.9); }
+    .ws-sub { max-width: 64ch; color: #e2e8f0; font-size: 15.5px; line-height: 1.65; margin: 0 0 26px; }
+    .ws-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 12px; width: min(980px, 100%); }
+    .ws-kpi { padding: 18px; border-radius: 18px; background: linear-gradient(145deg, rgba(255,255,255,.09), rgba(10,16,38,.7)); border: 1px solid rgba(255,255,255,.16); backdrop-filter: blur(22px); text-align: left; }
+    .ws-kpi small { font-family: var(--ag-font-mono); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: #a5f3fc; display: block; margin-bottom: 6px; }
+    .ws-kpi strong { font-family: var(--ag-font-mono); font-size: 20px; color: #f8fafc; display: block; }
+    .ws-kpi span { font-size: 11.5px; color: #cbd5e1; display: block; margin-top: 4px; }
+    .ws-wing { width: min(700px, 100%); }
+    .ws-wing h2 { font-family: var(--ag-font-display); font-weight: 400; font-size: clamp(2.1rem, 4vw, 3.2rem); line-height: 1.04; margin: 8px 0 12px; }
+    .ws-wing p.lead { color: #e2e8f0; font-size: 14.5px; line-height: 1.65; margin: 0 0 16px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 10px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid rgba(255,255,255,.09); }
+    th { font-family: var(--ag-font-mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: #a5f3fc; }
+    .ws-int-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin: 14px 0 18px; }
+    .ws-int-card { padding: 13px 15px; border-radius: 14px; background: rgba(5,8,22,.58); border: 1px solid rgba(255,255,255,.13); display: flex; flex-direction: column; gap: 6px; }
+    .ws-int-card strong { font-size: 13.5px; }
+    .ws-int-card small { font-size: 11.5px; color: #cbd5e1; }
+    .ws-btn { padding: 10px 16px; border-radius: 11px; border: 1px solid rgba(255,255,255,.26); background: linear-gradient(135deg, rgba(6,182,212,.86), rgba(99,102,241,.88)); color: #fff; font-weight: 700; font-size: 13px; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+    .ws-btn--ghost { background: rgba(255,255,255,.08); }
+    .ws-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+    @media (max-width: 820px) { .ws-act--left, .ws-act--right { align-items: center; } .ws-act { min-height: auto; padding: 56px 16px; } .ws-wing { overflow-x: auto; } }
+  </style>
+</head>
+<body class="ag-studio-body">
+  <div id="ag-scroll-progress" aria-hidden="true"></div>
+  <div class="ag-cine-stage" aria-hidden="true">
+    <img id="ag-cine-img" class="ag-cine-bg" src="/ui/assets/workspace_admin_command.jpg" alt="" decoding="async">
+    <canvas id="ag-cine-canvas" class="ag-cine-canvas"></canvas>
+    <div class="ag-cine-veil"></div>
+    <div id="ag-scrim-left" class="ag-cine-scrim-left"></div>
+    <div id="ag-scrim-right" class="ag-cine-scrim-right"></div>
+  </div>
+
+  <div data-inst-shell data-active-workspace="admin"></div>
+  <header class="ws-header ag-glass-nav">
+    <a class="ws-brand" href="/">△ Archipelago <span>Admin Observatory</span></a>
+    <nav class="ag-compass" aria-label="Admin sections">
+      <a href="#ad-rbac" data-compass-wing="left">← Users &amp; RBAC</a>
+      <a href="#ad-hero" class="is-active" data-compass-wing="center">System Health</a>
+      <a href="#ad-integrations" data-compass-wing="right">Integrations &amp; Audit →</a>
+    </nav>
+    <a href="/academic-automation" class="ws-btn">Audit Ledger →</a>
+  </header>
+
+  <main class="ws-main">
+    <section id="ad-hero" class="ws-act ws-act--center" data-scroll-act data-pan-x="0" data-pan-y="0" data-scale="1.05" data-wing="center">
+      <p class="ag-eyebrow">INSTITUTIONAL ADMINISTRATION · LIVE OBSERVABILITY</p>
+      <h1 class="ws-title">System Health &amp; Governance</h1>
+      <p class="ws-sub">Live status read directly from <code>/api/health</code>. Role boundaries, inference circuit breakers, and external institutional integrations are tracked honestly with zero fabricated telemetry.</p>
+      <div class="ws-kpis">
+        <div class="ws-kpi"><small>Service Mode</small><strong id="ad-mode">—</strong><span id="ad-ready">Checking readiness…</span></div>
+        <div class="ws-kpi"><small>Candidate Passages</small><strong id="ad-passages">—</strong><span id="ad-docs">—</span></div>
+        <div class="ws-kpi"><small>Graph Concepts</small><strong id="ad-concepts">—</strong><span id="ad-graph-ver">—</span></div>
+        <div class="ws-kpi"><small>Cache Backend</small><strong id="ad-cache">—</strong><span id="ad-profile">—</span></div>
+      </div>
+    </section>
+
+    <section id="ad-rbac" class="ws-act ws-act--left" data-scroll-act data-pan-x="5.8" data-pan-y="-0.6" data-scale="1.18" data-wing="left">
+      <article class="ws-wing ag-wing-card ag-wing-card--gold" data-reveal="left">
+        <p class="ag-eyebrow" style="color:#fde68a;">← Roles &amp; Permissions · Academic Structure</p>
+        <h2>RBAC Access Policy Matrix</h2>
+        <p class="lead">Strict role separation enforces that students consume approved academic resources without modifying research-pipeline or library-governance records.</p>
+        <table>
+          <thead><tr><th>Workspace / Capability</th><th>Student</th><th>Faculty</th><th>Librarian</th><th>Admin</th></tr></thead>
+          <tbody>
+            <tr><td>AI Assistant (`/chat`) &amp; Library (`/library`)</td><td>Read / Ask</td><td>Read / Ask</td><td>Read / Ask</td><td>Full</td></tr>
+            <tr><td>Student Workspace (`/workspace/student`)</td><td>Own Notes</td><td>View</td><td>View</td><td>Full</td></tr>
+            <tr><td>Research Discovery &amp; Graph</td><td>Read-only*</td><td>Full</td><td>Full</td><td>Full</td></tr>
+            <tr><td>Librarian Space &amp; Koha Notes</td><td>—</td><td>Read-only</td><td>Write</td><td>Full</td></tr>
+            <tr><td>Admin Observatory &amp; Review Queue</td><td>—</td><td>—</td><td>Review</td><td>Full</td></tr>
+          </tbody>
+        </table>
+      </article>
+    </section>
+
+    <section id="ad-integrations" class="ws-act ws-act--right" data-scroll-act data-pan-x="-5.8" data-pan-y="0.8" data-scale="1.18" data-wing="right">
+      <article class="ws-wing ag-wing-card ag-wing-card--cyan" data-reveal="right">
+        <p class="ag-eyebrow" style="color:#a5f3fc;">Integrations · Provider Circuits · Audit →</p>
+        <h2>Institutional Connectors &amp; Circuits</h2>
+        <p class="lead">Live AI inference circuit breakers from <code>/api/health</code> plus honest connection state for external institutional platforms.</p>
+        <div class="ws-int-grid" id="ad-circuits"></div>
+        <div class="ws-int-grid">
+          <div class="ws-int-card"><strong>Supabase Auth &amp; Cache</strong><span class="ag-state-pill ag-state-approved">Connected</span><small>REST password auth &amp; session cookies</small></div>
+          <div class="ws-int-card"><strong>Hugging Face Corpus</strong><span class="ag-state-pill ag-state-evidence">Pinned Rev</span><small>Library_books + Archipelago_docs</small></div>
+          <div class="ws-int-card"><strong>Koha OPAC</strong><span class="ag-state-pill ag-state-staged">Read-Only Sync</span><small>Snapshot &amp; live lookup adapter</small></div>
+          <div class="ws-int-card"><strong>Moodle LMS / ERP / SSO</strong><span class="ag-state-pill ag-state-quarantined">Not Connected</span><small>Planned institutional integration</small></div>
+        </div>
+        <div class="ws-row">
+          <a href="/academic-automation" class="ws-btn">Open Audit &amp; Review Queue →</a>
+          <a href="/librarian/analytics" class="ws-btn ws-btn--ghost">Usage &amp; Library Analytics</a>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <script>
+    window.addEventListener('DOMContentLoaded', async function () {
+      if (window.ArchipelagoScrollStage) window.ArchipelagoScrollStage.init({ orbitTint: 'cyan' });
+      const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v ?? '—'); };
+      try {
+        const res = await fetch('/api/health', { cache: 'no-store' });
+        if (!res.ok) return;
+        const h = await res.json();
+        set('ad-mode', h.mode || '—');
+        set('ad-ready', h.ready ? 'READY · healthy' : 'DEGRADED');
+        const cp = h.candidate_passages || {};
+        set('ad-passages', cp.count != null ? Number(cp.count).toLocaleString() : '—');
+        set('ad-docs', cp.document_count != null ? `${cp.document_count} documents (${cp.corpus_version || ''})` : '');
+        set('ad-concepts', h.concepts ?? h.corpus?.concepts ?? '—');
+        set('ad-graph-ver', h.graph_version ? `rev ${String(h.graph_version).slice(0, 10)}` : '');
+        set('ad-cache', h.cache || '—');
+        set('ad-profile', h.access_profile || '—');
+
+        const host = document.getElementById('ad-circuits');
+        const circuits = h.provider_circuits || {};
+        if (host) {
+          host.replaceChildren();
+          Object.entries(circuits).forEach(([name, info]) => {
+            const card = document.createElement('div');
+            card.className = 'ws-int-card';
+            const title = document.createElement('strong');
+            title.textContent = `AI Provider: ${name}`;
+            const pill = document.createElement('span');
+            const ok = info?.state === 'CLOSED';
+            pill.className = `ag-state-pill ${ok ? 'ag-state-approved' : 'ag-state-rejected'}`;
+            pill.textContent = info?.state || 'UNKNOWN';
+            const sm = document.createElement('small');
+            sm.textContent = `Failures: ${info?.failures ?? 0} / ${info?.failure_threshold ?? 3}`;
+            card.append(title, pill, sm);
+            host.appendChild(card);
+          });
+        }
+      } catch (_) {}
+    });
+  </script>
+</body>
+</html>

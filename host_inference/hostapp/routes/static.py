@@ -69,7 +69,7 @@ _BLOCKED_NAMES = frozenset(
     }
 )
 _OPEN_ACCESS_BLOCKED_ASSETS = frozenset({"iem-logo.png", "uem-logo.png"})
-_PUBLIC_HTML_ALLOWLIST = frozenset({"landing.html", "login.html", "atlas.html"})
+_PUBLIC_HTML_ALLOWLIST = frozenset({"landing.html", "login.html"})
 
 
 def _is_blocked_static_path(filename: str) -> bool:
