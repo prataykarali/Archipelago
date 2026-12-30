@@ -2254,7 +2254,7 @@ V2_PAGE_HTML = """<!DOCTYPE html>
       <div>
         <div class="step-kicker">Step 03 · Read-Only Reference Snapshot</div>
         <h2>Curated Snapshot v2 (13 Strictly Quote-Valid Edges)</h2>
-        <p class="sub">Loaded from <code>curated_snapshot_manifest_v2.json</code> (separate reference pool: 23 edges → <strong>13 active / 10 quarantined</strong>; reinstates <strong>B-Tree Indexing ↔ LSM-Tree Storage</strong>). Independently, the frozen <code>v8.2</code> unseen 6-university audit scored <strong>72/73 (98.6%) valid</strong> (71/71 schedule, 1/2 explicit prereq, 0/73 wrong · 0 LLM tokens).</p>
+        <p class="sub">Loaded from <code>curated_snapshot_manifest_v2.json</code> (separate reference pool: 23 edges → <strong>13 active / 10 quarantined</strong>; reinstates <strong>B-Tree Indexing ↔ LSM-Tree Storage</strong>). Independently, on the frozen <code>v8.2</code> unseen 6-university audit: <strong>Strict written rubric: 62/73 valid (84.9%; 59.0% micro / 35.3% macro recall).</strong> Peer chronological assessment: 72/73 judged chronologically valid (68.6% micro / 52.2% macro recall; different validity criterion). Stage 1 extraction only. 12-university prerequisite audit (n=25): <strong>8/25 (32.0%) strictly valid</strong> (53.3% / 65.0% recall), 7 ambiguous, 10 wrong — underscoring curator review.</p>
       </div>
       <span class="badge CURATOR_AUDITED">CURATOR AUDITED</span>
     </div>
